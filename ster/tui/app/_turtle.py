@@ -11,12 +11,12 @@ _BODY: Final = (
     r"     '-<_><_><_><_>=/\   ",
     r"       `/_/====/_/-'\_\ ",
 )
-# Four poses of the feet: the front pair steps, both pairs rest, the back pair steps.
+# Four poses of the feet: the back foot steps, both rest, then the two front feet step together.
 _FEET: Final = (
     r'        ""     ""    ""  ',
     r'         ""    ""    ""  ',
     r'        ""     ""    ""  ',
-    r'        ""      ""   ""  ',
+    r'        ""      ""    "" ',
 )
 TRACK: Final = 24  # columns the turtle crosses between 0% and 100%
 _WIDTH: Final = len(_BODY[0]) + TRACK  # the art's lines are all this long

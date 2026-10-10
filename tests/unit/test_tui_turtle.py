@@ -19,6 +19,15 @@ def test_the_feet_step_between_frames():
     assert len(legs) == 3  # noqa: PLR2004 - front pair steps, both rest, back pair steps
 
 
+def test_every_foot_steps_in_some_pose():
+    def columns(frame: int) -> list[int]:
+        feet = _lines(frame, 0)[-1]
+        return [i for i in range(len(feet)) if feet[i] == '"' and feet[i - 1] != '"']
+
+    positions = [columns(frame) for frame in range(POSES)]
+    assert all(len({pose[foot] for pose in positions}) > 1 for foot in range(3))
+
+
 def test_the_pose_repeats_after_a_full_cycle():
     assert walking_turtle(0, HALF) == walking_turtle(POSES, HALF)
 
