@@ -5,7 +5,7 @@
 The page POSTs a question here. The bridge runs a configured command (a recipe in recipes/, or
 ASK_AGENT_CMD) and turns what it prints into a flat list of events
 (steps, tool calls, token usage, results). Each ster tool result is joined with
-the trace ster wrote for it (.ster/query-traces/run-*.jsonl), so the timeline
+the trace ster wrote for it (.ster/query-traces/YYYY/MM/DD/run-*.jsonl), so the timeline
 shows the SPARQL that ran, its rows and its duration next to the tokens it cost.
 
 Runs outlive the browser tab: events are kept in memory while a run is live and
@@ -243,9 +243,9 @@ def ster_token() -> str:
 
 def read_trace(run_id: str) -> dict | None:
     """What ster itself recorded for one tool call: SPARQL, rows, duration."""
-    path = TRACES / f"{run_id}.jsonl"
     for _ in range(5):  # the file can land a moment after the response
-        if path.exists():
+        path = history.find_run(TRACES, run_id)
+        if path is not None:
             break
         time.sleep(0.1)
     else:
@@ -348,7 +348,7 @@ class Run:  # pylint: disable=too-many-instance-attributes  # the state of one t
         t_start = time.time() - 1
         while True:
             finished = stop.is_set()
-            for p in sorted(TRACES.glob("run-*.jsonl"), key=lambda p: p.stat().st_mtime):
+            for p in sorted(history.recent_run_files(TRACES), key=lambda p: p.stat().st_mtime):
                 rid = p.stem
                 if (
                     rid in self.seen_traces

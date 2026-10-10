@@ -33,7 +33,7 @@ def _call(tool, arguments=None, meta=None):
 
 
 def _runs(folder) -> int:
-    return len(list(folder.glob("run-*.jsonl")))
+    return len(list(folder.rglob("run-*.jsonl")))
 
 
 def test_the_meta_key_is_in_the_project_namespace():

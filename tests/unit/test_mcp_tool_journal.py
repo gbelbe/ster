@@ -31,7 +31,7 @@ def journal(tmp_path):
 
 
 def _events(folder) -> list:
-    return list(read_events(next(folder.glob("run-*.jsonl"))))
+    return list(read_events(next(folder.rglob("run-*.jsonl"))))
 
 
 def _impl(_tax, _call, _args):

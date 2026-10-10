@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .answers import answer_for_run
 from .jsonl import read_events
+from .layout import trace_root
 from .materialize import materialize_events
 from .validation import validate_events
 
@@ -36,7 +37,7 @@ def main() -> None:
     if args.command == "inspect":
         _inspect(events)
         return
-    dataset = materialize_events(events, answer_for_run(args.input.parent, events[0].run_id))
+    dataset = materialize_events(events, answer_for_run(trace_root(args.input), events[0].run_id))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     dataset.serialize(destination=args.output, format="trig")
 

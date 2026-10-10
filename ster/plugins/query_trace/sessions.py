@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ster.query_trace.answers import read_answers
 from ster.query_trace.jsonl import read_events
+from ster.query_trace.layout import run_files, trace_root
 from ster.query_trace.validation import validate_events
 
 
@@ -95,7 +96,7 @@ def events_for_project(project: Path) -> list[tuple[TraceSession, list]]:
     """Return valid project sessions with their decoded events, newest first."""
     directory = trace_dir(project)
     sessions: list[tuple[TraceSession, list]] = []
-    for path in sorted(directory.glob("*.jsonl"), reverse=True) if directory.is_dir() else []:
+    for path in reversed(run_files(directory)):
         try:
             events = list(read_events(path))
         except ValueError:
@@ -175,7 +176,7 @@ def sessions_for_project(project: Path) -> list[TraceSession]:
     """List valid trace journals under the current project's ``.ster`` folder."""
     directory = trace_dir(project)
     sessions: list[TraceSession] = []
-    for path in sorted(directory.glob("*.jsonl")) if directory.is_dir() else []:
+    for path in run_files(directory):
         try:
             events = list(read_events(path))
         except ValueError:
@@ -183,11 +184,12 @@ def sessions_for_project(project: Path) -> list[TraceSession]:
         if validate_events(events):
             continue
         sessions.append(sessions_for_events(events, path))
-    return list(reversed(sessions))
+    # Run ids are random, so the file order says nothing about when a run happened.
+    return sorted(sessions, key=lambda item: item.started, reverse=True)
 
 
 def materialized_path(session: TraceSession) -> Path:
     """Stable PROV-O/TriG output path for a recorded session."""
-    output = session.path.parent / "materialized" / f"{session.run_id}.prov.trig"
+    output = trace_root(session.path) / "materialized" / f"{session.run_id}.prov.trig"
     output.parent.mkdir(parents=True, exist_ok=True)
     return output

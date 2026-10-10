@@ -20,6 +20,7 @@ from typing import Any, Final, TypedDict, Unpack
 
 from .model import Taxonomy, is_builtin_uri
 from .query_trace import Event, get_recorder
+from .query_trace.layout import trace_root
 from .single_flight import single_flight
 
 # Entity kinds, in the order a URI is looked up. A dispatch table rather than an
@@ -651,7 +652,7 @@ def query_trace(run_id: str, export: bool = False) -> dict[str, Any]:
     }
     if export:
         result["format"] = "trig"
-        answer = answer_for_run(path.parent, run_id)
+        answer = answer_for_run(trace_root(path), run_id)
         result["trig"] = materialize_events(events, answer).serialize(format="trig")
     return result
 

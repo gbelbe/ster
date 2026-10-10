@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from .model import Event, TraceRef, new_id
+from . import layout, retention
+from .model import Event, TraceRef, new_id, new_trace_id, utc_now
 
 
 class JsonlTraceRecorder:
@@ -17,13 +19,17 @@ class JsonlTraceRecorder:
         self.directory = Path(directory)
         self._sequences: dict[str, int] = {}
         self._paths: dict[str, Path] = {}
+        self._maintained_on: date | None = None
 
     def start_run(self, question: str, **context: Any) -> TraceRef:
-        ref = TraceRef(new_id("run"), new_id("trace"))
+        ref = TraceRef(new_id("run"), new_trace_id())
+        started = utc_now()
+        self._maintain(started)
         self._sequences[ref.run_id] = 0
-        self._paths[ref.run_id] = self.directory / f"{ref.run_id}.jsonl"
+        self._paths[ref.run_id] = layout.day_dir(self.directory, started) / f"{ref.run_id}.jsonl"
         self.record(
             Event(
+                timestamp=started,
                 event="run_started",
                 run_id=ref.run_id,
                 trace_id=ref.trace_id,
@@ -32,6 +38,22 @@ class JsonlTraceRecorder:
             )
         )
         return ref
+
+    def _maintain(self, now: str) -> None:
+        """Once per day, and at the first run: tidy loose files, hide the folder from git, apply retention.
+
+        Never raises: housekeeping must not be able to stop a run from being recorded.
+        """
+        today = datetime.fromisoformat(now.replace("Z", "+00:00")).astimezone(UTC).date()
+        if self._maintained_on == today:
+            return
+        self._maintained_on = today
+        try:
+            layout.ensure_gitignore(self.directory)
+            layout.migrate_flat(self.directory)
+            retention.prune(self.directory, retention.policy_from_environment(), today)
+        except Exception:  # noqa: BLE001
+            pass  # best-effort housekeeping, by design
 
     def record(self, event: Event) -> None:
         path = self._paths.get(event.run_id)
@@ -58,10 +80,13 @@ class JsonlTraceRecorder:
 
     def path_for(self, run_id: str) -> Path:
         """Return a completed run's journal path, or raise a clear error."""
-        path = self._paths.get(run_id, self.directory / f"{run_id}.jsonl")
-        if not path.exists():
-            raise FileNotFoundError(f"unknown query trace: {run_id}")
-        return path
+        known = self._paths.get(run_id)
+        if known is not None and known.exists():
+            return known
+        for path in layout.run_files(self.directory):
+            if path.name == f"{run_id}.jsonl":
+                return path
+        raise FileNotFoundError(f"unknown query trace: {run_id}")
 
     def _next(self, run_id: str) -> int:
         sequence = self._sequences[run_id] + 1

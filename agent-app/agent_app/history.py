@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 _TITLE = 70
@@ -26,6 +26,27 @@ def _epoch(stamp: str | None) -> float:
         return 0.0
 
 
+def run_files(traces: Path) -> list[Path]:
+    """Every run journal ster wrote: in ``YYYY/MM/DD`` folders, or loose from before there were any."""
+    return sorted(traces.rglob("run-*.jsonl")) if traces.is_dir() else []
+
+
+def recent_run_files(traces: Path, now: datetime | None = None) -> list[Path]:
+    """The journals of today and yesterday (UTC) and any loose ones: what a run in progress can be writing."""
+    now = now or datetime.now(UTC)
+    found = list(traces.glob("run-*.jsonl")) if traces.is_dir() else []
+    for back in (0, 1):
+        day = now - timedelta(days=back)
+        folder = traces / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}"
+        found += list(folder.glob("run-*.jsonl")) if folder.is_dir() else []
+    return found
+
+
+def find_run(traces: Path, run_id: str) -> Path | None:
+    """The journal of one run, wherever it was filed."""
+    return next((p for p in recent_run_files(traces) + run_files(traces) if p.stem == run_id), None)
+
+
 def _first_event(path: Path) -> dict | None:
     try:
         with path.open(encoding="utf-8") as f:
@@ -38,7 +59,7 @@ def _first_event(path: Path) -> dict | None:
 def _runs(traces: Path) -> dict[str, dict]:
     """Every recorded run: id -> {tool, input, started, agent_session_id, question, usage}."""
     out: dict[str, dict] = {}
-    for path in traces.glob("run-*.jsonl") if traces.is_dir() else []:
+    for path in run_files(traces):
         first = _first_event(path)
         if not first or first.get("event") != "run_started":
             continue

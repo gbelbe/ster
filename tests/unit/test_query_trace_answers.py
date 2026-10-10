@@ -49,7 +49,7 @@ def test_a_bad_report_is_refused(answer_id, data):
 
 def test_answers_never_look_like_a_run_journal(tmp_path):
     record_answer(tmp_path, "t1", {"question": "q"})
-    assert not list(tmp_path.glob("*.jsonl"))
+    assert not list(tmp_path.rglob("*.jsonl"))
     assert (tmp_path / ANSWERS_DIR / "t1.json").is_file()
     assert read_events  # the journal reader is untouched by the answers folder
 

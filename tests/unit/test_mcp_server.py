@@ -237,7 +237,7 @@ def test_agent_session_metadata_is_recorded_for_non_sparql_tool(zoo, monkeypatch
             zoo,
         )
         assert reply["result"]["isError"] is False
-        events = list(read_events(next(tmp_path.glob("*.jsonl"))))
+        events = list(read_events(next(tmp_path.rglob("*.jsonl"))))
         assert events[0].payload["agent_session_id"] == "agent-42"
         assert events[0].payload["agent_session_question"] == "Investigate the ontology vocabulary."
         assert events[0].payload["agent_question"] == "What is the current vocabulary?"

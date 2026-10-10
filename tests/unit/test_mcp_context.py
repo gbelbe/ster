@@ -194,7 +194,7 @@ def test_run_sparql_records_a_jsonl_trace_when_enabled(zoo, tmp_path):
         configure(False)
 
     assert out["trace"]["enabled"] is True
-    journals = list(tmp_path.glob("*.jsonl"))
+    journals = list(tmp_path.rglob("*.jsonl"))
     assert len(journals) == 1
     text = journals[0].read_text(encoding="utf-8")
     assert '"event": "step_completed"' in text

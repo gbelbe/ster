@@ -36,7 +36,7 @@ def test_jsonl_recorder_writes_one_journal_with_ordered_events(tmp_path):
     )
     recorder.finish(ref)
 
-    path = next(tmp_path.glob("*.jsonl"))
+    path = next(tmp_path.rglob("*.jsonl"))
     events = list(read_events(path))
     assert [event.event for event in events] == [
         "run_started",
@@ -120,7 +120,7 @@ def test_trace_materializes_steps_queries_and_results_as_prov_dataset(tmp_path):
     )
     recorder.finish(ref)
 
-    dataset = materialize_events(read_events(next(tmp_path.glob("*.jsonl"))))
+    dataset = materialize_events(read_events(next(tmp_path.rglob("*.jsonl"))))
     graph = dataset.graph(f"urn:kaiq:trace:{ref.run_id}")
     assert (None, None, None) in graph
     assert any(str(value) == "Resolve the entity" for _, _, value in graph)
@@ -172,7 +172,7 @@ def test_trace_subgraph_connects_binding_to_bounded_domain_graph(tmp_path):
         )
     )
     recorder.finish(ref)
-    dataset = materialize_events(read_events(next(tmp_path.glob("*.jsonl"))))
+    dataset = materialize_events(read_events(next(tmp_path.rglob("*.jsonl"))))
     domain = Graph()
     ontology = URIRef("https://example.org/Ontology")
     related = URIRef("https://example.org/Related")
@@ -186,7 +186,7 @@ def test_trace_cli_inspects_a_recorded_trace(tmp_path, monkeypatch, capsys):
     recorder = JsonlTraceRecorder(tmp_path)
     ref = recorder.start_run("Inspect this trace")
     recorder.finish(ref)
-    path = next(tmp_path.glob("*.jsonl"))
+    path = next(tmp_path.rglob("*.jsonl"))
     monkeypatch.setattr(sys, "argv", ["ster-trace", "inspect", str(path)])
 
     runpy.run_module("ster.query_trace.cli", run_name="__main__")
@@ -200,7 +200,7 @@ def test_trace_cli_validates_a_recorded_trace(tmp_path, monkeypatch, capsys):
     recorder = JsonlTraceRecorder(tmp_path)
     ref = recorder.start_run("Validate this trace")
     recorder.finish(ref)
-    path = next(tmp_path.glob("*.jsonl"))
+    path = next(tmp_path.rglob("*.jsonl"))
     monkeypatch.setattr(sys, "argv", ["ster-trace", "validate", str(path)])
 
     runpy.run_module("ster.query_trace.cli", run_name="__main__")

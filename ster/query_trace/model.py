@@ -17,6 +17,11 @@ def new_id(prefix: str) -> str:
     return f"{prefix}-{uuid4().hex}"
 
 
+def new_trace_id() -> str:
+    """A W3C trace id: 32 lowercase hex characters, so it can be carried in a ``traceparent``."""
+    return uuid4().hex
+
+
 @dataclass(frozen=True)
 class TraceRef:
     run_id: str

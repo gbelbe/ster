@@ -95,7 +95,7 @@ def _call(tool, arguments=None, meta=None, user_agent=None):
 
 
 def _agents_recorded(tmp_path) -> list:
-    firsts = (next(iter(read_events(path))) for path in sorted(tmp_path.glob("run-*.jsonl")))
+    firsts = (next(iter(read_events(path))) for path in sorted(tmp_path.rglob("run-*.jsonl")))
     return [first.payload.get("agent") for first in firsts]
 
 
@@ -191,7 +191,7 @@ def test_the_exported_trace_names_the_agent_and_takes_the_model_from_its_answer(
     from ster import mcp_context as ctx
 
     _call(OVERVIEW, user_agent=HEADER)
-    run_id = next(iter(read_events(next(tmp_path.glob("run-*.jsonl"))))).run_id
+    run_id = next(iter(read_events(next(tmp_path.rglob("run-*.jsonl"))))).run_id
     record_answer(tmp_path, "a1", {QUESTION: "q", K_MODEL: MODEL, RUN_IDS: [run_id]})
     trig = ctx.query_trace(run_id, export=True)["trig"]
     assert str(AGENT_URI) in trig

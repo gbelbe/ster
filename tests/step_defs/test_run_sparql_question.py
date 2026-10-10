@@ -93,7 +93,7 @@ def declared(name: str) -> None:
 
 
 def _recorded(ctx: dict[str, Any]) -> str | None:
-    [journal] = ctx["dir"].glob("run-*.jsonl")
+    [journal] = ctx["dir"].rglob("run-*.jsonl")
     return next(read_events(journal)).payload["agent_question"]
 
 

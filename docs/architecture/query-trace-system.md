@@ -481,7 +481,18 @@ GRAPH <urn:kaiq:trace:run-01J...> {
 }
 ```
 
-Recommended filesystem layout:
+Implemented layout (`ster/query_trace/layout.py`, `retention.py`): one JSONL journal per run, filed
+by the UTC day the run started, `.ster/query-traces/YYYY/MM/DD/run-<id>.jsonl`. Journals written before day
+folders existed sit loose in the folder; they are still read, and moved into their day when recording starts.
+
+Retention works like log rotation: at the first run and then once a day, the oldest whole day folders are
+deleted until the folder holds at most 30 days and 100 MB (`STER_QUERY_TRACE_RETENTION_DAYS`,
+`STER_QUERY_TRACE_MAX_MB`). Today's folder is never deleted, and a failure in housekeeping never stops a run
+from being recorded. `answers/` and `materialized/` stay beside the day folders and are not pruned. A
+`.gitignore` containing `*` keeps the folder out of git. `trace_id` is 32 lowercase hex characters, a valid
+W3C trace id.
+
+Recommended filesystem layout (the full design, including the parts not built):
 
 ```text
 query-traces/

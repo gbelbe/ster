@@ -114,6 +114,13 @@ class Rebuilding(unittest.TestCase):  # noqa: V102
         [conv] = history.conversations(self.dir)
         self.assertEqual((conv["readonly"], conv["source"]), (True, "traces"))
 
+    def test_runs_in_day_folders_are_found_as_well_as_flat_ones(self):
+        day = self.dir / "2026" / "10" / "09"
+        day.mkdir(parents=True)
+        run(day, "run-in-a-day", "2026-10-09T10:00:00Z")
+        run(self.dir, "run-flat", "2026-10-09T11:00:00Z")
+        self.assertEqual(set(history._runs(self.dir)), {"run-in-a-day", "run-flat"})
+
     def test_a_folder_with_nothing_in_it_has_no_history(self):
         self.assertEqual(history.conversations(self.dir / "missing"), [])
 
