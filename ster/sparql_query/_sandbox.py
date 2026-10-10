@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import multiprocessing as mp
+import os
 import sys
 import threading
 from multiprocessing import resource_tracker
@@ -116,8 +117,31 @@ class _Worker:
         self.conn.close()
 
 
-_LOCK: Final = threading.Lock()
+_LOCK = threading.Lock()
 _worker: _Worker | None = None
+
+
+def _forget_inherited_worker() -> None:
+    """In a forked child: the warm worker and its pipe belong to the parent, not to us.
+
+    A fork copies ``_worker``, but the process behind it is the parent's child. Left in place, the
+    child would see it as alive, talk to it over the shared pipe and, on its first timeout, kill it.
+    Worse, multiprocessing's exit hook terminates every daemon process in its list of children, and the
+    fork copied that list too: a child that merely exits normally killed its parent's worker. Either way
+    the parent is left a dead child it never asked to stop, and a parent that calls ``os.wait()``
+    (mutmut) gets back a pid it does not know. The child starts its own worker when it needs one. The
+    lock is replaced too: a thread that held it in the parent does not exist in the child to release it.
+    """
+    global _worker, _LOCK  # noqa: PLW0603
+    inherited = _worker
+    _worker = None
+    _LOCK = threading.Lock()
+    if inherited is not None:
+        # Private, but it is the list the exit hook walks; `discard` is a no-op if it moves.
+        getattr(mp.process, "_children", set()).discard(inherited.proc)
+
+
+os.register_at_fork(after_in_child=_forget_inherited_worker)
 
 
 def _dump(store: Any) -> bytes:

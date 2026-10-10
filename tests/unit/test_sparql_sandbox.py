@@ -7,7 +7,13 @@ that ordinary queries answer exactly as the in-process path does.
 
 from __future__ import annotations
 
+import multiprocessing.util
+import os
+import signal
 import time
+import types
+
+import pytest
 
 from ster import mcp_context as mc
 from ster import store
@@ -21,6 +27,10 @@ _MANY = 300  # classes in a graph big enough for _RUNAWAY to never finish
 _GENEROUS_S = 30  # a deadline no ordinary query reaches
 _SHORT_S = 0.5  # a deadline _RUNAWAY always reaches
 _CONTROL_BACK_S = 10  # how soon the caller must get control back after _SHORT_S
+_SIGNAL_SETTLE_S = 1  # how long a signal sent to a process may take to end it
+_CHILD_ALARM_S = 90  # a forked child that is still running by then is stuck
+_CHILD_FAILED = 3  # exit codes a forked child reports back
+_CHILD_KEPT_THE_PARENTS = 1
 
 
 def _tax(tmp_path, n: int, name: str = "t.ttl"):
@@ -131,5 +141,69 @@ def test_the_rest_path_has_no_deadline_by_default(tmp_path):
     _stop_worker()
 
     mc.sparql_payload(_tax(tmp_path, _FEW), _CLASSES)
+
+    assert _sandbox._worker is None
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_a_forked_child_does_not_take_over_or_kill_the_parents_worker(tmp_path):
+    """A forked process (mutmut's workers, a pre-forking server) inherits the warm worker.
+
+    It must start its own instead of using the parent's: on a timeout it used to kill the parent's
+    process, which the parent then reaped as a child it had never started. Merely exiting did the
+    same: multiprocessing's exit hook ends the daemon children it inherited.
+    """
+    tax = _tax(tmp_path, _MANY)  # the same graph, so the inherited worker would be reused
+    run_query_on_taxonomy(tax, _CLASSES, timeout=_GENEROUS_S)  # the parent's worker is now warm
+    parents_worker = _sandbox._worker
+    assert parents_worker is not None
+    parents_pid = parents_worker.proc.pid
+
+    child = os.fork()
+    if child == 0:  # pragma: no cover - runs in the forked child
+        signal.alarm(_CHILD_ALARM_S)  # never hang the suite if the child gets stuck
+        code = _CHILD_FAILED
+        try:
+            forgot_it = _sandbox._worker is None
+            timed_out = run_query_on_taxonomy(tax, _RUNAWAY, timeout=_SHORT_S).timed_out
+            code = 0 if forgot_it and timed_out else _CHILD_KEPT_THE_PARENTS
+            multiprocessing.util._exit_function()  # what a normal exit runs: it ends daemon children
+        finally:
+            os._exit(code)
+    _, status = os.waitpid(child, 0)
+
+    assert os.waitstatus_to_exitcode(status) == 0
+    parents_worker.proc.join(
+        timeout=_SIGNAL_SETTLE_S
+    )  # a SIGTERM aimed at it needs a moment to land
+    assert parents_worker.alive()  # the child stopped its own worker, not ours
+    assert parents_worker.proc.pid == parents_pid
+
+
+def test_forgetting_an_inherited_worker_drops_it_from_every_place_that_could_stop_it(monkeypatch):
+    """What a fork's child runs first, called here directly (a child's coverage is not collected)."""
+    inherited_proc = object()
+    inherited = types.SimpleNamespace(proc=inherited_proc)
+    monkeypatch.setattr(_sandbox, "_worker", inherited)
+    monkeypatch.setattr(_sandbox, "_LOCK", _sandbox._LOCK)  # restored after the test
+    lock_before = _sandbox._LOCK
+    multiprocessing.process._children.add(inherited_proc)
+    try:
+        _sandbox._forget_inherited_worker()
+    finally:
+        multiprocessing.process._children.discard(inherited_proc)
+
+    assert _sandbox._worker is None
+    assert (
+        _sandbox._LOCK is not lock_before
+    )  # a lock a vanished thread held must not block the child
+    assert inherited_proc not in multiprocessing.process._children
+
+
+def test_forgetting_with_no_worker_is_harmless(monkeypatch):
+    monkeypatch.setattr(_sandbox, "_worker", None)
+    monkeypatch.setattr(_sandbox, "_LOCK", _sandbox._LOCK)
+
+    _sandbox._forget_inherited_worker()
 
     assert _sandbox._worker is None
