@@ -24,7 +24,7 @@ from typing import Any, Final
 
 from . import mcp_context as ctx
 from . import warmup
-from .mcp_views import ApiPost, open_view
+from .mcp_views import INLINE_HINT, ApiPost, open_view
 from .model import Taxonomy
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
@@ -322,6 +322,8 @@ class CallContext:  # pylint: disable=too-many-instance-attributes  # what one M
     agent: dict[str, str] | None = None
     # a call that is only a health check: it answers like any other and leaves no trace
     untraced: bool = False
+    # the caller draws views inside its own answer, so no link need be handed to the user
+    inline_views: bool = False
 
 
 def _tool_get_overview(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
@@ -386,12 +388,14 @@ def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
         payload["opened"] = opened
         if opened:
             payload.pop("view_hint", None)
+        elif call.inline_views:
+            payload["view_hint"] = INLINE_HINT
     return payload
 
 
 def _tool_open_view(_tax: Taxonomy, call: CallContext, args: dict) -> Any:
     # No taxonomy: the tool goes through the HTTP API, never the model.
-    return open_view(args, call.api_post, call.open_browser)
+    return open_view(args, call.api_post, call.open_browser, inline=call.inline_views)
 
 
 def _tool_get_query_trace(_tax: Taxonomy, _call: CallContext, args: dict) -> Any:

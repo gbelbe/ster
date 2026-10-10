@@ -492,19 +492,39 @@ def create_app(
 # it, so what each group touches is visible in its signature.
 
 
+# What the graph page shows around the drawing itself; hidden when it is embedded in another page.
+_GRAPH_EMBED_HIDDEN = (
+    "#app-toolbar",
+    "#detail-panel",
+    "#panel-close",
+    "#hint",
+    "#explore-btn",
+    "#individuals-btn",
+)
+
+
 def _graph_html_response(
-    _st: dict[str, Any], root_uri: str | None, full: bool = False, sparql: str = ""
+    _st: dict[str, Any],
+    root_uri: str | None,
+    full: bool = False,
+    sparql: str = "",
+    embed: bool = False,
 ) -> HTMLResponse:
-    """Render a graph page while refusing requests before a renderer is attached."""
+    """Render a graph page while refusing requests before a renderer is attached.
+
+    *embed* hides the page's toolbar, details panel and hints, for showing the graph inside another page.
+    """
     # no-store: the page inlines its JS, so caching it served stale builds
     # until a manual hard-reload.
     render = _st.get("html_fn")
     if render is None:
         raise HTTPException(status_code=501, detail="No HTML renderer configured")
-    return HTMLResponse(
-        render(root_uri, full, sparql),
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
-    )
+    html = render(root_uri, full, sparql)
+    if embed:
+        from .viz_shared import embed_style  # noqa: PLC0415
+
+        html = html.replace("</head>", embed_style(_GRAPH_EMBED_HIDDEN) + "</head>", 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 def _map_response(
@@ -597,13 +617,16 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         root_uri: str | None = Query(default=None, alias="root"),
         full: bool = False,
         sparql: str = Query(default="", alias="q"),
+        embed: bool = Query(default=False, alias="embed"),
     ) -> HTMLResponse:
         """The graph page, optionally drawing a CONSTRUCT instead of the model.
 
         ``?q=`` mirrors ``/map?q=``: the query travels in the URL, the token does
         not — the page embeds it, so it stays out of browser history.
+        ``?embed=1`` hides the page's toolbar, details panel and hints, for showing the
+        graph inside another page, as ``/map`` and ``/timeline`` do.
         """
-        return _graph_html_response(_st, root_uri, full, sparql)
+        return _graph_html_response(_st, root_uri, full, sparql, embed)
 
     @app.get("/map", response_class=HTMLResponse, include_in_schema=False)
     def map_page(
@@ -1575,6 +1598,18 @@ def _register_events(app: FastAPI, token: str, broadcaster: SSEBroadcaster) -> N
         return StreamingResponse(broadcaster.subscribe(), media_type="text/event-stream")
 
 
+_INLINE_VIEWS_HEADER = "x-ster-views"
+
+
+def _caller_shows_views_inline(request: Request) -> bool:
+    """True when the caller says it draws the views itself (``X-Ster-Views: inline``).
+
+    A page that shows the map, the timeline and the graph inside its own answer does not want a second
+    copy opened in a browser window; it still gets the link back, to offer a window of its own.
+    """
+    return request.headers.get(_INLINE_VIEWS_HEADER, "").lower() == "inline"
+
+
 def _caller_is_local(request: Request) -> bool:
     """True when the request came from this machine (any loopback address).
 
@@ -1674,8 +1709,11 @@ def _register_mcp(
             call=CallContext(
                 base_url=base_url,
                 api_post=_in_process_api(app, token, base_url),
-                open_browser=mcp_views.open_in_browser if _caller_is_local(request) else None,
+                open_browser=mcp_views.open_in_browser
+                if _caller_is_local(request) and not _caller_shows_views_inline(request)
+                else None,
                 user_agent=request.headers.get("user-agent"),
+                inline_views=_caller_shows_views_inline(request),
             ),
         )
         if reply is None:  # a notification takes no response body

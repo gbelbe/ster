@@ -315,9 +315,6 @@ pre.code { margin: 0; padding: 9px 11px; background: var(--surface); border: 1px
 .vchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .vchip svg { width: 16px; height: 16px; flex: none; }
 .vchip .rec { font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: .03em; text-transform: uppercase; }
-.viz-ask { background: var(--accent-soft); border-radius: var(--r-l); padding: 11px 13px; display: grid; gap: 9px; }
-.viz-ask p { margin: 0; font-weight: 400; }
-.viz-ask .vchip { background: var(--surface); }
 .chart-box { position: relative; width: 100%; min-width: 0; }
 .kpis { display: flex; gap: 12px 32px; flex-wrap: wrap; padding: 4px 0; }
 .kpi b { display: block; font: 700 40px/1 var(--f-display); letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -593,15 +590,13 @@ function renderVizInner(t, M) {
   const { p, c } = prof(si), st = srcs[si].st;
   if (!c.length) return "";
   const kinds = c.map(x => x.kind).concat("table");
-  let kind = kinds.includes(v.kind) ? v.kind : (c.length === 1 ? c[0].kind : null);
+  /* the recommended chart is shown at once and stays highlighted; any other chart, or the table, is one click away */
+  const kind = kinds.includes(v.kind) ? v.kind : (c.find(x => x.rec) || c[0]).kind;
   const chip = (k, label, why, rec) => `<button type="button" class="vchip" data-vkind="${k}" data-vtid="${t.id}" aria-pressed="${kind === k}" title="${esc(why)}">${ICON[k] || ""}<span>${label}</span>${rec ? `<span class="rec">${tx("viz.rec")}</span>` : ""}</button>`;
   const chips = c.map(x => chip(x.kind, x.label, x.why, x.rec && c.length > 1)).join("") + chip("table", tx("kind.table"), tx("viz.table_why"), false);
   const srcSel = srcs.length > 1 ? srcSelFor(t, srcs, si) : "";
   const trunc = st.row_count > st.rows.length ? ` · ${tx("viz.first_rows", { shown: full(st.rows.length), total: full(st.row_count) })}` : "";
   let body = "", cap = "";
-  if (!kind) {
-    return `<div class="viz" data-viz="${t.id}"><div class="viz-head"><span class="lab">${tx("viz.label")}</span>${srcSel}</div><div class="viz-ask" role="group" aria-label="${tx("viz.choose_aria")}"><p>${tx("viz.choose")}</p><div class="vchips">${chips}</div></div></div>`;
-  }
   if (kind === "table") {
     body = `<div class="rows"><table><thead><tr>${st.columns.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${st.rows.slice(0, 40).map(r => `<tr>${r.map(x => `<td title="${esc(x)}">${esc(short(x))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     cap = `${rowsTxt(st.row_count)}${st.rows.length > 40 ? " · " + tx("viz.first_shown", { shown: 40 }) : ""}`;
@@ -648,9 +643,17 @@ function friseHtml(m, tid, items, provCount, wantProv, full) {
     <div class="fr-scroll"><div class="fr-grid"><div class="fr-axis">${m.ticks.map(k => `<span class="fr-tick" style="left:${k.pos}%">${esc(k.label)}</span>`).join("")}</div>${lanes}</div></div>
     ${m.truncated ? `<div class="viz-cap">${tx("frise.truncated", { total: full(m.truncated) })}</div>` : ""}</div>`;
 }
+/* the graph a call drew: open_view or run_sparql asked for it (view "graph"); shown here, with a button for a window of its own */
+function graphViz(t, M) {
+  const seen = new Set();
+  return Object.values(M.tools).filter(c => (c.name === "open_view" || c.name === "run_sparql") && c.input?.view === "graph" && c.input.query && !seen.has(c.input.query) && seen.add(c.input.query)).map(c => {
+    const src = `/ster-graph?conv=${S.conv.id}&turn=${t.id}&tool=${c.id}`;
+    return `<div class="viz"><div class="mapbox"><div class="maphead"><span class="lab">${tx("graph.label")}</span><span class="viz-cap">${tx("graph.sub")}</span><a class="btn" href="${esc(src)}&full=1" target="_blank" rel="noopener">${tx("map.open")}</a><button type="button" class="btn" data-copy="${esc(c.input.query)}">${tx("map.copy")}</button></div><iframe class="mapframe" loading="lazy" src="${esc(src)}" title="${tx("graph.title")}"></iframe></div></div>`;
+  }).join("");
+}
 function renderViz(t, M) {
   if (M.done?.status !== "completed" || !window.Viz) return "";
-  let out = renderVizInner(t, M); const srcs = vizSources(M); if (!srcs.length) return out;
+  let out = renderVizInner(t, M) + graphViz(t, M); const srcs = vizSources(M); if (!srcs.length) return out;
   const last = srcs.at(-1), p = Viz.profile(last.st.columns, last.st.rows), q = M.tools[last.id]?.input?.query || "", pr = ensureProbe(t, last), v = S.viz[t.id] || {};
   /* map: coordinates in the rows, or at least two entities ster could locate; exactly one is a filter echoed back */
   if (Viz.mapHint(p, pr.mapped)) {

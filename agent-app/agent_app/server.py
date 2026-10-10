@@ -99,6 +99,8 @@ The page draws a map or a timeline from your results, so shape them for it:
   end with one short line offering to show them on a map or a timeline. If the user accepts, run a
   query that returns the entity IRIs.
 - When the user asks for a map or a timeline, answer with that query rather than describing it.
+- When you show a map, a timeline or a graph, the page draws it under your answer, with its own button
+  to open it in a window: say it is shown below and never paste its link.
 Give every run_sparql call its `question` argument: one plain sentence, in the language of the
 question, saying what that query looks for, for example "Count the open epics of the CCDP". It is
 shown as the step's title.
@@ -973,6 +975,12 @@ async def _redirect_to_ster(page: str, query: str, full: bool) -> RedirectRespon
 async def ster_map(conv: str, turn: str, tool: str, full: bool = False):
     """Send the caller to ster's map for the query a tool call ran (embedded unless *full*)."""
     return await _redirect_to_ster("map", _query_of_call(conv, turn, tool), full)
+
+
+@app.get("/ster-graph")  # noqa: V103
+async def ster_graph_view(conv: str, turn: str, tool: str, full: bool = False):
+    """Send the caller to ster's graph for the query a tool call ran (embedded unless *full*)."""
+    return await _redirect_to_ster("viz", _query_of_call(conv, turn, tool), full)
 
 
 @app.get("/ster-timeline")  # noqa: V103

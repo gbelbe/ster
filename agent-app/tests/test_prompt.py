@@ -32,6 +32,11 @@ class ShapingResults(unittest.TestCase):  # noqa: V102
     def test_a_request_for_a_view_is_answered_with_its_query(self):
         self.assertIn("asks for a map or a timeline", server.SYSTEM_PROMPT)
 
+    def test_a_drawn_view_is_said_to_be_shown_below_not_linked(self):
+        text = server.SYSTEM_PROMPT
+        self.assertIn("draws it under your answer", text)
+        self.assertIn("never paste its link", text)
+
     def test_the_prompt_stays_generic(self):
         # it is handed to every agent on every graph: no project, brand or vocabulary is named
         for word in ("adeo", "retail", "Leroy", "wgs84"):

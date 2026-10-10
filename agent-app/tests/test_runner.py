@@ -60,7 +60,11 @@ class CommandTemplate(unittest.TestCase):  # noqa: V102
         cfg = json.loads(self.build(agent(command=["{ster_mcp_json}"]))[0])
         self.assertEqual(
             cfg["mcpServers"]["ster"],
-            {"type": "http", "url": "http://h/mcp", "headers": {"Authorization": "Bearer tok"}},
+            {
+                "type": "http",
+                "url": "http://h/mcp",
+                "headers": {"Authorization": "Bearer tok", "X-Ster-Views": "inline"},
+            },
         )
 
     def test_resume_only_when_a_session_exists(self):

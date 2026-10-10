@@ -985,6 +985,23 @@ class EmbeddedMap(BridgeCase):  # noqa: V102
         self.assertTrue(location.endswith("&embed=1"))
         self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])
 
+    def test_the_graph_has_the_same_frame_and_full_page_links(self):
+        bridge = self.start()
+        self.seed_query(bridge, "CONSTRUCT { ?a <p> ?b } WHERE { ?a <p> ?b }")
+        url = "/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1"
+        code, location = bridge.redirect_of(url)
+        self.assertEqual(code, 302)
+        self.assertTrue(location.startswith(f"http://127.0.0.1:{self.ster.port}/viz?q="), location)
+        self.assertTrue(location.endswith("&embed=1"))
+        self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])
+
+    def test_a_graph_for_an_unknown_call_is_a_404(self):
+        bridge = self.start()
+        self.seed_query(bridge, "SELECT 1")
+        self.assertEqual(
+            bridge.redirect_of("/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=nope")[0], 404
+        )
+
     def test_a_timeline_for_an_unknown_call_is_a_404(self):
         bridge = self.start()
         self.seed_query(bridge, "SELECT 1")

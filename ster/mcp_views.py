@@ -36,6 +36,12 @@ _LINK_HINT: Final = (
 )
 
 
+INLINE_HINT: Final = (
+    "The page the user is reading shows this view inline, under your answer, with its own button to open it in a "
+    "window. Say it is shown below; do not paste the link."
+)
+
+
 def open_in_browser(url: str) -> bool:
     """Open *url* in the system browser; False when there is none to open.
 
@@ -84,8 +90,12 @@ def open_view(
     args: dict[str, Any],
     api_post: ApiPost | None,
     open_browser: Callable[[str], bool] | None,
+    *,
+    inline: bool = False,
 ) -> dict[str, Any]:
     """Show *args*' query as *args*' view, and say what happened.
+
+    *inline* is a caller that draws the view itself: nothing is opened for it and it is told so.
 
     *open_browser* is None when the caller is not on this machine. The result
     always carries the link when there is one, so an agent that could not have
@@ -123,5 +133,5 @@ def open_view(
         "summary": f"{count} {_NOUN[view]}{'' if count == 1 else 's'}",
     }
     if not opened:
-        result["hint"] = _LINK_HINT
+        result["hint"] = INLINE_HINT if inline else _LINK_HINT
     return result

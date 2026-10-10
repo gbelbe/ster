@@ -165,7 +165,11 @@ class Agent:  # pylint: disable=too-many-instance-attributes  # a record of one 
                     "ster": {
                         "type": "http",
                         "url": inv.ster_url,
-                        "headers": {"Authorization": f"Bearer {inv.ster_token}"},
+                        # the page draws views under the answer: ster opens no browser window for this caller
+                        "headers": {
+                            "Authorization": f"Bearer {inv.ster_token}",
+                            "X-Ster-Views": "inline",
+                        },
                     }
                 }
             }
