@@ -42,6 +42,9 @@ class FakeSter:  # pylint: disable=too-many-instance-attributes  # a fake ster: 
             "00aa11bb22cc33dd"  # the graph stamp it reports; a test changes it to edit the graph
         )
         self.tools, self.file, self.log = TOOLS if tools is None else tools, file, []
+        self.warmup: dict | None = (
+            None  # while set, the graph is still loading: what GET /api/warmup says (a test clears it)
+        )
         self.instructions, self.replies = (
             instructions,
             replies or {},
@@ -64,7 +67,11 @@ class FakeSter:  # pylint: disable=too-many-instance-attributes  # a fake ster: 
                 outer.log.append(("GET", self.path, dict(self.headers), b""))
                 if self.path == "/map":
                     return self._send(200, MAP_PAGE.encode(), "text/html")
+                if self.path.startswith("/api/warmup"):
+                    return self._send(200, outer.warmup or {"ready": True})
                 if self.path.startswith("/api/overview"):
+                    if outer.warmup:  # as ster does: refuse until the graph is ready
+                        return self._send(503, {"detail": "ster is still loading this graph"})
                     return self._send(200, outer.overview())
                 self._send(200, {"ok": True, "path": self.path})
 

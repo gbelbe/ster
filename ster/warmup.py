@@ -7,11 +7,18 @@ have to wait for it answers at once with how long it has been loading.
 
 from __future__ import annotations
 
+import json
 import threading
 import time
+from pathlib import Path
 from typing import Any, Final
 
 LOADING: Final = "loading"
+
+# Never shown as finished while still loading: only ster saying it is ready ends the wait.
+_PERCENT_CEILING: Final = 99
+
+_DURATIONS_FILE = Path.home() / ".cache" / "ster" / "warmup_durations.json"
 
 _lock = threading.Lock()
 _current: dict[str, Any] = {}
@@ -20,10 +27,12 @@ _current: dict[str, Any] = {}
 def _warm(taxonomy: Any, done: threading.Event) -> None:
     from .mcp_context import overview, vocabulary  # noqa: PLC0415
 
+    started = time.monotonic()
     try:
         overview(taxonomy)
         vocabulary(taxonomy)
         _warm_sparql_worker(taxonomy)
+        remember(taxonomy, time.monotonic() - started)
     except Exception:  # noqa: BLE001 — a tool call will report the same fault with its details
         pass
     finally:
@@ -61,3 +70,48 @@ def loading_seconds(taxonomy: Any) -> int | None:
 
 def loading_message(seconds: int) -> str:
     return f"ster is still loading this graph ({seconds} s so far); try again in a little while."
+
+
+def _file_key(taxonomy: Any) -> str | None:
+    path = getattr(taxonomy, "file_path", None)
+    return str(path) if path else None
+
+
+def _read_durations() -> dict[str, int]:
+    try:
+        stored = json.loads(_DURATIONS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return stored if isinstance(stored, dict) else {}
+
+
+def remember(taxonomy: Any, seconds: float) -> None:
+    """Keep how long *taxonomy*'s file took to warm, so the next load can say how long to expect.
+
+    Best effort: an estimate is a courtesy, so a store that cannot be written is skipped, not raised.
+    """
+    key = _file_key(taxonomy)
+    if key is None:
+        return
+    try:
+        _DURATIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _DURATIONS_FILE.write_text(json.dumps({**_read_durations(), key: max(1, round(seconds))}))
+    except OSError:
+        pass
+
+
+def _estimate(taxonomy: Any) -> int | None:
+    key = _file_key(taxonomy)
+    seconds = _read_durations().get(key) if key else None
+    return seconds if isinstance(seconds, int) and seconds > 0 else None
+
+
+def status(taxonomy: Any) -> dict[str, Any]:
+    """Whether *taxonomy* is ready, and while it is not: seconds so far, and an estimate when this file was warmed
+    before (its last duration, with the share of it already elapsed, held below 100 until ster says it is ready)."""
+    seconds = loading_seconds(taxonomy)
+    if seconds is None:
+        return {"ready": True}
+    estimate = _estimate(taxonomy)
+    percent = None if estimate is None else min(_PERCENT_CEILING, round(100 * seconds / estimate))
+    return {"ready": False, "seconds": seconds, "estimate_seconds": estimate, "percent": percent}

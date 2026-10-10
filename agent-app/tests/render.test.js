@@ -2,7 +2,7 @@
 // Text helpers (render.js). Everything an agent writes goes through them before it reaches the page.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { esc, md, sparql, toolQuestion, stepQuestion, connectionLost } = require("../agent_app/static/render.js");
+const { esc, md, sparql, toolQuestion, stepQuestion, connectionLost, waitingView } = require("../agent_app/static/render.js");
 
 test("escaping covers the five characters that matter, and null is empty", () => {
   assert.equal(esc(`<a href="x" onclick='y'>&</a>`), "&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;&lt;/a&gt;");
@@ -230,4 +230,26 @@ test("a failure with only a message draws no kind and no traceback", () => {
   const html = failureHtml({ code: "", message: "boom", kind: "", traceback: "" }, WORDS);
   assert.ok(html.includes("boom"));
   assert.ok(!html.includes("Kind of fault") && !html.includes("<details>") && !html.includes("<code>"));
+});
+
+// ---------------------------------------------------------------- a question waiting for the graph to load
+test("a wait with an estimate shows its percent and what is left", () => {
+  assert.deepEqual(waitingView({ seconds: 30, estimate_seconds: 120, percent: 25 }), { percent: 25, seconds: 30, remaining: 90 });
+});
+
+test("a wait with no estimate has no percent: the bar stays indeterminate", () => {
+  assert.deepEqual(waitingView({ seconds: 12 }), { percent: null, seconds: 12, remaining: null });
+  assert.deepEqual(waitingView({}), { percent: null, seconds: null, remaining: null });
+  assert.deepEqual(waitingView(null), { percent: null, seconds: null, remaining: null });
+});
+
+test("a load slower than its estimate never reads as finished or negative", () => {
+  const view = waitingView({ seconds: 400, estimate_seconds: 100, percent: 150 });
+  assert.equal(view.percent, 99);
+  assert.equal(view.remaining, 0);
+});
+
+test("a nonsense percent is dropped rather than drawn", () => {
+  assert.equal(waitingView({ seconds: 5, estimate_seconds: 10, percent: "soon" }).percent, null);
+  assert.equal(waitingView({ seconds: 5, estimate_seconds: 10, percent: -3 }).percent, 0);
 });

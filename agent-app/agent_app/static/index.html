@@ -92,6 +92,14 @@ button { cursor: pointer; }
 .dot.up { background: var(--good); } .dot.down { background: var(--bad); } .dot.warn { background: var(--warn); }
 .dot.run { background: var(--accent); animation: pulse 1.1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin .9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.wait-bar { height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; margin: 8px 0 4px; }
+.wait-bar > i { display: block; height: 100%; background: var(--accent); transition: width .6s ease; }
+.wait-bar.indeterminate > i { width: 40% !important; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+.wait-detail { font-size: 13px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .spin, .wait-bar.indeterminate > i { animation: none; } }
 .icon-btn {
   width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--surface); display: inline-grid; place-items: center; color: var(--ink-2);
@@ -461,12 +469,14 @@ const sum = u => (u.input || 0) + (u.output || 0) + (u.cache_read || 0) + (u.cac
 const fresh = u => (u.input || 0) + (u.output || 0) + (u.cache_write || 0);
 const usd = n => { if (n == null) return "–"; const d = n < 0.01 ? 4 : n < 1 ? 3 : 2; return nfmt(n, { style: "currency", currency: "USD", minimumFractionDigits: d, maximumFractionDigits: d }); };
 function derive(events, status) {
-  const M = { steps: [], byId: {}, tools: {}, total: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, done: null, t: 0, session: null };
+  const M = { steps: [], byId: {}, tools: {}, total: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, done: null, t: 0, session: null, waiting: null };
   let cur = null;
   for (const e of events) {
     M.t = Math.max(M.t, e.t || 0);
     switch (e.e) {
       case "session": M.session = e; break;
+      case "waiting": M.waiting = e; break;  /* ster is still loading the graph: the question is queued */
+      case "graph_ready": M.waiting = null; break;
       case "step_start": cur = { id: e.step, n: M.steps.length + 1, t0: e.t, text: "", thinking: false, tools: [], usage: { input: 0, output: 0, cache_read: 0, cache_write: 0 } }; M.steps.push(cur); M.byId[e.step] = cur; break;
       case "thinking": if (M.byId[e.step]) M.byId[e.step].thinking = true; break;
       case "text_delta": if (M.byId[e.step]) M.byId[e.step].text += e.text; break;
@@ -474,7 +484,7 @@ function derive(events, status) {
       case "tool_call": { const s = M.byId[e.step]; const t = { id: e.id, name: e.name, input: e.input, t0: e.t, t1: null, result: null, trace: null }; if (s) s.tools.push(t); M.tools[e.id] = t; break; }
       case "tool_result": { const t = M.tools[e.id]; if (t) { t.t1 = e.t; t.result = e; } break; }
       case "trace": { const t = M.tools[e.id]; if (t) t.trace = e; break; }
-      case "done": M.done = e; break;
+      case "done": M.done = e; M.waiting = null; break;
     }
   }
   for (const s of M.steps) for (const k in M.total) M.total[k] += s.usage[k] || 0;
@@ -658,6 +668,16 @@ function mountCharts() {
   }
 }
 
+/* ================= rendering: a question waiting for the graph ================= */
+function renderWaiting(e) {
+  const v = Render.waitingView(e);
+  const detail = v.percent != null && v.remaining != null
+    ? tx("wait.progress", { percent: v.percent, remaining: secs(v.remaining * 1000) })
+    : v.seconds != null ? tx("wait.unknown", { seconds: secs(v.seconds * 1000) }) : tx("wait.unknown_start");
+  const bar = `<div class="wait-bar ${v.percent == null ? "indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${v.percent != null ? ` aria-valuenow="${v.percent}"` : ""}><i style="width:${v.percent ?? 100}%"></i></div>`;
+  return `<div class="a-warn">${tx("wait.warning")}</div><div class="a-status wait"><i class="spin" aria-hidden="true"></i><span>${tx("wait.loading")}</span></div>${bar}<div class="wait-detail">${esc(detail)}</div>`;
+}
+
 /* ================= rendering: thread ================= */
 const EXAMPLES = [1, 2, 3, 4];  // texts live in the catalogs: ex.<n> and ex.<n>.tag
 function renderThread() {
@@ -679,7 +699,9 @@ function renderThread() {
   const built = S.conv.turns.map(t => {
     const M = modelOf(t), st = statusOf(t), selected = S.sel === t.id;
     let body;
-    if (M.live) {
+    if (M.live && M.waiting) {
+      body = renderWaiting(M.waiting);
+    } else if (M.live) {
       const last = M.steps[M.steps.length - 1], running = last && last.tools.filter(x => x.t1 == null).map(x => x.name);
       const label = running && running.length ? tx("turn.querying", { tools: running.join(", ") }) : last && last.text ? tx("turn.writing") : tx("turn.thinking");
       body = `<div class="a-status"><i class="dot run"></i><span>${esc(label)}</span><span class="elapsed num" data-elapsed="${t.id}">${secs(M.t)}</span></div>${last && last.text && !running?.length ? `<div class="prose" style="margin-top:8px">${md(last.text)}</div>` : ""}`;

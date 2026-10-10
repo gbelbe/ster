@@ -52,6 +52,8 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     # Also isolate the binary cache directory
     bin_cache_dir = tmp_path_factory.mktemp("ster-bin-cache")
     monkeypatch.setattr("ster.store._cache._bin_cache_dir", lambda: bin_cache_dir)
+    # ...and the remembered warm-up durations, which a warm-up of any file with a path writes
+    monkeypatch.setattr("ster.warmup._DURATIONS_FILE", bin_cache_dir / "warmup_durations.json")
 
 
 # Modules that test server startup itself, and so must reach the real function.

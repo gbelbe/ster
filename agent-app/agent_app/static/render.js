@@ -101,6 +101,19 @@
     return !!(last && sterStarted && last.ster_started !== sterStarted);
   }
 
-  const api = { esc, md, sparql, toolQuestion, stepQuestion, toolFailure, failureHtml, connectionLost };
+  /* ================= a question waiting for the graph to load ================= */
+  /* What the page draws for a `waiting` event: the percent (held below 100, since only ster says it is ready) and the
+   * seconds left, both null when ster has no estimate for this file; never a negative or a stale-looking 100. */
+  function waitingView(e) {
+    const num = v => (typeof v === "number" && Number.isFinite(v) ? v : null);
+    const seconds = num(e && e.seconds), estimate = num(e && e.estimate_seconds), percent = num(e && e.percent);
+    return {
+      percent: percent == null ? null : Math.max(0, Math.min(99, Math.round(percent))),
+      seconds,
+      remaining: estimate == null || seconds == null ? null : Math.max(0, estimate - seconds),
+    };
+  }
+
+  const api = { esc, md, sparql, toolQuestion, stepQuestion, toolFailure, failureHtml, connectionLost, waitingView };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Render = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

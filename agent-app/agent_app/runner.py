@@ -408,6 +408,18 @@ def check_ster_light(base: str, headers: dict, timeout: float = 5) -> dict:
     return out
 
 
+def check_warmup(base: str, headers: dict, timeout: float = 5) -> dict | None:
+    """How far ster has got loading its graph: ``{"ready": True}``, or the seconds so far with an estimate when it
+    has one. None when ster cannot say (unreachable, or too old to have the endpoint)."""
+    request = urllib.request.Request(f"{base}/api/warmup", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = json.load(response)
+    except (OSError, ValueError):
+        return None
+    return status if isinstance(status, dict) and "ready" in status else None
+
+
 def check_ster(url: str, headers: dict) -> dict:
     """What any MCP agent needs from ster: it answers, it lists the tools, and says which file it serves."""
     out = {"url": url, "up": False}

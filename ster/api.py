@@ -1080,6 +1080,16 @@ def _register_mutation_routes(
         return overview(_st[_LIT_TAXONOMY], lang)
 
     @app.get(
+        "/api/warmup",
+        summary="Whether the graph is ready to query, and how far loading has got",
+        tags=[_TAG_VIZ],
+    )
+    def get_warmup_endpoint(_: None = Depends(_check_auth)) -> dict[str, Any]:
+        """Answers while the graph loads, where the other read views answer 503 — so a client can wait on
+        it, and show the user how long, instead of retrying blind."""
+        return warmup.status(_st[_LIT_TAXONOMY])
+
+    @app.get(
         "/api/vocabulary",
         summary="The predicates, types and prefixes this ontology actually uses",
         tags=[_TAG_VIZ],

@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import quote
@@ -202,21 +203,37 @@ def ster_state(force: bool = False) -> dict:
 
 
 LOADING_WAIT_S = (
-    60.0  # how long a question waits for a ster that listens but is still loading its graph
+    300.0  # how long a question waits for a ster that listens but is still loading its graph
 )
+_WARMUP_FIELDS = ("seconds", "estimate_seconds", "percent")
 
 
-def wait_until_answering(timeout: float = LOADING_WAIT_S) -> dict | None:
-    """The graph ster serves once it answers HTTP, or None when it is still silent after *timeout* seconds.
+def ster_warmup() -> dict | None:
+    """How far the ster on this page's port has got loading its graph, or None when it cannot say."""
+    return runner.check_warmup(
+        f"http://{STER_HOST}:{STER_PORT}", {"Authorization": f"Bearer {ster_token()}"}
+    )
+
+
+def wait_until_answering(
+    timeout: float | None = None,
+    on_progress: Callable[[dict], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
+) -> dict | None:
+    """The graph ster serves once it answers HTTP, or None when it is still silent after *timeout* seconds (default
+    ``LOADING_WAIT_S``) or *should_stop* says to give up.
 
     A ster that is loading a large graph already accepts connections but cannot answer; an agent started now would
-    find its MCP tools unreachable and say so. Waiting here keeps the question from being lost.
+    find its MCP tools unreachable and say so. Waiting here keeps the question from being lost. Each time ster is
+    found still loading, *on_progress* gets how far it has got (``{"ready": False}`` when ster cannot say).
     """
-    deadline = time.time() + timeout
+    deadline = time.time() + (LOADING_WAIT_S if timeout is None else timeout)
     while True:
         graph = ster_graph(True)
-        if graph or time.time() >= deadline:
+        if graph or time.time() >= deadline or (should_stop and should_stop()):
             return graph
+        if on_progress:
+            on_progress(ster_warmup() or {"ready": False})
         time.sleep(2)
 
 
@@ -405,6 +422,43 @@ def last_step_text(events: list[dict]) -> str:
     return "".join(list(by_step.values())[-1]).strip() if by_step else ""
 
 
+async def _graph_ready(run: Run) -> bool:
+    """Hold a question that arrived while ster was loading its graph until it can be answered.
+
+    Reports how far loading has got as ``waiting`` events, so the page shows a wait and not a silence. False when the
+    turn ended instead: cancelled by the user, or the graph still not ready after ``LOADING_WAIT_S``.
+    """
+    if not run.turn.pop("graph_pending", False):
+        return True
+    loop = asyncio.get_running_loop()
+    waited = []
+
+    def report(state: dict) -> None:
+        waited.append(True)
+        fields = {k: state[k] for k in _WARMUP_FIELDS if state.get(k) is not None}
+        asyncio.run_coroutine_threadsafe(run.emit("waiting", **fields), loop)
+
+    graph = await asyncio.to_thread(wait_until_answering, None, report, lambda: run.cancelled)
+    if run.cancelled:
+        return False
+    if not graph:
+        await _fail(
+            run,
+            {
+                "code": "err.graph_loading",
+                "params": {},
+                "text": "ster is still loading this graph and could not answer yet; ask again in a minute or two.",
+            },
+        )
+        return False
+    run.turn["graph"] = graph.get("fingerprint")  # which graph this answer is about
+    run.turn["ster_started"] = graph.get("started")  # which ster process it was asked of
+    graph_switch.begin(run.conv, run.turn, {"state": "up", "graph": graph})
+    if waited:  # the page was told to wait: tell it the wait is over
+        await run.emit("graph_ready")
+    return True
+
+
 async def _fail(run: Run, why: dict) -> None:
     """End the turn with an error: *why* is a {code, params, text} reason, as runner.why_none gives."""
     await run.emit(
@@ -579,6 +633,8 @@ async def drive(run: Run):
                 "text": f"ster did not start on port {STER_PORT}.",
             },
         )
+    elif not await _graph_ready(run):
+        pass  # waited out or cancelled: the turn has already ended
     elif agent.kind == "model":
         await _drive_model(run, agent)
     else:
@@ -743,13 +799,6 @@ async def ask(body: dict):
     if not agent:
         raise HTTPException(409, runner.why_none(RECIPES, CUSTOM, WANT)["text"])
     seen = await asyncio.to_thread(ster_state, True)
-    if seen["state"] == "up" and not seen["graph"]:
-        seen["graph"] = await asyncio.to_thread(wait_until_answering)
-        if not seen["graph"]:
-            raise HTTPException(
-                503,
-                "ster is still loading this graph and cannot answer yet; ask again in a minute or two.",
-            )
     turn = {
         "id": uuid.uuid4().hex[:12],
         "prompt": prompt,
@@ -759,6 +808,8 @@ async def ask(body: dict):
         "ster_started": (seen["graph"] or {}).get("started"),  # which ster process it was asked of
         "started": time.time(),
         "events": [],
+        # ster listens but is still loading: the run waits for the graph, then starts (see _graph_ready)
+        "graph_pending": seen["state"] == "up" and not seen["graph"],
     }
     graph_switch.begin(conv, turn, seen)
     conv["turns"].append(turn)
