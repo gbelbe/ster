@@ -9,7 +9,6 @@ from . import _app
 # Sentinels returned by _pick_file_interactive for special menu entries
 _GRAPH_SENTINEL: Path = Path(".__ster_graph__")
 _CHANGE_FILE_SENTINEL: Path = Path(".__ster_change_file__")  # home menu → reselect the file
-_QUERY_SENTINEL: Path = Path(".__ster_query__")
 _DEMO_SENTINEL: Path = Path(".__ster_demo__")  # home menu → load the bundled sample
 _ENDPOINT_SENTINEL: Path = Path(".__ster_endpoint__")  # file list → open a SPARQL endpoint
 _MCP_SENTINEL: Path = Path(".__ster_mcp__")  # home menu → start MCP + copy endpoint
@@ -27,7 +26,6 @@ _DEMO_FILE: Path = Path(__file__).parent.parent / "tui" / "mixed-gear-demo.ttl"
 _MENU_COLOURS: dict[object, str] = {
     True: _app._ANSI_BRIGHT_CYAN,  # bright cyan — TTL Viewer-Editor (the primary action)
     _GRAPH_SENTINEL: _app._ANSI_YELLOW,
-    _QUERY_SENTINEL: _app._ANSI_GREEN,
     _DEMO_SENTINEL: _app._ANSI_GREEN,
     _ENDPOINT_SENTINEL: _app._ANSI_GREEN,
     _MCP_SENTINEL: _app._ANSI_MAGENTA,

@@ -304,11 +304,11 @@ def _select_home_file_numeric(found: list[Path]) -> Path | None:
 def _home_actions() -> list[tuple[object, str]]:
     """The home action rows for the selected file, in display order. 'Change file' returns
     to the file list (which now holds the local files *and* the demo); True = the primary
-    'open' action (the Textual viewer)."""
+    'open' action (the Textual viewer). The SPARQL query screen is not a row: it is one
+    keystroke (``s``) inside the viewer, where the model it queries is already on screen."""
     actions = [
         (_constants._CHANGE_FILE_SENTINEL, "🔀 Change file"),
         (True, "🖥  TTL Viewer-Editor"),  # True = "open" sentinel → the Textual viewer
-        (_constants._QUERY_SENTINEL, "🔍 SPARQL Query"),
         (_constants._GRAPH_SENTINEL, "◈  Load Graph Viewer"),
         (_constants._MCP_SENTINEL, "🔌 Connect AI Agent (MCP)"),
         (_constants._QUIT_SENTINEL, "✕  Quit"),

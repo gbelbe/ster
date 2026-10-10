@@ -255,19 +255,6 @@ def test_app_action_open_query_pushes_the_screen() -> None:
     _run(scenario)
 
 
-def test_app_opens_query_on_start_when_requested() -> None:
-    async def scenario() -> None:
-        from ster.tui.app import OntologyApp
-
-        app = OntologyApp(_tax(), source="t", open_query=True)
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            await pilot.pause()
-            assert isinstance(app.screen, QueryScreen)
-
-    _run(scenario)
-
-
 # ── mapping query results ───────────────────────────────────────────────────
 
 WGS = "http://www.w3.org/2003/01/geo/wgs84_pos#"

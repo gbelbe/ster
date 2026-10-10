@@ -127,7 +127,7 @@ def test_the_chosen_files_reach_the_viewer(monkeypatch, tmp_path) -> None:
 
     import ster.tui as tui
 
-    def fake_launch(path, source=None, lang="en", open_query=False, context=None):
+    def fake_launch(path, source=None, lang="en", context=None):
         seen["context"] = context
         return None
 

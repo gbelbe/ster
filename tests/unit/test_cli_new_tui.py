@@ -20,7 +20,6 @@ from ster.cli import (
     _dispatch_menu_action,
     _home_action_menu,
     _home_actions,
-    _launch_query,
     _select_home_file,
     app,
 )
@@ -44,22 +43,6 @@ _runner = CliRunner()
 DEMO = Path(__file__).resolve().parents[2] / "ster" / "tui" / "demo.ttl"
 
 
-def test_launch_query_opens_the_new_tui_in_query_mode():
-    with patch("ster.tui.launch_file") as launch_file:
-        _launch_query([DEMO])
-    launch_file.assert_called_once()
-    (path,), kwargs = launch_file.call_args
-    assert kwargs.get("open_query") is True
-    assert kwargs.get("source") == "demo.ttl"
-    assert path == DEMO
-
-
-def test_launch_query_with_no_files_is_noop():
-    with patch("ster.tui.launch") as launch:
-        _launch_query([])
-    launch.assert_not_called()
-
-
 def test_launch_file_starts_the_progressive_app(monkeypatch):
     """The file entry point delegates loading to the Textual app."""
     from ster.model import Taxonomy
@@ -72,7 +55,7 @@ def test_launch_file_starts_the_progressive_app(monkeypatch):
     # launch_file imports OntologyApp from ster.tui.app at call time.
     monkeypatch.setattr("ster.tui.app.OntologyApp", app_class)
 
-    result = launch_file(DEMO, source="chosen.ttl", lang="fr", open_query=True)
+    result = launch_file(DEMO, source="chosen.ttl", lang="fr")
 
     assert result is app.tax
     app_class.assert_called_once_with(
@@ -80,7 +63,6 @@ def test_launch_file_starts_the_progressive_app(monkeypatch):
         source="chosen.ttl",
         lang="fr",
         path=DEMO,
-        open_query=True,
         progressive_startup=True,
         context=None,  # no context files were named
     )
@@ -403,8 +385,8 @@ def test_home_screen_opens_selected_file_in_the_new_tui(tmp_path, monkeypatch):
 
 def test_home_screen_actions_use_the_chosen_file_not_the_first(tmp_path, monkeypatch):
     """The user picks the 2nd file → it opens straight in the viewer; then a menu action
-    (Query) dispatches with THAT file, not found[0] — the point of selecting it first."""
-    from ster.cli import _QUERY_SENTINEL, _QUIT_SENTINEL, _home_screen
+    (Graph viewer) dispatches with THAT file, not found[0] — the point of selecting it first."""
+    from ster.cli import _GRAPH_SENTINEL, _QUIT_SENTINEL, _home_screen
 
     a = tmp_path / "a.ttl"
     b = tmp_path / "b.ttl"
@@ -422,14 +404,14 @@ def test_home_screen_actions_use_the_chosen_file_not_the_first(tmp_path, monkeyp
         return True  # a menu sentinel → handled, loop continues
 
     # Turn 1: picking b opens the viewer directly. Turns 2-3: the action menu returns
-    # Query, then Quit to end the loop.
+    # the graph viewer, then Quit to end the loop.
     with (
         patch(
             "ster.cli._workspace_ui._select_home_file", return_value=b
         ),  # user chose the 2nd file
         patch(
             "ster.cli._workspace_ui._home_action_menu",
-            side_effect=[_QUERY_SENTINEL, _QUIT_SENTINEL],
+            side_effect=[_GRAPH_SENTINEL, _QUIT_SENTINEL],
         ),
         patch("ster.cli._query_launcher._dispatch_menu_action", side_effect=_fake_dispatch),
         patch(
@@ -440,7 +422,7 @@ def test_home_screen_actions_use_the_chosen_file_not_the_first(tmp_path, monkeyp
     ):
         _home_screen()
     assert opened == [[b]]  # the freshly picked file opened straight in the viewer
-    assert dispatched == [[_QUERY_SENTINEL, [b]]]  # Query dispatched with the chosen file b
+    assert dispatched == [[_GRAPH_SENTINEL, [b]]]  # dispatched with the chosen file b
 
 
 def test_prewarm_lint_caches_then_skips_recompute(tmp_path, monkeypatch):

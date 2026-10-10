@@ -87,7 +87,6 @@ class _LifecycleMixin(_AppState):
         source: str = "ontology",
         lang: str = "en",
         path: Path | None = None,
-        open_query: bool = False,
         progressive_startup: bool = False,
         context: list[Path] | None = None,
         loader: SourceLoader | None = None,
@@ -101,7 +100,6 @@ class _LifecycleMixin(_AppState):
         # Not `_context`: Textual's DOMNode already owns that name, and shadowing
         # it with a list breaks every reactive watcher on the app.
         self._context_files = context
-        self._open_query_on_start = open_query
         self._progressive_startup = progressive_startup or taxonomy is None
         self._loading = self._progressive_startup
         self._loading_from_file = taxonomy is None
@@ -584,13 +582,7 @@ class _LifecycleMixin(_AppState):
         self._initialize_browser()
 
     def _initial_show(self) -> None:
-        """First paint. Opening straight into the query workspace skips the browser's
-        overview + lint + tree-recolour (none of it is needed to run SPARQL) — that runs
-        lazily the first time the browser is actually shown, so the query screen appears
-        without waiting on a full semanticlint pass over a large ontology."""
-        if self._open_query_on_start:  # home-menu "Query" opens straight into the query screen
-            self.action_open_query()
-            return
+        """First paint: the overview, then the lint-coloured tree."""
         self._ensure_browser_ready()
 
     def _ensure_browser_ready(self) -> None:

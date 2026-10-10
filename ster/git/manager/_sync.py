@@ -28,7 +28,9 @@ class _SyncMixin(_ManagerState):
         if not repo or not self._cfg.get(_LIT_REMOTE_URL):
             return
         try:
-            _subprocess._git("fetch", "--quiet", _LIT_ORIGIN, cwd=repo)
+            _subprocess._git(
+                "fetch", "--quiet", _LIT_ORIGIN, cwd=repo, timeout=_subprocess.NETWORK_TIMEOUT_S
+            )
         except KeyboardInterrupt:
             return
 
@@ -59,7 +61,9 @@ class _SyncMixin(_ManagerState):
 
     def _offer_pull_inner(self, repo: Path, *, fetch_first: bool) -> str | None:
         if fetch_first:
-            _subprocess._git("fetch", "--quiet", _LIT_ORIGIN, cwd=repo)
+            _subprocess._git(
+                "fetch", "--quiet", _LIT_ORIGIN, cwd=repo, timeout=_subprocess.NETWORK_TIMEOUT_S
+            )
 
         main = self._cfg.get("main_branch", "main")
         behind_r = _subprocess._git("rev-list", "--count", f"HEAD..origin/{main}", cwd=repo)
@@ -85,7 +89,15 @@ class _SyncMixin(_ManagerState):
         before_r = _subprocess._git(_LIT_REV_PARSE, "HEAD", cwd=repo)
         before = before_r.stdout.strip() if before_r.returncode == 0 else None
 
-        pull_r = _subprocess._git("pull", "--ff-only", _LIT_ORIGIN, main, cwd=repo)
+        with _console.console.status("Pulling…"):
+            pull_r = _subprocess._git(
+                "pull",
+                "--ff-only",
+                _LIT_ORIGIN,
+                main,
+                cwd=repo,
+                timeout=_subprocess.NETWORK_TIMEOUT_S,
+            )
         if pull_r.returncode != 0:
             _console.err.print(f"[red]Pull failed:[/red] {pull_r.stderr.strip()}")
             return None

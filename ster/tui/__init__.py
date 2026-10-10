@@ -19,12 +19,11 @@ def launch(
     source: str = "ontology",
     lang: str = "en",
     path: Path | None = None,
-    open_query: bool = False,
 ) -> None:
     """Open the Textual ontology browser for *taxonomy* (blocks until quit).
 
     When *path* is given, edits commit there via ``TaxonomyService``; without it
-    the browser is read-only. ``open_query`` opens straight into the SPARQL screen.
+    the browser is read-only.
     """
     from ._run import run_app
     from .app import OntologyApp
@@ -35,7 +34,6 @@ def launch(
             source=source,
             lang=lang,
             path=path,
-            open_query=open_query,
         )
     )
 
@@ -44,7 +42,6 @@ def launch_file(
     path: str | Path,
     source: str | None = None,
     lang: str = "en",
-    open_query: bool = False,
     context: list[Path] | None = None,
 ) -> Taxonomy | None:
     """Open one Textual app that loads *path* and then becomes the browser.
@@ -61,7 +58,6 @@ def launch_file(
         source=source or path.name,
         lang=lang,
         path=path,
-        open_query=open_query,
         progressive_startup=True,
         context=context,
     )

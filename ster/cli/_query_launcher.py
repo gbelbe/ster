@@ -1,4 +1,4 @@
-"""SPARQL query launcher and the home-screen action-menu dispatcher."""
+"""The home-screen action-menu dispatcher and the demo-file loader."""
 
 from __future__ import annotations
 
@@ -7,9 +7,7 @@ from pathlib import Path
 
 from .. import ask
 from ..display import console
-from . import _agent, _app, _constants, _export, _publish
-
-# ──────────────────────────── SPARQL query launcher ─────────────────────────
+from . import _agent, _constants, _export, _publish
 
 
 def _dispatch_menu_action(selected: object, found: list[Path]) -> bool:
@@ -20,7 +18,6 @@ def _dispatch_menu_action(selected: object, found: list[Path]) -> bool:
     """
     actions: dict[Path, Callable[[list[Path]], None]] = {
         _constants._GRAPH_SENTINEL: _export._run_graph_viz_interactive,
-        _constants._QUERY_SENTINEL: _launch_query,
         _constants._MCP_SENTINEL: _publish._run_mcp_connect_interactive,
         _constants._AGENT_SENTINEL: _agent._run_agent_page_interactive,
     }
@@ -83,14 +80,3 @@ def _offer_keep_demo_edits(dest: Path) -> None:
     target = Path.cwd() / Path(name).name
     shutil.copyfile(dest, target)
     console.print(f"[green]Saved your work → {target.name}[/green]")
-
-
-def _launch_query(found: list[Path]) -> None:
-    """Open the New-TUI straight into the SPARQL query screen for the primary file."""
-    if not found:
-        _app.err.print("[red]No taxonomy files to query.[/red]")
-        return
-    primary = found[0]
-    from ..tui import launch_file
-
-    launch_file(primary, source=primary.name, open_query=True)

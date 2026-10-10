@@ -191,14 +191,13 @@ The home screen lists the ontology and taxonomy files in the current directory
     🎒 Load demo ontology / taxonomy
 
   ▶  🖥  TTL Viewer-Editor
-     🔍 SPARQL Query
      ◈  Load Graph Viewer
      ✕  Quit
 ```
 
 Arrow keys navigate; **Enter** confirms. Inside the tree editor, press **?** for
 the full keymap — the essentials are `+` add, `d` delete, `e` edit,
-`Enter` expand/open, `Esc` back.
+`Enter` expand/open, `Esc` back, and `s` opens the SPARQL query screen.
 
 ---
 

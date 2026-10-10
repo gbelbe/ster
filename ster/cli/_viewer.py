@@ -62,12 +62,26 @@ def _start_git_fetch(gm: GitManager) -> threading.Event | None:
     return fetch_event
 
 
+# How long closing the viewer waits for the fetch started when it opened. The fetch has had the
+# whole session; if it is not done by now the remote is slow or gone, and a person waiting at a
+# prompt should not be the one to pay for that. Checking for remote changes is a courtesy at this
+# point, so it is skipped, said so, and left for the next time the file is opened.
+_FETCH_WAIT_S = 4.0
+
+
 def _finish_configured_git(gm: GitManager, fetch_event: threading.Event | None) -> None:
     """Pull fetched changes and push the viewer's edits."""
     from ..git.manager import render_diff
 
+    if fetch_event is not None and not fetch_event.is_set():
+        with console.status("Waiting for the remote…"):
+            fetched = fetch_event.wait(timeout=_FETCH_WAIT_S)
+        if not fetched:
+            console.print(
+                "[dim]The remote is slow to answer: not checked for changes this time.[/dim]"
+            )
+            fetch_event = None
     if fetch_event is not None:
-        fetch_event.wait(timeout=15)
         diff = gm.check_and_pull()
         if diff:
             console.print("\n[bold]Changes pulled from remote:[/bold]")

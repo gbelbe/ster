@@ -18,7 +18,10 @@ class _PushMixin(_ManagerState):
     """Direct-push and PR-creation helpers used by ``commit_and_push``."""
 
     def _push_direct(self, repo: Path, branch: str) -> None:
-        r = _subprocess._git("push", "origin", branch, cwd=repo)
+        with _console.console.status(f"Pushing to {branch}…"):
+            r = _subprocess._git(
+                "push", "origin", branch, cwd=repo, timeout=_subprocess.NETWORK_TIMEOUT_S
+            )
         if r.returncode == 0:
             _console.console.print(f"[green]✓ Pushed to[/green] [bold]{branch}[/bold]")
         else:
@@ -34,7 +37,10 @@ class _PushMixin(_ManagerState):
 
         # Push HEAD to a new remote branch without switching locally
         push_ref = f"HEAD:refs/heads/{fb}"
-        r = _subprocess._git("push", "origin", push_ref, cwd=repo)
+        with _console.console.status(f"Pushing to {fb}…"):
+            r = _subprocess._git(
+                "push", "origin", push_ref, cwd=repo, timeout=_subprocess.NETWORK_TIMEOUT_S
+            )
         if r.returncode != 0:
             _console.err.print(f"[red]Push failed:[/red] {r.stderr.strip()}")
             return

@@ -75,7 +75,6 @@ from ._constants import (
     _MCP_SENTINEL,
     _MENU_COLOURS,
     _PICKER_RETRY,
-    _QUERY_SENTINEL,
     _QUIT_SENTINEL,
 )
 from ._examples import attach_examples
@@ -124,7 +123,6 @@ from ._publish import (
 )
 from ._query_launcher import (
     _dispatch_menu_action,
-    _launch_query,
     _load_demo_into_cwd,
     _offer_keep_demo_edits,
 )
@@ -211,7 +209,6 @@ __all__ = [
     "_MENU_COLOURS",
     "_PICKER_RETRY",
     "_PYPI_URL",
-    "_QUERY_SENTINEL",
     "_QUIT_SENTINEL",
     "_SUBCOMMANDS",
     "_TAXONOMY_FILE_HELP",
@@ -244,7 +241,6 @@ __all__ = [
     "_home_screen",
     "_humanize",
     "_is_interactive_terminal",
-    "_launch_query",
     "_load",
     "_load_demo_into_cwd",
     "_load_safe",

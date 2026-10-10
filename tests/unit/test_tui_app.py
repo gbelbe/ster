@@ -3738,62 +3738,15 @@ def test_delete_scheme_lands_on_taxonomy(tmp_path) -> None:
     _run(scenario)
 
 
-def test_opening_into_the_query_screen_defers_the_browser_paint(tmp_path) -> None:
-    """Launching straight into the query workspace (home-menu 'Query') must not paint the
-    browser behind it — the overview + first semanticlint pass are deferred so the query
-    screen appears without waiting on a lint of a large ontology."""
-
-    async def scenario() -> None:
-        src = tmp_path / "o.ttl"
-        src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src, open_query=True)
-        async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(15):
-                await pilot.pause()
-                if app.screen.__class__.__name__ == "QueryScreen":
-                    break
-            assert app.screen.__class__.__name__ == "QueryScreen"
-            assert app._browser_ready is False  # browser paint (overview + lint) deferred
-            assert app._detail_uri is None  # overview not shown yet
-
-    _run(scenario)
-
-
-def test_closing_the_query_screen_paints_the_deferred_browser(tmp_path) -> None:
-    """When a directly-opened query screen closes, the browser behind it paints: the
-    overview is shown and it is marked ready (so the lint runs then, not on open)."""
-
-    async def scenario() -> None:
-        from ster.tui import detail
-
-        src = tmp_path / "o.ttl"
-        src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src, open_query=True)
-        async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(15):
-                await pilot.pause()
-                if app.screen.__class__.__name__ == "QueryScreen":
-                    break
-            await pilot.press("escape")  # close the query screen (action_close → dismiss)
-            for _ in range(15):
-                await pilot.pause()
-                if app._browser_ready:
-                    break
-            assert app._browser_ready
-            assert app._detail_uri == detail.OVERVIEW_URI  # overview now painted
-
-    _run(scenario)
-
-
 def test_normal_browser_open_paints_immediately(tmp_path) -> None:
-    """Without open_query, the browser paints on mount (overview shown, marked ready)."""
+    """The browser paints on mount (overview shown, marked ready)."""
 
     async def scenario() -> None:
         from ster.tui import detail
 
         src = tmp_path / "o.ttl"
         src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src)  # no open_query
+        app = OntologyApp(store.load(src), source="o.ttl", path=src)
         async with app.run_test(size=(120, 40)) as pilot:
             for _ in range(15):
                 await pilot.pause()

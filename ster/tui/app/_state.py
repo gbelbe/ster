@@ -82,7 +82,6 @@ if TYPE_CHECKING:
         _loading_step: tuple[str, int, str] | None
         _loading_spinner_timer: Timer | None
         _navigation_index_built: Any
-        _open_query_on_start: Any
         _overview_quality_on: Any
         _path: Any
         _pending_focus_key: str | None
