@@ -40,6 +40,7 @@ from ._helpers import _context_server_notice, _start_context_server
 from ._loading_quips import QUIP_EVERY, quip_for
 from ._state import _AppState
 from ._tree_widget import OntologyTree
+from ._turtle import walking_turtle
 
 _LIT_PREPARING: Final = "Preparing"
 _REFETCH: Final = "refetch"  # the busy-overlay job and the worker group of a re-fetch
@@ -391,29 +392,24 @@ class _LifecycleMixin(_AppState):
         """The spinner, the phase and its percentage, the step's message, and a line of commentary that rolls on."""
         phase, percent, message = step
         quip = quip_for(message, self._loading_spinner_ticks // QUIP_EVERY)
-        self._set_loading_message(
-            f"{self._LOADING_SPINNER[self._loading_spinner_frame]} {phase} {percent}%\n{message}\n{quip}"
-        )
+        turtle = walking_turtle(self._loading_spinner_frame, percent)
+        self._set_loading_message(f"{turtle}\n\n{phase} {percent}%\n{message}\n{quip}")
         self._loading_step = step  # after the message, which forgets it
+
+    def _opening_loading_text(self) -> str:
+        """What the loading screen says before the first progress report, and the step it keeps repainting."""
+        self._loading_step = (f"Loading {self.source}...", 0, "Starting")
+        phase, percent, message = self._loading_step
+        return f"{walking_turtle(0, percent)}\n\n{phase} {percent}%\n{message}"
 
     def _advance_loading_spinner(self) -> None:
         """Animate the loader independently of the coarse phase percentage."""
         if not self._loading:
             return
-        self._loading_spinner_frame = (self._loading_spinner_frame + 1) % len(self._LOADING_SPINNER)
+        self._loading_spinner_frame += 1
         self._loading_spinner_ticks += 1
         if self._loading_step is not None:
             self._paint_loading_step(self._loading_step)
-            return
-        loading = self.query(_LOADING_SELECTOR)
-        if loading:
-            widget = loading.first(Static)
-            text = str(widget.render())
-            if "\n" in text:
-                _, details = text.split("\n", 1)
-                self._set_loading_message(
-                    f"{self._LOADING_SPINNER[self._loading_spinner_frame]} {text.splitlines()[0][2:]}\n{details}"
-                )
 
     def _mount_browser(self) -> None:
         """Mark the browser widgets as available; they are composed from the start."""
@@ -548,10 +544,7 @@ class _LifecycleMixin(_AppState):
         yield StaticHeader()
         with Horizontal(id="body"):
             if self._loading:
-                yield Static(
-                    f"{self._LOADING_SPINNER[0]} Loading {self.source}... 0%\nStarting",
-                    id="loading",
-                )
+                yield Static(self._opening_loading_text(), id="loading")
             with Vertical(id="nav"):
                 yield OntologyTree("unified", id="tree", classes="main-tree")
                 yield OntologyTree("ontology", id="ont-tree", classes="main-tree")

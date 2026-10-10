@@ -109,7 +109,6 @@ if TYPE_CHECKING:
         search_rows: Any
         source: Any
         tax: Any
-        _LOADING_SPINNER: ClassVar[Any]
         CSS: ClassVar[Any]
         BINDINGS: ClassVar[Any]
         COMMANDS: ClassVar[Any]

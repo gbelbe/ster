@@ -2676,9 +2676,9 @@ def test_loading_spinner_changes_between_progress_updates() -> None:
     async def scenario() -> None:
         async with app.run_test(size=(80, 20)):
             app._set_loading_progress("Preparing", 20, "Indexing individuals")
-            before = str(app.query_one("#loading", Static).render()).split()[0]
+            before = str(app.query_one("#loading", Static).render())
             app._advance_loading_spinner()
-            after = str(app.query_one("#loading", Static).render()).split()[0]
+            after = str(app.query_one("#loading", Static).render())
             assert before != after
 
     _run(scenario)

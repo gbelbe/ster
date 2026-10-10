@@ -39,7 +39,7 @@ file after the split (the ``_constants``/``_helpers``/``_tree_widget``/
 ``_persistence``/``_entity_search`` support modules below, or a sibling
 package like ``ster.tui.detail``).
 
-``CSS``, ``BINDINGS``, ``COMMANDS`` and ``_LOADING_SPINNER`` are genuinely
+``CSS``, ``BINDINGS`` and ``COMMANDS`` are genuinely
 app-wide, so they stay on the composed ``OntologyApp`` class itself, not on
 any one mixin. Every other class-level constant (``_PANEL_IDS``,
 ``_LINT_DEBOUNCE``, …) moved to the mixin whose methods actually read it —
@@ -140,8 +140,6 @@ class OntologyApp(
     App,
 ):
     """A modern, themeable ontology browser."""
-
-    _LOADING_SPINNER = "⣾⣽⣻⢿⡿⣟⣯⣷"
 
     CSS = """
     /* Muted UI colours use a dim $foreground tint, NOT $panel: some themes

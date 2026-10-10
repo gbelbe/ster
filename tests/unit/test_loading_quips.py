@@ -78,7 +78,8 @@ def _app() -> OntologyApp:
 
 
 def _shown(app) -> list[str]:
-    return str(app.query_one("#loading", Static).render()).split("\n")
+    # The turtle comes first; the step and its sentence are the last three lines.
+    return str(app.query_one("#loading", Static).render()).split("\n")[-3:]
 
 
 def test_the_loading_text_has_the_step_and_then_a_sentence_about_it():
@@ -95,7 +96,7 @@ def test_the_loading_text_has_the_step_and_then_a_sentence_about_it():
     assert third == quip_for(second, 0)
 
 
-def test_the_sentence_rolls_on_while_the_spinner_turns_and_the_step_stays():
+def test_the_sentence_rolls_on_while_the_turtle_walks_and_the_step_stays():
     app = _app()
 
     async def scenario():
