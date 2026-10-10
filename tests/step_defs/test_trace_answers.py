@@ -104,11 +104,3 @@ def listed(ctx: dict[str, Any], turn: str, answer: str, resume: str) -> None:
     rows = ctx["client"].get("/api/query_trace/answers", headers=AUTH).json()
     [row] = [r for r in rows if r["id"] == turn]
     assert (row["answer"], row["resume_session_id"]) == (answer, resume)
-
-
-@then(parsers.parse('the agent session of that run carries the answer "{answer}"'))  # noqa: V103
-def attached(ctx: dict[str, Any], answer: str) -> None:
-    from ster.plugins.query_trace.sessions import agent_sessions_for_project
-
-    [session] = agent_sessions_for_project(ctx["project"])
-    assert [a["answer"] for a in session.answers] == [answer]

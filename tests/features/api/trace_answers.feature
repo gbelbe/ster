@@ -26,9 +26,3 @@ Feature: An agent's answer and resume id are kept with its query trace
     Given query tracing is on
     When the runner reports an answer with no question
     Then the API refuses with status 422
-
-  Scenario: An answer is attached to the agent session its runs belong to
-    Given query tracing is on
-    And a recorded run "run-aaa" in the project
-    When the runner reports the answer "turn1" to "How many classes?" saying "Two." from run "run-aaa" resumable as "sess-9"
-    Then the agent session of that run carries the answer "Two."

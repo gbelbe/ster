@@ -6,10 +6,7 @@ import ast
 from pathlib import Path
 
 from ster.plugins import get, is_enabled, set_enabled
-from ster.plugins.query_trace.sessions import AgentSession, TraceSession, sessions_for_project
-from ster.query_trace.model import Event
-
-RUN_EVENTS = 2  # a journal of one run: started, completed
+from ster.plugins.query_trace.sessions import sessions_for_project
 
 
 def test_query_trace_plugin_is_registered_with_portable_dependency():
@@ -163,36 +160,3 @@ def test_trace_panel_visual_snapshot(tmp_path):
     import asyncio
 
     asyncio.run(scenario())
-
-
-def test_agent_session_aggregates_questions_and_token_usage(tmp_path):
-    session = TraceSession(
-        run_id="run",
-        trace_id="trace",
-        question="query",
-        status="completed",
-        started="2026-01-01T00:00:00Z",
-        ended="2026-01-01T00:00:01Z",
-        path=tmp_path / "run.jsonl",
-        event_count=2,
-        agent_question="step question",
-        agent_session_question="global question",
-    )
-    events = [
-        Event(
-            "run_started",
-            "run",
-            "trace",
-            1,
-            payload={"token_usage": {"input": 2, "output": 3, "total": 5}},
-        )
-    ]
-    grouped = AgentSession(((session, events),))
-
-    assert grouped.started == session.started
-    assert grouped.ended == session.ended
-    assert grouped.event_count == RUN_EVENTS
-    assert grouped.call_count == 1
-    assert grouped.agent_question == "step question"
-    assert grouped.session_question == "global question"
-    assert grouped.token_usage == {"input": 2, "output": 3, "total": 5}

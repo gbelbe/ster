@@ -571,37 +571,6 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
     )
 
 
-def _trace_timeline_response(
-    _st: dict[str, Any], page: int, page_size: int, idle_seconds: int, after: str, before: str
-) -> HTMLResponse:
-    from .plugins.query_trace.sessions import agent_sessions_for_project  # noqa: PLC0415
-    from .query_trace.timeline import render_timeline_html  # noqa: PLC0415
-
-    # The bounds reach the page's inputs and its pager links, so they must be dates: the shape is
-    # checked here (a 400 otherwise) and escaped again at the sink, as the /timeline route does.
-    after_value = html.escape(_validated_timeline_bound(after, "after") or "")
-    before_value = html.escape(_validated_timeline_bound(before, "before") or "")
-    path = _st.get(_LIT_FILE_PATH)
-    project = path.parent if path is not None else None
-    sessions = agent_sessions_for_project(project, idle_seconds) if project else []
-    filtered = [
-        item
-        for item in sessions
-        if (not after_value or item.started >= after_value)
-        and (not before_value or item.started <= before_value)
-    ]
-    return HTMLResponse(
-        render_timeline_html(
-            filtered,
-            page=page,
-            page_size=page_size,
-            idle_seconds=idle_seconds,
-            after=after_value,
-            before=before_value,
-        )
-    )
-
-
 def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     """HTML landing pages and the raw-ontology endpoint (no auth: read-only views)."""
 
@@ -668,16 +637,6 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         inside another page; nothing else about it changes.
         """
         return _timeline_response(_st, token, _TimelinePage(sparql, focus, after, before, embed))
-
-    @app.get("/query-trace/timeline", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103
-    def query_trace_timeline(
-        page: int = Query(default=1, ge=1),
-        page_size: int = Query(default=10, ge=1, le=50),
-        idle_seconds: int = Query(default=60, ge=1, le=3600),
-        after: str = Query(default=""),
-        before: str = Query(default=""),
-    ) -> HTMLResponse:
-        return _trace_timeline_response(_st, page, page_size, idle_seconds, after, before)
 
     @app.get("/onto", response_class=Response, include_in_schema=False)
     def serve_ontology() -> Response:

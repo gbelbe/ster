@@ -23,7 +23,7 @@ TEXT = "utf-8"
 def ctx(tmp_path, monkeypatch) -> dict:
     monkeypatch.setenv("STER_QUERY_TRACE_RETENTION_DAYS", "30")
     monkeypatch.setenv("STER_QUERY_TRACE_MAX_MB", "100")
-    return {"project": tmp_path, "server": ""}
+    return {"project": tmp_path}
 
 
 @given(parsers.parse("a project with {count:d} recorded runs"))
@@ -48,15 +48,9 @@ def _runs(ctx, count):
     ctx["count"] = count
 
 
-@given(parsers.parse('the ster server is at "{url}"'))
-def _server(ctx, url):
-    ctx["server"] = url
-
-
 @when("the trace panel is opened")
 def _open(ctx):
     panel = TracePanel(ctx["project"], today=TODAY)
-    panel.query_trace_base_url = ctx["server"]
 
     async def scenario() -> list[str]:
         class Host(App[None]):
@@ -65,7 +59,6 @@ def _open(ctx):
 
         async with Host().run_test(size=(110, 40)) as pilot:
             await pilot.pause()
-            ctx["buttons"] = [w.id for w in panel.query(Button)]
             return [
                 str(w.render())
                 for w in panel.query("Label, Static, Button")
@@ -87,13 +80,3 @@ def _listed(ctx, count):
     assert count == MAX_RUNS
     assert len([t for t in ctx["texts"] if t.startswith("question ")]) == count
     assert any(t.startswith("Today, 2026-10-10 · ") for t in ctx["texts"])
-
-
-@then("it says older runs are in the full timeline")
-def _older(ctx):
-    assert any("Older runs are in the full timeline." in t for t in ctx["texts"])
-
-
-@then("a button opens the server's query trace timeline")
-def _button(ctx):
-    assert "trace-timeline" in ctx["buttons"]

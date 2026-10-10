@@ -170,7 +170,6 @@ source_paths = ["ster"]
 only_mutate = [
     "ster/mcp_context.py",
     "ster/mcp_server.py",
-    "ster/query_trace/timeline.py",
     "ster/store/_load_save.py",
 ]
 pytest_add_cli_args_test_selection = [
@@ -185,9 +184,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_query_trace.py",
     "tests/unit/test_untraced_calls.py",
     "tests/unit/test_query_trace_agent.py",
-    "tests/unit/test_query_trace_global_timeline.py",
     "tests/unit/test_query_trace_plugin.py",
-    "tests/unit/test_query_trace_timeline.py",
     "tests/unit/test_sparql_view_parity.py",
     "-m",
     "mutation",

@@ -19,7 +19,6 @@ pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the
 TEXT = "utf-8"
 TODAY = date(2026, 10, 10)
 LIMITS = {"STER_QUERY_TRACE_RETENTION_DAYS": "30", "STER_QUERY_TRACE_MAX_MB": "100"}
-SERVER = "http://127.0.0.1:8765"
 EXTRA_RUNS = 10
 
 
@@ -82,10 +81,7 @@ def _texts(panel: TracePanel) -> list[str]:
 
 
 def _panel(project: Path, **kwargs) -> TracePanel:
-    base_url = kwargs.pop("base_url", "")
-    panel = TracePanel(project, today=TODAY, **kwargs)
-    panel.query_trace_base_url = base_url
-    return panel
+    return TracePanel(project, today=TODAY, **kwargs)
 
 
 def test_the_panel_shows_at_most_fifty_runs_newest_first(tmp_path):
@@ -146,42 +142,15 @@ def test_the_summary_names_the_retention_limits_and_follows_the_environment(tmp_
     assert "keeping 7 days / 10 MB" in summary
 
 
-def test_older_runs_are_pointed_to_the_browser_timeline_when_not_all_are_shown(tmp_path):
+def test_the_panel_says_how_many_runs_it_shows_when_not_all_are_shown(tmp_path):
     _many(tmp_path, MAX_RUNS + EXTRA_RUNS)
     texts = _texts(_panel(tmp_path))
-    assert (
-        f"Showing the latest {MAX_RUNS} of {MAX_RUNS + EXTRA_RUNS} runs. Older runs are in the full timeline."
-        in texts
-    )
+    assert f"Showing the latest {MAX_RUNS} of {MAX_RUNS + EXTRA_RUNS} runs." in texts
 
 
 def test_no_older_runs_note_when_everything_is_shown(tmp_path):
     _many(tmp_path, 3)
-    assert not any("Older runs" in t for t in _texts(_panel(tmp_path)))
-
-
-def test_the_timeline_button_opens_the_servers_timeline_page(tmp_path):
-    _run(tmp_path, 1, "2026-10-10T12:00:00Z", "a")
-    opened: list[str] = []
-    panel = TracePanel(tmp_path, today=TODAY, open_browser=opened.append)
-    panel.query_trace_base_url = SERVER
-
-    async def scenario() -> None:
-        class Host(App[None]):
-            def compose(self) -> ComposeResult:
-                yield panel
-
-        async with Host().run_test(size=(110, 40)) as pilot:
-            await pilot.click("#trace-timeline")
-
-    asyncio.run(scenario())
-    assert opened == [f"{SERVER}/query-trace/timeline"]
-
-
-def test_no_timeline_button_without_a_server_url(tmp_path):
-    _run(tmp_path, 1, "2026-10-10T12:00:00Z", "a")
-    texts = _texts(_panel(tmp_path))
-    assert not any("full timeline in the browser" in t for t in texts)
+    assert not any("Showing the latest" in t for t in _texts(_panel(tmp_path)))
 
 
 def test_an_empty_project_still_shows_the_empty_message(tmp_path):

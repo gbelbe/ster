@@ -1,4 +1,4 @@
-"""Textual session list for the MCP query-trace timeline plugin."""
+"""Textual session list for the MCP query-trace plugin."""
 
 from __future__ import annotations
 
@@ -17,9 +17,7 @@ from ster.query_trace.materialize import materialize_events
 
 from .sessions import TraceSession, materialized_path, sessions_for_project
 
-MAX_RUNS = 50  # widgets drawn; the rest of the history is in the browser timeline
-_TIMELINE_ID = "trace-timeline"
-_TIMELINE_PATH = "/query-trace/timeline"
+MAX_RUNS = 50  # widgets drawn; older runs stay on disk until retention removes them
 _MB = 1024 * 1024
 
 
@@ -49,12 +47,8 @@ class TracePanel(Vertical):
     """The project's recent runs, grouped by local day, with a summary and a way to open each in PROV-O.
 
     Only the latest :data:`MAX_RUNS` are drawn: the folder can hold thousands, and a widget per run
-    would make the panel crawl. The browser timeline pages through all of them.
+    would make the panel crawl.
     """
-
-    query_trace_base_url = (
-        ""  # the running server, set by the Config modal; empty hides the timeline button
-    )
 
     def __init__(
         self,
@@ -88,8 +82,6 @@ class TracePanel(Vertical):
             yield Static("No recorded query sessions.", id="trace-empty")
             return
         yield Static(self._summary(), id="trace-summary")
-        if self.query_trace_base_url:
-            yield Button("Open the full timeline in the browser", id=_TIMELINE_ID)
         shown = self.sessions[:MAX_RUNS]
         with VerticalScroll(id="trace-sessions"):
             current: date | None = None
@@ -108,16 +100,12 @@ class TracePanel(Vertical):
                 yield Button("Open PROV-O trace", id=f"trace-provo-{session.run_id}")
             if len(self.sessions) > len(shown):
                 yield Static(
-                    f"Showing the latest {len(shown)} of {len(self.sessions)} runs. "
-                    "Older runs are in the full timeline.",
+                    f"Showing the latest {len(shown)} of {len(self.sessions)} runs.",
                     id="trace-more",
                 )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id or ""
-        if button_id == _TIMELINE_ID:
-            self._open_browser(f"{self.query_trace_base_url.rstrip('/')}{_TIMELINE_PATH}")
-            return
         if not button_id.startswith("trace-"):
             return
         _, _view, run_id = button_id.split("-", 2)

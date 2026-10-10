@@ -67,8 +67,7 @@ final text or the id the agent resumes a conversation with. After each turn the 
 (`POST /api/query_trace/answers/{turn}`, token-authenticated, refused with 409 while tracing is off). ster keeps one small
 JSON file per answer in `.ster/query-traces/answers/` (never mistaken for a run journal) with `question`, `answer`,
 `status`, `agent`, `conversation_id`, `resume_session_id`, `run_ids` (the join to the runs it rests on), tokens, cost and
-timing. `GET /api/query_trace/answers` lists them, and each `AgentSession` of the trace timeline carries the answers whose
-runs it contains. Reporting is best effort: if ster is down or not tracing, the turn is unaffected.
+timing. `GET /api/query_trace/answers` lists them. Reporting is best effort: if ster is down or not tracing, the turn is unaffected.
 
 ## History
 

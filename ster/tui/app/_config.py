@@ -43,7 +43,6 @@ class _ConfigMixin(_AppState):
                 can_declare=self._service is not None and self._path is not None,
                 base_uri=self.tax.base_uri(),
                 project_path=self._path.parent if self._path is not None else None,
-                trace_base_url=self._trace_base_url(),
             )
         )
 
@@ -185,13 +184,6 @@ class _ConfigMixin(_AppState):
             self._refresh_lint_async()
         elif display_changed or langs_changed or plugins_changed or entity_meta_changed:
             self._show(self._detail_uri)  # reflect configured-language rows / lint UI / coverage
-
-    @staticmethod
-    def _trace_base_url() -> str:
-        from ster.api_server import load_server_config
-
-        url, port = load_server_config()
-        return f"{url}:{port}"
 
     def _apply_plugins(self, result: dict) -> bool:
         """Persist plugin enable-states from the config result. Returns True when any
