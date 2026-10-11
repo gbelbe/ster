@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import warmup
 from .handles import assign_handles
@@ -74,6 +74,10 @@ class QueryIn(BaseModel):
     # their moments are — see time_shapes.timeline_items for why that split exists.
     after: str | None = None
     before: str | None = None
+    # Timeline-only: how the view opens (see view_links.TimelineOptions).
+    group: str | None = None
+    lane: str | None = None
+    fold: str | None = None
 
 
 class _VersionedIn(BaseModel):
@@ -173,6 +177,10 @@ class TimelineIn(BaseModel):
     # Keep only moments on/after *after* and on/before *before* — see QueryIn.
     after: str | None = None
     before: str | None = None
+    # How to group them (see time_shapes.groups_of): `group_by` makes the foldable swimlanes,
+    # `lane_by` the lanes inside them. Checked in the handler, where the spelling lives.
+    group_by: str | None = Field(default=None, max_length=2000)
+    lane_by: str = Field(default="class", max_length=2000)
 
 
 class SchemaOut(BaseModel):
@@ -373,6 +381,43 @@ def _validated_timeline_bound(value: str, field_name: str) -> str | None:
     )
 
 
+def _validated_dimension(value: str | None, field_name: str, status: int = 400) -> str | None:
+    """*value* if it spells a grouping dimension (see ``time_shapes.is_dimension``), else an error.
+
+    Like the date bounds, it reaches the timeline page's inline ``<script>``, so what passes is a
+    fixed vocabulary plus an IRI with no whitespace; ``</script>`` cannot be spelled in it.
+    """
+    from .time_shapes import is_dimension  # noqa: PLC0415
+
+    if not value:
+        return None
+    if is_dimension(value):
+        return value
+    raise HTTPException(
+        status_code=status,
+        detail=(
+            f"Invalid {field_name}: expected class, none, when:year|quarter|month, "
+            "or link:/inverse:/value: followed by a predicate IRI."
+        ),
+    )
+
+
+# Which swimlanes a link opens folded: `all`, `none`, or the swimlanes' own keys (an IRI, a bucket
+# like 2026-Q2, a value) joined by commas. Whitespace and the characters that could close a tag
+# or a string are refused; the sink escapes the rest.
+_TIMELINE_FOLD: Final = re.compile(r"[^\s\"'<>\\]{1,2000}")
+
+
+def _validated_fold(value: str) -> str | None:
+    if not value:
+        return None
+    if _TIMELINE_FOLD.fullmatch(value):
+        return value
+    raise HTTPException(
+        status_code=400, detail="Invalid fold: expected all, none or a comma-separated list."
+    )
+
+
 _DEFAULT_MAP_QUERY = """\
 PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -547,6 +592,10 @@ class _TimelinePage:
     after: str
     before: str
     embed: bool
+    # How the page opens: the swimlane and lane dimensions, and which swimlanes start folded.
+    group: str = ""
+    lane: str = ""
+    fold: str = ""
 
 
 def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> HTMLResponse:
@@ -565,7 +614,14 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
     # confusing failure the author hits before any user does.
     return HTMLResponse(
         render_timeline_html(
-            query or DEFAULT_TIMELINE_QUERY, token, after_value, before_value, ask.embed
+            query or DEFAULT_TIMELINE_QUERY,
+            token,
+            after_value,
+            before_value,
+            ask.embed,
+            group=_validated_dimension(ask.group, "group"),
+            lane=_validated_dimension(ask.lane, "lane"),
+            fold=_validated_fold(ask.fold),
         ),
         headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
     )
@@ -622,6 +678,9 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         after: str = Query(default="", alias="after"),
         before: str = Query(default="", alias="before"),
         embed: bool = Query(default=False, alias="embed"),
+        group: str = Query(default="", alias="group"),
+        lane: str = Query(default="", alias="lane"),
+        fold: str = Query(default="", alias="fold"),
     ) -> HTMLResponse:
         """A live frieze of a SPARQL result — see :mod:`ster.timeline_html`.
 
@@ -633,10 +692,19 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         one a person edits by hand) reopens already bounded rather than needing
         the filter re-entered.
 
+        *group*, *lane* and *fold* open it already grouped, the way a person would have left it:
+        ``group`` is the swimlane dimension (``class``, ``link:<iri>``, ``inverse:<iri>``,
+        ``value:<iri>``, ``when:year|quarter|month``), ``lane`` the dimension of the lanes
+        inside each (default ``class``; ``none`` for one row), ``fold`` which swimlanes start
+        folded (``all``, or their keys separated by commas). An agent can build such a link; the
+        page's "Copy link" button writes one.
+
         ``?embed=1`` hides the page's own header and query box, for showing the frieze
         inside another page; nothing else about it changes.
         """
-        return _timeline_response(_st, token, _TimelinePage(sparql, focus, after, before, embed))
+        return _timeline_response(
+            _st, token, _TimelinePage(sparql, focus, after, before, embed, group, lane, fold)
+        )
 
     @app.get("/onto", response_class=Response, include_in_schema=False)
     def serve_ontology() -> Response:
@@ -1119,6 +1187,9 @@ def _register_mutation_routes(
             str(request.base_url),
             after=body.after,
             before=body.before,
+            group=body.group,
+            lane=body.lane,
+            fold=body.fold,
         )
 
     @app.get(
@@ -1469,6 +1540,20 @@ def _lanes_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(counts.values(), key=lambda lane: str(lane[_LIT_LANE_LABEL]))
 
 
+def _swimlanes_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The swimlanes the items fall in, with their counts; empty when the page asked for none."""
+    counts: dict[str, dict[str, Any]] = {}
+    for item in items:
+        if not item.get("swimlaneLabel"):
+            return []
+        lane = counts.setdefault(
+            str(item["swimlane"]),
+            {"uri": item["swimlane"], _LIT_LANE_LABEL: item["swimlaneLabel"], _LIT_LANE_COUNT: 0},
+        )
+        lane[_LIT_LANE_COUNT] = int(lane[_LIT_LANE_COUNT]) + 1
+    return sorted(counts.values(), key=lambda lane: str(lane[_LIT_LANE_LABEL]).lower())
+
+
 def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
     """Moments for a set of URIs — the timeline's counterpart to /api/locate."""
 
@@ -1485,13 +1570,18 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         the same reason /api/locate parses WKT on the server.
         """
         from .named_rows import dated_named  # noqa: PLC0415
-        from .time_shapes import span_of, timeline_items  # noqa: PLC0415
+        from .time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
 
         graph = _graph_for_locate(_tax())
-        items = timeline_items(graph, body.uris, body.after, body.before)
+        group_by = _validated_dimension(body.group_by, "group_by", 422)
+        lane_by = _validated_dimension(body.lane_by, "lane_by", 422) or "class"
+        items = timeline_items(graph, body.uris, body.after, body.before, group_by, lane_by)
         return {
             "items": items,
             "lanes": _lanes_of(items),
+            "swimlanes": _swimlanes_of(items),
+            # What the entities could be grouped by, so the page offers only groupings that exist.
+            "groupings": groupings(graph, body.uris, items),
             "span": span_of(items),
             # Entities that rows name by label alone and that carry a date: the page offers a timeline for them.
             "named": dated_named(graph, body.labels, body.after, body.before),

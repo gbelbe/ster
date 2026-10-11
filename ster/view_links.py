@@ -42,6 +42,22 @@ class DateRange:
 
 _NO_RANGE: Final = DateRange()
 
+
+@dataclass(frozen=True)
+class TimelineOptions(DateRange):
+    """A :class:`DateRange` that also says how the timeline opens: grouped, and folded.
+
+    *group* is the swimlane dimension and *lane* the dimension of the lanes inside each (see
+    :func:`ster.time_shapes.is_dimension` for the spelling); *fold* is ``all`` or a comma-separated
+    list of swimlane keys. They ride in the link, like the dates, so a view an agent builds opens
+    the way the agent meant it. Only the timeline reads them.
+    """
+
+    group: str | None = None
+    lane: str | None = None
+    fold: str | None = None
+
+
 # A SELECT returns columns; the graph view draws triples. Wrapping rows into
 # triples would invent a graph the query never asked for, so the link is refused
 # with a reason rather than handed over to render an empty canvas.
@@ -111,6 +127,10 @@ def timeline_url(
         url += f"&after={quote(date_range.after)}"
     if date_range.before:
         url += f"&before={quote(date_range.before)}"
+    for name in ("group", "lane", "fold"):  # only a TimelineOptions has them
+        value = getattr(date_range, name, None)
+        if value:
+            url += f"&{name}={quote(value, safe=':/,')}"
     return url + ("&embed=1" if embed else "")
 
 
@@ -285,6 +305,7 @@ def annotate(
     """
     if not view:
         return payload
+    date_range, ignored = _usable_options(date_range)
     link = assess(taxonomy, result, sparql, view, base, date_range)
     payload["view_url"] = link.url
     payload["view_unavailable"] = link.reason
@@ -294,4 +315,59 @@ def annotate(
             "Open this URL in a browser. With no browser available, report the URL "
             "as-is — it is reachable for as long as the ster server stays up."
         )
+    if ignored:
+        payload["view_warning"] = ignored
+    if link.url and view == TIMELINE:
+        # What the agent may pass as group/lane for *this* result, so it picks from what
+        # exists rather than guessing at predicates.
+        payload["view_groupings"] = timeline_groupings(taxonomy, result, date_range)
     return payload
+
+
+def _usable_options(date_range: DateRange) -> tuple[DateRange, str]:
+    """*date_range* without a grouping option that is not spelled right, and why one was dropped.
+
+    A bad option does not fail the call: the agent still gets its rows and a working link, plus
+    the reason the link is not grouped the way it asked.
+    """
+    from .time_shapes import is_dimension  # noqa: PLC0415
+
+    if not isinstance(date_range, TimelineOptions):
+        return date_range, ""
+    dropped: list[str] = []
+    kept = {"group": date_range.group, "lane": date_range.lane}
+    for name, value in kept.items():
+        if value and not is_dimension(value):
+            dropped.append(f"{name}={value!r}")
+            kept[name] = None
+    if date_range.fold and not all(c.isprintable() and not c.isspace() for c in date_range.fold):
+        dropped.append("fold")
+        fold = None
+    else:
+        fold = date_range.fold
+    if not dropped:
+        return date_range, ""
+    options = TimelineOptions(
+        date_range.after, date_range.before, kept["group"], kept["lane"], fold
+    )
+    return options, (
+        f"Ignored {', '.join(dropped)}: group and lane are class, none, when:year|quarter|month, "
+        "or link:/inverse:/value: followed by a predicate IRI (see view_groupings for this result)."
+    )
+
+
+def timeline_groupings(
+    taxonomy: Taxonomy, result: QueryResult, date_range: DateRange = _NO_RANGE
+) -> list[dict[str, Any]]:
+    """The ways the timeline of *result* could be grouped: ``{by, label, targets}``, best first."""
+    from .store import full_graph_rdflib  # noqa: PLC0415
+    from .time_shapes import groupings, timeline_items  # noqa: PLC0415
+    from .viz_shared import is_uri  # noqa: PLC0415
+
+    uris = list(dict.fromkeys(cell for row in result.rows for cell in row if is_uri(str(cell))))
+    graph = full_graph_rdflib(taxonomy)
+    items = timeline_items(graph, uris, date_range.after, date_range.before)
+    return [
+        {"by": g["by"], "label": g["label"], "targets": g["targets"]}
+        for g in groupings(graph, uris, items)
+    ]

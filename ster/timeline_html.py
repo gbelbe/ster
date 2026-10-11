@@ -118,6 +118,9 @@ def render_timeline_html(
     after: str | None = None,
     before: str | None = None,
     embed: bool = False,
+    group: str | None = None,
+    lane: str | None = None,
+    fold: str | None = None,
 ) -> str:
     """The ``/timeline`` page, primed with *query* and able to re-run it.
 
@@ -133,6 +136,11 @@ def render_timeline_html(
 
     *embed* hides the header and the query box, for showing the frieze inside another page: the
     frieze, its lanes and its item panel are unchanged.
+
+    *group*, *lane* and *fold* open the page already grouped into swimlanes: the dimension of the
+    swimlanes, the dimension of the lanes inside them, and which swimlanes start folded (``all`` or
+    their keys). They go into the same data blob as the date bounds, for the same reason, and
+    are validated before they get here (``ster.time_shapes.is_dimension``).
     """
     return (
         _PAGE.replace("__QUERY__", html.escape(query, quote=True))
@@ -141,7 +149,16 @@ def render_timeline_html(
         .replace(
             "__DATA__",
             "<script>window.__STER_TIMELINE__="
-            + _safe_json_for_script({"token": token, "after": after, "before": before})
+            + _safe_json_for_script(
+                {
+                    "token": token,
+                    "after": after,
+                    "before": before,
+                    "group": group,
+                    "lane": lane,
+                    "fold": fold,
+                }
+            )
             + ";</script>",
         )
         .replace("__APP_JS__", _app_js())
@@ -174,7 +191,16 @@ header button:hover{background:#e2e8f0}
 #qbox.open{display:block}
 header button.active{background:#1f5b80;border-color:#1f5b80;color:#fff}
 #q{width:100%;height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;border:1px solid #cbd5e1;border-radius:5px;padding:6px}
-#main{flex:1;display:flex;min-height:0}
+#main{flex:1;display:flex;min-height:0;position:relative}
+/* The loading cover: over the frieze, under nothing else, gone when the data is drawn. */
+#loading{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(241,245,249,.94);color:#475569;font-size:12px}
+#loading[hidden]{display:none}
+#loading .spin{width:30px;height:30px;border:3px solid #cbd5e1;border-top-color:#1f5b80;border-radius:50%;animation:spin .9s linear infinite}
+#loading-track{width:min(320px,70vw);height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+#loading-bar{display:block;height:100%;width:0;background:#1f5b80;border-radius:999px;transition:width .25s ease-out}
+#loading-pct{font-variant-numeric:tabular-nums;font-weight:600;color:#1f5b80}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#loading .spin{animation:none}#loading-bar{transition:none}}
 #tl{flex:1;background:#fff;min-width:0}
 #panel{display:none;width:26vw;min-width:220px;max-width:400px;overflow-y:auto;background:#f8fafc;border-left:1px solid #e2e8f0;position:relative}
 #panel-close{position:absolute;top:6px;right:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;cursor:pointer;border-radius:4px;padding:2px 7px}
@@ -199,6 +225,16 @@ header button.active{background:#1f5b80;border-color:#1f5b80;color:#fff}
 .vis-item.vis-point{background:transparent;border:none}
 .vis-item.vis-dot.instant{border-color:#f59e0b}
 .vis-item.vis-dot.provenance{border-color:#8b5cf6}
+/* Swimlanes: a parent row per group, folded and unfolded from its label. */
+#group{display:flex;align-items:center;gap:8px;font-size:11px;color:#475569}
+#group[hidden]{display:none}
+#group label{display:flex;align-items:center;gap:5px}
+#group select{border:1px solid #cbd5e1;border-radius:5px;padding:3px 6px;font:inherit;color:inherit;background:#fff}
+.vis-label.swimlane{font-weight:600;background:#eef2f7;cursor:pointer}
+.vis-label.swimlane .cnt{font-weight:400;color:#64748b}
+.vis-item.swimlane-summary{background:#cbd5e1;border-color:#94a3b8;color:#334155;opacity:.9}
+.vis-item.swimlane-summary.vis-point{background:transparent}
+.vis-item.swimlane-summary .lbl{font-weight:500}
 /* A period too narrow for its label: the label sits past the box's right edge. */
 .vis-item.vis-range.beside .vis-item-overflow{overflow:visible}
 .vis-item.vis-range.beside .vis-item-content{margin-left:100%}
@@ -211,6 +247,13 @@ __EMBED__
    <button id="fit">Fit to data</button>
    <button id="toggle-q">Query</button>
    <button id="toggle-auxiliary">Provenance &amp; annotations</button>
+   <span id="group" hidden>
+     <label>Group by <select id="group-by"></select></label>
+     <label>Lanes <select id="lane-by"></select></label>
+   </span>
+   <button id="fold-all" type="button" hidden>Fold all</button>
+   <button id="unfold-all" type="button" hidden>Unfold all</button>
+   <button id="copy-link" type="button" hidden>Copy link</button>
    <button id="run">Run</button>
    <span id="range">
      <label>After <input id="after" type="date"></label>
@@ -223,6 +266,14 @@ __EMBED__
 <div id="lanes"></div>
 <div id="main">
   <div id="tl"></div>
+  <!-- In the markup, not drawn by the script: the page inlines a large library and the first
+       paint comes before any of ster's code runs, so this is what a slow load shows. -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="spin" aria-hidden="true"></div>
+    <div id="loading-msg">Loading the timeline…</div>
+    <div id="loading-track"><i id="loading-bar"></i></div>
+    <div id="loading-pct">0%</div>
+  </div>
   <div id="panel"><button id="panel-close">×</button></div>
 </div>
 __VIS_JS__

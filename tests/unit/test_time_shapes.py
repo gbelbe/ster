@@ -9,6 +9,7 @@ pairing each document's own date with the date it was read.
 
 from __future__ import annotations
 
+import pytest
 import rdflib
 
 from ster import time_shapes
@@ -261,3 +262,278 @@ def test_a_bound_of_a_bare_year_compares_against_full_dates_by_meaning() -> None
     graph = _graph('ex:a ex:on "2025-01-01"^^xsd:date .\nex:b ex:on "2024-12-31"^^xsd:date .')
     items = time_shapes.timeline_items(graph, [NS + "a", NS + "b"], after="2025")
     assert [item["uri"] for item in items] == [NS + "a"]
+
+
+# ── swimlanes: grouping by a link the file already has ────────────────────────
+
+_ROADMAP = (
+    "ex:Story a owl:Class ; rdfs:label 'Story' .\n"
+    "ex:Checkout rdfs:label 'Checkout' . ex:Search rdfs:label 'Search' . ex:Admin rdfs:label 'Admin' .\n"
+    'ex:s1 a ex:Story ; ex:product ex:Checkout ; ex:due "2026-03-01"^^xsd:date .\n'
+    'ex:s2 a ex:Story ; ex:product ex:Checkout ; ex:due "2026-04-01"^^xsd:date .\n'
+    'ex:s3 a ex:Story ; ex:product ex:Search ; ex:due "2026-05-01"^^xsd:date .\n'
+    'ex:s4 a ex:Story ; ex:due "2026-06-01"^^xsd:date .\n'
+)
+_STORIES = [NS + f"s{i}" for i in (1, 2, 3, 4)]
+_BY_PRODUCT = "link:" + NS + "product"
+
+
+def test_items_carry_no_swimlane_unless_asked() -> None:
+    items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES)
+
+    assert {(i["swimlane"], i["swimlaneLabel"]) for i in items} == {("", "")}
+
+
+def test_grouping_by_a_link_puts_each_story_in_its_products_swimlane() -> None:
+    items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
+
+    lane = {i["uri"]: i["swimlaneLabel"] for i in items}
+    assert lane[NS + "s1"] == lane[NS + "s2"] == "Checkout"
+    assert lane[NS + "s3"] == "Search"
+
+
+def test_a_story_with_no_product_is_not_lost_it_gets_a_lane_that_says_so() -> None:
+    items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
+
+    orphan = next(i for i in items if i["uri"] == NS + "s4")
+    assert orphan["swimlaneLabel"] == time_shapes.NO_SWIMLANE
+    assert orphan["swimlane"] == ""
+
+
+def test_the_class_lane_is_still_there_inside_a_swimlane() -> None:
+    items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
+
+    assert {i["groupLabel"] for i in items} == {"Story"}
+
+
+def test_a_link_can_be_followed_backwards() -> None:
+    graph = _graph(
+        "ex:Checkout rdfs:label 'Checkout' ; ex:hasStory ex:s1, ex:s2 .\n"
+        "ex:Search rdfs:label 'Search' ; ex:hasStory ex:s3 .\n"
+        'ex:s1 ex:due "2026-03-01"^^xsd:date . ex:s2 ex:due "2026-04-01"^^xsd:date .\n'
+        'ex:s3 ex:due "2026-05-01"^^xsd:date .'
+    )
+
+    items = time_shapes.timeline_items(
+        graph, [NS + "s1", NS + "s2", NS + "s3"], group_by="inverse:" + NS + "hasStory"
+    )
+
+    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
+        NS + "s1": "Checkout",
+        NS + "s2": "Checkout",
+        NS + "s3": "Search",
+    }
+
+
+def test_a_story_in_two_products_appears_in_both_with_distinct_ids() -> None:
+    graph = _graph(
+        "ex:A rdfs:label 'A' . ex:B rdfs:label 'B' .\n"
+        'ex:s ex:product ex:A, ex:B ; ex:due "2026-03-01"^^xsd:date .'
+    )
+
+    items = time_shapes.timeline_items(graph, [NS + "s"], group_by=_BY_PRODUCT)
+
+    assert sorted(i["swimlaneLabel"] for i in items) == ["A", "B"]
+    assert len({i["id"] for i in items}) == 2  # a click must still name one of them
+
+
+def test_the_offered_groupings_are_the_links_that_make_a_usable_lane_set() -> None:
+    found = time_shapes.groupings(_graph(_ROADMAP), _STORIES)
+
+    product = next(g for g in found if g["by"] == _BY_PRODUCT)
+    assert (product["kind"], product["label"], product["targets"], product["covers"]) == (
+        "link",
+        "product",
+        2,
+        3,
+    )
+
+
+def test_a_link_to_a_single_thing_is_not_offered_as_a_grouping() -> None:
+    graph = _graph(
+        "ex:P rdfs:label 'P' .\n"
+        'ex:a ex:product ex:P ; ex:due "2026-03-01"^^xsd:date .\n'
+        'ex:b ex:product ex:P ; ex:due "2026-04-01"^^xsd:date .'
+    )
+
+    assert [
+        g for g in time_shapes.groupings(graph, [NS + "a", NS + "b"]) if g["kind"] == "link"
+    ] == []
+
+
+def test_a_link_unique_to_each_entity_is_not_offered_as_a_grouping() -> None:
+    many = time_shapes.SWIMLANE_LIMIT + 1
+    turtle = "".join(
+        f'ex:e{i} ex:revision ex:r{i} ; ex:due "2026-03-01"^^xsd:date . ex:r{i} rdfs:label "r{i}" .\n'
+        for i in range(many)
+    )
+
+    found = time_shapes.groupings(_graph(turtle), [NS + f"e{i}" for i in range(many)])
+    assert [g for g in found if g["kind"] == "link"] == []
+
+
+def test_type_and_provenance_links_are_never_offered() -> None:
+    graph = _graph(
+        "ex:Story a owl:Class . ex:Other a owl:Class .\n"
+        "ex:agent1 rdfs:label 'a1' . ex:agent2 rdfs:label 'a2' .\n"
+        'ex:x a ex:Story ; prov:wasAttributedTo ex:agent1 ; ex:due "2026-03-01"^^xsd:date .\n'
+        'ex:y a ex:Other ; prov:wasAttributedTo ex:agent2 ; ex:due "2026-04-01"^^xsd:date .'
+    )
+
+    found = time_shapes.groupings(graph, [NS + "x", NS + "y"])
+    assert [g for g in found if g["kind"] in ("link", "inverse")] == []
+
+
+# ── the other dimensions: class, a property's value, a time bucket ────────────
+
+_STATUS = "value:" + NS + "status"
+_MIXED = (
+    "ex:Story a owl:Class ; rdfs:label 'Story' . ex:Bug a owl:Class ; rdfs:label 'Bug' .\n"
+    'ex:a a ex:Story ; ex:status "open" ; ex:due "2026-02-10"^^xsd:date .\n'
+    'ex:b a ex:Story ; ex:status "done" ; ex:due "2026-05-20"^^xsd:date .\n'
+    'ex:c a ex:Bug ; ex:status "open" ; ex:due "2027-01-05"^^xsd:date .\n'
+)
+_MIXED_URIS = [NS + "a", NS + "b", NS + "c"]
+
+
+@pytest.mark.parametrize(
+    "by",
+    [
+        "class",
+        "none",
+        "when:year",
+        "when:quarter",
+        "when:month",
+        "link:https://example.org/p",
+        "inverse:urn:x:p",
+        "value:http://example.org/p",
+    ],
+)
+def test_the_dimensions_a_url_may_name(by: str) -> None:
+    assert time_shapes.is_dimension(by)
+
+
+@pytest.mark.parametrize(
+    "by",
+    [
+        "",
+        "when:decade",
+        "link:",
+        "link:not a url",
+        "javascript:alert(1)",
+        "value:ftp://x",
+        "^http://x",
+    ],
+)
+def test_anything_else_is_not_a_dimension(by: str) -> None:
+    assert not time_shapes.is_dimension(by)
+
+
+def test_swimlanes_by_class() -> None:
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="class")
+
+    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
+        NS + "a": "Story",
+        NS + "b": "Story",
+        NS + "c": "Bug",
+    }
+
+
+def test_swimlanes_by_a_literal_value() -> None:
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by=_STATUS)
+
+    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
+        NS + "a": "open",
+        NS + "b": "done",
+        NS + "c": "open",
+    }
+
+
+def test_a_date_is_never_taken_for_a_category_value() -> None:
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="value:" + NS + "due")
+
+    assert {i["swimlaneLabel"] for i in items} == {time_shapes.NO_SWIMLANE}
+
+
+@pytest.mark.parametrize(
+    ("unit", "labels"),
+    [
+        ("year", ["2026", "2026", "2027"]),
+        ("quarter", ["2026-Q1", "2026-Q2", "2027-Q1"]),
+        ("month", ["2026-02", "2026-05", "2027-01"]),
+    ],
+)
+def test_swimlanes_by_the_time_of_the_moment(unit: str, labels: list[str]) -> None:
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="when:" + unit)
+
+    assert [i["swimlaneLabel"] for i in items] == labels  # items come back in date order
+
+
+def test_a_bare_year_stays_in_its_year_rather_than_gaining_a_month() -> None:
+    graph = _graph('ex:y ex:due "2026"^^xsd:gYear .')
+
+    items = time_shapes.timeline_items(graph, [NS + "y"], group_by="when:quarter")
+
+    assert items[0]["swimlaneLabel"] == "2026"
+
+
+def test_the_lane_inside_a_swimlane_can_be_another_dimension() -> None:
+    items = time_shapes.timeline_items(
+        _graph(_MIXED), _MIXED_URIS, group_by="class", lane_by=_STATUS
+    )
+
+    assert {(i["swimlaneLabel"], i["groupLabel"]) for i in items} == {
+        ("Story", "open"),
+        ("Story", "done"),
+        ("Bug", "open"),
+    }
+
+
+def test_the_lane_can_be_left_out() -> None:
+    items = time_shapes.timeline_items(
+        _graph(_MIXED), _MIXED_URIS, group_by="class", lane_by="none"
+    )
+
+    assert {i["groupLabel"] for i in items} == {""}
+
+
+def test_two_dimensions_of_two_values_each_still_give_unique_ids() -> None:
+    graph = _graph(
+        "ex:A rdfs:label 'A' . ex:B rdfs:label 'B' .\n"
+        'ex:s ex:product ex:A, ex:B ; ex:status "x", "y" ; ex:due "2026-03-01"^^xsd:date .'
+    )
+
+    items = time_shapes.timeline_items(graph, [NS + "s"], group_by=_BY_PRODUCT, lane_by=_STATUS)
+
+    assert len(items) == 4  # 2 products x 2 statuses: in every one of them
+    assert len({i["id"] for i in items}) == 4
+
+
+def test_every_kind_of_dimension_is_discovered_from_the_data() -> None:
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS)
+
+    found = {g["by"]: g for g in time_shapes.groupings(_graph(_MIXED), _MIXED_URIS, items)}
+
+    assert {"class", _STATUS, "when:year", "when:quarter", "when:month"} <= set(found)
+    assert found["class"]["targets"] == 2
+    assert found[_STATUS]["targets"] == 2
+
+
+def test_a_time_grain_is_offered_only_when_the_dates_span_it() -> None:
+    graph = _graph('ex:a ex:due "2026-02-10"^^xsd:date . ex:b ex:due "2026-02-20"^^xsd:date .')
+    items = time_shapes.timeline_items(graph, [NS + "a", NS + "b"])
+
+    offered = {g["by"] for g in time_shapes.groupings(graph, [NS + "a", NS + "b"], items)}
+
+    assert not {"when:year", "when:quarter", "when:month"} & offered  # one bucket is no grouping
+
+
+def test_prose_properties_are_not_offered_as_categories() -> None:
+    graph = _graph(
+        'ex:a rdfs:label "Alpha" ; rdfs:comment "one" ; ex:due "2026-03-01"^^xsd:date .\n'
+        'ex:b rdfs:label "Beta" ; rdfs:comment "two" ; ex:due "2026-04-01"^^xsd:date .'
+    )
+
+    found = time_shapes.groupings(graph, [NS + "a", NS + "b"])
+
+    assert [g for g in found if g["kind"] == "value"] == []

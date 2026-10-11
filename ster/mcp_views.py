@@ -70,14 +70,12 @@ def _refusal(view: str, query: str, api_post: ApiPost | None) -> dict[str, Any] 
     return None
 
 
-def _ask_api(
-    api_post: ApiPost, view: str, query: str, after: str | None, before: str | None
-) -> dict[str, Any]:
+_VIEW_OPTIONS = ("after", "before", "group", "lane", "fold")
+
+
+def _ask_api(api_post: ApiPost, view: str, query: str, options: dict[str, Any]) -> dict[str, Any]:
     payload: dict[str, Any] = {"query": query, "view": view}
-    if after:
-        payload["after"] = after
-    if before:
-        payload["before"] = before
+    payload.update({k: v for k, v in options.items() if v})
     status, body = api_post("/api/sparql_query", payload)
     if status != 200:
         return _error(
@@ -103,13 +101,12 @@ def open_view(
     """
     view = str(args.get("view") or "")
     query = str(args.get("query") or "")
-    after = args.get("after") or None
-    before = args.get("before") or None
+    options = {name: args.get(name) or None for name in _VIEW_OPTIONS}
     refused = _refusal(view, query, api_post)
     if refused is not None:
         return refused
     assert api_post is not None  # _refusal answered for None
-    body = _ask_api(api_post, view, query, after, before)
+    body = _ask_api(api_post, view, query, options)
     if "error" in body:
         return body
 

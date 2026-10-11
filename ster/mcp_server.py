@@ -113,6 +113,42 @@ _DATE_RANGE_ARGS: Final[dict[str, Any]] = {
 }
 
 
+# How the timeline opens, for the two tools that return a link to it. `group` is a *dimension*:
+# a way of sorting the entities into foldable swimlanes. The result of a first call lists, in
+# `view_groupings`, the ones that exist for its entities, so a second call picks from those
+# instead of guessing at predicates.
+_ARG_GROUP = "group"
+_ARG_LANE = "lane"
+_ARG_FOLD = "fold"
+_TIMELINE_LOOK_ARGS: Final[dict[str, Any]] = {
+    _ARG_GROUP: {
+        **_STRING,
+        _DESC: (
+            "Timeline only: open it grouped into foldable swimlanes. One of 'class', "
+            "'when:year' / 'when:quarter' / 'when:month', or 'link:<predicate IRI>' (what each "
+            "entity points to, e.g. its product), 'inverse:<predicate IRI>' (what points at it) "
+            "or 'value:<predicate IRI>' (a property's value, e.g. a status). The result's "
+            "'view_groupings' lists the ones that exist for these entities with their 'by' "
+            "values: ask once, read it, then pass one back here."
+        ),
+    },
+    _ARG_LANE: {
+        **_STRING,
+        _DESC: (
+            "Timeline only: the lanes inside each swimlane, as a dimension like 'group'. "
+            "Defaults to 'class'; 'none' gives each swimlane a single row."
+        ),
+    },
+    _ARG_FOLD: {
+        **_STRING,
+        _DESC: (
+            "Timeline only: which swimlanes open folded to one summary bar — 'all', or their "
+            "keys (an entity IRI, a value, a bucket such as 2026-Q2) separated by commas."
+        ),
+    },
+}
+
+
 def _tool(
     name: str,
     description: str,
@@ -239,6 +275,7 @@ TOOLS: list[dict[str, Any]] = [
                 ),
             },
             **_DATE_RANGE_ARGS,
+            **_TIMELINE_LOOK_ARGS,
         },
         [_ARG_QUERY],
     ),
@@ -267,6 +304,7 @@ TOOLS: list[dict[str, Any]] = [
                 _DESC: "false to get the link without opening a browser (default true).",
             },
             **_DATE_RANGE_ARGS,
+            **_TIMELINE_LOOK_ARGS,
         },
         ["view", _ARG_QUERY],
     ),
@@ -370,6 +408,9 @@ def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
         base=call.base_url,
         after=args.get(_ARG_AFTER),
         before=args.get(_ARG_BEFORE),
+        group=args.get(_ARG_GROUP),
+        lane=args.get(_ARG_LANE),
+        fold=args.get(_ARG_FOLD),
         limit=int(args.get(_ARG_LIMIT, ctx.SPARQL_ROW_LIMIT)),
         agent_session_id=call.agent_session_id,
         agent_question=call.agent_question,

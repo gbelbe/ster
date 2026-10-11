@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import textwrap
 from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
 
+from ster import store
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Label, LabelType, RDFClass, Taxonomy
 from ster.timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html
@@ -116,7 +118,7 @@ def test_api_timeline_returns_items_lanes_and_span() -> None:
     )
     assert body.status_code == HTTPStatus.OK
     payload = body.json()
-    assert set(payload) == {"items", "lanes", "span", "named"}
+    assert set(payload) == {"items", "lanes", "swimlanes", "groupings", "span", "named"}
 
 
 def _inline_script(page: str) -> str:
@@ -326,3 +328,198 @@ def test_timeline_embed_does_not_loosen_the_date_validation() -> None:
 def test_the_timeline_renderer_takes_embed_directly() -> None:
     assert _hidden_by_embed(render_timeline_html("SELECT 1", TOKEN, embed=True)) is not None
     assert _hidden_by_embed(render_timeline_html("SELECT 1", TOKEN)) is None
+
+
+# ── swimlanes: /api/timeline groups by a link, the page folds the groups ─────
+
+_ROADMAP_TTL = textwrap.dedent(
+    """\
+    @prefix ex: <https://example.org/rm#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+    ex:Story a owl:Class ; rdfs:label "Story" .
+    ex:Checkout rdfs:label "Checkout" . ex:Search rdfs:label "Search" .
+    ex:s1 a ex:Story ; ex:product ex:Checkout ; ex:due "2026-03-01"^^xsd:date .
+    ex:s2 a ex:Story ; ex:product ex:Checkout ; ex:due "2026-04-01"^^xsd:date .
+    ex:s3 a ex:Story ; ex:product ex:Search ; ex:due "2026-05-01"^^xsd:date .
+    """
+)
+_STORY_URIS = [f"https://example.org/rm#s{i}" for i in (1, 2, 3)]
+_PRODUCT_LINK = "link:https://example.org/rm#product"
+
+
+def _roadmap_client(tmp_path) -> TestClient:
+    path = tmp_path / "roadmap.ttl"
+    path.write_text(_ROADMAP_TTL, encoding="utf-8")
+    app = create_app(store.load(path), TOKEN, SSEBroadcaster(), save_fn=lambda _t: None)
+    return TestClient(app)
+
+
+def _timeline(client: TestClient, **extra):
+    response = client.post(
+        "/api/timeline",
+        json={"uris": _STORY_URIS, **extra},
+        headers={"Authorization": f"Bearer {TOKEN}"},
+    )
+    return response
+
+
+def test_the_api_offers_the_links_the_stories_could_be_grouped_by(tmp_path) -> None:
+    payload = _timeline(_roadmap_client(tmp_path)).json()
+
+    offered = {g["by"]: g["kind"] for g in payload["groupings"]}
+    assert offered[_PRODUCT_LINK] == "link"
+    assert offered["when:quarter"] == "when"  # the stories span two quarters
+    assert "when:year" not in offered  # ...but one year: that grain would be a single group
+    assert payload["swimlanes"] == []  # nothing asked for, nothing grouped
+
+
+def test_the_api_groups_the_stories_into_one_swimlane_per_product(tmp_path) -> None:
+    payload = _timeline(_roadmap_client(tmp_path), group_by=_PRODUCT_LINK).json()
+
+    assert [(s["label"], s["count"]) for s in payload["swimlanes"]] == [
+        ("Checkout", 2),
+        ("Search", 1),
+    ]
+    assert {i["swimlaneLabel"] for i in payload["items"]} == {"Checkout", "Search"}
+
+
+@pytest.mark.parametrize(
+    "bad", ["not a url", "javascript:alert(1)", "link:", "when:decade", "^http://x"]
+)
+def test_a_group_by_that_is_not_an_iri_is_refused(tmp_path, bad) -> None:
+    assert (
+        _timeline(_roadmap_client(tmp_path), group_by=bad).status_code
+        == HTTPStatus.UNPROCESSABLE_ENTITY
+    )
+
+
+def test_the_page_offers_grouping_and_folding() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+
+    for control in ('id="group-by"', 'id="fold-all"', 'id="unfold-all"'):
+        assert control in page
+
+
+def test_the_page_script_nests_class_lanes_under_a_foldable_swimlane() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+
+    # ster's own layer, not the vendored library (which also knows these names): the
+    # page must ask for the grouping and hand the library nested groups to fold.
+    app_layer = page[page.index("__STER_TIMELINE__") :]
+    for api in ("nestedGroups:", "showNested:", "group_by:"):
+        assert api in app_layer
+
+
+def test_the_lane_inside_a_swimlane_can_be_chosen_in_the_request(tmp_path) -> None:
+    payload = _timeline(
+        _roadmap_client(tmp_path), group_by=_PRODUCT_LINK, lane_by="when:quarter"
+    ).json()
+
+    assert {i["groupLabel"] for i in payload["items"]} == {"2026-Q1", "2026-Q2"}
+
+
+def test_a_lane_by_that_is_not_a_dimension_is_refused(tmp_path) -> None:
+    response = _timeline(_roadmap_client(tmp_path), lane_by="whatever")
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+# ── the page opens already grouped when its URL says so ───────────────────────
+
+
+def _page_config(page: str) -> dict:
+    import json
+
+    marker = "window.__STER_TIMELINE__="
+    start = page.index(marker) + len(marker)
+    return json.loads(page[start : page.index(";</script>", start)])
+
+
+def _page(**params) -> TestClient:
+    return _client().get("/timeline", params={"q": "SELECT 1", **params})
+
+
+def test_a_link_can_open_the_page_grouped_and_folded() -> None:
+    page = _page(group="link:https://example.org/rm#product", lane="when:quarter", fold="all").text
+
+    config = _page_config(page)
+    assert config["group"] == "link:https://example.org/rm#product"
+    assert config["lane"] == "when:quarter"
+    assert config["fold"] == "all"
+
+
+def test_a_page_with_no_grouping_params_opens_as_before() -> None:
+    config = _page_config(_page().text)
+
+    assert (config["group"], config["lane"], config["fold"]) == (None, None, None)
+
+
+@pytest.mark.parametrize("name", ["group", "lane"])
+@pytest.mark.parametrize("bad", ["</script><script>alert(1)</script>", "nonsense", "link:x y"])
+def test_a_dimension_in_the_url_that_is_not_one_is_refused(name: str, bad: str) -> None:
+    assert _page(**{name: bad}).status_code == HTTPStatus.BAD_REQUEST
+
+
+@pytest.mark.parametrize("bad", ["a b", 'a"b', "a<b", "a'b", "x" * 2001])
+def test_a_fold_list_that_could_break_out_of_the_script_is_refused(bad: str) -> None:
+    assert _page(fold=bad).status_code == HTTPStatus.BAD_REQUEST
+
+
+def test_a_fold_list_of_swimlane_keys_is_accepted() -> None:
+    page = _page(fold="https://example.org/rm#Checkout,2026-Q2").text
+
+    assert _page_config(page)["fold"] == "https://example.org/rm#Checkout,2026-Q2"
+
+
+def test_the_page_can_pick_the_lanes_and_copy_its_own_link() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+
+    for control in ('id="lane-by"', 'id="copy-link"'):
+        assert control in page
+
+
+# ── the loading cover: something to look at while the data comes ──────────────
+
+
+def test_the_cover_is_in_the_markup_so_it_shows_before_any_script_runs() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+
+    cover = page[page.index('<div id="loading"') : page.index('<div id="panel"')]
+    assert "hidden" not in cover.split(">", 1)[0]  # visible from the first paint
+    for part in ("loading-msg", "loading-bar", "loading-pct", 'class="spin"'):
+        assert part in cover
+    assert page.index('id="loading"') < page.index("<script")  # before the library and the app
+
+
+def test_the_cover_sits_over_the_frieze_not_beside_it() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+
+    assert "#main{" in page and "position:relative" in page.split("#main{", 1)[1].split("}", 1)[0]
+    assert "#loading{position:absolute;inset:0" in page
+
+
+def test_the_cover_respects_reduced_motion() -> None:
+    assert "prefers-reduced-motion" in render_timeline_html("SELECT 1", TOKEN)
+
+
+def test_every_step_of_loading_reports_progress_and_every_exit_clears_the_cover() -> None:
+    page = render_timeline_html("SELECT 1", TOKEN)
+    app_layer = page[page.index("__STER_TIMELINE__") :]
+
+    for step in ("Running the query", "looking up their moments", "Drawing "):
+        assert step in app_layer
+    # started in load() and reresolve(); cleared on success, on an empty result and on both errors
+    assert app_layer.count("idle();") >= 4
+    assert "readJson(r, 5, 30)" in app_layer and "readJson(r, 40, 80)" in app_layer
+
+
+def test_drawing_does_not_wait_on_an_animation_frame_a_background_tab_never_runs() -> None:
+    """A link opened in a new background tab got stuck on its cover: no frame ever fired."""
+    app_layer = render_timeline_html("SELECT 1", TOKEN)
+    app_layer = app_layer[app_layer.index("__STER_TIMELINE__") :]
+    paint = app_layer[app_layer.index("function paint()") :].split("\n  }\n", 1)[0]
+
+    assert "requestAnimationFrame" in paint
+    assert "setTimeout(go, 100)" in paint  # the timer that lets it through without a frame

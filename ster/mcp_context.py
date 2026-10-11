@@ -360,6 +360,11 @@ class PayloadOptions(TypedDict, total=False):
 
     after: str | None
     before: str | None
+    # How the timeline opens (see view_links.TimelineOptions): the swimlane and lane dimensions,
+    # and which swimlanes start folded.
+    group: str | None
+    lane: str | None
+    fold: str | None
     limit: int | None
     timeout: float | None
     # who is asking, recorded in the query trace (see ster.query_trace)
@@ -507,9 +512,15 @@ def sparql_payload(
     # function exists: a protocol is a way in, not a place where behaviour
     # lives. Putting it in the MCP tool alone would have given the agent a
     # capability the REST endpoint does not have.
-    from .view_links import DateRange, annotate  # noqa: PLC0415
+    from .view_links import TimelineOptions, annotate  # noqa: PLC0415
 
-    dates = DateRange(options.get("after"), options.get("before"))
+    dates = TimelineOptions(
+        options.get("after"),
+        options.get("before"),
+        options.get("group"),
+        options.get("lane"),
+        options.get("fold"),
+    )
     return annotate(payload, taxonomy, result, query, view, base, dates)
 
 
