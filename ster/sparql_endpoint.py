@@ -38,6 +38,7 @@ DEFAULT_TIMEOUT: Final = 600.0
 _CHUNK_BYTES: Final = 64 * 1024
 _MAX_ANSWER_MB: Final = 512
 _MAX_ANSWER_BYTES: Final = _MAX_ANSWER_MB * 1024 * 1024
+_SELECT_ANSWER_BYTES: Final = 1024 * 1024  # a count and a list of graphs: far less than this
 _ERROR_BODY_BYTES: Final = 400
 _ERROR_BODY_CHARS: Final = 200
 _REDIRECT_CODES: Final = range(300, 400)
@@ -58,6 +59,10 @@ SourceLoader = Callable[[Progress | None], tuple[Taxonomy, str | None]]
 
 class EndpointError(Exception):
     """The endpoint could not give us a graph; the message says why, in plain words."""
+
+
+class EndpointTimeout(EndpointError):
+    """The endpoint did not answer in time: slow or busy, which is not the same as unreachable."""
 
 
 class NotRdfError(EndpointError):
@@ -258,24 +263,60 @@ def fetch(source: EndpointSource, progress: Progress | None = None) -> bytes:
         with _OPENER.open(_request(source), timeout=source.timeout) as response:
             _say(progress, 30, "Receiving triples")
             return _read_answer(response, source, deadline)
-    except urllib.error.HTTPError as exc:
-        raise EndpointError(_http_message(source, exc)) from None
-    except http.client.HTTPException as exc:
-        raise EndpointError(
+    except (http.client.HTTPException, OSError) as exc:  # an HTTPError is an OSError
+        raise _endpoint_error(source, exc) from None
+
+
+def _endpoint_error(
+    source: EndpointSource, exc: http.client.HTTPException | OSError, timeout: float | None = None
+) -> EndpointError:
+    """What went wrong talking to *source*, in plain words (an HTTP error, a cut connection, a timeout, no route).
+
+    *timeout* is the wait that was applied when it is not the source's own."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return EndpointError(_http_message(source, exc))
+    if isinstance(exc, http.client.HTTPException):
+        return EndpointError(
             f"{source.shown} closed the connection before the answer was complete "
             f"({type(exc).__name__})."
-        ) from None
-    except OSError as exc:  # URLError is an OSError
-        reason = getattr(exc, "reason", exc)
-        if isinstance(reason, TimeoutError):
-            raise EndpointError(
-                f"{source.shown} did not answer within {source.timeout:g} s."
-            ) from None
-        if isinstance(reason, ssl.SSLCertVerificationError):
-            raise EndpointError(
-                f"Could not reach {source.shown}: {reason}. {_certificate_advice()}"
-            ) from None
-        raise EndpointError(f"Could not reach {source.shown}: {reason}") from None
+        )
+    reason = getattr(exc, "reason", exc)  # URLError is an OSError
+    if isinstance(reason, TimeoutError):
+        return EndpointTimeout(
+            f"{source.shown} did not answer within {source.timeout if timeout is None else timeout:g} s."
+        )
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return EndpointError(f"Could not reach {source.shown}: {reason}. {_certificate_advice()}")
+    return EndpointError(f"Could not reach {source.shown}: {reason}")
+
+
+def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str, str]]:
+    """The rows of a SPARQL ``SELECT`` against *source*, each as ``{variable: value}``.
+
+    For asking an endpoint about itself (how many triples, which graphs) before reading it. *timeout* bounds the
+    whole request, and it is the caller's: a probe must fail fast where a load may wait minutes.
+    """
+    request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
+        source.url,
+        data=urllib.parse.urlencode({"query": query}).encode(_ENCODING),
+        headers={
+            "Accept": "application/sparql-results+json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
+    for name, value in source.headers:
+        request.add_header(name, value)
+    try:
+        with _OPENER.open(request, timeout=timeout) as response:
+            body = response.read(_SELECT_ANSWER_BYTES)
+    except (http.client.HTTPException, OSError) as exc:  # an HTTPError is an OSError
+        raise _endpoint_error(source, exc, timeout) from None
+    try:
+        bindings = json.loads(body.decode(_ENCODING))["results"]["bindings"]
+        return [{var: cell["value"] for var, cell in row.items()} for row in bindings]
+    except (ValueError, KeyError, TypeError):
+        raise NotRdfError(f"{source.shown} did not answer a SPARQL query with results.") from None
 
 
 def _read_answer(response, source: EndpointSource, deadline: float) -> bytes:

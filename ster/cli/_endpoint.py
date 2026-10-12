@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import typer
 
 from .. import ask
 from ..display import console
+from ..endpoint_probe import EndpointInfo, available_memory, probe
 from ..sparql_endpoint import (
     DEFAULT_TIMEOUT,
     EndpointError,
@@ -18,6 +20,7 @@ from ..sparql_endpoint import (
     saved_limit,
 )
 from . import _app
+from ._endpoint_plan import choose_limit, ensure_fits, graph_scope, inspect, summary
 from ._exit import ExitCode
 
 _LIT_RED_CLOSE = "[/red]"
@@ -75,6 +78,11 @@ def show(
     source: EndpointSource, lang: str, *, plain: bool, handles: bool, concept: str | None
 ) -> None:
     """Open *source* in the browser, or print it (``--plain`` / ``--handles``) and exit."""
+    try:
+        ensure_fits(source)
+    except EndpointError as exc:
+        _app.err.print(f"[red]{exc}{_LIT_RED_CLOSE}")
+        raise typer.Exit(ExitCode.USAGE) from None
     if plain or handles:
         _print_snapshot(source, lang, handles=handles, concept=concept)
         return
@@ -121,30 +129,60 @@ def _print_snapshot(
 
 
 def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
-    """The home-menu flow: ask for the endpoint, what to read from it, and the row limit."""
+    """The home-menu flow: ask for the endpoint, look at it, then what to read and how much."""
     console.print("\n[bold]Open a SPARQL endpoint[/bold] [dim](read-only)[/dim]\n")
     try:
         url = ask.text("Endpoint URL").strip()
-        what = ask.text(
-            "Read the [bold]default[/bold] graph, a named [bold]graph[/bold], or your own "
-            "[bold]query[/bold]?",
-            choices=list(_SOURCES),
-            default="default",
-        )
-        graph = ask.text("Named graph IRI").strip() if what == "graph" else None
-        query = (
-            ask.text("CONSTRUCT query (or a .rq file path)").strip() if what == "query" else None
-        )
-        limit = int(ask.text("Row limit", default=str(saved_limit())).strip())
         header = ask.text("Header, e.g. 'Authorization: Bearer …' (blank for none)", default="")
+        headers = [header] if header.strip() else None
+        probed = build_source(url, None, None, saved_limit(), headers)
+        with console.status("Asking the endpoint about itself…"):
+            info = probe(probed)
+        for line in summary(probed, info):
+            console.print(line)
+        source, scope = _what_to_read(url, headers, probed, info)
+        if source.limited:
+            limit = choose_limit(scope, available_memory(), ask.text, saved_limit())
+            source = replace(source, limit=limit)
+            save_limit(limit)
     except (KeyboardInterrupt, EOFError):
         return
-    except ValueError:
-        _app.err.print("[red]The row limit must be a whole number.[/red]")
+    except EndpointError as exc:
+        _app.err.print(f"[red]{exc}{_LIT_RED_CLOSE}")
         return
-    try:
-        source = build_source(url, graph, query, limit, [header] if header.strip() else None)
     except typer.Exit:
         return
-    save_limit(limit)
     show(source, "en", plain=False, handles=False, concept=None)
+
+
+def _what_to_read(
+    url: str, headers: list[str] | None, probed: EndpointSource, info: EndpointInfo
+) -> tuple[EndpointSource, EndpointInfo]:
+    """The source to read (default graph, a named one, or the reader's own query) and what is known of its size."""
+    what = ask.text(
+        "Read the [bold]default[/bold] graph, a named [bold]graph[/bold], or your own "
+        "[bold]query[/bold]?",
+        choices=list(_SOURCES),
+        default="default",
+    )
+    if what == "graph":
+        graph = ask.text(
+            "Named graph IRI", **({"default": info.graphs[0][0]} if info.graphs else {})
+        ).strip()
+        narrowed, scope = graph_scope(probed, info, graph)
+        return build_source(url, graph, None, narrowed.limit, headers), scope
+    if what == "query":
+        query = ask.text("CONSTRUCT query (or a .rq file path)").strip()
+        return build_source(url, None, query, saved_limit(), headers), info
+    return probed, info
+
+
+def inspect_endpoint(source: EndpointSource) -> None:
+    """``ster inspect URL``: say what the endpoint holds and what reading it costs, read nothing."""
+    try:
+        inspect(source)
+    except EndpointError as exc:
+        _app.err.print(f"[red]{exc}{_LIT_RED_CLOSE}")
+        raise typer.Exit(
+            ExitCode.INVALID_RDF if isinstance(exc, NotRdfError) else ExitCode.FILE
+        ) from None

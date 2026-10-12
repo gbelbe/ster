@@ -77,7 +77,16 @@ def cmd_show(  # noqa: PLR0913 - every CLI option is a parameter; the signature 
     _mcp_option.apply(mcp)
     if endpoint is not None:
         _show_endpoint(
-            file, endpoint, graph, query, limit, header, lang, (plain, handles), concept, timeout
+            file,
+            endpoint,
+            graph,
+            query,
+            limit,
+            header,
+            lang,
+            (plain, handles),
+            concept,
+            timeout,
         )
         return
     taxonomy_file = _file_picker._resolve_file(file)

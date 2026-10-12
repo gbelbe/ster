@@ -21,6 +21,8 @@ _runner = CliRunner()
 URL = "https://graphdb.example/sparql"
 EXPLICIT_LIMIT = 250
 MENU_LIMIT = 4200
+ALL_TRIPLES = 228_761
+PREVIEW_TRIPLES = 20_000
 
 
 @pytest.fixture(autouse=True)  # noqa: V103
@@ -186,8 +188,21 @@ def _answers(monkeypatch, *replies: str):
     monkeypatch.setattr("ster.ask.text", lambda *_a, **_k: queue.pop(0))
 
 
-def test_menu_entry_prompts_and_launches(monkeypatch, launched):
-    _answers(monkeypatch, URL, "graph", "https://g/1", "300", "")
+@pytest.fixture
+def probed(monkeypatch):
+    """The menu's look at the endpoint, answered without a network: a 228 761-triple endpoint, 8 GB free."""
+    from ster.cli import _endpoint_plan
+    from ster.endpoint_probe import EndpointInfo
+
+    info = {"value": EndpointInfo(228_761)}
+    monkeypatch.setattr(cli_endpoint, "probe", lambda _source: info["value"])
+    monkeypatch.setattr(cli_endpoint, "available_memory", lambda: 8 * 1024**3)
+    monkeypatch.setattr(_endpoint_plan, "available_memory", lambda: 8 * 1024**3)
+    return info
+
+
+def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "", "graph", "https://g/1", "limit", "300")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -195,32 +210,62 @@ def test_menu_entry_prompts_and_launches(monkeypatch, launched):
     assert (source.url, source.graph, source.limit) == (URL, "https://g/1", 300)
 
 
-def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched):
-    _answers(monkeypatch, URL, "default", str(MENU_LIMIT), "")
+def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "", "default", "limit", str(MENU_LIMIT))
 
     cli_endpoint.run_endpoint_interactive()
 
     assert ep.saved_limit() == MENU_LIMIT
 
 
-def test_menu_passes_a_header_through(monkeypatch, launched):
-    _answers(monkeypatch, URL, "default", "100", "Authorization: Bearer t")
+def test_menu_passes_a_header_through(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "Authorization: Bearer t", "default", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
     assert launched[0][0].headers == (("Authorization", "Bearer t"),)
 
 
-def test_menu_survives_a_bad_row_limit(monkeypatch, launched):
-    _answers(monkeypatch, URL, "default", "lots", "")
+def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "", "default", "all")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].limit == ALL_TRIPLES
+
+
+def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "", "default", "limit", "lots", "preview")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].limit == PREVIEW_TRIPLES
+
+
+def test_menu_sizes_nothing_for_a_query_of_your_own(monkeypatch, launched, probed):
+    query = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 5"
+    _answers(monkeypatch, URL, "", "query", query)
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].query == query
+
+
+def test_menu_stops_on_an_unreachable_endpoint_and_says_why(monkeypatch, launched, probed, capsys):
+    def refuse(_source):
+        raise EndpointError("Could not reach the endpoint")
+
+    monkeypatch.setattr(cli_endpoint, "probe", refuse)
+    _answers(monkeypatch, URL, "")
 
     cli_endpoint.run_endpoint_interactive()
 
     assert launched == []
+    assert "Could not reach" in capsys.readouterr().err
 
 
-def test_menu_stops_on_an_invalid_endpoint(monkeypatch, launched):
-    _answers(monkeypatch, "ftp://nope", "default", "100", "")
+def test_menu_stops_on_an_invalid_endpoint(monkeypatch, launched, probed):
+    _answers(monkeypatch, "ftp://nope", "")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -311,3 +356,51 @@ def test_a_header_with_a_line_break_is_a_usage_error(launched):
     result = _runner.invoke(app, ["show", "-e", URL, "--header", "X-A: b\nInjected: 1"])
 
     assert result.exit_code == ExitCode.USAGE
+
+
+# ── --inspect and the memory guard ────────────────────────────────────────────
+
+
+def test_inspect_says_what_the_endpoint_holds_and_reads_none_of_it(launched):
+    import json
+
+    from tests._fake_endpoint import FakeEndpoint
+
+    def reply(query: str):
+        rows = [{"n": {"value": "1234"}}]
+        if "GRAPH ?g" in query:
+            rows = [{"g": {"value": "https://e/g1"}, "n": {"value": "1000"}}]
+        return (
+            200,
+            "application/sparql-results+json",
+            json.dumps({"results": {"bindings": rows}}).encode(),
+        )
+
+    endpoint = FakeEndpoint(reply)
+    try:
+        result = _runner.invoke(app, ["inspect", endpoint.url])
+    finally:
+        endpoint.close()
+    assert result.exit_code == 0, result.output
+    assert "1,234 triples" in result.output
+    assert "https://e/g1" in result.output
+    assert launched == []  # nothing was opened
+    assert all("CONSTRUCT" not in r["query"] for r in endpoint.requests)  # and no triples were read
+
+
+def test_inspect_on_an_unreachable_endpoint_exits_with_the_file_code():
+    from tests._fake_endpoint import DEAD_ENDPOINT
+
+    result = _runner.invoke(app, ["inspect", DEAD_ENDPOINT])
+    assert result.exit_code == ExitCode.FILE
+
+
+def test_a_limit_this_machine_cannot_hold_is_refused_before_anything_is_read(launched, monkeypatch):
+    def too_big(_source):
+        raise EndpointError("Reading 9,000,000 triples needs about 40.0 GB of memory")
+
+    monkeypatch.setattr(cli_endpoint, "ensure_fits", too_big)
+    result = _runner.invoke(app, ["show", "--endpoint", URL, "--limit", "9000000"])
+    assert result.exit_code == ExitCode.USAGE
+    assert "needs about 40.0 GB" in result.output
+    assert launched == []

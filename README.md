@@ -136,7 +136,17 @@ ster show --endpoint https://graphdb.example/repositories/arch          # defaul
 ster show -e https://graphdb.example/repositories/arch --graph https://example.org/graphs/arch
 ster show -e https://graphdb.example/repositories/arch --query my.rq    # your own CONSTRUCT
 ster show -e URL --limit 20000 --header 'Authorization: Bearer …'
+ster inspect URL                                                        # look, read nothing
 ```
+
+Before reading, ster can ask the endpoint about itself (`ster inspect URL`, and the menu does it
+for you): how many triples it holds and which named graphs, in about a second, with what
+reading would take in **time and memory** (about 2 s + 0.15 ms and 120 MB + 4 KB per
+triple, measured on a 228 761-triple endpoint: 35 s and 1.0 GB) next to how much memory
+this machine has to spare. The menu then offers a quick preview, everything, a time budget
+("as much as loads in a minute") or a number of your own, and refuses what would not fit
+rather than failing halfway. An explicit `--limit` too large for the machine is refused
+before anything is read, with the number that fits.
 
 ster sends one CONSTRUCT and keeps the answer in memory, so it is a **snapshot**:
 press `R` in the viewer to fetch again, and editing is refused (there is no file

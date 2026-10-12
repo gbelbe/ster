@@ -22,6 +22,10 @@ EXAMPLES: Final[dict[str, list[str]]] = {
         "ster show gear.ttl --plain              # print the tree and exit (scripts)",
         "ster show gear.ttl -x vocab/labels.ttl  # with a read-only context file",
     ],
+    "inspect": [
+        "ster inspect https://graphdb.example/repositories/arch  # size, named graphs, cost of reading",
+        "ster inspect URL --graph https://example.org/graphs/arch --header 'Authorization: Bearer ...'",
+    ],
     "add": [
         'ster add "Tent" --en Tent --fr Tente --file gear.ttl',
         'ster add "Dome tent" --parent TEN --en "Dome tent" --file gear.ttl',

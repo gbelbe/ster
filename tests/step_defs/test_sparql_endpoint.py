@@ -179,7 +179,7 @@ def shows_third(ctx):
 @when("I choose the endpoint entry in the home menu and answer its questions")  # noqa: V103
 def home_menu(ctx, monkeypatch):
     launched: list[ep.EndpointSource] = []
-    answers = [ctx["url"], "graph", "https://example.org/graphs/arch", "40", ""]
+    answers = [ctx["url"], "", "graph", "https://example.org/graphs/arch", "limit", "40"]
     monkeypatch.setattr("ster.ask.text", lambda *_a, **_k: answers.pop(0))
     monkeypatch.setattr("ster.cli._viewer._is_interactive_terminal", lambda: True)
     monkeypatch.setattr(
