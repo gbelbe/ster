@@ -200,14 +200,10 @@ class _ConfigMixin(_AppState):
             self.refresh_bindings()  # the 'a' key follows the talk-to-graph option
             self._invalidate_lint()  # force a recompute with the new active state
         if "mcp" in result.get("plugins", {}):
-            from ster.project import home_of
+            from ster.project import session_home
             from ster.query_trace import configure
 
-            directory = (
-                home_of(self._path) / ".ster" / "query-traces"
-                if self._path is not None
-                else Path(".ster/query-traces")
-            )
+            directory = session_home(self._path) / ".ster" / "query-traces"
             configure(bool(result["plugins"]["mcp"]), str(directory))
         return changed
 

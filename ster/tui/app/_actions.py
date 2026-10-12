@@ -200,15 +200,14 @@ class _ActionsMixin(_AppState):
     def action_open_agent(self) -> None:  # noqa: V105
         """The 'a' shortcut: open the talk-to-graph page for this file's folder in the browser.
 
+        A session with no file (a SPARQL endpoint) uses the current folder, where its query traces already go.
+
         Only bound while the plugin is on. The page starts in its own process the first time and is found again after
         that. Without a usable agent it still opens, in its read-only mode: the history of earlier answers.
 
         Waiting for ster's server and starting the page take seconds, so they run on a worker: the key answers at once
         ("Opening the agent page…"), the TUI stays alive, and pressing it again meanwhile does not start a second page.
         """
-        if self._path is None:
-            self.notify("Open a file first — the page is about one project.", severity=_WARNING)
-            return
         if self._opening_agent:
             self.notify("Still opening the agent page — one moment.")
             return

@@ -28,17 +28,20 @@ def agent_ready() -> bool:
     return has_usable_agent()
 
 
-def page_url(taxonomy_file: Path, ster_url: str, ster_port: int) -> tuple[str | None, str | None]:
+def page_url(
+    taxonomy_file: Path | None, ster_url: str, ster_port: int
+) -> tuple[str | None, str | None]:
     """``(address, None)`` of the page for the ster on *ster_port*, started if needed; or ``(None, why)``.
 
     One page per open graph: it follows whatever that ster serves. The project folder of *taxonomy_file* (see
-    ``ster.project.home_of``) is where its history and the traces live.
+    ``ster.project.session_home``: the current folder when the session has no file, as with a SPARQL endpoint) is
+    where its history and the traces live.
     """
     from agent_app.launcher import ensure_running  # noqa: PLC0415
 
-    from ster.project import home_of  # noqa: PLC0415
+    from ster.project import session_home  # noqa: PLC0415
 
-    launch = ensure_running(home_of(taxonomy_file), ster_url.split("://", 1)[-1], ster_port)
+    launch = ensure_running(session_home(taxonomy_file), ster_url.split("://", 1)[-1], ster_port)
     return launch.url, launch.error
 
 

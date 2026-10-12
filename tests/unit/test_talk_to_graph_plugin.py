@@ -97,6 +97,17 @@ def test_the_page_is_started_for_the_folder_of_the_file_and_pointed_at_sters_ser
     ]  # one page per open graph: no file, no context
 
 
+def test_a_session_with_no_file_gets_a_page_for_the_current_folder(monkeypatch, tmp_path):
+    seen: list[tuple] = []
+    monkeypatch.setattr(
+        "agent_app.launcher.ensure_running",
+        lambda project, host, port: seen.append(project) or SimpleNamespace(url="u", error=None),
+    )
+    monkeypatch.chdir(tmp_path)
+    assert talk_to_graph.page_url(None, "http://127.0.0.1", 8765) == ("u", None)
+    assert seen == [Path.cwd()]
+
+
 def test_a_page_that_could_not_start_says_why(monkeypatch, tmp_path):
     monkeypatch.setattr(
         "agent_app.launcher.ensure_running",
@@ -174,12 +185,18 @@ def _stub(monkeypatch, *, running=True, page=("http://127.0.0.1:8781", None), op
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
 
 
-def test_the_key_needs_a_file(tmp_path, monkeypatch):
+def test_the_key_works_for_a_session_with_no_file(tmp_path, monkeypatch):
+    """A SPARQL endpoint has no file: the page is opened for the current folder instead of being refused."""
     app, said = _app_with_file(tmp_path)
     app._path = None
     _stub(monkeypatch)
+    seen: list = []
+    monkeypatch.setattr(talk_to_graph, "page_url", lambda *a: seen.append(a) or ("http://x", None))
+    app.run_worker = lambda fn, **_kw: fn()  # type: ignore[method-assign]
+    app.call_from_thread = lambda fn, *a: fn(*a)  # type: ignore[method-assign]
     app.action_open_agent()
-    assert said and "Open a file first" in said[0][0]
+    assert seen and seen[0][0] is None
+    assert not any("Open a file first" in message for message, _ in said)
 
 
 def test_the_key_says_when_ster_is_not_running(tmp_path, monkeypatch):

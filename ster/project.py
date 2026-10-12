@@ -30,6 +30,13 @@ def home_of(file: Path) -> Path:
     return here
 
 
+def session_home(file: Path | None) -> Path:
+    """The folder a session keeps its ``.ster/`` in: the file's project, or the current folder when the session has
+    no file (a SPARQL endpoint). One answer for the query traces and the Talk to graph page, so the page finds the
+    traces the server writes."""
+    return home_of(file) if file is not None else Path.cwd()
+
+
 def _git_root(cwd: Path) -> Path | None:
     """Return the git root for *cwd*, or None if not inside a repository."""
     try:
