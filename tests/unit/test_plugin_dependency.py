@@ -2,68 +2,16 @@
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 from ster import plugins
 from ster.cli import _constants, _history, _query_launcher, _workspace_ui
-from ster.plugins import dependency, semanticdiff
-from ster.plugins.registry import get
+from ster.plugins import semanticdiff
 from ster.tui.config_modal._plugins_mixin import _PluginsMixin
 
-RECEIPT = '[tool]\nrequirements = [\n    { name = "ster", editable = "/src/ster" },\n    { name = "rdfdiff" },\n]\n'
-PLAIN_RECEIPT = '[tool]\nrequirements = [\n    { name = "ster" },\n]\n'
 DIFF, LINT = "semanticdiff", "semanticlint"
-
-
-@pytest.fixture
-def uv_tool(tmp_path, monkeypatch):
-    """An environment that ``uv tool install`` made: its prefix holds a receipt."""
-
-    def make(receipt: str | None = RECEIPT) -> Path:
-        monkeypatch.setattr(sys, "prefix", str(tmp_path))
-        if receipt is not None:
-            (tmp_path / "uv-receipt.toml").write_text(receipt, encoding="utf-8")
-        return tmp_path
-
-    return make
-
-
-# ── the command that fixes it ─────────────────────────────────────────────────
-
-
-def test_an_ordinary_environment_is_told_to_install_the_extra(tmp_path, monkeypatch):
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    assert dependency.is_uv_tool_env() is False
-    assert dependency.install_command(get(DIFF)) == "pip install 'ster[rdfdiff]'"  # type: ignore[arg-type]
-    assert dependency.install_command(get(LINT)) == "pip install 'ster[semanticlint]'"  # type: ignore[arg-type]
-
-
-def test_a_uv_tool_environment_is_told_to_reinstall_the_tool_keeping_what_it_has(uv_tool):
-    uv_tool()
-    assert dependency.is_uv_tool_env() is True
-    assert dependency.install_command(get(LINT)) == (  # type: ignore[arg-type]
-        "uv tool install --force --editable /src/ster --with rdfdiff --with semanticlint"
-    )
-
-
-def test_a_package_already_in_the_tool_is_not_listed_twice(uv_tool):
-    uv_tool()
-    assert dependency.install_command(get(DIFF)).count("--with rdfdiff") == 1  # type: ignore[arg-type]
-
-
-def test_a_tool_installed_from_the_index_names_ster_not_a_path(uv_tool):
-    uv_tool(PLAIN_RECEIPT)
-    assert dependency.install_command(get(DIFF)) == "uv tool install --force ster --with rdfdiff"  # type: ignore[arg-type]
-
-
-def test_a_tool_whose_receipt_cannot_be_read_still_gets_a_command(uv_tool):
-    uv_tool("this is = not toml [")
-    assert dependency.install_command(get(DIFF)) == "uv tool install --force ster --with rdfdiff"  # type: ignore[arg-type]
 
 
 # ── whether it is missing ─────────────────────────────────────────────────────
@@ -75,7 +23,7 @@ def test_a_plugin_whose_package_is_missing_says_what_and_how(monkeypatch, tmp_pa
     message = plugins.missing_dependency(DIFF)
     assert message is not None
     assert "Semantic History" in message
-    assert "semanticdiff package" in message
+    assert "rdfdiff package" in message
     assert message.endswith("Run: pip install 'ster[rdfdiff]'")
 
 
@@ -87,78 +35,6 @@ def test_a_plugin_whose_package_is_there_has_nothing_missing(monkeypatch):
 def test_a_plugin_with_no_package_and_an_unknown_one_have_nothing_missing():
     assert plugins.missing_dependency("mcp") is None
     assert plugins.missing_dependency("nope") is None
-
-
-# ── installing ────────────────────────────────────────────────────────────────
-
-
-class _Run:
-    def __init__(self, code=0):
-        self.commands: list[list[str]] = []
-        self.code = code
-
-    def __call__(self, command, **_kw):
-        self.commands.append(command)
-        return SimpleNamespace(returncode=self.code, stdout="out ", stderr="err")
-
-
-def _no_pip(monkeypatch, has_pip: bool, uv: str | None):
-    real = importlib.util.find_spec
-    monkeypatch.setattr(
-        importlib.util,
-        "find_spec",
-        lambda name, *a: (
-            object() if name == "pip" and has_pip else (None if name == "pip" else real(name, *a))
-        ),
-    )
-    monkeypatch.setattr(dependency.shutil, "which", lambda _name: uv)
-
-
-def test_pip_is_used_when_this_interpreter_has_it(monkeypatch):
-    run = _Run()
-    monkeypatch.setattr(dependency.subprocess, "run", run)
-    _no_pip(monkeypatch, has_pip=True, uv="/bin/uv")
-    assert dependency.install("rdfdiff>=0.1.1") == (True, "out err")
-    assert run.commands == [[sys.executable, "-m", "pip", "install", "rdfdiff>=0.1.1"]]
-
-
-def test_uv_pip_is_used_where_there_is_no_pip(monkeypatch):
-    run = _Run()
-    monkeypatch.setattr(dependency.subprocess, "run", run)
-    _no_pip(monkeypatch, has_pip=False, uv="/bin/uv")
-    ok, _out = dependency.install("rdfdiff>=0.1.1")
-    assert ok is True
-    assert run.commands == [
-        ["/bin/uv", "pip", "install", "--python", sys.executable, "rdfdiff>=0.1.1"]
-    ]
-
-
-def test_with_neither_the_result_says_so_instead_of_failing_unseen(monkeypatch):
-    run = _Run()
-    monkeypatch.setattr(dependency.subprocess, "run", run)
-    _no_pip(monkeypatch, has_pip=False, uv=None)
-    ok, out = dependency.install("rdfdiff>=0.1.1")
-    assert ok is False
-    assert "neither pip nor uv" in out
-    assert run.commands == []
-
-
-def test_a_failed_install_reports_failure_with_its_output(monkeypatch):
-    monkeypatch.setattr(dependency.subprocess, "run", _Run(code=1))
-    _no_pip(monkeypatch, has_pip=True, uv=None)
-    assert dependency.install("x") == (False, "out err")
-
-
-@pytest.mark.parametrize("module", ["semanticdiff", "semanticlint"])
-def test_each_plugins_installer_goes_through_the_shared_one(monkeypatch, module):
-    seen: list[str] = []
-    monkeypatch.setattr(
-        "ster.plugins.dependency.install",
-        lambda requirement: seen.append(requirement) or (True, ""),
-    )
-    deps = __import__(f"ster.plugins.{module}.deps", fromlist=["install"])
-    assert deps.install("pkg>=1") == (True, "")
-    assert seen == ["pkg>=1"]
 
 
 # ── where it is said ──────────────────────────────────────────────────────────

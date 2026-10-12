@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from rich.markup import escape
 
+from ..dependencies import Dependency, first_missing
 from ..display import console
 from ..project import Project
 from . import _app, _mcp_option, _options
@@ -34,6 +36,18 @@ def cmd_init_ci(
         console.print(f"[green]created:[/green] {workflow_rel}")
     if config_written:
         console.print("[green]created:[/green] onto-ci.yml")
+
+
+# What the graph server is built on: when it cannot import, one of these is missing or broken.
+_GRAPH_SERVER = (Dependency("fastapi", "fastapi"), Dependency("uvicorn", "uvicorn"))
+
+
+def _graph_server_problem(exc: ImportError) -> str:
+    """Why the graph server could not start, naming the package and the command that fixes it when one is missing."""
+    missing = first_missing(*_GRAPH_SERVER)
+    if missing is None:
+        return f"The graph server failed to import ({exc}); reinstall ster."
+    return missing.missing_message("The graph server")
 
 
 def _warn_about_other_servers() -> None:
@@ -128,10 +142,8 @@ def cmd_serve(
     """
     try:
         from ..api_server import serve
-    except ImportError:  # fastapi/uvicorn are core deps — only a broken install lands here
-        _app.err.print(
-            "[red]The graph server (fastapi/uvicorn) failed to import — reinstall ster.[/red]"
-        )
+    except ImportError as exc:  # fastapi/uvicorn are core deps — only a broken install lands here
+        _app.err.print(f"[red]{escape(_graph_server_problem(exc))}[/red]")
         raise typer.Exit(ExitCode.UNEXPECTED)
     _mcp_option.apply(mcp)
     _warn_about_other_servers()

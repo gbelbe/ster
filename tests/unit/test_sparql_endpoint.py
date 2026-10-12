@@ -492,3 +492,63 @@ def test_an_empty_answer_is_flagged_and_the_viewer_is_told(fake):
     assert ep.load(source).empty is True
     _taxonomy, notice = ep.loader_for(source)(None)
     assert notice == "The endpoint answered, but with no triples."
+
+
+# ── certificates: the system's store, so a company's own authority is trusted ──
+
+
+def test_the_endpoint_is_checked_against_the_system_certificates():
+    import truststore
+
+    assert isinstance(ep._ssl_context(), truststore.SSLContext)
+
+
+def test_without_truststore_pythons_own_certificates_are_used(monkeypatch):
+    import ssl
+
+    from ster.dependencies import Dependency
+
+    monkeypatch.setattr(
+        ep, "_TRUSTSTORE", Dependency("no_such_module_for_ster_tests", "truststore>=0.9")
+    )
+    context = ep._ssl_context()
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+
+
+def test_an_untrusted_certificate_says_what_to_do(monkeypatch):
+    import ssl
+    import urllib.error
+
+    def refuse(*_args, **_kwargs):
+        raise urllib.error.URLError(ssl.SSLCertVerificationError("self-signed certificate"))
+
+    monkeypatch.setattr(ep._OPENER, "open", refuse)
+    with pytest.raises(EndpointError) as caught:
+        ep.fetch(EndpointSource(url="https://example.org/sparql"))
+    assert "SSL_CERT_FILE" in str(caught.value)
+    assert "self-signed certificate" in str(caught.value)
+
+
+def test_an_untrusted_certificate_without_truststore_says_how_to_install_it(monkeypatch):
+    import ssl
+    import urllib.error
+
+    from ster.dependencies import Dependency
+
+    monkeypatch.setattr(
+        ep, "_TRUSTSTORE", Dependency("no_such_module_for_ster_tests", "truststore>=0.9")
+    )
+    monkeypatch.setattr(
+        ep._OPENER,
+        "open",
+        lambda *_a, **_k: (_ for _ in ()).throw(
+            urllib.error.URLError(ssl.SSLCertVerificationError("self-signed certificate"))
+        ),
+    )
+    with pytest.raises(EndpointError) as caught:
+        ep.fetch(EndpointSource(url="https://example.org/sparql"))
+    message = str(caught.value)
+    assert "needs the truststore package, which is not installed" in message
+    assert "Run: " in message
+    assert "SSL_CERT_FILE" not in message

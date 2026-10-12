@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..dependencies import Dependency
+
 
 @dataclass(frozen=True)
 class PluginSpec:
@@ -26,6 +28,11 @@ class PluginSpec:
     dependency: str = ""
     module: str = ""  # the import name of that package, when the plugin needs one installed
     extra: str = ""  # the ster extra that installs it (``ster[<extra>]``)
+
+    @property
+    def requires(self) -> Dependency | None:
+        """The package this plugin needs installed, or None when it needs none."""
+        return Dependency(self.module, self.dependency, self.extra) if self.module else None
 
 
 # The single source of truth for which plugins exist. Order = display order.

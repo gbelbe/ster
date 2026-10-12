@@ -21,6 +21,6 @@ def is_installed() -> bool:
 
 def install(requirement: str = REQUIREMENT) -> tuple[bool, str]:
     """Install *requirement* into the running interpreter (pip, or uv where there is no pip); (ok, output)."""
-    from ..dependency import install as _install  # noqa: PLC0415
+    from ...dependencies import install as _install  # noqa: PLC0415
 
     return _install(requirement)

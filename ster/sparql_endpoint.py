@@ -18,6 +18,7 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -27,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from .dependencies import Dependency
 from .model import Taxonomy
 
 DEFAULT_LIMIT: Final = 100_000
@@ -214,7 +216,34 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+# what the HTTPS client needs to trust the certificates of this computer rather than Python's own list
+_TRUSTSTORE = Dependency("truststore", "truststore>=0.9")
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Certificates checked against the operating system's store, so an endpoint behind a company's own authority
+    (a proxy that re-signs traffic, a private CA) is trusted as it is by the browser and curl. Python's own list
+    does not know those authorities. Falls back to Python's list when ``truststore`` is not installed."""
+    if not _TRUSTSTORE.is_installed():
+        return ssl.create_default_context()
+    import truststore  # noqa: PLC0415
+
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
+def _certificate_advice() -> str:
+    """What to do about a certificate that cannot be verified."""
+    if not _TRUSTSTORE.is_installed():
+        return _TRUSTSTORE.missing_message("Trusting this computer's certificates")
+    return (
+        "ster trusts the certificates of this computer; if your company's authority is missing "
+        "there, point SSL_CERT_FILE at a bundle that holds it."
+    )
+
+
+_OPENER = urllib.request.build_opener(
+    _NoRedirect, urllib.request.HTTPSHandler(context=_ssl_context())
+)
 
 
 def fetch(source: EndpointSource, progress: Progress | None = None) -> bytes:
@@ -241,6 +270,10 @@ def fetch(source: EndpointSource, progress: Progress | None = None) -> bytes:
         if isinstance(reason, TimeoutError):
             raise EndpointError(
                 f"{source.shown} did not answer within {source.timeout:g} s."
+            ) from None
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            raise EndpointError(
+                f"Could not reach {source.shown}: {reason}. {_certificate_advice()}"
             ) from None
         raise EndpointError(f"Could not reach {source.shown}: {reason}") from None
 

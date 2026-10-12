@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+from ster import dependencies as dependency
 from ster import plugins
 from ster.cli import _constants, _query_launcher, _workspace_ui
-from ster.plugins import dependency, semanticdiff
+from ster.plugins import semanticdiff
 
 
 def test_plugin_is_inactive_when_disabled(monkeypatch) -> None:
