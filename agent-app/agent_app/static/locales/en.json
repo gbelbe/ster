@@ -195,6 +195,7 @@
  "dlg.ster_instr_ok": "ster gives its usage instructions to agents",
  "dlg.ster_instr_no": "ster sends no usage instructions",
  "dlg.ster_down": "ster does not answer",
+ "dlg.use": "Use this agent",
  "dlg.active": "active",
  "dlg.last_none": "No run recorded",
  "dlg.last_none_hint": "Ask a question to measure what the agent provides.",

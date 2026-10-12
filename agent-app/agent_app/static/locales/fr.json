@@ -195,6 +195,7 @@
  "dlg.ster_instr_ok": "ster donne ses consignes d'usage aux agents",
  "dlg.ster_instr_no": "Pas de consignes d'usage envoyées par ster",
  "dlg.ster_down": "ster ne répond pas",
+ "dlg.use": "Utiliser cet agent",
  "dlg.active": "actif",
  "dlg.last_none": "Aucune exécution enregistrée",
  "dlg.last_none_hint": "Posez une question pour mesurer ce que l'agent fournit.",

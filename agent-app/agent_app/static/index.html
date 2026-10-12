@@ -356,6 +356,7 @@ body[data-agent="off"] [data-ask]::after { content: attr(data-off); }
 button.pill { cursor: pointer; }
 button.pill:hover { background: var(--accent-soft); }
 dialog { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); color: var(--ink); width: min(780px, calc(100vw - 32px)); max-height: 88vh; padding: 0; overflow: hidden; }
+.pick { display: flex; gap: 12px; align-items: center; justify-content: space-between; } .pick .chk { flex: 1; min-width: 0; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgba(8, 14, 11, .45); }
 .dlg-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -983,8 +984,8 @@ function renderAgentCheck(d) {
       + row(st.file ? "ok" : "warn", tx("dlg.ster_file"), esc(st.file || tx("dlg.unknown")))
       + row(st.instructions ? "ok" : "warn", tx(st.instructions ? "dlg.ster_instr_ok" : "dlg.ster_instr_no"))
     : row("bad", tx("dlg.ster_down"), esc(st.error || "")));
-  h += `<h3>${tx("dlg.h_recipes")}</h3>` + (d.agents.length ? d.agents.map(a => row(a.path ? "ok" : "na", `<b>${esc(a.label)}</b>${a.selected ? " · " + tx("dlg.active") : ""}`,
-        `${tx(a.kind === "model" ? (a.path ? "dlg.endpoint_found" : "dlg.endpoint_missing") : (a.path ? "dlg.recipe_found" : "dlg.recipe_missing"))} (${esc(a.binary)}) · ${esc(a.source)}`)).join("") : row("na", esc(I18n.msg(d.reason))));
+  h += `<h3>${tx("dlg.h_recipes")}</h3>` + (d.agents.length ? d.agents.map(a => `<div class="pick">${row(a.path ? "ok" : "na", `<b>${esc(a.label)}</b>${a.selected ? " · " + tx("dlg.active") : ""}`,
+        `${tx(a.kind === "model" ? (a.path ? "dlg.endpoint_found" : "dlg.endpoint_missing") : (a.path ? "dlg.recipe_found" : "dlg.recipe_missing"))} (${esc(a.binary)}) · ${esc(a.source)}`)}${d.switchable && a.usable && !a.selected ? `<button type="button" class="btn" data-pick="${esc(a.source)}">${tx("dlg.use")}</button>` : ""}</div>`).join("") : row("na", esc(I18n.msg(d.reason))));
   h += `<h3>${tx("dlg.h_last")}</h3>`;
   if (!d.last_run) h += row("na", tx("dlg.last_none"), tx("dlg.last_none_hint"));
   else {
@@ -1003,6 +1004,12 @@ async function runAgentCheck() {
 $("#agent-pill").addEventListener("click", () => { $("#agent-dlg").showModal(); runAgentCheck(); });
 $("#agent-close").addEventListener("click", () => $("#agent-dlg").close());
 $("#agent-rerun").addEventListener("click", runAgentCheck);
+$("#agent-body").addEventListener("click", async e => {
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  b.disabled = true;
+  try { await api("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent: b.dataset.pick }) }); await pollStatus(); } catch (err) { return void ($("#agent-body").insertAdjacentHTML("afterbegin", row("bad", tx("dlg.failed"), esc(err.message)))); }
+  runAgentCheck();
+});
 $("#agent-dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 async function pollStatus() {

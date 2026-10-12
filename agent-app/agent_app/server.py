@@ -72,9 +72,21 @@ CUSTOM = runner.from_env(os.environ)  # or any command given in ASK_AGENT_CMD
 WANT = os.environ.get("ASK_RECIPE")  # optional: name of the recipe to use
 
 
+def _chosen_file() -> Path:
+    return STORE.parent / "agent.json"
+
+
+def wanted() -> str | None:
+    """The agent picked on the page (kept across restarts), else the one named in ASK_RECIPE."""
+    try:
+        return json.loads(_chosen_file().read_text()).get("agent") or WANT
+    except (OSError, ValueError, AttributeError):
+        return WANT
+
+
 def current_agent() -> runner.Agent | None:
     """Looked up on each call: a program installed while the server runs is picked up."""
-    return runner.select(RECIPES, CUSTOM, WANT)
+    return runner.select(RECIPES, CUSTOM, wanted())
 
 
 TOKEN_FILE = Path.home() / ".config" / "ster" / "api_token"
@@ -483,7 +495,7 @@ def _no_model_reason(info: dict) -> dict:
             "params": {"model": MODEL, "models": models},
             "text": f"The model '{MODEL}' cannot call tools. Models that can: {models}.",
         }
-    return runner.why_none(RECIPES, CUSTOM, WANT)
+    return runner.why_none(RECIPES, CUSTOM, wanted())
 
 
 async def _drive_model(run: Run, agent: runner.Agent) -> None:
@@ -625,7 +637,7 @@ async def drive(run: Run):
         agent=agent.label if agent else None,
     )
     if not agent:
-        await _fail(run, runner.why_none(RECIPES, CUSTOM, WANT))
+        await _fail(run, runner.why_none(RECIPES, CUSTOM, wanted()))
     elif not await asyncio.to_thread(ensure_ster):
         await _fail(
             run,
@@ -705,7 +717,7 @@ async def run_task(run: Run):
 @app.get("/api/status")
 def status():
     a = current_agent()
-    why = None if a else runner.why_none(RECIPES, CUSTOM, WANT)
+    why = None if a else runner.why_none(RECIPES, CUSTOM, wanted())
     seen = ster_state()
     return {
         "ster": seen["state"] == "up",
@@ -739,6 +751,7 @@ async def agent_check():
             "verified": a.verified,
             "source": a.source,
             "selected": a is selected,
+            "usable": bool(a.path()),
         }
 
     ster, listed = await asyncio.to_thread(
@@ -772,12 +785,28 @@ async def agent_check():
         if last and last["counts"]["tool_calls"]:
             break
     return {
+        "switchable": CUSTOM is None,  # an agent given in ASK_AGENT_CMD is the only one
         "selected": info(selected) if selected else None,
-        "reason": None if selected else runner.why_none(RECIPES, CUSTOM, WANT),
+        "reason": None if selected else runner.why_none(RECIPES, CUSTOM, wanted()),
         "ster": ster,
         "agents": listed,
         "last_run": last,
     }
+
+
+@app.post("/api/agent")  # noqa: V103
+async def choose_agent(body: dict):
+    """Switch the agent that answers from now on; a conversation keeps its history, not the old agent's session."""
+    if CUSTOM:
+        raise HTTPException(409, "the agent is fixed by ASK_AGENT_CMD")
+    name = (body.get("agent") or "").strip().lower()
+    pick = next((r for r in RECIPES if r.source.lower() == name), None)
+    if not pick:
+        raise HTTPException(404, f"no agent called {name!r}")
+    if not pick.available():
+        raise HTTPException(409, f"{pick.label} is not set up on this machine")
+    _chosen_file().write_text(json.dumps({"agent": pick.source}))
+    return {"label": pick.label}
 
 
 @app.post("/api/ask")
@@ -799,7 +828,7 @@ async def ask(body: dict):
         }
     agent = current_agent()
     if not agent:
-        raise HTTPException(409, runner.why_none(RECIPES, CUSTOM, WANT)["text"])
+        raise HTTPException(409, runner.why_none(RECIPES, CUSTOM, wanted())["text"])
     seen = await asyncio.to_thread(ster_state, True)
     turn = {
         "id": uuid.uuid4().hex[:12],
@@ -813,6 +842,8 @@ async def ask(body: dict):
         # ster listens but is still loading: the run waits for the graph, then starts (see _graph_ready)
         "graph_pending": seen["state"] == "up" and not seen["graph"],
     }
+    if conv.get("session_id") and conv["turns"] and conv["turns"][-1].get("agent") != agent.label:
+        conv["session_id"] = None  # another agent cannot resume this one's session
     graph_switch.begin(conv, turn, seen)
     conv["turns"].append(turn)
     save(conv)
