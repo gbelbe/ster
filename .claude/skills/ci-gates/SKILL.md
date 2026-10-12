@@ -25,7 +25,9 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
 ## Refactor First and the tidy ratchet, on this repo
 
 - A **new** file (a new test module, a new step-definition file, a new package) must start at 0 detectable smells;
-  a **touched** file must end lower. Appending one test to an older file counts as touching it. Check with
+  a **touched** file must never gain a finding of any heuristic, and must end lower. A `Tidy-Exempt:` trailer
+  waives only "end lower": code you add is never exempt. Appending one test to an older file counts as touching
+  it. What landed on `main` since your branch began is not counted against you (the baseline is the merge-base). Check with
   `uv run python scripts/check_refactor_first.py --base origin/main` **after committing** (it is silent on
   uncommitted changes) and read the real findings with `uv run python scripts/craftcov.py --format json
   --no-diff --no-cache`.
@@ -37,7 +39,7 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
 - Two test modules that need the same fixture import it from one place (`tests/step_defs/conftest.py` has the
   shared `api_client`); duplicated blocks are flagged in both files.
 - A change that only adds code with nothing to tidy first ends with a `Tidy-Exempt: <reason>` trailer; the reason
-  is read by the reviewer.
+  is read by the reviewer. It does not excuse smells in the code you add: write that code clean.
 - `git commit` can fail on a reformatting hook with its output filtered, leaving no commit. Check `git log -1`.
 
 ## Patch coverage

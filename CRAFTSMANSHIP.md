@@ -326,9 +326,19 @@ relative to where the branch diverged from its base — or, if the file was
 already at 0, went up at all. It re-scans the PR's merge-base tree and its
 head tree and compares per file (`dupes` needs every file scanned at each
 point to find a match's other half, so there's no cheaper way to get an
-accurate "before" count for one file). `Tidy-Exempt:` bypasses it the same
-way it bypasses the message-pattern ratchet below — one exemption
-mechanism, not two.
+accurate "before" count for one file).
+
+Two duties, only one of them waivable:
+
+- **New code arrives clean — never waived.** No touched file may end with
+  more findings of any one heuristic than it began with, and a new file may
+  have none. A `Tidy-Exempt:` trailer does not change this: it says "nothing
+  here is worth tidying", not "this may add smells". The "before" is the
+  merge-base, so what landed on `main` since your branch began is never
+  counted against you; rebase or merge `main` and the baseline moves with it.
+- **Leave it lower — waivable.** A touched file that already had findings
+  must end with a lower total. `Tidy-Exempt:` waives this duty, the same way
+  it bypasses the message-pattern ratchet below.
 
 This only covers the 8 craftCov-detectable heuristics. Four more (CG032-
 CG035) have their own separate mechanical gate — see "The complexity
@@ -469,9 +479,11 @@ a person or a coding agent. Know these in advance and the first push is the last
 - It compares the *committed* range (`origin/main...HEAD`). With uncommitted changes it can print
   nothing at all, which looks like a pass. Commit first, then run it.
 - A **new file** has no "before", so it must be at **0** detectable smells — all eight, in tests and
-  helpers as much as in source. A touched **existing** file must end **lower** than it began, even if
-  your edit added nothing: touching it is what triggers the duty to fix one instance of each heuristic
-  present. Plan for this when you append a test to a file with older smells.
+  helpers as much as in source. A touched **existing** file must not gain a finding of *any* heuristic.
+  Both hold **even with a `Tidy-Exempt:` trailer**: new code is never exempt. On top of that, a touched
+  existing file must end **lower** than it began, even if your edit added nothing — touching it is what
+  triggers the duty to fix one instance of each heuristic present. Only this second duty is waived by
+  `Tidy-Exempt:`. Plan for it when you append a test to a file with older smells.
 - The smells that show up most in new code, and the fix:
   - *unused function / class / method* (vulture, CG002): code that a framework calls by name or
     registration — pytest and pytest-bdd tests and steps, `unittest.TestCase` classes, Textual

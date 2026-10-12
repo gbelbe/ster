@@ -38,6 +38,10 @@ section instead — scope craftCov to the touched file, fix one instance of
 every heuristic it finds present, bundle all of it into one `tidy(multi):`
 commit. No judgment call needed there: presence (count > 0) *is* the
 decision, and CI's `refactor-first` gate checks the outcome mechanically.
+New code is never exempt there: no touched file may gain a finding of any of
+those heuristics, and a new file must have none, even with a `Tidy-Exempt:`
+trailer (which waives only the duty to end lower). Write what you add clean
+from the start.
 
 **Same exception** for cyclomatic/cognitive complexity, invariant return,
 and duplicated string literal (CG032-CG035) — `scripts/
