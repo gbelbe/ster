@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import os
 import threading
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
+
+from .departure import CHECK_EVERY_S, Departure
 
 
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -16,6 +19,11 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     p.add_argument("--port", type=int, help="port of the page (default 8780)")
     p.add_argument("--ster-host", help="where ster listens (default 127.0.0.1)")
     p.add_argument("--ster-port", type=int, help="where ster listens or is started (default 8765)")
+    p.add_argument(
+        "--quit-with-ster",
+        action="store_true",
+        help="exit once ster has been unreachable for a while (set when ster starts the page)",
+    )
     return p.parse_args(argv)
 
 
@@ -39,8 +47,26 @@ def _warm_ster(server) -> None:
         print(f"ster was not started: {exc}")
 
 
+def quit_with_ster(
+    server,
+    uvicorn_server,
+    departure: Departure | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Ask the web server to stop once ster is gone (see :class:`Departure`); returns when it has stopped."""
+    departure = departure or Departure()
+    while not uvicorn_server.should_exit:
+        busy = any(not run.finished for run in server.RUNS.values())
+        if departure.should_quit(server.ster_up(), busy, clock()):
+            uvicorn_server.should_exit = True
+        else:
+            sleep(CHECK_EVERY_S)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    apply(parse(argv), os.environ)  # type: ignore[arg-type]
+    args = parse(argv)
+    apply(args, os.environ)  # type: ignore[arg-type]
     import uvicorn
 
     from . import server  # read the settings above, so imported only now
@@ -48,5 +74,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # so the header is green on opening instead of after the first question
     threading.Thread(target=_warm_ster, args=(server,), daemon=True).start()
     print(f"Agent page: http://127.0.0.1:{server.WEB_PORT}   (project: {server.ROOT})")
-    uvicorn.run(server.app, host="127.0.0.1", port=server.WEB_PORT, log_level="warning")
+    web = uvicorn.Server(
+        uvicorn.Config(server.app, host="127.0.0.1", port=server.WEB_PORT, log_level="warning")
+    )
+    if args.quit_with_ster:
+        threading.Thread(target=quit_with_ster, args=(server, web), daemon=True).start()
+    web.run()
     return 0

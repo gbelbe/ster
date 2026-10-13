@@ -86,6 +86,25 @@ def _in_use(port: int) -> bool:
         return s.connect_ex((HOST, port)) == 0
 
 
+def _no_port_message(ports: range) -> str:
+    """Every port taken: say by what, so that the pages left over can be stopped."""
+    taken = []
+    for port in ports:
+        status = _status(port)
+        if status:
+            ster = status.get("ster_port")
+            taken.append(
+                f"{port} ({Path(status['root']).name}, ster {ster}{'' if status.get('ster') else ' gone'})"
+            )
+        else:
+            taken.append(f"{port} (not an agent page)")
+    return (
+        f"No free port for the agent page between {ports.start} and {ports.stop - 1}. Taken: "
+        + ", ".join(taken)
+        + f". Stop the ones you no longer need (lsof -nP -iTCP:{ports.start}-{ports.stop - 1} -sTCP:LISTEN)."
+    )
+
+
 def ensure_running(
     project: Path,
     ster_host: str,
@@ -98,11 +117,7 @@ def ensure_running(
         return Launch(url, started=False)
     port = next((p for p in ports if not _in_use(p)), None)
     if port is None:
-        return Launch(
-            None,
-            False,
-            f"No free port for the agent page between {ports.start} and {ports.stop - 1}.",
-        )
+        return Launch(None, False, _no_port_message(ports))
     log = project / ".ster" / "agent-app" / "page.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -117,6 +132,7 @@ def ensure_running(
         ster_host,
         "--ster-port",
         str(ster_port),
+        "--quit-with-ster",  # a page ster starts goes when ster does
     ]
     with open(log, "ab") as out:  # the child keeps its own copy of the handle
         proc = subprocess.Popen(cmd, cwd=project, stdout=out, stderr=out, start_new_session=True)

@@ -304,7 +304,8 @@ class Starting(unittest.TestCase):  # noqa: V102
             launcher.ensure_running(self.project, "10.0.0.5", 9000, ports=self.ports, wait=0.2)
         cmd, kw = popen.call_args.args[0], popen.call_args.kwargs
         self.assertEqual(cmd[:3], [sys.executable, "-m", "agent_app"])
-        pairs = dict(zip(cmd[3::2], cmd[4::2], strict=False))
+        self.assertEqual(cmd[-1], "--quit-with-ster")  # a page ster starts goes when ster does
+        pairs = dict(zip(cmd[3:-1:2], cmd[4:-1:2], strict=True))
         self.assertEqual(
             pairs,
             {
@@ -346,6 +347,7 @@ class Starting(unittest.TestCase):  # noqa: V102
         )
         self.assertEqual((result.url, result.started), (None, False))
         self.assertIn(str(self.start), result.error)
+        self.assertIn("not an agent page", result.error)  # it says what holds the ports
 
 
 if __name__ == "__main__":
