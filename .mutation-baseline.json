@@ -1,6 +1,6 @@
 {
   "__meta__": {
-    "diff_fingerprint": "05b00c84d78164db5c6fa1409654d0e7dd7b1fa90262451343e32ce99a166cbf"
+    "diff_fingerprint": "94519e6ab2f1ec9c475e25e59e4e134293a32b441436851622bc1ea4c1502cda"
   },
   "ster/mcp_context.py::_is_uri": 14.2857,
   "ster/mcp_context.py::_trace_bindings": 61.1111,
@@ -8,7 +8,7 @@
   "ster/mcp_context.py::query_trace": 47.3684,
   "ster/mcp_context.py::run_sparql": 25.0,
   "ster/mcp_context.py::sparql_payload": 37.7104,
-  "ster/mcp_server.py::_add_question_metadata_notice": 46.9388,
+  "ster/mcp_server.py::_add_question_metadata_notice": 98.0392,
   "ster/mcp_server.py::_handle_tools_call": 80.0,
   "ster/mcp_server.py::_normalise_token_usage": 11.7647,
   "ster/mcp_server.py::_tool_export_query_trace": 100.0,

@@ -63,7 +63,11 @@ class CommandTemplate(unittest.TestCase):  # noqa: V102
             {
                 "type": "http",
                 "url": "http://h/mcp",
-                "headers": {"Authorization": "Bearer tok", "X-Ster-Views": "inline"},
+                "headers": {
+                    "Authorization": "Bearer tok",
+                    "X-Ster-Views": "inline",
+                    "X-Ster-Session-Question": "why%3F",  # the prompt, percent-encoded
+                },
             },
         )
 

@@ -7,7 +7,12 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from ster import mcp_server, mcp_views
-from ster.api import SSEBroadcaster, _caller_shows_views_inline, create_app
+from ster.api import (
+    SSEBroadcaster,
+    _caller_session_question,
+    _caller_shows_views_inline,
+    create_app,
+)
 from ster.model import Taxonomy
 
 LINK = "http://127.0.0.1:1/viz?q=x"
@@ -102,3 +107,10 @@ def test_run_sparql_opens_the_view_for_a_local_caller_and_drops_the_hint(monkeyp
     assert opened == [LINK]
     assert result["opened"] is True
     assert "view_hint" not in result
+
+
+def test_the_users_question_comes_from_a_header_for_clients_that_cannot_set_meta():
+    sent = {"x-ster-session-question": "Quels%20magasins%20%C3%A0%20Lille%3F"}
+    assert _caller_session_question(_request(**sent)) == "Quels magasins à Lille?"
+    assert _caller_session_question(_request()) is None
+    assert _caller_session_question(_request(**{"x-ster-session-question": "  "})) is None

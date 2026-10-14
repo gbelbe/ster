@@ -334,6 +334,15 @@ UNTRACED_META: Final = (
     "com.adeo/untraced"  # _meta key of a call that is only a health check: it leaves no trace
 )
 _SESSION_ID_MAX: Final = 256  # characters of the agent session id a call may carry
+# What a tool call is about, for the callers that cannot say it: only run_sparql has an argument for it, and most
+# clients cannot set _meta. The step title in the trace is then this, rather than a request the caller cannot meet.
+_STEP_QUESTIONS: Final = {
+    "get_overview": "Look at what the graph contains",
+    "get_vocabulary": "List the vocabulary the graph uses",
+    "get_entity": "Read one entity",
+    "search_entities": "Search the graph for a name",
+    "get_timeline": "Read a timeline",
+}
 
 
 @dataclass(frozen=True)
@@ -620,6 +629,8 @@ def _traced_tool_call(
     args: dict,
 ) -> Any:
     """Record non-SPARQL MCP tools as complete logical query sessions."""
+    if not call.agent_question and name in _STEP_QUESTIONS:
+        call = replace(call, agent_question=_STEP_QUESTIONS[name])
     recorder = get_recorder()
     trace = recorder.start_run(
         json.dumps({"tool": name, "arguments": args}, ensure_ascii=False),
@@ -704,7 +715,7 @@ def _add_question_metadata_notice(payload: dict[str, Any], call: CallContext) ->
     ]
     if missing:
         payload["warning"] = (
-            "The query was executed, but the trace is missing "
+            "The call was answered, but the trace is missing "
             + " and ".join(missing)
             + "; provide both question fields to make the trace readable."
         )
@@ -778,7 +789,8 @@ def handle_message(
         call or CallContext(),
         agent_session_id=agent_session_id,
         agent_question=agent_question,
-        agent_session_question=agent_session_question,
+        agent_session_question=agent_session_question
+        or (call.agent_session_question if call else None),
         token_usage=token_usage,
         agent=agent_of(call.user_agent if call else None, metadata),
         untraced=metadata.get(UNTRACED_META) is True,

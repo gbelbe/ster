@@ -564,3 +564,111 @@ def test_initialize_instructs_agents_to_project_semantic_graphs(zoo):
     assert "Exclude provenance" in instructions
     assert "images, logos, URLs" in instructions
     assert "explicit CONSTRUCT\nallowlist" in instructions
+
+
+def _overview(zoo, meta: dict | None = None, call: ms.CallContext | None = None) -> dict:
+    """The decoded get_overview answer for a call carrying *meta* and arriving with *call*."""
+    params: dict = {"name": "get_overview", "arguments": {}}
+    if meta:
+        params["_meta"] = meta
+    reply = ms.handle_message(
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}, zoo, call=call
+    )
+    return json.loads(reply["result"]["content"][0]["text"])
+
+
+def test_an_overview_needs_no_step_question_from_a_client_that_cannot_give_one(zoo):
+    payload = _overview(zoo)
+
+    assert "agent_question_required" not in payload  # there is no argument to give it in
+    assert payload["agent_question"] == "Look at what the graph contains"
+    assert payload["agent_session_question_required"] is True  # the goal is still asked for
+
+
+def test_the_goal_a_transport_supplies_is_kept_when_meta_has_none(zoo):
+    call = ms.CallContext(agent_session_question="Which stores are in the north?")
+    payload = _overview(zoo, call=call)
+
+    assert payload["agent_session_question"] == "Which stores are in the north?"
+    assert "warning" not in payload
+
+
+def test_a_step_question_the_caller_gave_is_not_replaced(zoo):
+    payload = _overview(zoo, meta={"com.adeo/agent-question": "My own step"})
+
+    assert payload["agent_question"] == "My own step"
+
+
+# ── the notice itself: exactly what a caller is told ──────────────────────────
+
+_STEP_ASK_ENDS = "for clients that cannot set _meta)."
+_GOAL_ASK_ENDS = "in _meta.com.adeo/agent-session-question."
+_ASK_STARTS = "Before the next MCP call, provide "
+
+
+def _noticed(step: str | None, goal: str | None) -> dict:
+    payload: dict = {}
+    ms._add_question_metadata_notice(
+        payload, ms.CallContext(agent_question=step, agent_session_question=goal)
+    )
+    return payload
+
+
+def test_a_call_with_both_questions_is_told_nothing_is_missing():
+    assert _noticed("step", "goal") == {"agent_question": "step", "agent_session_question": "goal"}
+
+
+def test_a_call_with_neither_question_is_asked_for_both_and_warned():
+    payload = _noticed(None, None)
+
+    assert set(payload) == {
+        "agent_question_required",
+        "agent_question_hint",
+        "agent_session_question_required",
+        "agent_session_question_hint",
+        "warning",
+    }
+    assert payload["agent_question_required"] is True
+    assert payload["agent_session_question_required"] is True
+    assert payload["agent_question_hint"].startswith(_ASK_STARTS + "this step's")
+    assert payload["agent_question_hint"].endswith(_STEP_ASK_ENDS)
+    assert payload["agent_session_question_hint"].startswith(_ASK_STARTS + "the global user goal")
+    assert payload["agent_session_question_hint"].endswith(_GOAL_ASK_ENDS)
+    assert payload["warning"] == (
+        "The call was answered, but the trace is missing step question and global user goal; "
+        "provide both question fields to make the trace readable."
+    )
+
+
+def test_only_the_missing_goal_is_asked_for_and_named_in_the_warning():
+    payload = _noticed("step", None)
+
+    assert payload["agent_question"] == "step"
+    assert "agent_question_required" not in payload
+    assert "agent_question_hint" not in payload
+    assert payload["agent_session_question_required"] is True
+    assert "agent_session_question" not in payload
+    assert payload["warning"].startswith(
+        "The call was answered, but the trace is missing global user goal;"
+    )
+    assert "step question" not in payload["warning"]
+
+
+def test_only_the_missing_step_question_is_asked_for_and_named_in_the_warning():
+    payload = _noticed(None, "goal")
+
+    assert payload["agent_session_question"] == "goal"
+    assert "agent_session_question_required" not in payload
+    assert "agent_session_question_hint" not in payload
+    assert payload["agent_question_required"] is True
+    assert "agent_question" not in payload
+    assert payload["warning"].startswith(
+        "The call was answered, but the trace is missing step question;"
+    )
+    assert "global user goal" not in payload["warning"]
+    assert payload["warning"].endswith("provide both question fields to make the trace readable.")
+
+
+def test_an_empty_question_counts_as_missing():
+    assert "warning" in _noticed("", "goal")
+    assert "warning" in _noticed("step", "")

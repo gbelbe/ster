@@ -10,6 +10,7 @@ import asyncio
 import html
 import re
 import unicodedata
+import urllib.parse
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -1648,6 +1649,18 @@ def _register_events(app: FastAPI, token: str, broadcaster: SSEBroadcaster) -> N
 
 
 _INLINE_VIEWS_HEADER = "x-ster-views"
+_SESSION_QUESTION_HEADER = "x-ster-session-question"
+_SESSION_QUESTION_MAX = 2000  # characters kept of the user's question
+
+
+def _caller_session_question(request: Request) -> str | None:
+    """The user's question as the caller sends it in ``X-Ster-Session-Question`` (percent-encoded), if it does.
+
+    A client that cannot set the MCP ``_meta`` field has no other way to tell ster what the whole exchange is for;
+    ``_meta``, when present, still wins."""
+    raw = request.headers.get(_SESSION_QUESTION_HEADER)
+    text = urllib.parse.unquote(raw).strip() if raw else ""
+    return text[:_SESSION_QUESTION_MAX] or None
 
 
 def _caller_shows_views_inline(request: Request) -> bool:
@@ -1763,6 +1776,7 @@ def _register_mcp(
                 else None,
                 user_agent=request.headers.get("user-agent"),
                 inline_views=_caller_shows_views_inline(request),
+                agent_session_question=_caller_session_question(request),
             ),
         )
         if reply is None:  # a notification takes no response body

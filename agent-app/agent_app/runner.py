@@ -28,10 +28,12 @@ import shlex
 import shutil
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+_QUESTION_CHARS = 400  # of the user's question sent to ster as the goal of the whole exchange
 _SERVERS_TTL = 5  # seconds a model server's answer (up? which models?) is remembered
 _SERVERS: dict[str, tuple[float, dict]] = {}  # endpoint -> (when, what native.discover found)
 
@@ -169,6 +171,10 @@ class Agent:  # pylint: disable=too-many-instance-attributes  # a record of one 
                         "headers": {
                             "Authorization": f"Bearer {inv.ster_token}",
                             "X-Ster-Views": "inline",
+                            # what the whole exchange is for: the CLI cannot set the MCP _meta that carries it
+                            "X-Ster-Session-Question": urllib.parse.quote(
+                                inv.prompt[:_QUESTION_CHARS]
+                            ),
                         },
                     }
                 }
