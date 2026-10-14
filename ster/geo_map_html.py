@@ -931,12 +931,23 @@ function findMeasure(cols, data) {
    no value in any result column. Reading rows[null] for one threw a TypeError
    out of draw(), and the whole map came back empty with nothing on screen to
    say why. Defined before its first use, and used for every row lookup. */
-/* A place passes the filter when it satisfies every *active* facet. Within one
-   facet the chosen values are alternatives; across facets they are conditions —
-   which is how faceted search has always behaved. */
+/* @filters-begin: tests/unit/test_map_filter_applicability.py runs everything up to
+   @filters-end in node. Keep this span free of the DOM and of Leaflet. */
+/* A place passes the filter when it satisfies every *active* facet that can apply
+   to it. Within one facet the chosen values are alternatives; across facets they
+   are conditions — which is how faceted search has always behaved.
+
+   "Can apply" is decided per kind of place. A row such as "level of coverage" is
+   a fact about coverage zones; judging an antenna on it hid every antenna the
+   moment a level was chosen, so a zone and the antennas near it could never be on
+   screen together. A facet therefore only constrains places of a kind that carries
+   it somewhere. Inside such a kind a place with no value still fails: a
+   missing value is unknown, not a match. */
 function passesFilters(p) {
+  const carried = facetKinds.get(p.kind || '');
   for (const [cls, want] of chosen) {
     if (!want.size) continue;
+    if (!carried || !carried.has(cls)) continue;
     const has = (facetsBeneath.get(p.uri) || {})[cls] || [];
     if (!has.some(v => want.has(v))) return false;
   }
@@ -958,9 +969,16 @@ const facetsBeneath = new Map();
    quadratic on a file this size. */
 const containers = new Set();
 
+/* kind of place → the facet classes carried by at least one place of that kind
+   (counting what lies beneath it, as the filter does). Learned from the data
+   rather than from the ontology: the page is told which values a place has, not
+   which property they came through. */
+const facetKinds = new Map();
+
 function indexFacets() {
   facetsBeneath.clear();
   containers.clear();
+  facetKinds.clear();
   const add = (uri, facets) => {
     let into = facetsBeneath.get(uri);
     if (!into) { into = {}; facetsBeneath.set(uri, into); }
@@ -973,8 +991,15 @@ function indexFacets() {
     add(p.uri, p.facets);
     for (const ancestor of (p.ancestors || [])) { add(ancestor, p.facets); containers.add(ancestor); }
   }
+  for (const p of points) {
+    const kind = p.kind || '';
+    if (!facetKinds.has(kind)) facetKinds.set(kind, new Set());
+    for (const [cls, values] of Object.entries(facetsBeneath.get(p.uri) || {}))
+      if (values.length) facetKinds.get(kind).add(cls);
+  }
   indexGeography();
 }
+/* @filters-end */
 
 /* Geography as a row of chips, so the hierarchy is reachable without hunting
    for a shape on the map. Not derived from the ontology's vocabulary: a tier is
