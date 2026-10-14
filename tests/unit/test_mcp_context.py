@@ -372,8 +372,101 @@ def test_vocabulary_counts_types(tmp_path):
     assert concept["count"] == 3
 
 
-def test_vocabulary_without_source_file_returns_error(zoo):
-    assert mc.vocabulary(zoo)["error"] == "no_source_file"
+def test_vocabulary_answers_a_taxonomy_that_has_no_file_regression(zoo):
+    # Root cause: the vocabulary read the files on disk, so an in-memory taxonomy (the zoo
+    # fixture; an endpoint snapshot) got "no_source_file" and never a vocabulary. run_sparql
+    # had already moved to reading the model for the same reason (see the test above).
+    out = mc.vocabulary(zoo)
+
+    assert "error" not in out
+    assert any(p["prefixed"] == "skos:prefLabel" for p in out["predicates"])
+    assert any(t["prefixed"] == "skos:Concept" for t in out["types"])
+
+
+def _snapshot_of(ttl: str) -> Taxonomy:
+    """A taxonomy built the way an endpoint snapshot is: from bytes, with no file behind it."""
+    tax = store.taxonomy_from_bytes(ttl.encode("utf-8"))
+    store.attach_query_store(tax, ttl.encode("utf-8"))
+    return tax
+
+
+@pytest.mark.parametrize("ttl", [SKOS_TTL, OWL_TTL], ids=["skos", "owl"])
+def test_a_snapshot_has_the_vocabulary_its_file_would_have(tmp_path, ttl):
+    from_file = mc.vocabulary(_tax_from(tmp_path, ttl))
+    from_bytes = mc.vocabulary(_snapshot_of(ttl))
+
+    assert "error" not in from_bytes
+    for key in ("shape", "languages", "label_predicates", "hierarchy_predicates"):
+        assert from_bytes[key] == from_file[key], key
+    counted = lambda out, field: {e["prefixed"]: e["count"] for e in out[field]}  # noqa: E731
+    assert counted(from_bytes, "predicates") == counted(from_file, "predicates")
+    assert counted(from_bytes, "types") == counted(from_file, "types")
+
+
+def test_a_snapshot_reports_what_arrived_not_the_links_the_model_derives():
+    # the model adds the reciprocal skos:narrower; the snapshot's queries never see it
+    snapshot = mc.vocabulary(_snapshot_of(SKOS_TTL))
+    rebuilt = {
+        p["prefixed"]
+        for p in mc.vocabulary(store.taxonomy_from_bytes(SKOS_TTL.encode()))["predicates"]
+    }
+
+    assert "skos:narrower" not in {p["prefixed"] for p in snapshot["predicates"]}
+    assert "skos:narrower" in rebuilt  # what a graph rebuilt from the model would have claimed
+
+
+def test_a_snapshot_with_no_triples_has_an_empty_vocabulary():
+    out = mc.vocabulary(_snapshot_of(""))
+
+    assert "error" not in out
+    assert out["predicates"] == [] and out["types"] == [] and out["languages"] == []
+
+
+def test_the_facts_of_a_store_count_each_kind_on_its_own():
+    import pyoxigraph as ox
+
+    data = (
+        b"@prefix ex: <https://example.org/> .\n"
+        b"ex:a a ex:T ; ex:p 'x'@fr , 'y'@de , 'z' .\n"
+        b"ex:b a ex:T , ex:U .\n"
+        b"_:blank a _:kind ; ex:p ex:a .\n"
+    )
+    store_ = ox.Store()
+    store_.bulk_load(data, format=ox.RdfFormat.TURTLE)
+
+    facts = mc._facts_from_store(store_, {"ex": "https://example.org/"})
+
+    uses_of_p = 4  # three literals and one link
+    assert facts.predicates["https://example.org/p"] == uses_of_p
+    assert facts.types == {
+        "https://example.org/T": 2,
+        "https://example.org/U": 1,
+    }  # not the blank node's
+    assert facts.subjects == {
+        "https://example.org/a",
+        "https://example.org/b",
+    }  # not the blank node
+    assert facts.languages == ["de", "fr"]
+    assert facts.normalize("https://example.org/T") == "ex:T"
+    assert ("ex", "https://example.org/") in facts.prefixes
+
+
+def test_a_snapshots_vocabulary_is_computed_once():
+    tax = _snapshot_of(SKOS_TTL)
+
+    assert mc.vocabulary(tax) is mc.vocabulary(tax)
+
+
+def test_an_error_answer_is_never_remembered_regression(monkeypatch):
+    # Root cause: the answer was memoised on the model whatever it was, so one failure was the
+    # answer for the model's whole life.
+    answers = iter([{"error": "boom"}, {"predicates": [], "types": []}])
+    monkeypatch.setattr(mc, "_compute_vocabulary", lambda _tax: next(answers))
+    tax = Taxonomy()
+
+    assert mc.vocabulary(tax) == {"error": "boom"}
+    assert mc.vocabulary(tax) == {"predicates": [], "types": []}
+    assert mc.vocabulary(tax) == {"predicates": [], "types": []}  # and a good one is kept
 
 
 def test_vocabulary_on_empty_graph_returns_empty_inventory(tmp_path):

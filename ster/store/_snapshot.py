@@ -57,3 +57,13 @@ def attach_query_store(taxonomy: Taxonomy, data: bytes, fmt: str = "turtle") -> 
         return None
     taxonomy._ster_graph_oxigraph = store  # type: ignore[attr-defined]
     return len(store)
+
+
+def query_store_of(taxonomy: Taxonomy) -> object | None:
+    """The oxigraph store holding exactly what a snapshot's bytes said, or None.
+
+    What the SPARQL engine runs a snapshot's queries on; anything that reports what
+    "is in" a session without a file (its vocabulary) reads this, not a graph rebuilt
+    from the model, which adds the reciprocal links the model derives.
+    """
+    return getattr(taxonomy, "_ster_graph_oxigraph", None)

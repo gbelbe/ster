@@ -146,6 +146,36 @@ def test_load_builds_a_read_only_taxonomy_from_the_answer(fake):
     )  # the two concepts' triples, counted from the query store
 
 
+def test_a_loaded_snapshot_answers_get_vocabulary_regression(fake):
+    # Root cause: get_vocabulary read the files on disk, so on a snapshot (no file) the tool an agent
+    # is told to call first answered "no_source_file", and the failure was remembered on the model.
+    import json
+
+    from ster import mcp_server
+
+    taxonomy = ep.load(EndpointSource(fake().url)).taxonomy
+
+    reply = mcp_server.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "get_vocabulary", "arguments": {}},
+        },
+        taxonomy,
+    )
+    out = json.loads(reply["result"]["content"][0]["text"])
+
+    assert "error" not in out
+    assert {p["prefixed"] for p in out["predicates"]} == {
+        "skos:prefLabel",
+        "skos:broader",
+        "rdf:type",
+    }
+    assert out["shape"] == "skos"
+    assert out["languages"] == ["en"]
+
+
 def test_headers_are_sent(fake):
     server = fake()
 

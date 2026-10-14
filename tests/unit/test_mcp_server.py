@@ -530,10 +530,10 @@ def test_get_vocabulary_is_callable_via_tools_call(zoo):
         },
         zoo,
     )
-    # The zoo fixture has no source file, so the tool reports that rather than
-    # failing the call — same contract as run_sparql.
+    # The zoo fixture has no source file; the vocabulary comes from the model, as run_sparql's does.
     payload = json.loads(reply["result"]["content"][0]["text"])
-    assert payload["error"] == "no_source_file"
+    assert "error" not in payload
+    assert payload["predicates"]
 
 
 def test_initialize_returns_instructions(zoo):

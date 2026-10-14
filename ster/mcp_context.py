@@ -231,7 +231,7 @@ def _ranked(counter: Any, normalize: Any) -> list[dict[str, Any]]:
     ]
 
 
-def _used_namespaces(graph: Any, used: set[str]) -> dict[str, str]:
+def _used_namespaces(prefixes: list[tuple[str, str]], used: set[str]) -> dict[str, str]:
     """Prefix bindings the file actually uses.
 
     rdflib binds ~30 namespaces into every graph by default; returning them all
@@ -239,10 +239,9 @@ def _used_namespaces(graph: Any, used: set[str]) -> dict[str, str]:
     invisible to SPARQL, so this is the only way an agent can learn them.
     """
     out: dict[str, str] = {}
-    for prefix, uri in graph.namespaces():
-        text = str(uri)
+    for prefix, text in prefixes:
         if any(u.startswith(text) for u in used):
-            out[str(prefix)] = text
+            out[prefix] = text
     return out
 
 
@@ -277,47 +276,111 @@ def vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
 
 def _remember_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     computed = _compute_vocabulary(taxonomy)
-    try:
-        taxonomy._ster_vocabulary = computed  # type: ignore[attr-defined]
-    except AttributeError:  # a model that refuses attributes — recompute instead
-        pass
+    if "error" not in computed:  # an answer that is a failure is not the model's vocabulary
+        try:
+            taxonomy._ster_vocabulary = computed  # type: ignore[attr-defined]
+        except AttributeError:  # a model that refuses attributes — recompute instead
+            pass
     return computed
+
+
+@dataclass(frozen=True)
+class _Facts:
+    """What a vocabulary is made of, whatever it was counted from."""
+
+    predicates: Counter
+    types: Counter
+    subjects: set[str]
+    languages: list[str]
+    prefixes: list[tuple[str, str]]  # (prefix, namespace) bindings available
+    normalize: Any  # URI -> prefixed name
+
+
+def _facts_from_graph(graph: Any) -> _Facts:
+    from rdflib.namespace import RDF  # noqa: PLC0415
+
+    return _Facts(
+        predicates=Counter(graph.predicates()),
+        types=Counter(graph.objects(None, RDF.type)),
+        subjects={str(s) for s in graph.subjects()},
+        languages=_languages(graph),
+        prefixes=[(str(p), str(u)) for p, u in graph.namespaces()],
+        normalize=graph.namespace_manager.normalizeUri,
+    )
+
+
+def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
+    """Count what is in a pyoxigraph store: one pass over it, the way its queries see it."""
+    import pyoxigraph as ox  # noqa: PLC0415
+    from rdflib import Graph  # noqa: PLC0415
+    from rdflib.namespace import RDF  # noqa: PLC0415
+
+    rdf_type = str(RDF.type)
+    predicates: Counter = Counter()
+    types: Counter = Counter()
+    subjects: set[str] = set()
+    languages: set[str] = set()
+    for quad in store:
+        predicate = quad.predicate.value
+        predicates[predicate] += 1
+        if isinstance(quad.subject, ox.NamedNode):
+            subjects.add(quad.subject.value)
+        obj = quad.object
+        if predicate == rdf_type and isinstance(obj, ox.NamedNode):
+            types[obj.value] += 1
+        elif isinstance(obj, ox.Literal) and obj.language:
+            languages.add(obj.language)
+    names = Graph()  # only for its prefix handling: the default bindings plus the file's own
+    for prefix, namespace in bindings.items():
+        names.bind(prefix, namespace)
+    return _Facts(
+        predicates=predicates,
+        types=types,
+        subjects=subjects,
+        languages=sorted(languages),
+        prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
+        normalize=names.namespace_manager.normalizeUri,
+    )
+
+
+def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
+    """The facts to report: the files on disk when there are some.
+
+    Deliberately the files, not the model: vocabulary answers "what is in this document" —
+    which prefixes it binds, which predicates it actually uses — a question about the text
+    on disk. A session with no file is described by what its queries run on: the store a
+    snapshot arrived in, else the graph the model makes of itself.
+    """
+    # Lazy, like run_sparql: rdflib is heavy and the TUI must not pay for it.
+    if taxonomy.file_path is not None:
+        from .sparql_query import load_graph_cached  # noqa: PLC0415
+        from .store import source_files  # noqa: PLC0415
+
+        return _facts_from_graph(load_graph_cached(source_files(taxonomy)))
+    from .store import full_graph_rdflib, query_store_of  # noqa: PLC0415
+
+    store = query_store_of(taxonomy)
+    if store is not None:
+        return _facts_from_store(store, taxonomy.namespace_bindings)
+    return _facts_from_graph(full_graph_rdflib(taxonomy))
 
 
 def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     """The uncached walk; see :func:`vocabulary`."""
-    if taxonomy.file_path is None:
-        return {"error": "no_source_file", "message": "The taxonomy has no file to query."}
-
-    # Lazy, like run_sparql: rdflib is heavy and the TUI must not pay for it.
-    from rdflib.namespace import RDF  # noqa: PLC0415
-
-    from .sparql_query import load_graph_cached  # noqa: PLC0415
-    from .store import source_files  # noqa: PLC0415
-
-    # Deliberately the files, not the model: vocabulary answers "what is in this
-    # document" — which prefixes it binds, which predicates it actually uses —
-    # and that is a question about the text on disk. The map's own reads go
-    # through the model instead; see _graph_for_locate.
-    graph = load_graph_cached(source_files(taxonomy))
-    normalize = graph.namespace_manager.normalizeUri
-
-    predicates = Counter(graph.predicates())
-    types = Counter(graph.objects(None, RDF.type))
-    predicate_uris = {str(p) for p in predicates}
-    type_uris = {str(t) for t in types}
-
-    used = predicate_uris | type_uris | {str(s) for s in graph.subjects()}
+    facts = _vocabulary_facts(taxonomy)
+    predicate_uris = {str(p) for p in facts.predicates}
+    type_uris = {str(t) for t in facts.types}
+    used = predicate_uris | type_uris | facts.subjects
     return {
         "shape": _shape_of(type_uris),
-        "namespaces": _used_namespaces(graph, used),
-        "predicates": _ranked(predicates, normalize),
-        "label_predicates": [normalize(p) for p in _terms()["label"] if p in predicate_uris],
+        "namespaces": _used_namespaces(facts.prefixes, used),
+        "predicates": _ranked(facts.predicates, facts.normalize),
+        "label_predicates": [facts.normalize(p) for p in _terms()["label"] if p in predicate_uris],
         "hierarchy_predicates": [
-            normalize(p) for p in _terms()["hierarchy"] if p in predicate_uris
+            facts.normalize(p) for p in _terms()["hierarchy"] if p in predicate_uris
         ],
-        "types": _ranked(types, normalize),
-        "languages": _languages(graph),
+        "types": _ranked(facts.types, facts.normalize),
+        "languages": facts.languages,
     }
 
 
