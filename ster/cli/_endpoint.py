@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from ..sparql_endpoint import (
     EndpointError,
     EndpointSource,
     NotRdfError,
+    endpoint_history,
     load,
     save_limit,
     saved_limit,
@@ -128,11 +130,30 @@ def _print_snapshot(
         console.print(render_tree(snapshot.taxonomy, lang=lang))
 
 
+def choose_endpoint(history: list[str], prompt: Callable[..., str] | None = None) -> str:
+    """The endpoint URL: a number picks one that loaded before, anything else is the address typed.
+
+    Enter takes the most recent one, so reopening the same endpoint is a keystroke.
+    """
+    prompt = prompt or ask.text  # looked up now, not at import, so a stand-in for ask.text is seen
+    if not history:
+        return prompt("Endpoint URL").strip()
+    console.print("[dim]Endpoints that loaded before:[/dim]")
+    for number, url in enumerate(history, 1):
+        console.print(f"  [cyan]{number}[/cyan]  {url}")
+    reply = prompt(
+        "Endpoint URL, or the number of one above", default=history[0], show_default=False
+    ).strip()
+    if reply.isdecimal() and 1 <= int(reply) <= len(history):
+        return history[int(reply) - 1]
+    return reply
+
+
 def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
     """The home-menu flow: ask for the endpoint, look at it, then what to read and how much."""
     console.print("\n[bold]Open a SPARQL endpoint[/bold] [dim](read-only)[/dim]\n")
     try:
-        url = ask.text("Endpoint URL").strip()
+        url = choose_endpoint(endpoint_history())
         header = ask.text("Header, e.g. 'Authorization: Bearer …' (blank for none)", default="")
         headers = [header] if header.strip() else None
         probed = build_source(url, None, None, saved_limit(), headers)

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from . import endpoint_history as _history_rules
 from .dependencies import Dependency
 from .model import Taxonomy
 
@@ -388,7 +389,12 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
     _say(progress, 90, "Preparing the query engine")
     triples = store.attach_query_store(taxonomy, data) or 0
     truncated = source.limited and triples >= source.limit
-    return Snapshot(taxonomy, triples, truncated)
+    snapshot = Snapshot(taxonomy, triples, truncated)
+    if (
+        not snapshot.empty
+    ):  # an endpoint that gave nothing to browse is not one worth coming back to
+        remember_endpoint(source.url)
+    return snapshot
 
 
 def loader_for(source: EndpointSource) -> SourceLoader:
@@ -413,22 +419,43 @@ def _gist(exc: Exception) -> str:
     return str(exc).strip().splitlines()[0][:120] if str(exc).strip() else type(exc).__name__
 
 
-# ── the remembered row limit ──────────────────────────────────────────────────
+# ── what is remembered between runs: the row limit and the endpoints that worked ──
+
+
+def _read_config() -> dict:
+    """The stored preferences; empty when the file is missing, unreadable or not an object."""
+    try:
+        data = json.loads(_CONFIG_FILE.read_text(encoding=_ENCODING))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _update_config(**changes: object) -> None:
+    """Merge *changes* into the stored preferences, keeping the rest. Best-effort."""
+    try:
+        _CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _CONFIG_FILE.write_text(json.dumps({**_read_config(), **changes}), encoding=_ENCODING)
+    except OSError:
+        pass
 
 
 def saved_limit() -> int:
     """The row limit last chosen in the menu, else :data:`DEFAULT_LIMIT`."""
-    try:
-        value = json.loads(_CONFIG_FILE.read_text(encoding=_ENCODING)).get("limit")
-    except (OSError, ValueError, AttributeError):
-        return DEFAULT_LIMIT
+    value = _read_config().get("limit")
     return value if isinstance(value, int) and value >= 1 else DEFAULT_LIMIT
 
 
 def save_limit(limit: int) -> None:
     """Remember *limit* as the default for the next endpoint. Best-effort."""
-    try:
-        _CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _CONFIG_FILE.write_text(json.dumps({"limit": limit}), encoding=_ENCODING)
-    except OSError:
-        pass
+    _update_config(limit=limit)
+
+
+def endpoint_history() -> list[str]:
+    """The endpoints that loaded properly, most recent first (at most ten)."""
+    return _history_rules.entries(_read_config().get("history"))
+
+
+def remember_endpoint(url: str) -> None:
+    """Put *url* at the top of the history, without credentials or query string. Best-effort."""
+    _update_config(history=_history_rules.bumped(endpoint_history(), display_url(url)))

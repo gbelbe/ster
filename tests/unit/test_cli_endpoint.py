@@ -404,3 +404,50 @@ def test_a_limit_this_machine_cannot_hold_is_refused_before_anything_is_read(lau
     assert result.exit_code == ExitCode.USAGE
     assert "needs about 40.0 GB" in result.output
     assert launched == []
+
+
+# ── choosing among the endpoints that worked before ───────────────────────────
+
+RECENT = ["https://new.example/sparql", "https://old.example/sparql"]
+
+
+def _picker_answers(reply: str | None):
+    asked: list[str] = []
+
+    def prompt(question, **kwargs):
+        asked.append(question)
+        return reply if reply is not None else kwargs.get("default", "")
+
+    return prompt, asked
+
+
+def test_choose_endpoint_number_picks_that_url():
+    prompt, _ = _picker_answers("2")
+
+    assert cli_endpoint.choose_endpoint(RECENT, prompt) == RECENT[1]
+
+
+def test_choose_endpoint_enter_takes_the_most_recent():
+    prompt, _ = _picker_answers(None)
+
+    assert cli_endpoint.choose_endpoint(RECENT, prompt) == RECENT[0]
+
+
+def test_choose_endpoint_typed_url_passes_through():
+    prompt, _ = _picker_answers("  https://typed.example/sparql ")
+
+    assert cli_endpoint.choose_endpoint(RECENT, prompt) == "https://typed.example/sparql"
+
+
+@pytest.mark.parametrize("reply", ["0", "3", "-1"])
+def test_choose_endpoint_a_number_out_of_range_is_just_text(reply):
+    prompt, _ = _picker_answers(reply)
+
+    assert cli_endpoint.choose_endpoint(RECENT, prompt) == reply
+
+
+def test_choose_endpoint_without_history_asks_plainly():
+    prompt, asked = _picker_answers("https://typed.example/sparql")
+
+    assert cli_endpoint.choose_endpoint([], prompt) == "https://typed.example/sparql"
+    assert asked == ["Endpoint URL"]
