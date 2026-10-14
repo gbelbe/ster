@@ -15,6 +15,7 @@ from textual.widgets import Checkbox, Static, TabbedContent, TabPane
 from ster.tui.check import Check
 
 from ..focus_group import FormGroup
+from ._agent_choice import AgentChoice
 from ._state import _ModalState
 
 
@@ -63,6 +64,7 @@ class _PluginsMixin(_ModalState):
                 await tabbed.add_pane(
                     TabPane(
                         "MCP",
+                        AgentChoice(),
                         self._trace_panel(),
                         id="cfg-tab-mcp",
                     )

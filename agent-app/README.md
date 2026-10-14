@@ -39,6 +39,8 @@ browser ── page (static/: index.html, viz.js, render.js, i18n.js) ── ser
 |---|---|
 | `agent_app/server.py` | HTTP bridge: runs, history, the map page, a read-only pass-through to ster |
 | `agent_app/runner.py` | Recipes, command building, the neutral event contract, the ster check |
+| `agent_app/choice.py` | Which agent answers: the project's pick (`.ster/agent-app/agent.json`), else the user's default (`~/.config/ster/agent.json`, set in ster's config menu), else `ASK_RECIPE` |
+| `agent_app/oneshot.py` | One question, one SPARQL query back, no page: what ster's SPARQL screen uses to turn plain language into a query |
 | `agent_app/rules.py` | The rules a recipe uses to turn an agent's own output into events |
 | `agent_app/native.py` | The page's own agent loop, for a model server such as Ollama |
 | `agent_app/recipes/` | One JSON file per agent command, with the rules for reading its output: pure data |

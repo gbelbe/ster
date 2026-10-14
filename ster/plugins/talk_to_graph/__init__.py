@@ -8,8 +8,14 @@ It imports nothing of the page's web server, so a menu redraw stays cheap.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ster import plugins as _plugins
+
+if TYPE_CHECKING:
+    from agent_app.oneshot import Generated
+
+    from ster.model import Taxonomy
 
 PLUGIN_ID = "mcp"  # one switch: the page lives on the traces the MCP plugin records
 
@@ -45,4 +51,59 @@ def page_url(
     return launch.url, launch.error
 
 
-__all__ = ["PLUGIN_ID", "agent_ready", "is_enabled", "page_url"]
+def agent_options() -> list[tuple[str, str]]:
+    """``(label, recipe file)`` of every agent set up on this machine, for the config menu's selector."""
+    from agent_app import launcher, runner  # noqa: PLC0415
+
+    return [(a.label, a.source) for a in runner.load_recipes(launcher.RECIPES) if a.available()]
+
+
+def agent_choice() -> str | None:
+    """The recipe file the user picked as their default agent, None for "automatic" (the first one set up)."""
+    from agent_app import choice  # noqa: PLC0415
+
+    return choice.global_choice()
+
+
+def set_agent_choice(recipe: str | None) -> None:
+    """Make *recipe* the user's default agent everywhere (this menu and the agent page); None means automatic."""
+    from agent_app import choice  # noqa: PLC0415
+
+    choice.set_global(recipe or None)
+
+
+def generate_sparql(question: str, taxonomy: Taxonomy) -> Generated:
+    """Ask the user's agent to turn *question* into a SPARQL query over *taxonomy*; the query, or why there is none.
+
+    Blocking (the agent takes seconds): call it off the UI thread. The agent is shown the file's vocabulary and
+    reaches ster's MCP endpoint, so ster's server must be up.
+    """
+    from agent_app import oneshot  # noqa: PLC0415
+
+    from ster import mcp_context  # noqa: PLC0415
+    from ster.api_server import load_server_config, load_token  # noqa: PLC0415
+    from ster.project import session_home  # noqa: PLC0415
+
+    if not is_enabled():
+        return oneshot.Generated(error="Turn on the MCP plugin (config → Plugins) to ask an agent.")
+    url, port = load_server_config()
+    return oneshot.generate(
+        oneshot.Request(
+            question,
+            mcp_context.vocabulary(taxonomy),
+            oneshot.Endpoint(f"{url}:{port}/mcp", load_token()),
+            session_home(taxonomy.file_path),
+        )
+    )
+
+
+__all__ = [
+    "PLUGIN_ID",
+    "agent_choice",
+    "agent_options",
+    "agent_ready",
+    "generate_sparql",
+    "is_enabled",
+    "page_url",
+    "set_agent_choice",
+]

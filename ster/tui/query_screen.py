@@ -15,7 +15,6 @@ from typing import Final, Literal
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Static, TextArea
 
 from ster.model import Taxonomy
@@ -23,6 +22,7 @@ from ster.sparql_query import SPARQL_KEYWORDS, QueryResult
 
 from . import query
 from .picker_modal import PickerModal
+from .query_ask import AskScreen
 from .sparql_complete import Completion, replace_start, suggest
 from .sparql_editor import SparqlEditor
 
@@ -42,7 +42,7 @@ _WARN: Literal["warning"] = "warning"
 _BROWSER_FAIL: Final = "Could not open a browser"
 
 
-class QueryScreen(Screen[None]):
+class QueryScreen(AskScreen):
     """SPARQL editor over a results table. Runs against the live taxonomy."""
 
     DEFAULT_CSS = """
@@ -98,6 +98,7 @@ class QueryScreen(Screen[None]):
             yield SparqlEditor(
                 query.starter_query(self._index), suggest_fn=self._suggest, id=_EDITOR_ID
             )
+            yield from self.compose_ask_bar()
             yield Static("", id="query-status")
             yield DataTable(id="query-results")
             yield Static(self._trigger_hint(), id="query-hint")
@@ -129,7 +130,7 @@ class QueryScreen(Screen[None]):
 
     def on_mount(self) -> None:
         editor = self._editor
-        editor.border_title = "SPARQL  (ctrl+r run · ctrl+p presets · ctrl+g map · ctrl+y graph · ctrl+t timeline · esc close)"
+        editor.border_title = "SPARQL  (ctrl+r run · ctrl+n ask · ctrl+p presets · ctrl+g map · ctrl+y graph · ctrl+t timeline · esc close)"
         self.query_one("#query-results", DataTable).border_title = "Results"
         editor.focus()
 

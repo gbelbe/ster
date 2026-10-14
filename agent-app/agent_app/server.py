@@ -40,7 +40,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import graph_switch, history, native, reported, runner, trace_steps
+from . import choice, graph_switch, history, native, reported, runner, trace_steps
 from . import rules as rule_engine
 
 WEB = Path(__file__).resolve().parent
@@ -77,11 +77,8 @@ def _chosen_file() -> Path:
 
 
 def wanted() -> str | None:
-    """The agent picked on the page (kept across restarts), else the one named in ASK_RECIPE."""
-    try:
-        return json.loads(_chosen_file().read_text()).get("agent") or WANT
-    except (OSError, ValueError, AttributeError):
-        return WANT
+    """The agent picked on the page (kept across restarts), else the user's global default, else ASK_RECIPE."""
+    return choice.resolve(_chosen_file(), WANT)
 
 
 def current_agent() -> runner.Agent | None:
@@ -805,7 +802,7 @@ async def choose_agent(body: dict):
         raise HTTPException(404, f"no agent called {name!r}")
     if not pick.available():
         raise HTTPException(409, f"{pick.label} is not set up on this machine")
-    _chosen_file().write_text(json.dumps({"agent": pick.source}))
+    choice.write(_chosen_file(), pick.source)
     return {"label": pick.label}
 
 

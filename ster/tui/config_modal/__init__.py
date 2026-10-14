@@ -33,6 +33,7 @@ from ster.metadata_coverage import MetaProp
 
 from ..hint_bar import Hint
 from ..modal import ModalBase
+from ._agent_choice import AgentChoice
 from ._general_mixin import _GeneralMixin
 from ._general_widgets import _LangGroup as _LangGroup
 from ._general_widgets import _SecretInput as _SecretInput
@@ -256,6 +257,7 @@ class ConfigModal(  # type: ignore[misc]
                 with TabPane("MCP", id="cfg-tab-mcp"):
                     from ster.plugins.query_trace import TracePanel
 
+                    yield AgentChoice()
                     yield TracePanel(self._project_path)
 
     def footer_hints(self) -> list[Hint]:

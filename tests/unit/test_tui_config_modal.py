@@ -1217,3 +1217,82 @@ def test_toggling_the_mcp_plugin_adds_and_removes_its_tab(tmp_path, settle) -> N
             assert await settle(pilot, lambda: not modal.query("#cfg-tab-mcp"))
 
     _run(scenario)
+
+
+# ── agent selector (MCP tab) ───────────────────────────────────────────────────
+
+
+@pytest.fixture
+def agents(monkeypatch, tmp_path):  # noqa: ANN001
+    """Two agents "set up" and an empty global choice, nothing read from or written to the real config."""
+    from agent_app import choice
+
+    from ster.plugins import talk_to_graph
+
+    monkeypatch.setattr(choice, "GLOBAL_FILE", tmp_path / "agent.json")
+    monkeypatch.setattr(
+        talk_to_graph,
+        "agent_options",
+        lambda: [("Claude Code", "claude-code.json"), ("OpenCode", "opencode.json")],
+    )
+    return choice
+
+
+def test_agent_selector_lists_installed_recipes_and_automatic(tmp_path, agents) -> None:  # noqa: ANN001
+    async def scenario() -> None:
+        from ster import plugins
+
+        plugins.set_enabled("mcp", True)
+        app, _src = _app(tmp_path)
+        async with app.run_test(size=(120, 48)) as pilot:
+            modal = await _open_app_config(pilot, app)
+            select = modal.query_one("#cfg-agent", Select)
+            values = [value for _label, value in select._options]
+            assert values == ["", "claude-code.json", "opencode.json"]
+            assert select.value == ""  # no global choice yet: automatic
+
+    _run(scenario)
+
+
+def test_selecting_an_agent_writes_the_global_file(tmp_path, agents) -> None:  # noqa: ANN001
+    async def scenario() -> None:
+        from ster import plugins
+
+        plugins.set_enabled("mcp", True)
+        app, _src = _app(tmp_path)
+        async with app.run_test(size=(120, 48)) as pilot:
+            modal = await _open_app_config(pilot, app)
+            modal.query_one("#cfg-agent", Select).value = "opencode.json"
+            await pilot.pause()
+            assert agents.global_choice() == "opencode.json"
+            modal.query_one("#cfg-agent", Select).value = ""
+            await pilot.pause()
+            assert agents.global_choice() is None
+
+    _run(scenario)
+
+
+def test_agent_selector_shows_the_current_choice_even_when_not_set_up(tmp_path, agents) -> None:  # noqa: ANN001
+    async def scenario() -> None:
+        from ster import plugins
+
+        plugins.set_enabled("mcp", True)
+        agents.set_global("gone.json")
+        app, _src = _app(tmp_path)
+        async with app.run_test(size=(120, 48)) as pilot:
+            modal = await _open_app_config(pilot, app)
+            assert modal.query_one("#cfg-agent", Select).value == "gone.json"
+
+    _run(scenario)
+
+
+def test_agent_selector_appears_when_the_mcp_plugin_is_toggled_on(tmp_path, settle, agents) -> None:  # noqa: ANN001
+    async def scenario() -> None:
+        app, _src = _app(tmp_path)
+        async with app.run_test(size=(120, 48)) as pilot:
+            modal = await _open_app_config(pilot, app)
+            assert not modal.query("#cfg-agent")
+            modal.query_one("#cfg-plugin-mcp", Checkbox).value = True
+            assert await settle(pilot, lambda: bool(modal.query("#cfg-agent")))
+
+    _run(scenario)
