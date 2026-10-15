@@ -37,6 +37,9 @@ for arg in "$@"; do
 done
 MARKER_ARGS=()
 [[ $NO_TUI -eq 1 ]] && MARKER_ARGS=(-m "not tui")
+# The JS lint step below already runs eslint over the whole repo; this test runs it a second time
+# (35 s) and skips itself on GitHub, where the test job installs no eslint.
+MARKER_ARGS+=(--deselect tests/unit/test_js_tooling.py::test_browser_assets_pass_eslint)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 PASS="${GREEN}✓${NC}"; FAIL="${RED}✗${NC}"
