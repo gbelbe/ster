@@ -19,6 +19,7 @@ from ster.view_links import TimelineOptions
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
+
 QUERY = "SELECT ?s WHERE { ?s ?p ?o }"
 SUBJECT = "https://example.org/zoo#Dog"
 RUN = TraceRef(run_id="run-1", trace_id="trace-1")

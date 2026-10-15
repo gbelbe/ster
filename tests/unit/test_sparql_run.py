@@ -6,7 +6,8 @@ import pytest
 
 from ster import mcp_context as mc
 from ster import sparql_run
-from ster.model import Taxonomy
+from ster.graph_source import Answer
+from ster.query_shaping import Window, slice_page
 from ster.query_trace import Event, TraceRef
 from ster.query_trace.recorder import NoOpTraceRecorder, set_recorder
 from ster.sparql_query import QueryResult
@@ -14,6 +15,7 @@ from ster.sparql_run import Failure, SparqlRun
 from ster.view_links import TimelineOptions
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
+
 
 RUN = TraceRef(run_id="r", trace_id="t")
 
@@ -128,36 +130,48 @@ def test_exception_details_names_the_type_and_bounds_the_traceback():
 
 # ── _execute ──────────────────────────────────────────────────────────────────
 
+WINDOW = Window(limit=2, offset=0)
 
-def test_execute_returns_the_result_when_the_query_answered(monkeypatch):
-    answer = QueryResult(columns=["s"], rows=[["x"]])
-    monkeypatch.setattr("ster.sparql_query.run_query_on_taxonomy", lambda *_a: answer)
 
-    assert mc._execute(Taxonomy(), "SELECT ?s WHERE {}", None) is answer
+class FakeSource:
+    """A source that answers with what it is told to, or raises."""
+
+    def __init__(self, answer: Answer | None = None, boom: Exception | None = None) -> None:
+        self.answer, self.boom = answer, boom
+        self.seen: list[tuple] = []
+
+    def run(self, query: str, window: Window | None, timeout: float | None) -> Answer:
+        self.seen.append((query, window, timeout))
+        if self.boom:
+            raise self.boom
+        assert self.answer is not None
+        return self.answer
+
+
+def _answer(rows: list[list[str]], error: str = "", timed_out: bool = False) -> Answer:
+    result = QueryResult(columns=["n"], rows=rows, error=error, timed_out=timed_out)
+    return Answer(result, slice_page(rows, WINDOW))
+
+
+def test_execute_returns_the_sources_answer_when_the_query_answered():
+    answer = _answer([["x"]])
+
+    assert mc._execute(FakeSource(answer), "SELECT ?s WHERE {}", WINDOW, None) is answer
 
 
 @pytest.mark.parametrize(
-    ("result", "code"),
-    [
-        (QueryResult(columns=[], rows=[], error="bad"), "query_error"),
-        (QueryResult(columns=[], rows=[], error="slow", timed_out=True), "timeout"),
-    ],
+    ("error", "timed_out", "code"), [("bad", False, "query_error"), ("slow", True, "timeout")]
 )
-def test_execute_turns_an_engine_error_into_a_timed_failure(monkeypatch, result, code):
-    monkeypatch.setattr("ster.sparql_query.run_query_on_taxonomy", lambda *_a: result)
+def test_execute_turns_an_engine_error_into_a_timed_failure(error, timed_out, code):
+    source = FakeSource(_answer([], error=error, timed_out=timed_out))
 
-    failure = mc._execute(Taxonomy(), "SELECT ?s WHERE {}", None)
+    failure = mc._execute(source, "SELECT ?s WHERE {}", WINDOW, None)
 
-    assert failure == Failure(code, result.error, timed=True)
+    assert failure == Failure(code, error, timed=True)
 
 
-def test_execute_turns_an_exception_into_a_failure_that_names_it(monkeypatch):
-    def boom(*_a):
-        raise KeyError("k")
-
-    monkeypatch.setattr("ster.sparql_query.run_query_on_taxonomy", boom)
-
-    failure = mc._execute(Taxonomy(), "SELECT ?s WHERE {}", None)
+def test_execute_turns_an_exception_into_a_failure_that_names_it():
+    failure = mc._execute(FakeSource(boom=KeyError("k")), "SELECT ?s WHERE {}", WINDOW, None)
 
     assert isinstance(failure, Failure)
     assert failure.code == "query_failed"
@@ -166,27 +180,53 @@ def test_execute_turns_an_exception_into_a_failure_that_names_it(monkeypatch):
     assert failure.timed is True
 
 
-def test_execute_passes_the_timeout_on(monkeypatch):
-    seen = []
-    monkeypatch.setattr(
-        "ster.sparql_query.run_query_on_taxonomy",
-        lambda _t, _q, timeout: seen.append(timeout) or QueryResult(columns=[], rows=[]),
-    )
+def test_execute_passes_the_query_window_and_timeout_on():
+    source = FakeSource(_answer([]))
 
-    mc._execute(Taxonomy(), "ASK {}", 2.5)
+    mc._execute(source, "ASK {}", WINDOW, 2.5)
 
-    assert seen == [2.5]
+    assert source.seen == [("ASK {}", WINDOW, 2.5)]
+
+
+# ── _window_of ────────────────────────────────────────────────────────────────
+
+
+def test_no_limit_and_no_offset_means_every_row():
+    assert mc._window_of({}) is None
+
+
+def test_a_limit_alone_is_a_window_from_the_start():
+    assert mc._window_of({"limit": 7}) == Window(7, 0)
+
+
+def test_an_offset_alone_uses_the_default_limit():
+    assert mc._window_of({"offset": 5}) == Window(mc.SPARQL_ROW_LIMIT, 5)
+
+
+def test_the_limit_is_held_between_one_and_the_maximum():
+    assert mc._window_of({"limit": 0}).limit == 1
+    assert mc._window_of({"limit": mc.SPARQL_ROW_LIMIT_MAX + 1}).limit == mc.SPARQL_ROW_LIMIT_MAX
+
+
+def test_an_offset_of_none_or_zero_with_no_limit_is_still_every_row():
+    assert mc._window_of({"offset": None}) is None
+    assert mc._window_of({"offset": 0}) is None
 
 
 # ── _answer_of ────────────────────────────────────────────────────────────────
 
 ROW_COUNT = 4
 ROWS = [[str(i)] for i in range(ROW_COUNT)]
-ROWS_ASKED_FOR = 2
 
 
-def test_answer_of_carries_the_result_and_the_trace_reference():
-    out = mc._answer_of(QueryResult(columns=["n"], rows=ROWS), {"enabled": False}, None)
+def _result() -> QueryResult:
+    return QueryResult(columns=["n"], rows=ROWS)
+
+
+def test_answer_of_carries_the_columns_the_page_and_the_trace_reference():
+    answer = Answer(_result(), slice_page(ROWS, Window(ROW_COUNT, 0)))
+
+    out = mc._answer_of(answer, {"enabled": False})
 
     assert out == {
         "columns": ["n"],
@@ -197,16 +237,15 @@ def test_answer_of_carries_the_result_and_the_trace_reference():
     }
 
 
-def test_answer_of_without_a_limit_keeps_every_row():
-    assert mc._answer_of(QueryResult(columns=["n"], rows=ROWS), {}, None)["rows"] == ROWS
+def test_answer_of_a_cut_page_says_so_and_keeps_the_full_count():
+    answer = Answer(_result(), slice_page(ROWS, WINDOW))
 
+    out = mc._answer_of(answer, {})
 
-def test_answer_of_with_a_limit_keeps_that_many_rows_and_the_full_count():
-    out = mc._answer_of(QueryResult(columns=["n"], rows=ROWS), {}, ROWS_ASKED_FOR)
-
-    assert out["rows"] == ROWS[:ROWS_ASKED_FOR]
+    assert out["rows"] == ROWS[: WINDOW.limit]
     assert out["row_count"] == ROW_COUNT
     assert out["truncated"] is True
+    assert out["next_offset"] == WINDOW.limit
 
 
 # ── _timeline_options ─────────────────────────────────────────────────────────
@@ -220,3 +259,60 @@ def test_each_timeline_option_goes_to_its_own_field():
 
 def test_no_timeline_option_asked_for_is_nothing_at_all():
     assert mc._timeline_options({}) == TimelineOptions(None, None, None, None, None)
+
+
+# ── what a trace keeps of an exception, and how long a run lasted ─────────────
+
+DEPTH = sparql_run._TRACEBACK_FRAMES * 3
+STARTED = 10.0
+FINISHED = 10.1234567
+SPAN_MS = 123.457  # (FINISHED - STARTED) in milliseconds, to three decimals
+
+
+def _bottom() -> None:
+    raise ValueError("bottom")
+
+
+def _ping(depth: int) -> None:
+    if depth:
+        _pong(depth - 1)
+    _bottom()
+
+
+def _pong(depth: int) -> None:
+    _ping(depth)
+
+
+def _deep_exception() -> BaseException:
+    try:
+        _ping(DEPTH)
+    except ValueError as exc:
+        return exc
+    raise AssertionError("unreachable")
+
+
+def test_the_traceback_a_trace_keeps_is_the_last_frames_and_nothing_added():
+    tail = sparql_run._traceback_tail(_deep_exception())
+
+    assert tail.count("  File ") == sparql_run._TRACEBACK_FRAMES
+    assert "_bottom" in tail  # the frame where it broke is the one kept
+    assert "ValueError: bottom" in tail
+    assert "XXXX" not in tail
+
+
+def test_how_long_a_run_lasted_is_measured_in_milliseconds_to_three_decimals(spy, monkeypatch):
+    clock = iter([STARTED, FINISHED])
+    monkeypatch.setattr(sparql_run.time, "perf_counter", lambda: next(clock))
+
+    SparqlRun.begin("ASK {}", {}).fail(Failure("timeout", "slow", timed=True))
+
+    assert spy.events[-1].payload["duration_ms"] == SPAN_MS
+
+
+def test_a_result_exactly_at_the_trace_limit_is_not_called_truncated(spy):
+    rows = [[str(i)] for i in range(sparql_run.TRACE_RESULT_LIMIT)]
+
+    SparqlRun.begin("ASK {}", {}).completed(QueryResult(columns=["n"], rows=rows), [], None)
+
+    assert spy.events[-1].payload["result_truncated"] is False
+    assert len(spy.events[-1].payload["result_rows"]) == sparql_run.TRACE_RESULT_LIMIT

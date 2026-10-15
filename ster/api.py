@@ -79,6 +79,10 @@ class QueryIn(BaseModel):
     group: str | None = None
     lane: str | None = None
     fold: str | None = None
+    # Rows to return and rows to skip. Neither given returns every row, as before; with either, the answer is a
+    # page and says where the next one starts.
+    limit: int | None = None
+    offset: int | None = None
 
 
 class _VersionedIn(BaseModel):
@@ -585,7 +589,7 @@ def _map_response(
 
 
 @dataclass(frozen=True)
-class _TimelinePage:
+class _TimelinePage:  # pylint: disable=too-many-instance-attributes  # a request's parameters, one field each
     """What a request for the timeline page asked: its query or focus, its date bounds, and whether to embed it."""
 
     sparql: str
@@ -655,7 +659,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         return _graph_html_response(_st, root_uri, full, sparql, embed)
 
     @app.get("/map", response_class=HTMLResponse, include_in_schema=False)
-    def map_page(
+    def map_page(  # noqa: V103  # FastAPI calls it for GET /map
         sparql: str = Query(default="", alias="q"),
         show: str = Query(default="", alias="show"),
         focus: str = Query(default="", alias="focus"),
@@ -673,7 +677,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         return _map_response(_st, token, sparql, show, focus, embed)
 
     @app.get("/timeline", response_class=HTMLResponse, include_in_schema=False)
-    def timeline_page(
+    def timeline_page(  # noqa: PLR0913  # FastAPI binds each query parameter by name
         sparql: str = Query(default="", alias="q"),
         focus: str = Query(default="", alias="focus"),
         after: str = Query(default="", alias="after"),
@@ -1191,6 +1195,8 @@ def _register_mutation_routes(
             group=body.group,
             lane=body.lane,
             fold=body.fold,
+            limit=body.limit,
+            offset=body.offset,
         )
 
     @app.get(
@@ -1257,6 +1263,18 @@ def _register_mutation_routes(
     # instead (reusing the Phase 3 editable-row pattern client-side), not
     # canvas-drag. See the doc's Phase 4 section for the full reasoning.
 
+    def _apply(
+        service: Any, workspace: Any, path: Path, command: Any, body: _VersionedIn
+    ) -> dict[str, Any]:
+        """Run *command* through the service and answer the way every mutation route does."""
+        return _execute_mutation(
+            _st,
+            broadcaster,
+            workspace,
+            path,
+            service.execute(command, base_version=body.base_version),
+        )
+
     @app.post(
         "/api/relation",
         summary="Create or replace an object-property relation between two individuals",
@@ -1273,13 +1291,7 @@ def _register_mutation_routes(
         command = OwlSetIndividualValue(
             path, body.ind_uri, body.prop_uri, body.target_uri, body.old_target_uri
         )
-        return _execute_mutation(
-            _st,
-            broadcaster,
-            workspace,
-            path,
-            service.execute(command, base_version=body.base_version),
-        )
+        return _apply(service, workspace, path, command, body)
 
     @app.post(
         "/api/relation/remove",
@@ -1295,13 +1307,7 @@ def _register_mutation_routes(
         service, workspace, path = _require_mutation_backend(_st)
         _require_editable(_st[_LIT_TAXONOMY], body.ind_uri)
         command = OwlRemoveIndividualValue(path, body.ind_uri, body.prop_uri, body.target_uri)
-        return _execute_mutation(
-            _st,
-            broadcaster,
-            workspace,
-            path,
-            service.execute(command, base_version=body.base_version),
-        )
+        return _apply(service, workspace, path, command, body)
 
     @app.post(
         "/api/class-parent",
@@ -1320,13 +1326,7 @@ def _register_mutation_routes(
         # (polyhierarchy) — a link the user drew, not a reparent that would
         # silently drop the class's other superclasses.
         command = OwlMoveClass(path, body.child_uri, body.parent_uri, replace=False)
-        return _execute_mutation(
-            _st,
-            broadcaster,
-            workspace,
-            path,
-            service.execute(command, base_version=body.base_version),
-        )
+        return _apply(service, workspace, path, command, body)
 
     @app.post(
         "/api/class-parent/remove",
@@ -1342,13 +1342,7 @@ def _register_mutation_routes(
         service, workspace, path = _require_mutation_backend(_st)
         _require_editable(_st[_LIT_TAXONOMY], body.child_uri)
         command = OwlRemoveSuperclass(path, body.child_uri, body.parent_uri)
-        return _execute_mutation(
-            _st,
-            broadcaster,
-            workspace,
-            path,
-            service.execute(command, base_version=body.base_version),
-        )
+        return _apply(service, workspace, path, command, body)
 
 
 def _places_wanted(graph: rdflib.Graph, uris: list[str]) -> list[tuple[str, bool]]:

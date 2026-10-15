@@ -18,14 +18,18 @@ to arguments and shapes the reply.
 from __future__ import annotations
 
 import json
+import re
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
+from . import agent_view, warmup
 from . import mcp_context as ctx
-from . import warmup
 from .mcp_views import INLINE_HINT, ApiPost, open_view
 from .model import Taxonomy
+from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
 from .sparql_run import exception_details
@@ -82,8 +86,14 @@ _ARG_QUERY: Final = "query"
 _ARG_QUESTION: Final = "question"
 _QUESTION_MAX: Final = 10000  # characters of a step question, from _meta or from the argument
 _VIEW_ENUM: Final = {**_STRING, "enum": list(VIEWS)}
+_INTEGER: Final = "integer"  # JSON-Schema type and bound names, written once
+_MINIMUM: Final = "minimum"
+_MESSAGE: Final = "message"  # the key a failure carries its explanation under
 _ARG_LIMIT: Final = "limit"
-_LIMIT_SCHEMA = {"type": "integer", "minimum": 1, "maximum": 200}
+_ARG_OFFSET: Final = "offset"
+_ARG_PREDICATES: Final = "predicates"
+_ARG_TYPES: Final = "types"
+_LIMIT_SCHEMA = {"type": _INTEGER, _MINIMUM: 1, "maximum": 200}
 
 # The key every tool and every parameter carries. Named once so the ratchet
 # counts one spelling, and so the schema shape stays greppable.
@@ -204,8 +214,16 @@ TOOLS: list[dict[str, Any]] = [
             "Call this before writing any SPARQL: it tells you whether labels are on "
             "skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or "
             "rdfs:subClassOf, and which language tags exist — the three things that "
-            "otherwise get guessed wrong and return zero rows."
+            "otherwise get guessed wrong and return zero rows. Predicates and types come "
+            "as [name, count] pairs, most used first; a name is already what a query "
+            "writes. Only the most used are listed (30 predicates, 15 types): "
+            "'predicates_more' and 'types_more' say how many were left out, and the "
+            "'predicates' and 'types' arguments ask for more."
         ),
+        {
+            _ARG_PREDICATES: {"type": _INTEGER, _MINIMUM: 0},
+            _ARG_TYPES: {"type": _INTEGER, _MINIMUM: 0},
+        },
     ),
     _tool(
         "get_timeline",
@@ -224,10 +242,11 @@ TOOLS: list[dict[str, Any]] = [
             "Use this for questions the other tools cannot answer directly, such as counting "
             "or filtering by an arbitrary predicate.\n"
             "Call get_vocabulary first and build the query from the predicates it reports — "
-            "do not assume a vocabulary. At most 'limit' rows come back (default 200); "
-            "'row_count' is always the full count and 'truncated' "
-            "says when rows were cut — then aggregate (COUNT, GROUP BY), filter or add a "
-            "LIMIT rather than listing. A query is stopped after 10 seconds and returns a "
+            "do not assume a vocabulary. At most 'limit' rows come back (default 25); "
+            "'row_count' is the full count and 'truncated' says when rows were cut — "
+            "then read on with 'offset' set to 'next_offset', or better aggregate "
+            "(COUNT, GROUP BY), filter or add a LIMIT rather than listing. URIs of known namespaces "
+            "come as prefixed names, with the 'prefixes' that were used. A query is stopped after 10 seconds and returns a "
             "'timeout' error: avoid unbounded joins and paths. If a "
             "query returns zero rows, re-check the vocabulary "
             "rather than guessing again; drop one triple pattern at a time to find the "
@@ -267,13 +286,18 @@ TOOLS: list[dict[str, Any]] = [
                 _DESC: "false to get the link without opening a browser (default true).",
             },
             _ARG_LIMIT: {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": ctx.SPARQL_ROW_LIMIT_MAX,
+                "type": _INTEGER,
+                _MINIMUM: 1,
+                "maximum": agent_view.AGENT_ROW_LIMIT_MAX,
                 _DESC: (
-                    f"Most rows to return (default {ctx.SPARQL_ROW_LIMIT}, at most "
-                    f"{ctx.SPARQL_ROW_LIMIT_MAX}). Does not change row_count."
+                    f"Most rows to return (default {agent_view.AGENT_ROW_LIMIT}, at most "
+                    f"{agent_view.AGENT_ROW_LIMIT_MAX}). Does not change row_count."
                 ),
+            },
+            _ARG_OFFSET: {
+                "type": _INTEGER,
+                _MINIMUM: 0,
+                _DESC: "Rows to skip: pass the 'next_offset' of a cut answer to read the next page.",
             },
             **_DATE_RANGE_ARGS,
             **_TIMELINE_LOOK_ARGS,
@@ -386,8 +410,12 @@ def _tool_search_entities(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
     return ctx.search(tax, args[_ARG_QUERY], int(args.get(_ARG_LIMIT, 20)), args.get("lang", "en"))
 
 
-def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, _args: dict) -> Any:
-    return ctx.vocabulary(tax)
+def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
+    return agent_view.shape_vocabulary(
+        ctx.vocabulary(tax),
+        predicates=int(args.get(_ARG_PREDICATES, agent_view.AGENT_PREDICATES)),
+        types=int(args.get(_ARG_TYPES, agent_view.AGENT_TYPES)),
+    )
 
 
 def _tool_get_timeline(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
@@ -408,12 +436,22 @@ def _question_argument(args: dict) -> str | None:
     return value.strip()
 
 
-def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
-    # _meta, when the client could send it, wins; the argument is for the clients that cannot set _meta.
-    call = replace(call, agent_question=call.agent_question or _question_argument(args))
-    payload = ctx.run_sparql(
+def _optional_int(value: Any) -> int | None:
+    return None if value is None else int(value)
+
+
+def _prefix_table(tax: Taxonomy) -> dict[str, str]:
+    """The prefixes this graph is written with, from its (cached) vocabulary; empty if it has none to give."""
+    return ctx.vocabulary(tax).get("namespaces", {})
+
+
+def _sparql(
+    tax: Taxonomy, call: CallContext, args: dict, query: str, window: agent_view.Window
+) -> dict[str, Any]:
+    """One run of *query* for this caller, over *window*."""
+    return ctx.run_sparql(
         tax,
-        args[_ARG_QUERY],
+        query,
         view=args.get("view"),
         base=call.base_url,
         after=args.get(_ARG_AFTER),
@@ -421,13 +459,57 @@ def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
         group=args.get(_ARG_GROUP),
         lane=args.get(_ARG_LANE),
         fold=args.get(_ARG_FOLD),
-        limit=int(args.get(_ARG_LIMIT, ctx.SPARQL_ROW_LIMIT)),
+        limit=window.limit,
+        offset=window.offset,
         agent_session_id=call.agent_session_id,
         agent_question=call.agent_question,
         token_usage=call.token_usage,
         agent_session_question=call.agent_session_question,
         agent=call.agent,
     )
+
+
+_UNDECLARED_PREFIX: Final = re.compile(r"prefix not found|unknown namespace prefix", re.IGNORECASE)
+
+
+def _failed_on_a_prefix(payload: dict[str, Any]) -> bool:
+    """True when the engine refused the query because it uses a prefix the query never declared."""
+    # A missing message and an unmatched one read the same here: the default is not observable.
+    message = str(payload.get(_MESSAGE, ""))  # pragma: no mutate
+    return payload.get(_ERROR) == "query_error" and bool(_UNDECLARED_PREFIX.search(message))
+
+
+def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any]:
+    """The answer a model is given to a query: a page, URIs written short, a missing prefix declared once."""
+    query = args[_ARG_QUERY]
+    window = agent_view.agent_window(
+        _optional_int(args.get(_ARG_LIMIT)), _optional_int(args.get(_ARG_OFFSET))
+    )
+    payload = _sparql(tax, call, args, query, window)
+    prefixes = _prefix_table(tax)
+    declared = declare_prefixes(query, prefixes) if _failed_on_a_prefix(payload) else query
+    if declared != query:
+        payload = _sparql(tax, call, args, declared, window)
+        payload["declared_prefixes"] = re.findall(
+            r"^PREFIX (\S*):", declared[: len(declared) - len(query)], re.MULTILINE
+        )
+    return payload if _ERROR in payload else agent_view.shape_answer(payload, prefixes)
+
+
+def _with_step_question(call: CallContext, args: dict) -> CallContext:
+    """*call*, with the step question the argument gave when _meta gave none: _meta wins, the argument is for
+    the clients that cannot set _meta.
+
+    Built with the constructor rather than ``dataclasses.replace``, which static analysers type as a bare
+    ``DataclassInstance`` and not as the class it was given.
+    """
+    question = call.agent_question or _question_argument(args)
+    return CallContext(**{**vars(call), "agent_question": question})
+
+
+def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
+    call = _with_step_question(call, args)
+    payload = _agent_answer(tax, call, args)
     _add_question_metadata_notice(payload, call)
     # Opening is an MCP-transport concern (whether *this caller* is on ster's own
     # machine), so it lives here rather than in the shared sparql_payload/annotate
@@ -484,13 +566,15 @@ def _ok(msg_id: Any, result: Any) -> dict[str, Any]:
 
 
 def _err(msg_id: Any, code: int, message: str) -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, _MESSAGE: message}}
 
 
 def _text_result(payload: Any, *, is_error: bool = False) -> dict[str, Any]:
     """Wrap a payload as an MCP tool result (JSON rendered into a text block)."""
     return {
-        "content": [{"type": "text", "text": json.dumps(payload, indent=2, ensure_ascii=False)}],
+        "content": [
+            {"type": "text", "text": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}
+        ],
         "isError": is_error,
     }
 
@@ -599,7 +683,7 @@ def _handle_tools_call(params: dict, tax: Taxonomy, call: CallContext) -> dict[s
         return _text_result(
             {
                 _ERROR: warmup.LOADING,
-                "message": warmup.loading_message(loading),
+                _MESSAGE: warmup.loading_message(loading),
                 "seconds": loading,
             },
             is_error=True,
@@ -618,7 +702,7 @@ def _handle_tools_call(params: dict, tax: Taxonomy, call: CallContext) -> dict[s
     # A fault inside one tool is reported as an error result; it must not take
     # down the whole JSON-RPC session. It says what kind of fault it was, not just its message.
     except Exception as exc:  # noqa: BLE001
-        failure = {_ERROR: "tool_failed", "message": str(exc), "error_type": type(exc).__name__}
+        failure = {_ERROR: "tool_failed", _MESSAGE: str(exc), "error_type": type(exc).__name__}
         return _text_result(failure, is_error=True)
 
 
@@ -687,25 +771,52 @@ def _traced_tool_call(
     return result
 
 
+class _Reminders:
+    """The sessions that were already told, in full, what question metadata a call should carry.
+
+    Bounded: the oldest session is forgotten past *capacity*, and is then told again, which costs a few tokens
+    and nothing else.
+    """
+
+    def __init__(self, capacity: int) -> None:
+        self._capacity = capacity
+        self._seen: OrderedDict[str, None] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def first_time(self, session_id: str) -> bool:
+        """True the first time *session_id* is asked about (and remembers it); False after."""
+        with self._lock:
+            if session_id in self._seen:
+                self._seen.move_to_end(session_id)
+                return False
+            self._seen[session_id] = None  # pragma: no mutate
+            while len(self._seen) > self._capacity:
+                # Only the key is read, and None is as falsy as False: the oldest goes either way.
+                self._seen.popitem(last=False)  # pragma: no mutate
+            return True
+
+    def clear(self) -> None:
+        with self._lock:
+            self._seen.clear()
+
+
+_REMINDERS: Final = _Reminders(capacity=512)
+
+
 def _add_question_metadata_notice(payload: dict[str, Any], call: CallContext) -> None:
-    """Tell an MCP caller which independent question metadata is missing."""
+    """Tell an MCP caller which independent question metadata is missing.
+
+    The flags are short and go on every answer that lacks the metadata. The explanation of what to send and where
+    is long, so a session that can be recognised gets it once.
+    """
     if call.agent_question:
         payload["agent_question"] = call.agent_question
     else:
         payload["agent_question_required"] = True
-        payload["agent_question_hint"] = (
-            "Before the next MCP call, provide this step's concise natural-language "
-            "subquestion in _meta.com.adeo/agent-question (run_sparql also takes it as its "
-            "'question' argument, for clients that cannot set _meta)."
-        )
     if call.agent_session_question:
         payload["agent_session_question"] = call.agent_session_question
     else:
         payload["agent_session_question_required"] = True
-        payload["agent_session_question_hint"] = (
-            "Before the next MCP call, provide the global user goal "
-            "in _meta.com.adeo/agent-session-question."
-        )
     missing = [
         label
         for label, value in (
@@ -714,12 +825,30 @@ def _add_question_metadata_notice(payload: dict[str, Any], call: CallContext) ->
         )
         if not value
     ]
-    if missing:
-        payload["warning"] = (
-            "The call was answered, but the trace is missing "
-            + " and ".join(missing)
-            + "; provide both question fields to make the trace readable."
+    if not missing:
+        return
+    if call.agent_session_id is None or _REMINDERS.first_time(call.agent_session_id):
+        _spell_out_missing(payload, call, missing)
+
+
+def _spell_out_missing(payload: dict[str, Any], call: CallContext, missing: list[str]) -> None:
+    """The long form: where each missing question goes, and a warning that the trace will be hard to read."""
+    if not call.agent_question:
+        payload["agent_question_hint"] = (
+            "Before the next MCP call, provide this step's concise natural-language "
+            "subquestion in _meta.com.adeo/agent-question (run_sparql also takes it as its "
+            "'question' argument, for clients that cannot set _meta)."
         )
+    if not call.agent_session_question:
+        payload["agent_session_question_hint"] = (
+            "Before the next MCP call, provide the global user goal "
+            "in _meta.com.adeo/agent-session-question."
+        )
+    payload["warning"] = (
+        "The call was answered, but the trace is missing "
+        + " and ".join(missing)
+        + "; provide both question fields to make the trace readable."
+    )
 
 
 def _tool_result_payload(result: Any) -> dict[str, Any]:

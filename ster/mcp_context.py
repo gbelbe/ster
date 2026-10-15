@@ -17,7 +17,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
+from .graph_source import Answer, GraphSource, source_of
 from .model import Taxonomy, is_builtin_uri
+from .query_shaping import Window, paged
 from .query_trace.layout import trace_root
 from .single_flight import single_flight
 from .sparql_run import Failure, SparqlRun, exception_details
@@ -426,6 +428,7 @@ class PayloadOptions(TypedDict, total=False):
     lane: str | None
     fold: str | None
     limit: int | None
+    offset: int | None  # rows to skip before the window, for the next page
     timeout: float | None
     # who is asking, recorded in the query trace (see ster.query_trace)
     agent_session_id: str | None
@@ -451,7 +454,8 @@ def sparql_payload(
     the other by construction rather than by being remembered twice.
 
     *limit* caps the rows returned, not the rows computed: ``row_count`` stays
-    the full count and any view is built from the full result. ``None`` (the
+    the full count (when the source knows it) and any view is built from the
+    full result. *offset* skips rows, to read the next page. Neither given (the
     REST endpoint, whose own page shows the table) returns every row.
 
     *timeout* (seconds) runs the query where it can be stopped; past it the
@@ -461,11 +465,12 @@ def sparql_payload(
     if not is_read_only_sparql(query):
         return run.fail(Failure("read_only", "This server accepts SELECT/ASK queries only."))
     run.executing()
-    result = _execute(taxonomy, query, options.get("timeout"))
-    if isinstance(result, Failure):
-        return run.fail(result)
+    answer = _execute(source_of(taxonomy), query, _window_of(options), options.get("timeout"))
+    if isinstance(answer, Failure):
+        return run.fail(answer)
+    result = answer.result
     trace = run.completed(result, _trace_bindings(taxonomy, result), options.get("token_usage"))
-    payload = _answer_of(result, trace, options.get("limit"))
+    payload = _answer_of(answer, trace)
     # *view* is handled here rather than in either caller, for the reason this
     # function exists: a protocol is a way in, not a place where behaviour
     # lives. Putting it in the MCP tool alone would have given the agent a
@@ -475,38 +480,44 @@ def sparql_payload(
     return annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
 
 
-def _execute(taxonomy: Taxonomy, query: str, timeout: float | None) -> Any:
-    """The query's result, or the :class:`Failure` that ended the run.
+def _window_of(options: PayloadOptions) -> Window | None:
+    """The rows asked for, or None when the caller wants them all."""
+    limit, offset = options.get("limit"), options.get("offset")
+    if limit is None and not offset:
+        return None
+    return Window.of(
+        SPARQL_ROW_LIMIT if limit is None else limit, offset or 0, SPARQL_ROW_LIMIT_MAX
+    )
+
+
+def _execute(
+    source: GraphSource, query: str, window: Window | None, timeout: float | None
+) -> Answer | Failure:
+    """The source's answer, or the :class:`Failure` that ended the run.
 
     A fault in running the query is the run's outcome, not an exception for the caller to meet: it is recorded
     with what failed and where, and handed back as the answer the agent sees.
     """
-    # Imported lazily: sparql_query pulls in rdflib, which is heavy to import.
-    from .sparql_query import run_query_on_taxonomy  # noqa: PLC0415
-
     try:
-        result = run_query_on_taxonomy(taxonomy, query, timeout)
+        answer = source.run(query, window, timeout)
     except Exception as exc:  # noqa: BLE001
         return Failure(
             "query_failed", f"{type(exc).__name__}: {exc}", exception_details(exc), timed=True
         )
+    result = answer.result
     if result.error:
         return Failure("timeout" if result.timed_out else "query_error", result.error, timed=True)
-    return result
+    return answer
 
 
-def _answer_of(result: Any, trace: dict[str, Any], limit: int | None) -> dict[str, Any]:
-    """The wire answer for *result*: its columns and rows (at most *limit*), and the reference to its trace."""
-    payload: dict[str, Any] = {
-        "columns": result.columns,
-        "rows": result.rows,
-        "row_count": len(result.rows),
-        "query_type": result.query_type,
+def _answer_of(answer: Answer, trace: dict[str, Any]) -> dict[str, Any]:
+    """The wire answer: the columns, the page's rows and what says how to ask for the rest, and the trace."""
+    base = {
+        "columns": answer.result.columns,
+        "query_type": answer.result.query_type,
         "trace": trace,
     }
-    if limit is not None:
-        _cap_rows(payload, limit)
-    return payload
+    return paged(base, answer.page)
 
 
 def _timeline_options(options: PayloadOptions) -> Any:
@@ -583,22 +594,6 @@ def query_trace(run_id: str, export: bool = False) -> dict[str, Any]:
         answer = answer_for_run(trace_root(path), run_id)
         result["trig"] = materialize_events(events, answer).serialize(format="trig")
     return result
-
-
-def _cap_rows(payload: dict[str, Any], limit: int) -> None:
-    """Keep the first *limit* rows (clamped to 1..SPARQL_ROW_LIMIT_MAX) and say so."""
-    limit = max(1, min(limit, SPARQL_ROW_LIMIT_MAX))
-    total = payload["row_count"]
-    # Keys appear only when rows were cut, so an answer that fits is identical
-    # to the REST endpoint's — the two transports must keep agreeing.
-    if total > limit:
-        payload["truncated"] = True
-        payload["rows"] = payload["rows"][:limit]
-        payload["truncation_hint"] = (
-            f"{total} rows matched; only the first {limit} are returned. Narrow the "
-            "query with filters, or aggregate (COUNT, GROUP BY) instead of listing — "
-            f"or pass a larger limit (at most {SPARQL_ROW_LIMIT_MAX})."
-        )
 
 
 class SparqlOptions(PayloadOptions, total=False):

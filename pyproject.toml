@@ -172,6 +172,10 @@ only_mutate = [
     "ster/mcp_context.py",
     "ster/mcp_server.py",
     "ster/store/_load_save.py",
+    "ster/query_shaping.py",
+    "ster/agent_view.py",
+    "ster/graph_source.py",
+    "ster/sparql_run.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_context_files.py",
@@ -191,6 +195,11 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_sparql_view_parity.py",
     "tests/unit/test_sparql_payload_trace.py",
     "tests/unit/test_sparql_run.py",
+    "tests/unit/test_graph_source_contract.py",
+    "tests/unit/test_mcp_agent_profile.py",
+    "tests/unit/test_mcp_tools_call_errors.py",
+    "tests/unit/test_query_shaping.py",
+    "tests/unit/test_agent_view.py",
     "-m",
     "mutation",
 ]

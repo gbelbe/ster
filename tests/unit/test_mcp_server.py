@@ -8,6 +8,7 @@ route through FastAPI's TestClient to cover auth and the notification path.
 from __future__ import annotations
 
 import json
+from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 from ster import mcp_server as ms
 from ster.api import SSEBroadcaster, create_app
 
-pytestmark = pytest.mark.mutation
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 from ster.model import Concept, Label, LabelType, RDFClass, Taxonomy
 
 NS = "https://example.org/zoo#"
@@ -257,7 +258,14 @@ def test_run_sparql_reports_both_missing_question_metadata(zoo):
     assert "agent-question" in payload["agent_question_hint"]
 
 
-def test_run_sparql_accepts_both_required_question_metadata(zoo):
+_BOTH_QUESTIONS = {
+    "com.adeo/agent-session-question": "What is in the graph?",
+    "com.adeo/agent-question": "How many graph subjects are there?",
+}
+
+
+def _run_sparql_with_questions(zoo, extra_meta: dict | None = None) -> dict:
+    """run_sparql through the wire layer, with both question fields and any extra _meta."""
     reply = ms.handle_message(
         {
             "jsonrpc": "2.0",
@@ -266,64 +274,31 @@ def test_run_sparql_accepts_both_required_question_metadata(zoo):
             "params": {
                 "name": "run_sparql",
                 "arguments": {"query": "SELECT ?s WHERE { ?s ?p ?o }"},
-                "_meta": {
-                    "com.adeo/agent-session-question": "What is in the graph?",
-                    "com.adeo/agent-question": "How many graph subjects are there?",
-                },
+                "_meta": {**_BOTH_QUESTIONS, **(extra_meta or {})},
             },
         },
         zoo,
     )
-    payload = json.loads(reply["result"]["content"][0]["text"])
-    assert payload["row_count"] >= 0
+    return json.loads(reply["result"]["content"][0]["text"])
+
+
+def test_run_sparql_accepts_both_required_question_metadata(zoo):
+    assert _run_sparql_with_questions(zoo)["row_count"] >= 0
 
 
 def test_token_usage_aliases_are_normalized(zoo):
-    reply = ms.handle_message(
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "run_sparql",
-                "arguments": {"query": "SELECT ?s WHERE { ?s ?p ?o }"},
-                "_meta": {
-                    "com.adeo/agent-session-question": "What is in the graph?",
-                    "com.adeo/agent-question": "How many graph subjects are there?",
-                    "com.adeo/token-usage": {
-                        "input": 10,
-                        "output": 4,
-                        "total": 14,
-                        "source": "estimated",
-                    },
-                },
-            },
-        },
-        zoo,
-    )
-    payload = json.loads(reply["result"]["content"][0]["text"])
+    usage = {"input": 10, "output": 4, "total": 14, "source": "estimated"}
+
+    payload = _run_sparql_with_questions(zoo, {"com.adeo/token-usage": usage})
+
     assert payload["trace"]["enabled"] in (False, True)
 
 
 def test_run_sparql_preserves_agent_token_usage(zoo):
-    reply = ms.handle_message(
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "run_sparql",
-                "arguments": {"query": "SELECT ?s WHERE { ?s ?p ?o }"},
-                "_meta": {
-                    "com.adeo/agent-session-question": "What is in the graph?",
-                    "com.adeo/agent-question": "How many graph subjects are there?",
-                    "com.adeo/token-usage": {"input": 1, "output": 2, "total": 3},
-                },
-            },
-        },
-        zoo,
-    )
-    payload = json.loads(reply["result"]["content"][0]["text"])
+    usage = {"input": 1, "output": 2, "total": 3}
+
+    payload = _run_sparql_with_questions(zoo, {"com.adeo/token-usage": usage})
+
     assert payload["row_count"] >= 0
 
 
@@ -358,11 +333,11 @@ def test_call_run_sparql_passes_limit_through(zoo):
 
 def test_run_sparql_schema_advertises_the_limit():
     schema = next(t for t in ms.TOOLS if t["name"] == "run_sparql")["inputSchema"]
-    assert schema["properties"]["limit"]["maximum"] == ms.ctx.SPARQL_ROW_LIMIT_MAX
+    assert schema["properties"]["limit"]["maximum"] == ms.agent_view.AGENT_ROW_LIMIT_MAX
     # The description spells the default out (an f-string there trips the SQL
     # lint): keep it in step with the constant.
     desc = next(t for t in ms.TOOLS if t["name"] == "run_sparql")["description"]
-    assert f"(default {ms.ctx.SPARQL_ROW_LIMIT})" in desc
+    assert f"(default {ms.agent_view.AGENT_ROW_LIMIT})" in desc
     assert f"after {ms.ctx.SPARQL_TIMEOUT_S:g} seconds" in desc
 
 
@@ -436,26 +411,27 @@ def _rpc(client, body: dict, token: str = TOKEN):
 
 def test_mcp_mounted_at_slash_mcp(client):
     resp = _rpc(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-    assert resp.status_code == 200
+    assert resp.status_code == HTTPStatus.OK
     assert len(resp.json()["result"]["tools"]) == len(ms.TOOLS)
 
 
 def test_mcp_requires_bearer_token(client):
     assert (
         client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code
-        == 401
+        == HTTPStatus.UNAUTHORIZED
     )
 
 
 def test_mcp_rejects_wrong_token(client):
     assert (
-        _rpc(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, "nope").status_code == 401
+        _rpc(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, "nope").status_code
+        == HTTPStatus.UNAUTHORIZED
     )
 
 
 def test_mcp_notification_returns_202_with_no_body(client):
     resp = _rpc(client, {"jsonrpc": "2.0", "method": "notifications/initialized"})
-    assert resp.status_code == 202
+    assert resp.status_code == HTTPStatus.ACCEPTED
     assert not resp.content
 
 
@@ -495,7 +471,7 @@ def test_mcp_route_rejects_a_foreign_origin(client):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         headers={"Authorization": f"Bearer {TOKEN}", "Origin": "https://evil.example.com"},
     )
-    assert resp.status_code == 403
+    assert resp.status_code == HTTPStatus.FORBIDDEN
 
 
 def test_mcp_route_allows_a_localhost_origin(client):
@@ -504,12 +480,15 @@ def test_mcp_route_allows_a_localhost_origin(client):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         headers={"Authorization": f"Bearer {TOKEN}", "Origin": "http://localhost:3000"},
     )
-    assert resp.status_code == 200
+    assert resp.status_code == HTTPStatus.OK
 
 
 def test_mcp_get_returns_405_since_no_sse_stream_is_offered(client):
     """The spec allows either an SSE stream or 405 on GET; we offer no stream."""
-    assert client.get("/mcp", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 405
+    assert (
+        client.get("/mcp", headers={"Authorization": f"Bearer {TOKEN}"}).status_code
+        == HTTPStatus.METHOD_NOT_ALLOWED
+    )
 
 
 # ── get_vocabulary wiring + the hints that route agents to it ─────────────────

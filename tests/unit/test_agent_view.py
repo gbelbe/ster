@@ -1,0 +1,237 @@
+"""What a model is given of a SPARQL answer and of the vocabulary: the policy, not the cutting.
+
+``query_shaping`` knows how to cut; this module decides how much, so the numbers live in one place and a new
+audience (a different model, a bigger budget) is a different set of numbers, not a different code path.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from ster import agent_view
+from ster.query_shaping import Window
+
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
+
+NS = "https://example.org/zoo#"
+SKOS = "https://www.w3.org/2004/02/skos/core#"
+DC = "https://purl.org/dc/terms/"
+PREFIXES = {"zoo": NS, "ex": "https://example.org/"}
+TRACE = {"run_id": "r", "enabled": True}
+SHOWN = 25
+PREDICATES = 30
+TYPES = 15
+BIG = 100
+ASK_TOO_MUCH = 10**6
+LATER = 50
+MANY_PREDICATES = 10
+MANY_TYPES = 6
+KEPT_PREDICATES = 4
+KEPT_TYPES = 2
+
+
+def _payload(rows: list[list[str]]) -> dict:
+    return {"columns": ["s"], "rows": rows, "trace": TRACE}
+
+
+# ── the numbers ───────────────────────────────────────────────────────────────
+
+
+def test_a_model_is_given_twenty_five_rows_thirty_predicates_and_fifteen_types():
+    assert agent_view.AGENT_ROW_LIMIT == SHOWN
+    assert agent_view.AGENT_PREDICATES == PREDICATES
+    assert agent_view.AGENT_TYPES == TYPES
+
+
+def test_with_nothing_asked_the_window_is_the_default_page():
+    assert agent_view.agent_window(None, None) == Window(agent_view.AGENT_ROW_LIMIT, 0)
+
+
+def test_a_model_may_ask_for_more_rows_up_to_the_maximum():
+    assert agent_view.agent_window(BIG, 0).limit == BIG
+    assert agent_view.agent_window(ASK_TOO_MUCH, 0).limit == agent_view.AGENT_ROW_LIMIT_MAX
+
+
+def test_a_model_may_ask_for_a_later_page():
+    assert agent_view.agent_window(None, LATER) == Window(agent_view.AGENT_ROW_LIMIT, LATER)
+
+
+# ── shape_answer ──────────────────────────────────────────────────────────────
+
+
+def test_the_uris_of_an_answer_are_written_as_prefixed_names_with_the_table_used():
+    out = agent_view.shape_answer(_payload([[NS + "Dog"], [NS + "Cat"]]), PREFIXES)
+
+    assert out["rows"] == [["zoo:Dog"], ["zoo:Cat"]]
+    assert out["prefixes"] == {"zoo": NS}
+
+
+def test_an_answer_without_known_prefixes_has_no_prefix_table():
+    rows = [["https://elsewhere.org/Dog"]]
+
+    out = agent_view.shape_answer(_payload(rows), PREFIXES)
+
+    assert out["rows"] == rows
+    assert "prefixes" not in out
+
+
+def test_the_paging_keys_and_the_rest_of_the_payload_travel_with_the_answer():
+    base = {**_payload([[NS + "Dog"]]), "truncated": True, "next_offset": SHOWN, "view_url": "u"}
+
+    out = agent_view.shape_answer(base, PREFIXES)
+
+    assert out["truncated"] is True
+    assert out["next_offset"] == SHOWN
+    assert out["view_url"] == "u"
+    assert out["trace"] == TRACE
+
+
+def test_shaping_an_answer_does_not_change_the_payload_it_was_given():
+    base = _payload([[NS + "Dog"]])
+
+    agent_view.shape_answer(base, PREFIXES)
+
+    assert base["rows"] == [[NS + "Dog"]]
+    assert "prefixes" not in base
+
+
+# ── shape_vocabulary ──────────────────────────────────────────────────────────
+
+
+def _entry(name: str, count: int) -> dict:
+    return {"uri": f"{NS}{name}", "prefixed": f"zoo:{name}", "count": count}
+
+
+def _vocabulary(predicates: int = 3, types: int = 2) -> dict:
+    return {
+        "shape": "skos",
+        "namespaces": {
+            "zoo": NS,
+            "skos": "https://www.w3.org/2004/02/skos/core#",
+            "ex": "https://example.org/",
+        },
+        "predicates": [_entry(f"p{i}", 100 - i) for i in range(predicates)],
+        "label_predicates": ["skos:prefLabel"],
+        "hierarchy_predicates": ["skos:broader"],
+        "types": [_entry(f"T{i}", 50 - i) for i in range(types)],
+        "languages": ["en", "fr"],
+    }
+
+
+def test_a_vocabulary_that_fits_keeps_every_term_without_its_duplicate_uri():
+    out = agent_view.shape_vocabulary(_vocabulary(3, 2), predicates=5, types=5)
+
+    assert out["predicates"] == [["zoo:p0", 100], ["zoo:p1", 99], ["zoo:p2", 98]]
+    assert out["types"] == [["zoo:T0", 50], ["zoo:T1", 49]]
+    assert "predicates_more" not in out
+    assert "types_more" not in out
+
+
+def test_a_long_vocabulary_is_cut_to_the_most_used_and_says_how_many_are_left():
+    out = agent_view.shape_vocabulary(
+        _vocabulary(MANY_PREDICATES, MANY_TYPES), predicates=KEPT_PREDICATES, types=KEPT_TYPES
+    )
+
+    assert [term for term, _count in out["predicates"]] == ["zoo:p0", "zoo:p1", "zoo:p2", "zoo:p3"]
+    assert out["predicates_more"] == MANY_PREDICATES - KEPT_PREDICATES
+    assert len(out["types"]) == KEPT_TYPES
+    assert out["types_more"] == MANY_TYPES - KEPT_TYPES
+
+
+def test_no_limit_keeps_the_whole_vocabulary():
+    out = agent_view.shape_vocabulary(
+        _vocabulary(MANY_PREDICATES, MANY_TYPES), predicates=None, types=None
+    )
+
+    assert len(out["predicates"]) == MANY_PREDICATES
+    assert len(out["types"]) == MANY_TYPES
+
+
+def test_only_the_namespaces_of_the_terms_still_shown_are_kept():
+    out = agent_view.shape_vocabulary(_vocabulary(3, 2), predicates=5, types=5)
+
+    # zoo is used by the shown terms and skos by the label and hierarchy predicates; ex by nothing
+    assert set(out["namespaces"]) == {"zoo", "skos"}
+
+
+def test_the_rest_of_the_vocabulary_is_kept_as_it_is():
+    out = agent_view.shape_vocabulary(_vocabulary(), predicates=5, types=5)
+
+    assert out["shape"] == "skos"
+    assert out["label_predicates"] == ["skos:prefLabel"]
+    assert out["hierarchy_predicates"] == ["skos:broader"]
+    assert out["languages"] == ["en", "fr"]
+
+
+def test_a_term_with_no_bound_prefix_needs_no_namespace():
+    vocab = _vocabulary(0, 0)
+    vocab["predicates"] = [{"uri": "https://x.org/a", "prefixed": "<https://x.org/a>", "count": 1}]
+
+    out = agent_view.shape_vocabulary(vocab, predicates=5, types=5)
+
+    assert out["predicates"] == [["<https://x.org/a>", 1]]
+    assert "zoo" not in out["namespaces"]
+
+
+def test_a_failed_vocabulary_is_passed_on_untouched():
+    failure = {"error": "no_source_file", "message": "nothing to read"}
+
+    assert agent_view.shape_vocabulary(failure, predicates=5, types=5) == failure
+
+
+def test_shaping_a_vocabulary_does_not_change_the_one_it_was_given():
+    vocab = _vocabulary(MANY_PREDICATES, MANY_TYPES)
+
+    agent_view.shape_vocabulary(vocab, predicates=KEPT_TYPES, types=KEPT_TYPES)
+
+    assert len(vocab["predicates"]) == MANY_PREDICATES
+    assert "uri" in vocab["predicates"][0]
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_a_vocabulary_can_be_cut_to_nothing_or_one(count):
+    out = agent_view.shape_vocabulary(_vocabulary(3, 3), predicates=count, types=count)
+
+    assert len(out["predicates"]) == count
+    assert out["predicates_more"] == 3 - count
+
+
+# ── which namespaces a shaped vocabulary still needs ──────────────────────────
+
+
+def _bare_vocabulary(**keys) -> dict:
+    return {
+        "shape": "skos",
+        "namespaces": {"zoo": NS, "skos": SKOS, "dc": DC},
+        "predicates": [],
+        "types": [],
+        **keys,
+    }
+
+
+def test_a_namespace_only_the_label_predicates_write_is_kept():
+    out = agent_view.shape_vocabulary(_bare_vocabulary(label_predicates=["skos:prefLabel"]), 5, 5)
+
+    assert set(out["namespaces"]) == {"skos"}
+
+
+def test_a_namespace_only_the_hierarchy_predicates_write_is_kept():
+    out = agent_view.shape_vocabulary(_bare_vocabulary(hierarchy_predicates=["dc:isPartOf"]), 5, 5)
+
+    assert set(out["namespaces"]) == {"dc"}
+
+
+def test_a_vocabulary_without_label_or_hierarchy_predicates_keeps_only_what_its_terms_write():
+    vocabulary = _bare_vocabulary(predicates=[{"prefixed": "zoo:p", "count": 1}])
+
+    out = agent_view.shape_vocabulary(vocabulary, 5, 5)
+
+    assert set(out["namespaces"]) == {"zoo"}
+
+
+@pytest.mark.parametrize(
+    ("name", "prefix"),
+    [("zoo:Dog", "zoo"), ("a:b:c", "a"), ("<https://x.org/a:b>", None), ("<zoo:Dog>", None)],
+)
+def test_the_prefix_a_term_is_written_with(name, prefix):
+    assert agent_view._prefix_of(name) == prefix
