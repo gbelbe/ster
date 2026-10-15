@@ -8,6 +8,7 @@ is put away, and that a revision is read once and off the UI thread.
 from __future__ import annotations
 
 import io
+import time
 
 import pytest
 from rich.console import Console
@@ -16,8 +17,11 @@ from ster.plugins.semanticdiff.history import open_history
 from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _changes, _diff_text, _heading
 from tests._ontology_repo import ONTOLOGY, RepoBuilder
 
-pytestmark = pytest.mark.tui
+pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 
+WORKER_DEADLINE_SECONDS = 60.0
+SLOW_READ_SECONDS = 0.4  # long enough that asserting without waiting would see nothing read
+COMMITS_IN_THE_FIXTURE = 2
 CLASS_A = 'ex:A a owl:Class ; rdfs:label "Alpha"@en .'
 CLASS_AB = 'ex:A a owl:Class ; rdfs:label "Alpha"@en . ex:B a owl:Class .'
 
@@ -146,7 +150,7 @@ async def test_the_list_holds_one_row_per_commit(ontology_repo: RepoBuilder) -> 
     app = HistoryScreen(_history(ontology_repo))
 
     async with app.run_test():
-        assert app.query_one("#commits").row_count == 2
+        assert app.query_one("#commits").row_count == COMMITS_IN_THE_FIXTURE
 
 
 async def test_a_release_tag_is_shown_in_the_list(ontology_repo: RepoBuilder) -> None:
@@ -195,14 +199,50 @@ async def test_a_revision_is_read_off_the_ui_thread(ontology_repo: RepoBuilder) 
         assert app.workers
 
 
+async def _until_the_workers_settle(app: HistoryScreen, pilot) -> None:
+    """Wait for every worker to end, for as long as a loaded machine needs.
+
+    ``workers.wait_for_complete()`` is no use here: the screen selects its first commit twice
+    (on mount, then on the row event), the second read is exclusive and cancels the first, and
+    waiting on a cancelled worker raises. Polling with a deadline far beyond any real read does
+    not depend on how the reads were scheduled.
+    """
+    deadline = time.monotonic() + WORKER_DEADLINE_SECONDS
+    await pilot.pause()
+    while any(worker.is_running for worker in app.workers) and time.monotonic() < deadline:
+        await pilot.pause(0.05)
+
+
 async def test_only_the_selected_commit_is_ever_read(ontology_repo: RepoBuilder) -> None:
     history = _history(ontology_repo)
     app = HistoryScreen(history)
 
     async with app.run_test() as pilot:
-        for _ in range(20):
-            await pilot.pause(0.1)
-            if history.computed:
-                break
+        await _until_the_workers_settle(app, pilot)
+
+    assert history.computed == 1
+
+
+async def test_the_wait_for_a_revision_does_not_depend_on_how_long_it_takes_regression(
+    ontology_repo: RepoBuilder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root cause: the test above used to poll for two seconds and then assert anyway.
+
+    On a loaded runner the worker had not finished yet, ``computed`` was still 0, and the
+    test failed (``assert 0 == 1``) though nothing was wrong. It now waits for the worker,
+    so a read that takes however long still ends with exactly one revision diffed.
+    """
+    history = _history(ontology_repo)
+    read = history.changes
+
+    def slow(sha: str):
+        time.sleep(SLOW_READ_SECONDS)
+        return read(sha)
+
+    monkeypatch.setattr(history, "changes", slow)
+    app = HistoryScreen(history)
+
+    async with app.run_test() as pilot:
+        await _until_the_workers_settle(app, pilot)
 
     assert history.computed == 1
