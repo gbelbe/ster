@@ -42,9 +42,18 @@ class _ConfigMixin(_AppState):
                 annotation_verifier=lambda uri: is_annotation_property(self.tax, uri),
                 can_declare=self._service is not None and self._path is not None,
                 base_uri=self.tax.base_uri(),
-                project_path=self._path.parent if self._path is not None else None,
+                project_path=self._trace_project(),
             )
         )
+
+    def _trace_project(self) -> Path | None:
+        """The folder whose traces the config panel lists: the file's, or the endpoint's own; None with neither."""
+        from ster import graph_origin
+        from ster.project import session_home
+
+        if self._path is not None:
+            return self._path.parent
+        return session_home(None) if graph_origin.current() is not None else None
 
     def on_config_modal_changed(self, message) -> None:  # type: ignore[no-untyped-def]  # noqa: V105
         """A setting changed in the config modal → apply it live and persist."""
@@ -200,11 +209,15 @@ class _ConfigMixin(_AppState):
             self.refresh_bindings()  # the 'a' key follows the talk-to-graph option
             self._invalidate_lint()  # force a recompute with the new active state
         if "mcp" in result.get("plugins", {}):
+            from ster import graph_origin
+            from ster.plugins.query_trace import trace_directory
             from ster.project import session_home
             from ster.query_trace import configure
 
-            directory = session_home(self._path) / ".ster" / "query-traces"
-            configure(bool(result["plugins"]["mcp"]), str(directory))
+            directory = (
+                trace_directory(self._path) or session_home(self._path) / ".ster" / "query-traces"
+            )
+            configure(bool(result["plugins"]["mcp"]), str(directory), graph_origin.payload)
         return changed
 
     def _apply_theme(self, result: dict) -> None:

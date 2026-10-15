@@ -198,9 +198,13 @@ def _isolate_prefs_globally(tmp_path_factory, monkeypatch):
     from ster import sparql_endpoint
 
     monkeypatch.setattr(sparql_endpoint, "_CONFIG_FILE", d / "endpoint.json")
-    from ster import endpoint_credentials
+    from ster import endpoint_cache, endpoint_credentials, graph_origin
 
     monkeypatch.setattr(endpoint_credentials, "_FILE", d / "endpoint_credentials.json")
+
+    monkeypatch.setattr(endpoint_cache, "CACHE_DIR", d / "endpoints")
+    # Process-wide state: no test may inherit another's endpoint (undone by monkeypatch after each test).
+    monkeypatch.setattr(graph_origin, "_current", None)
     from ster.cli import _home
 
     monkeypatch.setattr(_home, "_RETIRED_CACHE", d / "retired-ontologies-cache")

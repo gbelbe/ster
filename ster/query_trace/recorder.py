@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any, Protocol
 
 from .model import Event, TraceRef, new_id
@@ -48,12 +49,19 @@ def set_recorder(recorder: QueryTraceRecorder) -> None:
     _recorder = recorder
 
 
-def configure(enabled: bool, directory: str = ".ster/query-traces") -> None:
-    """Select the process recorder without coupling callers to implementations."""
+def configure(
+    enabled: bool,
+    directory: str = ".ster/query-traces",
+    context: Callable[[], dict[str, Any]] | None = None,
+) -> None:
+    """Select the process recorder without coupling callers to implementations.
+
+    *context*, if given, is called at each run and its dict is recorded in the run's first event.
+    """
     if enabled:
         from .jsonl import JsonlTraceRecorder
 
-        set_recorder(JsonlTraceRecorder(directory))
+        set_recorder(JsonlTraceRecorder(directory, context))
     else:
         set_recorder(NoOpTraceRecorder())
 

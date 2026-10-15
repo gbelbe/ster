@@ -30,6 +30,19 @@ def trace_dir(project: Path) -> Path:
     return project / ".ster" / "query-traces"
 
 
+def trace_directory(file_path: Path | None) -> Path | None:
+    """Where the running session's traces go: its file's project, or its endpoint's own folder.
+
+    None when nothing names a graph (no file and no endpoint): there is no project to keep them in.
+    """
+    from ster import graph_origin  # noqa: PLC0415
+    from ster.project import session_home  # noqa: PLC0415
+
+    if file_path is None and graph_origin.current() is None:
+        return None
+    return trace_dir(session_home(file_path))
+
+
 def sessions_for_events(events: list, path: Path) -> TraceSession:
     """Build the session summary of one run from its decoded events."""
     payload = events[0].payload

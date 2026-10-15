@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import typer
 
@@ -21,10 +22,19 @@ from ..sparql_endpoint import (
     endpoint_history,
     load,
     save_limit,
+    saved_copy,
     saved_limit,
 )
 from . import _app
-from ._endpoint_plan import choose_limit, ensure_fits, graph_scope, inspect, summary
+from ._endpoint_plan import (
+    choose_limit,
+    choose_saved,
+    ensure_fits,
+    expected_triples,
+    graph_scope,
+    inspect,
+    summary,
+)
 from ._exit import ExitCode
 
 _LIT_RED_CLOSE = "[/red]"
@@ -200,6 +210,7 @@ def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
             limit = choose_limit(scope, available_memory(), ask.text, saved_limit())
             source = replace(source, limit=limit)
             save_limit(limit)
+        source = _with_saved_copy(source, scope)
     except (KeyboardInterrupt, EOFError):
         return
     except EndpointError as exc:
@@ -208,6 +219,14 @@ def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
     except typer.Exit:
         return
     show(source, "en", plain=False, handles=False, concept=None)
+
+
+def _with_saved_copy(source: EndpointSource, scope: EndpointInfo) -> EndpointSource:
+    """*source* set to read its saved copy when there is one and the reader prefers it to a fresh fetch."""
+    copy = saved_copy(source)
+    if copy is not None and choose_saved(copy, expected_triples(source, scope), ask.text):
+        return cast(EndpointSource, replace(source, saved=copy))
+    return source
 
 
 def _what_to_read(

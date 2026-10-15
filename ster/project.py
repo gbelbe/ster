@@ -12,6 +12,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import graph_origin
+
 # ──────────────────────────── git helpers ────────────────────────────────────
 
 
@@ -31,10 +33,16 @@ def home_of(file: Path) -> Path:
 
 
 def session_home(file: Path | None) -> Path:
-    """The folder a session keeps its ``.ster/`` in: the file's project, or the current folder when the session has
-    no file (a SPARQL endpoint). One answer for the query traces and the Talk to graph page, so the page finds the
-    traces the server writes."""
-    return home_of(file) if file is not None else Path.cwd()
+    """The folder a session keeps its ``.ster/`` in: the file's project; for a SPARQL endpoint a folder of its own
+    (``.ster/endpoints/<key>`` under the current folder), so its traces and the agent's history never mix with a
+    file's or another endpoint's; else the current folder. One answer for the query traces and the Talk to graph
+    page, so the page finds the traces the server writes."""
+    if file is not None:
+        return home_of(file)
+    origin = graph_origin.current()
+    if origin is not None:
+        return Path.cwd() / STER_DIR / "endpoints" / origin.key
+    return Path.cwd()
 
 
 def _git_root(cwd: Path) -> Path | None:

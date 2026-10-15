@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -15,8 +15,12 @@ from .model import Event, TraceRef, new_id, new_trace_id, utc_now
 class JsonlTraceRecorder:
     """Write one event journal per query run."""
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(
+        self, directory: str | Path, context: Callable[[], dict[str, Any]] | None = None
+    ) -> None:
+        """*context* is asked at every run for what to record about the session (e.g. which graph it asks)."""
         self.directory = Path(directory)
+        self._context = context
         self._sequences: dict[str, int] = {}
         self._paths: dict[str, Path] = {}
         self._maintained_on: date | None = None
@@ -34,7 +38,11 @@ class JsonlTraceRecorder:
                 run_id=ref.run_id,
                 trace_id=ref.trace_id,
                 sequence=self._next(ref.run_id),
-                payload={"question": question, **context},
+                payload={
+                    "question": question,
+                    **(self._context() if self._context else {}),
+                    **context,
+                },
             )
         )
         return ref

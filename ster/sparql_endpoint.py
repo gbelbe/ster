@@ -24,10 +24,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
+from . import endpoint_cache, graph_origin
 from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
 from .dependencies import Dependency
@@ -138,6 +140,7 @@ class EndpointSource:
     timeout: float = DEFAULT_TIMEOUT
     login: str | None = None
     password: str = field(default="", repr=False)
+    saved: endpoint_cache.SavedCopy | None = None  # read this copy instead of asking the endpoint
 
     def __post_init__(self) -> None:
         _check_url(self.url)
@@ -184,6 +187,10 @@ class Snapshot:
     taxonomy: Taxonomy
     triples: int
     truncated: bool
+    fetched_at: datetime | None = (
+        None  # when the endpoint answered; a saved copy keeps its own time
+    )
+    from_saved: bool = False
 
     @property
     def empty(self) -> bool:
@@ -391,11 +398,10 @@ def _say(progress: Progress | None, percent: int, message: str) -> None:
         progress(percent, message)
 
 
-def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
-    """Fetch *source* and build the read-only taxonomy for it."""
+def _snapshot_of(source: EndpointSource, data: bytes, progress: Progress | None) -> Snapshot:
+    """Build the read-only taxonomy and query store from the Turtle in *data*."""
     from . import store  # noqa: PLC0415
 
-    data = fetch(source, progress)
     _say(progress, 60, "Building the model")
     try:
         taxonomy = store.taxonomy_from_bytes(data)
@@ -404,30 +410,102 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
     _say(progress, 90, "Preparing the query engine")
     triples = store.attach_query_store(taxonomy, data) or 0
     truncated = source.limited and triples >= source.limit
-    snapshot = Snapshot(taxonomy, triples, truncated)
+    return Snapshot(taxonomy, triples, truncated)
+
+
+def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
+    """Read *source* (its saved copy when it has one, else the endpoint) and build the read-only taxonomy.
+
+    A fresh read that gave something to browse is remembered: the endpoint goes into the history and the answer
+    is saved, so the next time can start from it.
+    """
+    if source.saved is not None:
+        snapshot = _snapshot_of(source, endpoint_cache.read(source.saved), progress)
+        return cast(
+            Snapshot, replace(snapshot, fetched_at=source.saved.fetched_at, from_saved=True)
+        )
+    data = fetch(source, progress)
+    snapshot = cast(
+        Snapshot, replace(_snapshot_of(source, data, progress), fetched_at=datetime.now(UTC))
+    )
     if (
         not snapshot.empty
     ):  # an endpoint that gave nothing to browse is not one worth coming back to
-        remember_endpoint(source.url)
-        if source.login:
-            _credentials.remember(source.shown, source.login, source.password)
+        _remember(source, data, snapshot)
     return snapshot
 
 
+def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:
+    """Keep what an endpoint gave: its address for the menu, its answer for next time."""
+    remember_endpoint(source.url)
+    if source.login:
+        _credentials.remember(source.shown, source.login, source.password)
+    fetched = endpoint_cache.Fetched(
+        source.url,
+        source.graph,
+        source.query,
+        snapshot.triples,
+        snapshot.truncated,
+        source.limit if source.limited else None,
+        snapshot.fetched_at or datetime.now(UTC),
+    )
+    endpoint_cache.store(fetched, data)
+
+
+def saved_copy(source: EndpointSource) -> endpoint_cache.SavedCopy | None:
+    """The saved copy that can stand in for reading *source*, if there is one."""
+    copy = endpoint_cache.lookup(source.url, source.graph, source.query)
+    limit = source.limit if source.limited else None
+    return copy if copy is not None and endpoint_cache.usable(copy, limit) else None
+
+
+def _origin_of(source: EndpointSource, snapshot: Snapshot) -> graph_origin.GraphOrigin:
+    """What the session records about the graph it just loaded."""
+    now = datetime.now(UTC)
+    scope = graph_origin.EndpointScope(
+        source.shown,
+        source.graph,
+        source.query is not None,
+        endpoint_cache.key_for(source.url, source.graph, source.query),
+    )
+    return graph_origin.GraphOrigin(
+        scope=scope,
+        fetched_at=snapshot.fetched_at or now,
+        loaded_at=now,
+        triples=snapshot.triples,
+        truncated=snapshot.truncated,
+        limit=source.limit if source.limited else None,
+        loaded_from="saved copy" if snapshot.from_saved else "endpoint",
+    )
+
+
+def _notice_for(snapshot: Snapshot, source: EndpointSource) -> str | None:
+    if source.saved is not None:
+        age = endpoint_cache.age_text(source.saved.fetched_at, datetime.now(UTC))
+        return f"Loaded the saved copy from {age} ago. Press R to fetch it again."
+    if snapshot.empty:
+        return "The endpoint answered, but with no triples."
+    if snapshot.truncated:
+        return (
+            f"Showing the first {snapshot.triples:,} triples: the row limit "
+            f"({source.limit:,}) was reached. Raise it with --limit and press R to re-fetch."
+        )
+    return None
+
+
 def loader_for(source: EndpointSource) -> SourceLoader:
-    """The TUI's loader for *source*: the model, plus a notice when the limit cut it short."""
+    """The TUI's loader for *source*: the model, plus a notice (saved copy, empty, or cut short by the limit).
+
+    A saved copy is read once, at start; ``R`` then asks the endpoint.
+    """
+    current = [source]
 
     def _load(progress: Progress | None) -> tuple[Taxonomy, str | None]:
-        snapshot = load(source, progress)
-        notice = None
-        if snapshot.empty:
-            notice = "The endpoint answered, but with no triples."
-        elif snapshot.truncated:
-            notice = (
-                f"Showing the first {snapshot.triples:,} triples: the row limit "
-                f"({source.limit:,}) was reached. Raise it with --limit and press R to re-fetch."
-            )
-        return snapshot.taxonomy, notice
+        used = current[0]
+        current[0] = replace(source, saved=None)
+        snapshot = load(used, progress)
+        graph_origin.set_origin(_origin_of(used, snapshot))
+        return snapshot.taxonomy, _notice_for(snapshot, used)
 
     return _load
 

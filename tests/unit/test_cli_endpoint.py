@@ -6,6 +6,7 @@ stubbed so these pin only what the command line does with what it is given.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from ster import sparql_endpoint as ep
 from ster.cli import _endpoint as cli_endpoint
 from ster.cli import app
 from ster.cli._exit import ExitCode
+from ster.endpoint_cache import SavedCopy
 from ster.sparql_endpoint import EndpointError, NotRdfError
 
 _runner = CliRunner()
@@ -551,3 +553,102 @@ def test_a_source_with_no_login_probed_stays_without_one():
     signed = cli_endpoint._signed_in(ep.EndpointSource(URL, graph=GRAPH), ep.EndpointSource(URL))
 
     assert signed.login is None
+
+
+# ── the saved copy: use it, or fetch again ────────────────────────────────────
+
+SAVED_AT = datetime(2026, 10, 11, 9, 0, tzinfo=UTC)
+NOW_AT = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+SAVED_TRIPLES = 4000
+
+
+def _copy(*, truncated=False, limit=ep.DEFAULT_LIMIT):
+    return SavedCopy(Path("/x"), URL, None, SAVED_AT, SAVED_TRIPLES, truncated, limit)
+
+
+def _says(reply: str):
+    lines: list[str] = []
+    return (lambda *_a, **_k: reply), lines
+
+
+def test_choose_saved_says_the_age_and_the_size_change(capsys):
+    from ster.cli import _endpoint_plan
+
+    ask_text, _ = _says("saved")
+
+    assert _endpoint_plan.choose_saved(_copy(), 5240, ask_text, NOW_AT) is True
+    out = capsys.readouterr().out
+    assert "2 days 3 h" in out and "+1,240" in out
+
+
+def test_choose_saved_fetch_again_is_false():
+    from ster.cli import _endpoint_plan
+
+    ask_text, _ = _says("fetch")
+
+    assert _endpoint_plan.choose_saved(_copy(), 4000, ask_text, NOW_AT) is False
+
+
+def test_choose_saved_defaults_to_the_saved_copy():
+    from ster.cli import _endpoint_plan
+
+    seen = {}
+
+    def ask_text(_q, **kwargs):
+        seen.update(kwargs)
+        return kwargs["default"]
+
+    assert _endpoint_plan.choose_saved(_copy(), None, ask_text, NOW_AT) is True
+    assert seen["default"] == "saved" and seen["choices"] == ["saved", "fetch"]
+
+
+@pytest.mark.parametrize(
+    ("source_kwargs", "count", "expected"),
+    [
+        ({"limit": 1000}, 50_000, 1000),  # a preview reads at most its limit
+        ({"limit": 1000}, 300, 300),  # the endpoint holds less than the limit
+        ({"limit": 1000}, None, None),  # not counted
+        (
+            {"query": "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}"},
+            50_000,
+            None,
+        ),  # a query's size is unknowable
+    ],
+)
+def test_expected_triples(source_kwargs, count, expected):
+    from ster.cli import _endpoint_plan
+    from ster.endpoint_probe import EndpointInfo
+
+    source = ep.EndpointSource(URL, **source_kwargs)
+
+    assert _endpoint_plan.expected_triples(source, EndpointInfo(count)) == expected
+
+
+def test_menu_loads_the_saved_copy_when_chosen(monkeypatch, launched, probed):
+    copy = _copy()
+    monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: copy)
+    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT), "saved")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].saved is copy
+
+
+def test_menu_fetches_again_when_chosen(monkeypatch, launched, probed):
+    monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: _copy())
+    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT), "fetch")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].saved is None
+
+
+def test_menu_does_not_ask_without_a_saved_copy(monkeypatch, launched, probed):
+    monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: None)
+    _answers(
+        monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT)
+    )  # a 6th ask would exhaust the queue
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].saved is None

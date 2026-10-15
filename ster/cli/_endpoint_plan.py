@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from ..display import console
+from ..endpoint_cache import SavedCopy, age_text, delta_text
 from ..endpoint_probe import (
     EndpointInfo,
     Offer,
@@ -25,6 +27,7 @@ _GRAPHS_SHOWN = 5
 _DEFAULT_WAIT_S = 60
 _LONGEST_COMFORTABLE_S = 120  # "everything" is the default answer only when it loads within this
 _Ask = Callable[..., str]
+_SAVED = "saved"
 
 
 def summary(source: EndpointSource, info: EndpointInfo) -> list[str]:
@@ -185,3 +188,33 @@ def graph_scope(
     return narrowed, EndpointInfo(
         size, notes=() if size is not None else ("That graph's size is unknown.",)
     )
+
+
+def expected_triples(source: EndpointSource, info: EndpointInfo) -> int | None:
+    """How many triples reading *source* should give now: its limit at most, None when that cannot be known.
+
+    A query of the reader's own has no size the endpoint's count could stand for.
+    """
+    if not source.limited or info.triples is None:
+        return None
+    return min(source.limit, info.triples)
+
+
+def choose_saved(
+    copy: SavedCopy, expected: int | None, ask_text: _Ask, now: datetime | None = None
+) -> bool:
+    """Say how old the saved copy is and how the endpoint's size has moved; True to load the copy, False to fetch.
+
+    Only the size can be compared (a SPARQL endpoint cannot say what changed), so equal sizes do not prove equal
+    content; fetching again is how to be sure.
+    """
+    age = age_text(copy.fetched_at, now or datetime.now(UTC))
+    cut = " (a preview: the limit cut it short)" if copy.truncated else ""
+    console.print(f"[bold]A saved copy from {age} ago[/bold]: {copy.triples:,} triples{cut}.")
+    console.print(delta_text(expected, copy.triples))
+    answer = ask_text(
+        "Load the [bold]saved[/bold] copy, or [bold]fetch[/bold] it again?",
+        choices=[_SAVED, "fetch"],
+        default=_SAVED,
+    )
+    return answer == _SAVED
