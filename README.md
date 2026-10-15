@@ -262,6 +262,19 @@ Release notes live in the [GitHub releases](https://github.com/gbelbe/ster/relea
 - `ster[rdfdiff]` enables Semantic History, which reads a tracked RDF file's Git
   history as additions, modifications, renames, deprecations, and removals.
 
+### Semantic History keybindings
+
+When viewing history in TUI mode (`🕘 Semantic History`):
+
+| Key | Action |
+|---|---|
+| `h` | Open interactive visual HTML diff in browser (all changes) |
+| `a` | Open visual diff for added elements only |
+| `d` | Open visual diff for deleted elements only |
+| `u` | Open visual diff for updated elements only |
+| `r` | Toggle raw unified git diff hunk |
+| `q` / `Esc` | Close history screen |
+
 ## License
 
 [MIT](LICENSE)

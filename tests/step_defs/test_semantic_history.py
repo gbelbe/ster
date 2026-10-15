@@ -11,7 +11,7 @@ from rich.console import Console
 
 from ster.cli import _constants, _workspace_ui
 from ster.plugins.semanticdiff.history import open_history
-from ster.plugins.semanticdiff.screen import HistoryScreen, _changes, _heading
+from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _changes, _heading
 from tests._ontology_repo import ONTOLOGY, RepoBuilder
 
 scenarios("../features/tui/semantic_history.feature")
@@ -28,14 +28,14 @@ def ctx() -> dict:
 # ── Given ─────────────────────────────────────────────────────────────────────
 
 
-@given("an ontology file that is not in a git repository")
+@given("an ontology file that is not in a git repository")  # noqa: V103
 def given_loose_file(ctx, tmp_path):
     loose = tmp_path / "loose.ttl"
     loose.write_text("# not in git", encoding="utf-8")
     ctx["file"] = loose
 
 
-@given("a repository whose ontology changed in two commits")
+@given("a repository whose ontology changed in two commits")  # noqa: V103
 def given_two_commits(ctx, ontology_repo: RepoBuilder):
     ctx["first"] = ontology_repo.commit(ttl=CLASS_A, message="add A")
     ontology_repo.commit(ttl=CLASS_AB, message="add B")
@@ -43,7 +43,17 @@ def given_two_commits(ctx, ontology_repo: RepoBuilder):
     ctx["file"] = ontology_repo.path / ONTOLOGY
 
 
-@given(parsers.parse('the first commit is tagged "{tag}"'))
+@given("no browser opens for real")  # noqa: V103
+def given_no_browser(ctx, monkeypatch):
+    opened: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(
+        "ster.tui.plugins.semanticdiff_ui.screen.open_exported_diff_html",
+        lambda *args, **kwargs: opened.append((args, kwargs)),
+    )
+    ctx["opened"] = opened
+
+
+@given(parsers.parse('the first commit is tagged "{tag}"'))  # noqa: V103
 def given_tagged(ctx, tag):
     ctx["repo"]._git("tag", tag, ctx["first"])
 
@@ -51,41 +61,49 @@ def given_tagged(ctx, tag):
 # ── When ──────────────────────────────────────────────────────────────────────
 
 
-@when("the home action menu is built")
+@when("the home action menu is built")  # noqa: V103
 def when_menu(ctx, monkeypatch):
     monkeypatch.setattr("ster.plugins.semanticdiff.is_active", lambda: True)
     ctx["actions"] = _workspace_ui._home_actions()
 
 
-@when("the history is opened")
+@when("the history is opened")  # noqa: V103
 def when_open(ctx):
     ctx["history"] = open_history(ctx["file"])
 
 
-@when("the history screen is opened")
+@when("the history screen is opened")  # noqa: V103
 def when_screen(ctx):
     ctx["history"] = open_history(ctx["file"])
+
+
+@when(parsers.parse('"{key}" is pressed on the history screen'))  # noqa: V103
+def when_pressed(ctx, key):
+    async def body(_app, pilot):
+        await pilot.press(key)
+
+    _drive(ctx, body)
 
 
 # ── Then ──────────────────────────────────────────────────────────────────────
 
 
-@then("it offers a semantic history row")
+@then("it offers a semantic history row")  # noqa: V103
 def then_row(ctx):
     assert any("History" in label for _s, label in ctx["actions"])
 
 
-@then("that row carries its own sentinel")
+@then("that row carries its own sentinel")  # noqa: V103
 def then_sentinel(ctx):
     assert _constants._HISTORY_SENTINEL in [s for s, _l in ctx["actions"]]
 
 
-@then("no history is returned")
+@then("no history is returned")  # noqa: V103
 def then_none(ctx):
     assert ctx["history"] is None
 
 
-@then("the newest commit is listed first")
+@then("the newest commit is listed first")  # noqa: V103
 def then_newest_first(ctx):
     assert [r.subject for r in ctx["history"].rows] == ["add B", "add A"]
 
@@ -117,7 +135,7 @@ def _drive(ctx, coro_factory):
     return asyncio.run(_run())
 
 
-@then(parsers.parse('the tag "{tag}" is shown beside that commit'))
+@then(parsers.parse('the tag "{tag}" is shown beside that commit'))  # noqa: V103
 def then_tag_shown(ctx, tag):
     async def body(app, _pilot):
         table = app.query_one("#commits")
@@ -128,21 +146,21 @@ def then_tag_shown(ctx, tag):
     assert any(tag in c for c in cells), cells
 
 
-@then("the newest commit's changes are shown")
+@then("the newest commit's changes are shown")  # noqa: V103
 def then_changes_shown(ctx):
     history = ctx["history"]
     assert "ex:B" in _render(_changes(history, history.rows[0].sha))
     assert "add B" in _render(_heading(history.rows[0]))
 
 
-@then("exactly one commit has been diffed")
+@then("exactly one commit has been diffed")  # noqa: V103
 def then_one_diffed(ctx):
     history = ctx["history"]
     history.changes(history.rows[0].sha)
     assert history.computed == 1
 
 
-@then("no raw diff is shown")
+@then("no raw diff is shown")  # noqa: V103
 def then_no_raw(ctx):
     async def body(app, _pilot):
         return app.query_one("#raw").has_class("hidden-pane")
@@ -150,7 +168,7 @@ def then_no_raw(ctx):
     assert _drive(ctx, body) is True
 
 
-@then(parsers.parse('pressing "{key}" shows the raw diff'))
+@then(parsers.parse('pressing "{key}" shows the raw diff'))  # noqa: V103
 def then_press_shows_raw(ctx, key):
     async def body(app, pilot):
         await pilot.press(key)
@@ -158,3 +176,24 @@ def then_press_shows_raw(ctx, key):
 
     assert _drive(ctx, body) is False
     assert "diff --git" in ctx["history"].raw(ctx["history"].rows[0].sha)
+
+
+@then("the visual diff of the newest commit is opened, titled with its subject")  # noqa: V103
+def then_visual_diff_opened(ctx):
+    history = ctx["history"]
+    newest = history.rows[0]
+    [(args, kwargs)] = ctx["opened"]
+    assert args == (history.repo, history.path, newest.sha)
+    assert kwargs["title"] == f"add B ({newest.short_sha})"
+
+
+@then("it is not narrowed to one kind of change")  # noqa: V103
+def then_not_narrowed(ctx):
+    [(_args, kwargs)] = ctx["opened"]
+    assert kwargs["status"] is None
+
+
+@then(parsers.parse("it is narrowed to the {kind} changes"))  # noqa: V103
+def then_narrowed(ctx, kind):
+    [(_args, kwargs)] = ctx["opened"]
+    assert kwargs["status"] == kind

@@ -9,7 +9,7 @@ a reader is trying to work out what happened in which order.
 from __future__ import annotations
 
 from ster.plugins.semanticdiff.history import HistoryRow
-from ster.plugins.semanticdiff.screen import HistoryScreen, _short_author
+from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _short_author
 
 
 def _row(**kw) -> HistoryRow:

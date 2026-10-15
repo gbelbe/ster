@@ -13,7 +13,7 @@ import pytest
 from rich.console import Console
 
 from ster.plugins.semanticdiff.history import open_history
-from ster.plugins.semanticdiff.screen import HistoryScreen, _changes, _diff_text, _heading
+from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _changes, _diff_text, _heading
 from tests._ontology_repo import ONTOLOGY, RepoBuilder
 
 pytestmark = pytest.mark.tui
@@ -111,7 +111,7 @@ def test_bulk_individuals_are_counted_against_their_class() -> None:
     from semanticdiff.render.rows import Row
     from semanticdiff.vocabulary import ChangeKind, EntityKind
 
-    from ster.plugins.semanticdiff.screen import _change_name
+    from ster.tui.plugins.semanticdiff_ui.screen import _change_name
 
     row = Row(
         kind=ChangeKind.ADDED,

@@ -45,3 +45,18 @@ Feature: Read an ontology's history from the home menu
     When the history screen is opened
     Then no raw diff is shown
     But pressing "r" shows the raw diff
+
+  Scenario Outline: The visual diff of the selected commit opens in the browser
+    Given a repository whose ontology changed in two commits
+    And no browser opens for real
+    When the history screen is opened
+    And "<key>" is pressed on the history screen
+    Then the visual diff of the newest commit is opened, titled with its subject
+    And it is <narrowing>
+
+    Examples:
+      | key | narrowing                            |
+      | h   | not narrowed to one kind of change   |
+      | a   | narrowed to the added changes        |
+      | d   | narrowed to the deleted changes      |
+      | u   | narrowed to the updated changes      |

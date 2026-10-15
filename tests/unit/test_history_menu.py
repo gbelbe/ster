@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ster.cli import _constants, _query_launcher, _workspace_ui
+from ster.cli import _constants, _history, _query_launcher, _workspace_ui
 from ster.plugins import semanticdiff
 
 
@@ -43,3 +43,21 @@ def test_choosing_history_dispatches_rather_than_opening_the_file(monkeypatch) -
 
     assert handled is True
     assert called == [[Path("a.ttl")]]
+
+
+def test_history_menu_resolves_moved_screen_import_regression(monkeypatch) -> None:
+    # The CLI must import the screen function from its module, not its package.
+    from types import SimpleNamespace
+
+    from ster.tui.plugins.semanticdiff_ui import screen
+
+    selected = Path("a.ttl")
+    history = SimpleNamespace(rows=[object()])
+    called = []
+    monkeypatch.setattr("ster.cli._file_picker._resolve_file", lambda _path: selected)
+    monkeypatch.setattr("ster.plugins.semanticdiff.history.open_history", lambda _path: history)
+    monkeypatch.setattr(screen, "run_history", called.append)
+
+    _history._run_history_interactive([selected])
+
+    assert called == [history]

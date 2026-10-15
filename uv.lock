@@ -1585,15 +1585,15 @@ wheels = [
 
 [[package]]
 name = "rdfdiff"
-version = "0.1.1"
+version = "0.1.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "rdflib" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b9/16/b207e1283a7c4e2a7b9babbc2fbf9a08dac538b731b68e52b6ab934b5520/rdfdiff-0.1.1.tar.gz", hash = "sha256:3d50a1316305c1fcbc723c31807b588490de27f605fb7b1a87781382f5a2142c", size = 102354, upload-time = "2026-09-28T09:57:32.4Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/19/e3818fb8296c9730ccec5bef30bb5245d9ff69bfed9da5c5cd217fa8a3f1/rdfdiff-0.1.2.tar.gz", hash = "sha256:bcca34260ca73db770f8ef15d2c4561fd04350a0edb49d2fb1368bd4ada516c1", size = 179282, upload-time = "2026-10-15T10:54:55.725Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/d5/fce3d45f7bca9935493b62de566cd89e65c3f85ac5439638724c97305496/rdfdiff-0.1.1-py3-none-any.whl", hash = "sha256:9563582a292a86288435f17f3df5ae13591c8f4fa56419626c6e183c05c34639", size = 20262, upload-time = "2026-09-28T09:57:31.033Z" },
+    { url = "https://files.pythonhosted.org/packages/05/3d/e7e9886dcc3ca1934f4f1eea40f23bb336f73fe00adabcb6c87f696206fc/rdfdiff-0.1.2-py3-none-any.whl", hash = "sha256:2bde58d0487039b19bb2f96a32370acdc08c0f47268e2b89b9c1c32a57aef662", size = 27031, upload-time = "2026-10-15T10:54:54.417Z" },
 ]
 
 [[package]]
@@ -1931,9 +1931,9 @@ requires-dist = [
     { name = "radon", marker = "extra == 'all'", specifier = ">=6.0" },
     { name = "radon", marker = "extra == 'complexity'", specifier = ">=6.0" },
     { name = "radon", marker = "extra == 'dev'", specifier = ">=6.0" },
-    { name = "rdfdiff", marker = "extra == 'all'", specifier = ">=0.1.1" },
-    { name = "rdfdiff", marker = "extra == 'dev'", specifier = ">=0.1.1" },
-    { name = "rdfdiff", marker = "extra == 'rdfdiff'", specifier = ">=0.1.1" },
+    { name = "rdfdiff", marker = "extra == 'all'", specifier = ">=0.1.2" },
+    { name = "rdfdiff", marker = "extra == 'dev'", specifier = ">=0.1.2" },
+    { name = "rdfdiff", marker = "extra == 'rdfdiff'", specifier = ">=0.1.2" },
     { name = "rdflib", specifier = ">=7.0" },
     { name = "requests", marker = "extra == 'all'", specifier = ">=2.32.2" },
     { name = "requests", marker = "extra == 'dev'", specifier = ">=2.32.2" },

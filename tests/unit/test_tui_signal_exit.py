@@ -27,7 +27,7 @@ import time
 
 import pytest
 
-pytestmark = pytest.mark.tui
+pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 
 pty = pytest.importorskip("pty")  # POSIX only: the bug and the fix are about POSIX signals
 
@@ -151,7 +151,7 @@ def test_a_stuck_tui_is_still_stopped_and_the_terminal_reset(tmp_path) -> None:
 def test_every_tui_entry_point_runs_through_run_app() -> None:
     """A new entry point calling `App.run()` directly would reopen the bug."""
     from ster import tui
-    from ster.plugins.semanticdiff import screen
+    from ster.tui.plugins.semanticdiff_ui import screen
 
     for function in (tui.launch, tui.launch_file, screen.run_history):
         source = inspect.getsource(function)
@@ -166,7 +166,7 @@ def test_run_app_restores_the_previous_signal_handlers() -> None:
     from ster.tui._run import run_app
 
     class Quits(App[str]):
-        def on_mount(self) -> None:
+        def on_mount(self) -> None:  # noqa: V105  # Textual calls it when the app mounts
             self.exit("done")
 
     before = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}

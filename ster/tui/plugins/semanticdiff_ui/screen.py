@@ -17,8 +17,6 @@ from rich.console import Group
 from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
-from semanticdiff.render.rows import Row
-from semanticdiff.vocabulary import ChangeKind
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -26,9 +24,18 @@ from textual.css.query import NoMatches
 from textual.widgets import DataTable, Footer, Header, Static
 from textual.worker import Worker, get_current_worker
 
-from .history import FileHistory
+from ster.plugins.semanticdiff.history import (
+    ChangeKind,
+    FileHistory,
+    Row,
+    make_visual_diff_bindings,
+    open_exported_diff_html,
+)
+
+from ..._run import run_app
 
 _HIDDEN = "hidden-pane"
+_DETAIL_PANE = "#detail"
 
 # The separator between the metadata fields, named once so the ratchet counts it once.
 _DOT = ("  \u00b7  ", "dim")
@@ -59,7 +66,20 @@ class HistoryScreen(App[None]):
     #raw.hidden-pane { display: none; }
     """
 
+    def action_open_visual_diff(self, status: str | None = None) -> None:
+        """Open visual HTML diff in default web browser."""
+        row = next((r for r in self.history.rows if r.sha == self._sha), None)
+        title = f"{row.subject} ({row.short_sha})" if row else None
+        open_exported_diff_html(
+            self.history.repo,
+            self.history.path,
+            self._sha,
+            status=status,
+            title=title,
+        )
+
     BINDINGS = [
+        *make_visual_diff_bindings(action_open_visual_diff),
         Binding("r", "toggle_raw", "Raw diff"),
         Binding("escape,q", "quit", "Close"),
     ]
@@ -117,7 +137,7 @@ class HistoryScreen(App[None]):
             return
         # Reading a revision is about a second: say so, and do it off the UI
         # thread, so the list stays arrow-able instead of locking up.
-        self.query_one("#detail", Static).update(
+        self.query_one(_DETAIL_PANE, Static).update(
             Group(_heading(row), Text("\nreading this revision…", style="italic dim"))
         )
         self._read(sha)
@@ -136,7 +156,7 @@ class HistoryScreen(App[None]):
         # A read can outlive the screen — the app may close while a revision is
         # still being diffed — so the panel is written only if it is still there.
         try:
-            detail = self.query_one("#detail", Static)
+            detail = self.query_one(_DETAIL_PANE, Static)
         except NoMatches:
             return
         detail.update(Group(_heading(row), _changes(self.history, row.sha)))
@@ -244,6 +264,4 @@ def _diff_text(text: str) -> Text:
 
 
 def run_history(history: FileHistory) -> None:  # pragma: no cover - interactive tty
-    from ._run import run_app  # noqa: PLC0415
-
     run_app(HistoryScreen(history))

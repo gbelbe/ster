@@ -23,14 +23,28 @@ from semanticdiff.git_log import (
     tags_by_commit,
     walk,
 )
-from semanticdiff.history import CommitChanges, read_history
+from semanticdiff.history import (
+    CommitChanges,
+    open_exported_diff_html,
+    read_history,
+)
+from semanticdiff.render import render_commits
+from semanticdiff.render.key_bindings import make_visual_diff_bindings
 from semanticdiff.render.rows import Row, summarise
-from semanticdiff.render.text import render_commits
 from semanticdiff.vocabulary import ChangeKind, EntityKind
 
 # Re-exported so a front end can name a change kind without importing the engine:
 # the import contract allows semanticdiff in this module and nowhere else.
-__all__ = ["ChangeKind", "EntityKind", "FileHistory", "HistoryRow", "Row", "open_history"]
+__all__ = [
+    "ChangeKind",
+    "EntityKind",
+    "FileHistory",
+    "HistoryRow",
+    "Row",
+    "make_visual_diff_bindings",
+    "open_exported_diff_html",
+    "open_history",
+]
 
 
 @dataclass(frozen=True)
