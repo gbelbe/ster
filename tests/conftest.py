@@ -369,3 +369,28 @@ def serve():
     yield start
     for server in servers:
         server.close()
+
+
+# Mutation campaigns re-run the same tests once per mutant, and every run_sparql there started a fresh
+# sandbox process (~0.3 s). The sandbox is a deadline guard around the same oxigraph query, and
+# run_query_on_taxonomy already answers in-process when it cannot start one, so the mutation-marked tests
+# take that path. The sandbox itself keeps its real process in test_sparql_run.py and the unmarked tests.
+REAL_SANDBOX_MODULES = frozenset({"test_sparql_run"})
+
+
+def skips_the_sandbox(has_mutation_marker: bool, module_name: str) -> bool:
+    """Whether a test answers its queries in-process: it is mutation-marked and not about the sandbox."""
+    return has_mutation_marker and module_name.rsplit(".", 1)[-1] not in REAL_SANDBOX_MODULES
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _mutation_tests_run_the_query_in_process(request, monkeypatch):
+    marked = request.node.get_closest_marker("mutation") is not None
+    if not skips_the_sandbox(marked, request.module.__name__):
+        return
+    from ster.sparql_query import _sandbox
+
+    def no_sandbox(store, text, timeout):
+        raise OSError("the sandbox is not started for mutation-marked tests")
+
+    monkeypatch.setattr(_sandbox, "run_with_timeout", no_sandbox)
