@@ -12,16 +12,15 @@ without the SDK. Nothing in this module mutates the taxonomy.
 from __future__ import annotations
 
 import re
-import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
 from .model import Taxonomy, is_builtin_uri
-from .query_trace import Event, get_recorder
 from .query_trace.layout import trace_root
 from .single_flight import single_flight
+from .sparql_run import Failure, SparqlRun, exception_details
 
 # Entity kinds, in the order a URI is looked up. A dispatch table rather than an
 # if/elif chain so adding a kind is one row.
@@ -55,8 +54,6 @@ _WRITE_KEYWORDS = (
     "move",
     "copy",
 )
-
-_TRACE_RESULT_LIMIT = 20
 
 
 def kind_of(taxonomy: Taxonomy, uri: str) -> str | None:
@@ -460,212 +457,69 @@ def sparql_payload(
     *timeout* (seconds) runs the query where it can be stopped; past it the
     answer is a ``timeout`` error. ``None`` runs it in-process, without a deadline.
     """
-    recorder = get_recorder()
-    trace = recorder.start_run(
-        query,
-        transport="shared_sparql",
-        query_type="raw_sparql",
-        agent_session_id=options.get("agent_session_id"),
-        agent_question=options.get("agent_question"),
-        token_usage=options.get("token_usage"),
-        agent_session_question=options.get("agent_session_question"),
-        agent=options.get("agent"),
-    )
-    started = time.perf_counter()
-    step_id = "raw-sparql"
-    recorder.record(
-        Event(
-            event="step_planned",
-            run_id=trace.run_id,
-            trace_id=trace.trace_id,
-            sequence=2,
-            step_id=step_id,
-            payload={
-                "step_kind": "raw_sparql_execution",
-                "objective": "Execute the supplied read-only SPARQL query.",
-                "natural_language": "Run the user's SPARQL query against the open graph.",
-            },
-        )
-    )
+    run = SparqlRun.begin(query, options)
     if not is_read_only_sparql(query):
-        return _fail_run(
-            recorder,
-            trace,
-            _Failure(
-                step_id, "read_only", "This server accepts SELECT/ASK queries only.", sequence=3
-            ),
-        )
+        return run.fail(Failure("read_only", "This server accepts SELECT/ASK queries only."))
+    run.executing()
+    result = _execute(taxonomy, query, options.get("timeout"))
+    if isinstance(result, Failure):
+        return run.fail(result)
+    trace = run.completed(result, _trace_bindings(taxonomy, result), options.get("token_usage"))
+    payload = _answer_of(result, trace, options.get("limit"))
+    # *view* is handled here rather than in either caller, for the reason this
+    # function exists: a protocol is a way in, not a place where behaviour
+    # lives. Putting it in the MCP tool alone would have given the agent a
+    # capability the REST endpoint does not have.
+    from .view_links import annotate  # noqa: PLC0415
 
-    recorder.record(
-        Event(
-            event="query_generated",
-            run_id=trace.run_id,
-            trace_id=trace.trace_id,
-            sequence=3,
-            step_id=step_id,
-            payload={"query_id": f"{trace.run_id}:raw-sparql", "query": query},
-        )
-    )
-    recorder.record(
-        Event(
-            event="step_started",
-            run_id=trace.run_id,
-            trace_id=trace.trace_id,
-            sequence=4,
-            step_id=step_id,
-        )
-    )
+    return annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
 
+
+def _execute(taxonomy: Taxonomy, query: str, timeout: float | None) -> Any:
+    """The query's result, or the :class:`Failure` that ended the run.
+
+    A fault in running the query is the run's outcome, not an exception for the caller to meet: it is recorded
+    with what failed and where, and handed back as the answer the agent sees.
+    """
     # Imported lazily: sparql_query pulls in rdflib, which is heavy to import.
     from .sparql_query import run_query_on_taxonomy  # noqa: PLC0415
 
     try:
-        result = run_query_on_taxonomy(taxonomy, query, options.get("timeout"))
-    # A fault in running the query is the run's outcome, not an exception for the caller to meet:
-    # it is recorded with what failed and where, and handed back as the answer the agent sees.
+        result = run_query_on_taxonomy(taxonomy, query, timeout)
     except Exception as exc:  # noqa: BLE001
-        failure = _Failure(
-            step_id,
-            "query_failed",
-            f"{type(exc).__name__}: {exc}",
-            sequence=5,
-            details=exception_details(exc),
-            started=started,
+        return Failure(
+            "query_failed", f"{type(exc).__name__}: {exc}", exception_details(exc), timed=True
         )
-        return _fail_run(recorder, trace, failure)
     if result.error:
-        code = "timeout" if result.timed_out else "query_error"
-        return _fail_run(
-            recorder, trace, _Failure(step_id, code, result.error, sequence=5, started=started)
-        )
+        return Failure("timeout" if result.timed_out else "query_error", result.error, timed=True)
+    return result
+
+
+def _answer_of(result: Any, trace: dict[str, Any], limit: int | None) -> dict[str, Any]:
+    """The wire answer for *result*: its columns and rows (at most *limit*), and the reference to its trace."""
     payload: dict[str, Any] = {
         "columns": result.columns,
         "rows": result.rows,
         "row_count": len(result.rows),
         "query_type": result.query_type,
+        "trace": trace,
     }
-    recorder.record(
-        Event(
-            event="step_completed",
-            run_id=trace.run_id,
-            trace_id=trace.trace_id,
-            sequence=5,
-            step_id=step_id,
-            payload={
-                "status": "completed",
-                "query_id": f"{trace.run_id}:raw-sparql",
-                "query": query,
-                "result_id": f"{trace.run_id}:raw-sparql-result",
-                "row_count": len(result.rows),
-                "columns": result.columns,
-                "result_rows": result.rows[:_TRACE_RESULT_LIMIT],
-                "result_truncated": len(result.rows) > _TRACE_RESULT_LIMIT,
-                "domain_bindings": _trace_bindings(taxonomy, result),
-                "duration_ms": round((time.perf_counter() - started) * 1000, 3),
-                "token_usage": options.get("token_usage"),
-            },
-        )
-    )
-    recorder.finish(trace, status="completed", row_count=len(result.rows))
-    payload["trace"] = _trace_payload(trace, recorder)
-    limit = options.get("limit")
     if limit is not None:
         _cap_rows(payload, limit)
-    # *view* is handled here rather than in either caller, for the reason this
-    # function exists: a protocol is a way in, not a place where behaviour
-    # lives. Putting it in the MCP tool alone would have given the agent a
-    # capability the REST endpoint does not have.
-    from .view_links import TimelineOptions, annotate  # noqa: PLC0415
+    return payload
 
-    dates = TimelineOptions(
+
+def _timeline_options(options: PayloadOptions) -> Any:
+    """How a timeline view opens, from what the caller asked for: its dates, lanes and folded swimlanes."""
+    from .view_links import TimelineOptions  # noqa: PLC0415
+
+    return TimelineOptions(
         options.get("after"),
         options.get("before"),
         options.get("group"),
         options.get("lane"),
         options.get("fold"),
     )
-    return annotate(payload, taxonomy, result, query, view, base, dates)
-
-
-_TRACEBACK_FRAMES: Final = (
-    8  # frames of an exception's traceback kept in a trace: the end, where it broke
-)
-_TRACEBACK_CHARS: Final = 4000
-
-
-@dataclass(frozen=True)
-class _Failure:
-    """Why one step of a run failed: the code an agent can branch on, the message, and whatever else is known."""
-
-    step_id: str
-    code: str
-    message: str
-    sequence: int
-    details: dict[str, Any] = field(default_factory=dict)
-    started: float | None = None  # perf_counter() when the step began, for its duration
-
-
-def exception_details(exc: BaseException) -> dict[str, str]:
-    """What a trace keeps about an exception beyond its message: its type and the end of its traceback."""
-    return {"error_type": type(exc).__name__, "traceback": _traceback_tail(exc)}
-
-
-def _traceback_tail(exc: BaseException) -> str:
-    """The end of *exc*'s traceback as text, bounded: enough to see where it broke without filling a trace."""
-    import traceback  # noqa: PLC0415
-
-    lines = traceback.format_exception(exc, limit=-_TRACEBACK_FRAMES)
-    return "".join(lines)[-_TRACEBACK_CHARS:]
-
-
-def _fail_run(recorder, trace, failure: _Failure) -> dict[str, Any]:
-    """Record the failed step and the failed run with every detail, and return the error an agent is told.
-
-    The same fields go to the trace and to the answer, so what the agent read and what was recorded agree, and a
-    run never stays open: it ends failed, with the reason.
-    """
-    payload: dict[str, Any] = {
-        "status": "failed",
-        "error_code": failure.code,
-        "error_message": failure.message,
-        **failure.details,
-    }
-    if failure.started is not None:
-        payload["duration_ms"] = round((time.perf_counter() - failure.started) * 1000, 3)
-    recorder.record(
-        Event(
-            event="step_failed",
-            run_id=trace.run_id,
-            trace_id=trace.trace_id,
-            sequence=failure.sequence,
-            step_id=failure.step_id,
-            payload=payload,
-        )
-    )
-    recorder.finish(
-        trace,
-        status="failed",
-        error_code=failure.code,
-        error_message=failure.message,
-        **failure.details,
-    )
-    return {
-        "error": failure.code,
-        "message": failure.message,
-        **failure.details,
-        "trace": _trace_payload(trace, recorder),
-    }
-
-
-def _trace_payload(trace, recorder) -> dict[str, Any]:
-    """Return stable trace IDs without exposing local storage to callers."""
-    if not recorder.enabled():
-        return {"enabled": False}
-    return {
-        "run_id": trace.run_id,
-        "trace_id": trace.trace_id,
-        "enabled": recorder.enabled(),
-    }
 
 
 def _trace_bindings(taxonomy: Taxonomy, result: Any) -> list[dict[str, Any]]:

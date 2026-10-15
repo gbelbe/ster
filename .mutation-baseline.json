@@ -1,13 +1,16 @@
 {
   "__meta__": {
-    "diff_fingerprint": "94519e6ab2f1ec9c475e25e59e4e134293a32b441436851622bc1ea4c1502cda"
+    "diff_fingerprint": "fafeb4bb28f48b60362a2a1fc5b635a101285a7feb0f87519d58d8b31f46ae37"
   },
+  "ster/mcp_context.py::_answer_of": 100.0,
+  "ster/mcp_context.py::_execute": 100.0,
   "ster/mcp_context.py::_is_uri": 14.2857,
+  "ster/mcp_context.py::_timeline_options": 100.0,
   "ster/mcp_context.py::_trace_bindings": 61.1111,
   "ster/mcp_context.py::_trace_payload": 70.0,
   "ster/mcp_context.py::query_trace": 47.3684,
   "ster/mcp_context.py::run_sparql": 25.0,
-  "ster/mcp_context.py::sparql_payload": 37.7104,
+  "ster/mcp_context.py::sparql_payload": 100.0,
   "ster/mcp_server.py::_add_question_metadata_notice": 98.0392,
   "ster/mcp_server.py::_handle_tools_call": 80.0,
   "ster/mcp_server.py::_normalise_token_usage": 11.7647,
@@ -15,8 +18,9 @@
   "ster/mcp_server.py::_tool_get_query_trace": 100.0,
   "ster/mcp_server.py::_tool_result_payload": 10.0,
   "ster/mcp_server.py::_tool_run_sparql": 17.2414,
-  "ster/mcp_server.py::_traced_tool_call": 36.2319,
+  "ster/mcp_server.py::_traced_tool_call": 98.0132,
   "ster/mcp_server.py::handle_message": 68.1034,
+  "ster/mcp_server.py::origin_allowed": 83.3333,
   "ster/store/_load_save.py::_context_schema_graph": 37.037,
   "ster/store/_load_save.py::_merge_context": 75.0,
   "ster/store/_load_save.py::load": 32.5

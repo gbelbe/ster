@@ -8,10 +8,12 @@ import pytest
 
 from ster import mcp_context as ctx
 from ster import mcp_server as ms
+from ster import sparql_run
 from ster.model import Taxonomy
 from ster.query_trace.jsonl import JsonlTraceRecorder, read_events
 from ster.query_trace.recorder import configure, set_recorder
 from ster.sparql_query import QueryResult
+from ster.sparql_run import exception_details
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 
@@ -169,11 +171,11 @@ def _deep(depth: int):
 def test_the_traceback_keeps_the_end_where_it_broke_and_is_bounded():
     with pytest.raises(RuntimeError) as caught:
         _deep(40)
-    tail = ctx.exception_details(caught.value)[TRACEBACK]
+    tail = exception_details(caught.value)[TRACEBACK]
     assert "RuntimeError: bottom" in tail
-    assert tail.count("_deep") <= ctx._TRACEBACK_FRAMES
-    assert len(tail) <= ctx._TRACEBACK_CHARS
+    assert tail.count("_deep") <= sparql_run._TRACEBACK_FRAMES
+    assert len(tail) <= sparql_run._TRACEBACK_CHARS
 
 
 def test_the_details_name_the_type_of_the_fault():
-    assert ctx.exception_details(KeyError("k"))[KIND] == "KeyError"
+    assert exception_details(KeyError("k"))[KIND] == "KeyError"

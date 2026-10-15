@@ -28,6 +28,7 @@ from .mcp_views import INLINE_HINT, ApiPost, open_view
 from .model import Taxonomy
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
+from .sparql_run import exception_details
 from .view_links import VIEWS
 
 SERVER_NAME = "ster"
@@ -40,7 +41,7 @@ SERVER_NAME = "ster"
 _ALLOWED_ORIGIN_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", ""})
 
 
-def origin_allowed(origin: str | None) -> bool:
+def origin_allowed(origin: str | None) -> bool:  # noqa: V103  # ster.api imports it by name
     """True when *origin* may talk to the MCP endpoint."""
     if not origin:
         return True  # no Origin: not a browser-initiated request
@@ -71,7 +72,7 @@ def negotiate_version(requested: Any) -> str:
 
 
 # JSON-RPC 2.0 error codes (see the spec's reserved range).
-PARSE_ERROR = -32700
+PARSE_ERROR = -32700  # noqa: V107  # the spec's code, kept with the ones this file does use
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
@@ -664,10 +665,10 @@ def _traced_tool_call(
                 trace.trace_id,
                 4,
                 step_id=step_id,
-                payload={"status": "failed", "error": str(exc), **ctx.exception_details(exc)},
+                payload={"status": "failed", "error": str(exc), **exception_details(exc)},
             )
         )
-        recorder.finish(trace, status="failed", error=str(exc), **ctx.exception_details(exc))
+        recorder.finish(trace, status="failed", error=str(exc), **exception_details(exc))
         raise
     payload = _tool_result_payload(result)
     recorder.record(

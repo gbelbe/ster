@@ -189,6 +189,8 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_query_trace_agent.py",
     "tests/unit/test_query_trace_plugin.py",
     "tests/unit/test_sparql_view_parity.py",
+    "tests/unit/test_sparql_payload_trace.py",
+    "tests/unit/test_sparql_run.py",
     "-m",
     "mutation",
 ]
