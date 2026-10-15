@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 
 from .. import ask
+from .. import endpoint_credentials as credentials
 from ..display import console
 from ..endpoint_probe import EndpointInfo, available_memory, probe
 from ..sparql_endpoint import (
@@ -16,6 +17,7 @@ from ..sparql_endpoint import (
     EndpointError,
     EndpointSource,
     NotRdfError,
+    display_url,
     endpoint_history,
     load,
     save_limit,
@@ -149,14 +151,46 @@ def choose_endpoint(history: list[str], prompt: Callable[..., str] | None = None
     return reply
 
 
+def ask_login(url: str, prompt: Callable[..., str] | None = None) -> tuple[str | None, str]:
+    """The (login, password) to use for *url*; ``(None, "")`` for none.
+
+    What was remembered for this endpoint is offered: Enter keeps the login and its password,
+    a different login asks for its own password, and the password is never shown.
+    """
+    prompt = prompt or ask.text
+    remembered = credentials.saved(display_url(url))
+    login = prompt(
+        "Login (blank for none)",
+        default=remembered[0] if remembered else "",
+        show_default=bool(remembered),
+    ).strip()
+    if not login:
+        return None, ""
+    if remembered and login == remembered[0]:
+        return login, remembered[1]
+    return login, prompt("Password", password=True, default="")
+
+
+def _signed_in(source: EndpointSource, like: EndpointSource) -> EndpointSource:
+    """*source* with the login and password *like* was opened with.
+
+    Built with the constructor, which checks the fields as ``dataclasses.replace`` does, but which static
+    analysis types as the class itself and not as a bare ``DataclassInstance``.
+    """
+    return EndpointSource(**{**vars(source), "login": like.login, "password": like.password})
+
+
 def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
     """The home-menu flow: ask for the endpoint, look at it, then what to read and how much."""
     console.print("\n[bold]Open a SPARQL endpoint[/bold] [dim](read-only)[/dim]\n")
     try:
         url = choose_endpoint(endpoint_history())
+        login, password = ask_login(url)
         header = ask.text("Header, e.g. 'Authorization: Bearer …' (blank for none)", default="")
         headers = [header] if header.strip() else None
-        probed = build_source(url, None, None, saved_limit(), headers)
+        probed = replace(
+            build_source(url, None, None, saved_limit(), headers), login=login, password=password
+        )
         with console.status("Asking the endpoint about itself…"):
             info = probe(probed)
         for line in summary(probed, info):
@@ -191,10 +225,10 @@ def _what_to_read(
             "Named graph IRI", **({"default": info.graphs[0][0]} if info.graphs else {})
         ).strip()
         narrowed, scope = graph_scope(probed, info, graph)
-        return build_source(url, graph, None, narrowed.limit, headers), scope
+        return _signed_in(build_source(url, graph, None, narrowed.limit, headers), probed), scope
     if what == "query":
         query = ask.text("CONSTRUCT query (or a .rq file path)").strip()
-        return build_source(url, None, query, saved_limit(), headers), info
+        return _signed_in(build_source(url, None, query, saved_limit(), headers), probed), info
     return probed, info
 
 

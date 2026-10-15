@@ -24,10 +24,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
+from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
 from .dependencies import Dependency
 from .model import Taxonomy
@@ -133,13 +134,17 @@ class EndpointSource:
     graph: str | None = None
     query: str | None = None
     limit: int = DEFAULT_LIMIT
-    headers: tuple[tuple[str, str], ...] = ()
+    headers: tuple[tuple[str, str], ...] = field(default=(), repr=False)
     timeout: float = DEFAULT_TIMEOUT
+    login: str | None = None
+    password: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
         _check_url(self.url)
-        for name, value in self.headers:
+        for name, value in self.request_headers():
             _check_header(name, value)
+        if self.login and ":" in self.login:
+            raise EndpointError("The login must not contain ':'.")
         if self.timeout <= 0:
             raise EndpointError("The timeout must be more than 0 seconds.")
         if self.graph and self.query:
@@ -150,6 +155,16 @@ class EndpointSource:
             raise EndpointError(
                 "The query must be a CONSTRUCT (or DESCRIBE): ster builds its model from triples."
             )
+
+    def request_headers(self) -> tuple[tuple[str, str], ...]:
+        """The headers to send: the given ones, plus Basic authentication for a login.
+
+        An ``Authorization`` header given explicitly wins over the login.
+        """
+        if not self.login or any(name.lower() == "authorization" for name, _ in self.headers):
+            return self.headers
+        value = _credentials.basic_value(self.login, self.password)
+        return (*self.headers, ("Authorization", value))
 
     @property
     def shown(self) -> str:
@@ -209,7 +224,7 @@ def _request(source: EndpointSource) -> urllib.request.Request:
         headers={"Accept": _ACCEPT, "Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    for name, value in source.headers:
+    for name, value in source.request_headers():
         request.add_header(name, value)
     return request
 
@@ -306,7 +321,7 @@ def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str,
         },
         method="POST",
     )
-    for name, value in source.headers:
+    for name, value in source.request_headers():
         request.add_header(name, value)
     try:
         with _OPENER.open(request, timeout=timeout) as response:
@@ -394,6 +409,8 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
         not snapshot.empty
     ):  # an endpoint that gave nothing to browse is not one worth coming back to
         remember_endpoint(source.url)
+        if source.login:
+            _credentials.remember(source.shown, source.login, source.password)
     return snapshot
 
 

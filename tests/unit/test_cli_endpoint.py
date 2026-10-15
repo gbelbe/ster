@@ -202,7 +202,7 @@ def probed(monkeypatch):
 
 
 def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "graph", "https://g/1", "limit", "300")
+    _answers(monkeypatch, URL, "", "", "graph", "https://g/1", "limit", "300")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -211,7 +211,7 @@ def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
 
 
 def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "default", "limit", str(MENU_LIMIT))
+    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT))
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -219,15 +219,24 @@ def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probe
 
 
 def test_menu_passes_a_header_through(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "Authorization: Bearer t", "default", "preview")
+    _answers(monkeypatch, URL, "", "Authorization: Bearer t", "default", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
     assert launched[0][0].headers == (("Authorization", "Bearer t"),)
 
 
+def test_menu_passes_the_login_through_to_every_source(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "alice", "s3cret", "", "graph", "https://g/1", "limit", "300")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    source, _ = launched[0]
+    assert (source.login, source.password, source.graph) == ("alice", "s3cret", "https://g/1")
+
+
 def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "default", "all")
+    _answers(monkeypatch, URL, "", "", "default", "all")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -235,7 +244,7 @@ def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
 
 
 def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "default", "limit", "lots", "preview")
+    _answers(monkeypatch, URL, "", "", "default", "limit", "lots", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -244,7 +253,7 @@ def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
 
 def test_menu_sizes_nothing_for_a_query_of_your_own(monkeypatch, launched, probed):
     query = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 5"
-    _answers(monkeypatch, URL, "", "query", query)
+    _answers(monkeypatch, URL, "", "", "query", query)
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -256,7 +265,7 @@ def test_menu_stops_on_an_unreachable_endpoint_and_says_why(monkeypatch, launche
         raise EndpointError("Could not reach the endpoint")
 
     monkeypatch.setattr(cli_endpoint, "probe", refuse)
-    _answers(monkeypatch, URL, "")
+    _answers(monkeypatch, URL, "", "")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -265,7 +274,7 @@ def test_menu_stops_on_an_unreachable_endpoint_and_says_why(monkeypatch, launche
 
 
 def test_menu_stops_on_an_invalid_endpoint(monkeypatch, launched, probed):
-    _answers(monkeypatch, "ftp://nope", "")
+    _answers(monkeypatch, "ftp://nope", "", "")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -451,3 +460,94 @@ def test_choose_endpoint_without_history_asks_plainly():
 
     assert cli_endpoint.choose_endpoint([], prompt) == "https://typed.example/sparql"
     assert asked == ["Endpoint URL"]
+
+
+# ── login and password (the home-menu flow) ───────────────────────────────────
+
+
+def _scripted(*replies):
+    queue = list(replies)
+    asked: list[tuple[str, dict]] = []
+
+    def prompt(question, **kwargs):
+        asked.append((question, kwargs))
+        return queue.pop(0)
+
+    return prompt, asked
+
+
+def test_ask_login_blank_means_no_login_and_no_password_prompt(tmp_path, monkeypatch):
+    from ster import endpoint_credentials as creds
+    from ster.cli import _endpoint
+
+    monkeypatch.setattr(creds, "_FILE", tmp_path / "c.json")
+    prompt, asked = _scripted("")
+
+    assert _endpoint.ask_login("https://a.example/sparql", prompt) == (None, "")
+    assert len(asked) == 1
+
+
+def test_ask_login_asks_a_masked_password_for_a_new_login(tmp_path, monkeypatch):
+    from ster import endpoint_credentials as creds
+    from ster.cli import _endpoint
+
+    monkeypatch.setattr(creds, "_FILE", tmp_path / "c.json")
+    prompt, asked = _scripted("alice", "s3cret")
+
+    assert _endpoint.ask_login("https://a.example/sparql", prompt) == ("alice", "s3cret")
+    assert asked[1][1]["password"] is True
+
+
+def test_ask_login_reuses_the_remembered_password_for_the_same_login(tmp_path, monkeypatch):
+    from ster import endpoint_credentials as creds
+    from ster.cli import _endpoint
+
+    monkeypatch.setattr(creds, "_FILE", tmp_path / "c.json")
+    creds.remember("https://a.example/sparql", "alice", "s3cret")
+    prompt, asked = _scripted("alice")
+
+    assert _endpoint.ask_login("https://a.example/sparql?token=x", prompt) == ("alice", "s3cret")
+    assert len(asked) == 1 and asked[0][1]["default"] == "alice"
+
+
+def test_ask_login_asks_a_password_when_the_login_differs_from_the_remembered(
+    tmp_path, monkeypatch
+):
+    from ster import endpoint_credentials as creds
+    from ster.cli import _endpoint
+
+    monkeypatch.setattr(creds, "_FILE", tmp_path / "c.json")
+    creds.remember("https://a.example/sparql", "alice", "s3cret")
+    prompt, _ = _scripted("bob", "other")
+
+    assert _endpoint.ask_login("https://a.example/sparql", prompt) == ("bob", "other")
+
+
+# ── carrying the login of the endpoint that was probed onto the one that is loaded ──
+
+GRAPH = "https://graphdb.example/graphs/zoo"
+
+
+def test_a_source_takes_the_login_and_password_it_was_probed_with():
+    probed = ep.EndpointSource(URL, login="alice", password="s3cret")
+    target = ep.EndpointSource(URL, graph=GRAPH, limit=EXPLICIT_LIMIT)
+
+    signed = cli_endpoint._signed_in(target, probed)
+
+    assert (signed.login, signed.password) == ("alice", "s3cret")
+    assert (signed.url, signed.graph, signed.limit) == (URL, GRAPH, EXPLICIT_LIMIT)
+
+
+def test_signing_in_leaves_the_source_it_started_from_alone():
+    target = ep.EndpointSource(URL)
+
+    cli_endpoint._signed_in(target, ep.EndpointSource(URL, login="alice", password="s3cret"))
+
+    assert target.login is None
+    assert target.password == ""
+
+
+def test_a_source_with_no_login_probed_stays_without_one():
+    signed = cli_endpoint._signed_in(ep.EndpointSource(URL, graph=GRAPH), ep.EndpointSource(URL))
+
+    assert signed.login is None

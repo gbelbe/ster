@@ -8,6 +8,7 @@ import pytest
 
 from ster import store
 from ster.model import Concept, ConceptScheme, Definition, Label, Taxonomy
+from tests._fake_endpoint import FakeEndpoint
 
 BASE = "https://example.org/test/"
 
@@ -197,6 +198,9 @@ def _isolate_prefs_globally(tmp_path_factory, monkeypatch):
     from ster import sparql_endpoint
 
     monkeypatch.setattr(sparql_endpoint, "_CONFIG_FILE", d / "endpoint.json")
+    from ster import endpoint_credentials
+
+    monkeypatch.setattr(endpoint_credentials, "_FILE", d / "endpoint_credentials.json")
     from ster.cli import _home
 
     monkeypatch.setattr(_home, "_RETIRED_CACHE", d / "retired-ontologies-cache")
@@ -350,3 +354,18 @@ def ontology_repo(tmp_path):
     from tests._ontology_repo import RepoBuilder
 
     return RepoBuilder(tmp_path / "repo")
+
+
+@pytest.fixture
+def serve():
+    """A throwaway SPARQL endpoint per call, closed at the end of the test: ``serve(reply=None)``."""
+    servers: list[FakeEndpoint] = []
+
+    def start(reply=None) -> FakeEndpoint:
+        server = FakeEndpoint(reply) if reply else FakeEndpoint()
+        servers.append(server)
+        return server
+
+    yield start
+    for server in servers:
+        server.close()

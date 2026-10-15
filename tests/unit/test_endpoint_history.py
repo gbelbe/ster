@@ -8,7 +8,7 @@ import pytest
 
 from ster import endpoint_history as hist
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import DEAD_ENDPOINT, FakeEndpoint
+from tests._fake_endpoint import DEAD_ENDPOINT
 
 URL_A = "https://a.example/sparql"
 URL_B = "https://b.example/sparql"
@@ -107,20 +107,6 @@ def test_save_limit_keeps_the_history_regression(config):
 
 
 # ── when an endpoint is remembered ────────────────────────────────────────────
-@pytest.fixture
-def serve():
-    servers: list[FakeEndpoint] = []
-
-    def start(reply=None) -> FakeEndpoint:
-        server = FakeEndpoint(reply) if reply else FakeEndpoint()
-        servers.append(server)
-        return server
-
-    yield start
-    for server in servers:
-        server.close()
-
-
 def test_a_properly_loaded_endpoint_is_remembered(config, serve):
     server = serve()
 

@@ -48,3 +48,7 @@ snapshot_report.html
 .vscode/
 .priv/
 .idea
+
+# The saved SPARQL endpoint logins live in ~/.config/ster, never in the repo; this is the data file's own
+# name, exactly. Not a prefix: ster/endpoint_credentials.py is source code and has to be committed.
+endpoint_credentials.json
