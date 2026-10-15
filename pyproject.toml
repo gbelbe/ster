@@ -176,6 +176,7 @@ only_mutate = [
     "ster/agent_view.py",
     "ster/graph_source.py",
     "ster/sparql_run.py",
+    "ster/schema_check.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_context_files.py",
@@ -199,6 +200,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_mcp_agent_profile.py",
     "tests/unit/test_mcp_tools_call_errors.py",
     "tests/unit/test_query_shaping.py",
+    "tests/unit/test_schema_check.py",
     "tests/unit/test_agent_view.py",
     "-m",
     "mutation",

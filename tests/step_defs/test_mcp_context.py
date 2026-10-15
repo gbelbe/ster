@@ -24,7 +24,7 @@ def ctx(tmp_path) -> dict:
     return {"tmp_path": tmp_path, "reply": None}
 
 
-@given("a zoo taxonomy open in ster")
+@given("a zoo taxonomy open in ster")  # noqa: V103
 def given_zoo(ctx):
     ttl = ctx["tmp_path"] / "zoo.ttl"
     ttl.write_text(
@@ -80,12 +80,12 @@ def _retarget(ctx, ttl_text: str) -> None:
     ctx["tax"].file_path = path
 
 
-@given("a SKOS file whose labels carry English and French")
+@given("a SKOS file whose labels carry English and French")  # noqa: V103
 def given_skos_file(ctx):
     _retarget(ctx, SKOS_TTL)
 
 
-@given("an OWL file whose labels use only rdfs:label")
+@given("an OWL file whose labels use only rdfs:label")  # noqa: V103
 def given_rdfs_only_file(ctx):
     _retarget(ctx, RDFS_ONLY_TTL)
 
@@ -102,99 +102,99 @@ def _payload(ctx):
     return json.loads(ctx["reply"]["result"]["content"][0]["text"])
 
 
-@when(parsers.parse('the agent calls "{tool}"'))
+@when(parsers.parse('the agent calls "{tool}"'))  # noqa: V103
 def when_call_tool(ctx, tool):
     _rpc(ctx, "tools/call", {"name": tool, "arguments": {}})
 
 
-@when(parsers.parse('the agent asks for the entity "{name}"'))
+@when(parsers.parse('the agent asks for the entity "{name}"'))  # noqa: V103
 def when_get_entity(ctx, name):
     _rpc(ctx, "tools/call", {"name": "get_entity", "arguments": {"uri": NS + name}})
 
 
-@when(parsers.parse('the agent searches for "{query}"'))
+@when(parsers.parse('the agent searches for "{query}"'))  # noqa: V103
 def when_search(ctx, query):
     _rpc(ctx, "tools/call", {"name": "search_entities", "arguments": {"query": query}})
 
 
-@when(parsers.parse('the agent runs the SPARQL query "{query}"'))
+@when(parsers.parse('the agent runs the SPARQL query "{query}"'))  # noqa: V103
 def when_sparql(ctx, query):
     _rpc(ctx, "tools/call", {"name": "run_sparql", "arguments": {"query": query}})
 
 
-@when("the agent lists the tools")
+@when("the agent lists the tools")  # noqa: V103
 def when_list_tools(ctx):
     _rpc(ctx, "tools/list")
 
 
-@then(parsers.parse("the overview counts {count:d} concepts"))
+@then(parsers.parse("the overview counts {count:d} concepts"))  # noqa: V103
 def then_overview_counts(ctx, count):
     payload = _payload(ctx)
     overview = payload.get("overview", payload)
     assert overview["counts"]["concepts"] == count
 
 
-@then(parsers.parse('the entity is labelled "{label}"'))
+@then(parsers.parse('the entity is labelled "{label}"'))  # noqa: V103
 def then_entity_label(ctx, label):
     assert _payload(ctx)["label"] == label
 
 
-@then(parsers.parse('its children are "{children}"'))
+@then(parsers.parse('its children are "{children}"'))  # noqa: V103
 def then_children(ctx, children):
     got = sorted(c["label"] for c in _payload(ctx)["children"])
     assert got == sorted(p.strip() for p in children.split(","))
 
 
-@then(parsers.parse('the search returns "{label}"'))
+@then(parsers.parse('the search returns "{label}"'))  # noqa: V103
 def then_search_returns(ctx, label):
-    assert [h["label"] for h in _payload(ctx)] == [label]
+    assert [h["label"] for h in _payload(ctx)["results"]] == [label]
 
 
-@then(parsers.parse("the query returns {count:d} row"))
+@then(parsers.parse("the query returns {count:d} row"))  # noqa: V103
 def then_query_rows(ctx, count):
     assert _payload(ctx)["row_count"] == count
 
 
-@then("the query is refused as read-only")
+@then("the query is refused as read-only")  # noqa: V103
 def then_refused(ctx):
     assert _payload(ctx)["error"] == "read_only"
 
 
-@then(parsers.parse('the tool list includes "{name}"'))
+@then(parsers.parse('the tool list includes "{name}"'))  # noqa: V103
 def then_tool_listed(ctx, name):
     assert name in {t["name"] for t in ctx["reply"]["result"]["tools"]}
 
 
-@when("the agent initializes the session")
+@when("the agent initializes the session")  # noqa: V103
 def when_initialize(ctx):
     _rpc(ctx, "initialize")
 
 
-@then(parsers.parse('the server instructions mention "{needle}"'))
+@then(parsers.parse('the server instructions mention "{needle}"'))  # noqa: V103
 def then_instructions_mention(ctx, needle):
     assert needle in ctx["reply"]["result"]["instructions"]
 
 
-@then(parsers.parse('the vocabulary reports the shape "{shape}"'))
+@then(parsers.parse('the vocabulary reports the shape "{shape}"'))  # noqa: V103
 def then_vocab_shape(ctx, shape):
     assert _payload(ctx)["shape"] == shape
 
 
-@then(parsers.parse('the vocabulary reports "{term}" as a label predicate'))
+@then(parsers.parse('the vocabulary reports "{term}" as a label predicate'))  # noqa: V103
 def then_vocab_label_predicate(ctx, term):
     assert term in _payload(ctx)["label_predicates"]
 
 
-@then(parsers.parse('the vocabulary does not report "{term}" as a label predicate'))
+@then(parsers.parse('the vocabulary does not report "{term}" as a label predicate'))  # noqa: V103
 def then_vocab_not_label_predicate(ctx, term):
     assert term not in _payload(ctx)["label_predicates"]
 
 
-@then(parsers.parse('the vocabulary reports "{term}" as a hierarchy predicate'))
+@then(parsers.parse('the vocabulary reports "{term}" as a hierarchy predicate'))  # noqa: V103
 def then_vocab_hierarchy_predicate(ctx, term):
     assert term in _payload(ctx)["hierarchy_predicates"]
 
 
-@then(parsers.parse('the vocabulary lists the language "{lang}"'))
+@then(parsers.parse('the vocabulary lists the language "{lang}"'))  # noqa: V103
 def then_vocab_language(ctx, lang):
     assert lang in _payload(ctx)["languages"]

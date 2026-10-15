@@ -7,10 +7,11 @@ endpoint asked for one page) is a first-class case: :class:`Page` carries ``tota
 
 from __future__ import annotations
 
+import difflib
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 
 @dataclass(frozen=True)
@@ -90,8 +91,10 @@ def compress_uris(
     return [[short(cell) for cell in row] for row in rows], used
 
 
-_IRI_REF = re.compile(r"<[^<>\s]*>")
-_STRING = re.compile(r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'")
+_IRI_REFERENCE = r"<[^<>\s]*>"
+_STRING_LITERAL = r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'"
+_IRI_REF = re.compile(_IRI_REFERENCE)
+_STRING = re.compile(_STRING_LITERAL)
 _DECLARED = re.compile(r"\bPREFIX\s+([a-z][\w.-]*)?:\s*<", re.IGNORECASE)
 _USED = re.compile(r"(?<![\w:])([A-Za-z][\w-]*):(?=\w)")
 
@@ -153,3 +156,65 @@ def _more_hint(page: Page) -> str:
         f"{counted}; showing {page.offset + 1}-{end}. Next page: offset={end}. "
         "Or filter, or aggregate (COUNT, GROUP BY)."
     )
+
+
+TERM_CAP: Final = 8  # names checked against the graph per query: a typo is among the first few, and each check costs a query
+_SUGGESTION_CUTOFF: Final = 0.7  # how alike two names must be for one to be offered as the other
+
+
+@dataclass(frozen=True)
+class Term:
+    """A name a query uses: as it was written (*text*) and as a full IRI (*iri*)."""
+
+    text: str
+    iri: str
+
+
+_PREFIX_DECLARATION = re.compile(r"\bPREFIX\s+([a-z][\w.-]*)?:\s*<([^<>\s]*)>", re.IGNORECASE)
+# One pass, left to right: a string, an IRI or a comment consumes its text, so nothing inside one is read as a name.
+# Written as small named pieces joined into one alternation, rather than as one expression nobody can read.
+_TOKENS = (
+    ("string", _STRING_LITERAL),
+    ("iri", _IRI_REFERENCE),
+    ("comment", r"#[^\n]*"),
+    ("name", r"(?<![\w:])(?P<prefix>[A-Za-z][\w-]*)?:(?P<local>\w[\w.-]*)"),
+)
+_SCAN = re.compile("|".join(f"(?P<{group}>{pattern})" for group, pattern in _TOKENS))
+
+
+def query_terms(query: str, known: Mapping[str, str]) -> list[Term]:
+    """The IRIs and prefixed names *query* uses, each once, in order of first use, at most ``TERM_CAP``.
+
+    A prefix is expanded from the query's own ``PREFIX`` lines first, then from *known*; a prefix nobody knows
+    is not a term (the engine reports it). The declarations themselves are not terms.
+    """
+    prefixes = {
+        **known,
+        **{m.group(1) or "": m.group(2) for m in _PREFIX_DECLARATION.finditer(query)},
+    }
+    body = _PREFIX_DECLARATION.sub(" ", query)
+    found: dict[str, Term] = {}
+    for match in _SCAN.finditer(body):
+        term = _term_of(match, prefixes)
+        if term is not None:
+            found.setdefault(term.iri, term)
+    return list(found.values())[:TERM_CAP]
+
+
+def _term_of(match: re.Match[str], prefixes: Mapping[str, str]) -> Term | None:
+    """The term a scan match is, or None for a string, a comment or a prefix nobody knows."""
+    if match["iri"]:
+        return Term(match["iri"], match["iri"][1:-1])
+    if not match["name"]:
+        return None
+    prefix = match["prefix"] or ""
+    if prefix not in prefixes:
+        return None
+    local = match["local"].rstrip(".")
+    return Term(f"{prefix}:{local}", prefixes[prefix] + local)
+
+
+def closest(name: str, candidates: Collection[str]) -> str | None:
+    """The candidate *name* most likely meant, or None when nothing resembles it."""
+    matches = difflib.get_close_matches(name, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
+    return matches[0] if matches else None

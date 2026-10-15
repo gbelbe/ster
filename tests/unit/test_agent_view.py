@@ -235,3 +235,68 @@ def test_a_vocabulary_without_label_or_hierarchy_predicates_keeps_only_what_its_
 )
 def test_the_prefix_a_term_is_written_with(name, prefix):
     assert agent_view._prefix_of(name) == prefix
+
+
+# ── which prefixes a session still has to be told ─────────────────────────────
+
+OTHER_NS = "https://example.org/other#"
+
+
+def test_a_session_that_was_told_nothing_is_sent_every_prefix():
+    used = {"zoo": NS, "dc": DC}
+
+    assert agent_view.unsent_prefixes(used, {}) == used
+
+
+def test_only_the_prefixes_not_yet_sent_are_sent():
+    assert agent_view.unsent_prefixes({"zoo": NS, "dc": DC}, {"zoo": NS}) == {"dc": DC}
+
+
+def test_nothing_is_sent_when_everything_was():
+    assert agent_view.unsent_prefixes({"zoo": NS}, {"zoo": NS, "dc": DC}) == {}
+
+
+def test_a_prefix_bound_to_another_namespace_than_before_is_sent_again():
+    assert agent_view.unsent_prefixes({"zoo": OTHER_NS}, {"zoo": NS}) == {"zoo": OTHER_NS}
+
+
+# ── search hits ───────────────────────────────────────────────────────────────
+
+DOG = {"uri": NS + "Dog", "label": "Dog", "kind": "concept"}
+CAT = {"uri": NS + "Cat", "label": "Cat", "kind": "concept"}
+STRANGER = {"uri": "https://elsewhere.org/Fish", "label": "Fish", "kind": "class"}
+
+
+def test_hits_have_their_uris_written_as_prefixed_names_with_the_table_used():
+    out = agent_view.shape_hits([DOG, CAT], {"zoo": NS, "dc": DC})
+
+    assert [hit["uri"] for hit in out["results"]] == ["zoo:Dog", "zoo:Cat"]
+    assert out["prefixes"] == {"zoo": NS}
+
+
+def test_hits_keep_their_other_fields_and_their_order():
+    out = agent_view.shape_hits([CAT, DOG], {"zoo": NS})
+
+    assert out["results"] == [
+        {"uri": "zoo:Cat", "label": "Cat", "kind": "concept"},
+        {"uri": "zoo:Dog", "label": "Dog", "kind": "concept"},
+    ]
+
+
+def test_a_hit_outside_every_known_namespace_stays_whole():
+    out = agent_view.shape_hits([STRANGER], {"zoo": NS})
+
+    assert out["results"] == [STRANGER]
+    assert "prefixes" not in out
+
+
+def test_no_hit_is_an_empty_list_and_no_table():
+    assert agent_view.shape_hits([], {"zoo": NS}) == {"results": []}
+
+
+def test_shaping_hits_does_not_change_the_hits_it_was_given():
+    hits = [dict(DOG)]
+
+    agent_view.shape_hits(hits, {"zoo": NS})
+
+    assert hits == [DOG]

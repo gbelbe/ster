@@ -43,8 +43,10 @@ def zoo() -> Taxonomy:
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _fresh_reminders():
     ms._REMINDERS.clear()
+    ms._SENT_PREFIXES.clear()
     yield
     ms._REMINDERS.clear()
+    ms._SENT_PREFIXES.clear()
 
 
 def _raw(zoo, tool: str, arguments: dict, meta: dict | None = None) -> str:
@@ -462,3 +464,310 @@ def test_an_answer_with_no_view_is_neither_opened_nor_marked(monkeypatch, zoo):
 
     assert opener.urls == []
     assert "opened" not in out
+
+
+# ── the prefix table is told to a session once, then only what is new ─────────
+
+PROPERTIES_OF_CONCEPTS = "SELECT DISTINCT ?p WHERE { ?s ?p ?o }"
+
+
+def test_the_second_answer_of_a_session_does_not_repeat_the_prefix_table(zoo):
+    first = _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS}, SESSION)
+    second = _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS}, SESSION)
+
+    assert "rdf" in first["prefixes"]
+    assert "prefixes" not in second
+    assert "rdf:type" in [row[0] for row in second["rows"]]
+
+
+def test_a_prefix_met_for_the_first_time_later_in_the_session_is_sent_alone(zoo):
+    _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS}, SESSION)  # tells rdf, skos
+    third_query = "SELECT DISTINCT ?type WHERE { ?s a ?type }"
+
+    third = _call(zoo, "run_sparql", {"query": third_query}, SESSION)
+
+    assert set(third.get("prefixes", {})) <= {"skos", "owl"}
+    assert "rdf" not in third.get("prefixes", {})
+
+
+def test_a_call_that_cannot_be_tied_to_a_session_is_sent_the_table_every_time(zoo):
+    _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS})
+
+    again = _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS})
+
+    assert "rdf" in again["prefixes"]
+
+
+def test_another_session_is_sent_the_table_again(zoo):
+    _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS}, SESSION)
+
+    other = _call(zoo, "run_sparql", {"query": PROPERTIES_OF_CONCEPTS}, OTHER)
+
+    assert "rdf" in other["prefixes"]
+
+
+def test_the_prefixes_a_session_was_told_are_remembered_up_to_the_capacity():
+    memory = ms._SentPrefixes(capacity=SECOND_SESSION_CAP)
+
+    assert memory.unsent("a", {"p": "n"}) == {"p": "n"}
+    assert memory.unsent("a", {"p": "n"}) == {}
+    memory.unsent("b", {"p": "n"})
+    memory.unsent("c", {"p": "n"})  # pushes "a" out
+
+    assert memory.unsent("a", {"p": "n"}) == {"p": "n"}
+
+
+def test_a_session_still_in_the_memory_keeps_what_it_was_told_when_others_arrive():
+    memory = ms._SentPrefixes(capacity=SECOND_SESSION_CAP)
+    memory.unsent("a", {"p": "n"})
+    memory.unsent("b", {"p": "n"})
+
+    assert memory.unsent("a", {"p": "n"}) == {}
+    assert memory.unsent("b", {"p": "n"}) == {}
+
+
+def test_without_a_session_the_memory_sends_everything_and_keeps_nothing():
+    memory = ms._SentPrefixes(capacity=SECOND_SESSION_CAP)
+
+    assert memory.unsent(None, {"p": "n"}) == {"p": "n"}
+    assert memory.unsent(None, {"p": "n"}) == {"p": "n"}
+
+
+# ── a query that finds nothing is told which of its names the graph has never heard of ──
+
+SKOS_PREFIX = f"PREFIX skos: <{SKOS}>\n"
+MISSPELT = SKOS_PREFIX + "SELECT ?s ?l WHERE { ?s skos:prefLable ?l }"
+GOOD_QUERY_NO_MATCH = (
+    SKOS_PREFIX + 'SELECT ?s WHERE { ?s skos:prefLabel ?l FILTER(?l = "no such label") }'
+)
+SUBJECT_AND_MISSING_PREDICATE = SKOS_PREFIX + f"SELECT ?o WHERE {{ <{NS}C1> skos:broader ?o }}"
+
+
+def test_a_query_with_a_misspelt_predicate_that_finds_nothing_is_told_so_and_what_was_meant(zoo):
+    answer = _call(zoo, "run_sparql", {"query": MISSPELT})
+
+    assert answer["rows"] == []
+    assert answer["unknown_terms"] == [{"term": "skos:prefLable", "did_you_mean": "skos:prefLabel"}]
+
+
+def test_a_query_that_finds_rows_is_not_checked(zoo):
+    answer = _call(zoo, "run_sparql", {"query": "SELECT ?s ?l WHERE { ?s skos:prefLabel ?l }"})
+
+    assert answer["rows"]
+    assert "unknown_terms" not in answer
+
+
+def test_a_query_whose_names_all_exist_is_not_blamed_for_finding_nothing(zoo):
+    answer = _call(zoo, "run_sparql", {"query": GOOD_QUERY_NO_MATCH})
+
+    assert answer["rows"] == []
+    assert "unknown_terms" not in answer
+
+
+def test_a_name_that_is_only_a_subject_is_not_reported_while_a_missing_predicate_is(zoo):
+    answer = _call(zoo, "run_sparql", {"query": SUBJECT_AND_MISSING_PREDICATE})
+
+    assert [entry["term"] for entry in answer["unknown_terms"]] == ["skos:broader"]
+
+
+def test_an_ask_is_never_checked(zoo):
+    answer = _call(zoo, "run_sparql", {"query": "ASK { ?s skos:prefLable ?l }"})
+
+    assert "unknown_terms" not in answer
+
+
+def test_a_query_the_engine_refused_is_not_checked(zoo):
+    answer = _call(zoo, "run_sparql", {"query": "SELECT ?s WHERE {{{ skos:prefLable"})
+
+    assert answer["error"] == "query_error"
+    assert "unknown_terms" not in answer
+
+
+def test_the_check_only_advises_and_leaves_the_rest_of_the_answer_as_it_was(zoo):
+    answer = _call(zoo, "run_sparql", {"query": MISSPELT})
+
+    assert answer["columns"] == ["s", "l"]
+    assert answer["row_count"] == 0
+    assert "error" not in answer
+
+
+def test_checking_the_names_leaves_one_trace_not_one_per_name(zoo, tmp_path):
+    from ster.query_trace import configure
+
+    configure(True, str(tmp_path))
+    try:
+        _call(zoo, "run_sparql", {"query": MISSPELT})
+    finally:
+        configure(False)
+
+    assert len(list(tmp_path.rglob("*.jsonl"))) == 1
+
+
+# ── search_entities: names written short, the table told once ─────────────────
+
+BOUND_ZOO = f"""@prefix zoo: <{NS}> .
+@prefix skos: <{SKOS}> .
+zoo:Dog a skos:Concept ; skos:prefLabel "Dog"@en .
+zoo:Doe a skos:Concept ; skos:prefLabel "Doe"@en .
+"""
+
+
+@pytest.fixture
+def bound_zoo(tmp_path):
+    """A graph read from a file that binds the zoo prefix, so its URIs can be written short."""
+    from ster import store
+
+    path = tmp_path / "zoo.ttl"
+    path.write_text(BOUND_ZOO, encoding="utf-8")
+    return store.load(path)
+
+
+def test_search_hits_come_with_their_uris_written_short_and_the_table(bound_zoo):
+    answer = _call(bound_zoo, "search_entities", {"query": "do"})
+
+    assert sorted(hit["uri"] for hit in answer["results"]) == ["zoo:Doe", "zoo:Dog"]
+    assert answer["prefixes"] == {"zoo": NS}
+    assert {hit["label"] for hit in answer["results"]} == {"Dog", "Doe"}
+
+
+def test_the_table_is_not_repeated_to_a_session_that_has_it(bound_zoo):
+    _call(bound_zoo, "search_entities", {"query": "do"}, SESSION)
+
+    again = _call(bound_zoo, "search_entities", {"query": "dog"}, SESSION)
+
+    assert [hit["uri"] for hit in again["results"]] == ["zoo:Dog"]
+    assert "prefixes" not in again
+
+
+def test_a_search_that_finds_nothing_is_an_empty_list(bound_zoo):
+    answer = _call(bound_zoo, "search_entities", {"query": "zebra"})
+
+    assert answer["results"] == []
+    assert "prefixes" not in answer
+
+
+def test_a_prefix_told_by_a_query_is_not_told_again_by_a_search(bound_zoo):
+    _call(bound_zoo, "run_sparql", {"query": "SELECT ?s WHERE { ?s a skos:Concept }"}, SESSION)
+
+    found = _call(bound_zoo, "search_entities", {"query": "dog"}, SESSION)
+
+    assert "prefixes" not in found or "zoo" in found["prefixes"]
+
+
+# ── what a model reads before it has asked anything ───────────────────────────
+
+TOOLS_LIST_CHAR_BUDGET = (
+    7200  # was about 10,000 characters (2,350 tokens) before the descriptions were cut
+)
+TIMELINE_PARAMETERS = ("after", "before", "group", "lane", "fold")
+
+
+def _tool_named(name: str) -> dict:
+    return next(tool for tool in ms.TOOLS if tool["name"] == name)
+
+
+def test_the_tool_list_a_model_reads_at_the_start_of_a_session_stays_within_its_budget():
+    size = len(json.dumps(ms.TOOLS, ensure_ascii=False, separators=(",", ":")))
+
+    assert size <= TOOLS_LIST_CHAR_BUDGET
+
+
+@pytest.mark.parametrize("tool", ["run_sparql", "open_view"])
+def test_a_tool_that_opens_a_timeline_still_documents_each_of_its_parameters(tool):
+    properties = _tool_named(tool)["inputSchema"]["properties"]
+
+    for name in TIMELINE_PARAMETERS:
+        assert properties[name]["description"].strip(), name
+
+
+def test_run_sparql_still_tells_a_model_what_to_do_with_an_empty_answer():
+    description = _tool_named("run_sparql")["description"]
+
+    assert "unknown_terms" in description
+    assert "did_you_mean" in description
+
+
+def test_run_sparql_still_names_the_ways_to_read_on_and_to_narrow():
+    description = _tool_named("run_sparql")["description"]
+
+    assert {"offset", "next_offset", "COUNT", "prefixes", "get_vocabulary"} <= set(
+        description.replace("'", " ").replace(",", " ").replace("(", " ").split()
+    )
+
+
+def test_get_vocabulary_still_says_how_to_ask_for_the_terms_it_left_out():
+    description = _tool_named("get_vocabulary")["description"]
+
+    assert "predicates_more" in description
+    assert "types_more" in description
+
+
+# ── what a search is handed, and which names a typo is compared with ──────────
+
+DEFAULT_SEARCH_LIMIT = 20
+ASKED_SEARCH_LIMIT = 3
+
+
+def _spy_on_search(monkeypatch) -> list[tuple]:
+    seen: list[tuple] = []
+    monkeypatch.setattr(ms.ctx, "search", lambda *call: seen.append(call) or [])
+    return seen
+
+
+def test_a_search_asks_for_twenty_hits_in_english_unless_told_otherwise(zoo, monkeypatch):
+    seen = _spy_on_search(monkeypatch)
+
+    _call(zoo, "search_entities", {"query": "dog"})
+
+    assert seen == [(zoo, "dog", DEFAULT_SEARCH_LIMIT, "en")]
+
+
+def test_a_search_passes_on_the_limit_and_the_language_it_was_given(zoo, monkeypatch):
+    seen = _spy_on_search(monkeypatch)
+
+    _call(zoo, "search_entities", {"query": "chien", "limit": ASKED_SEARCH_LIMIT, "lang": "fr"})
+
+    assert seen == [(zoo, "chien", ASKED_SEARCH_LIMIT, "fr")]
+
+
+def test_the_names_a_typo_is_compared_with_are_the_predicates_then_the_types(zoo, monkeypatch):
+    vocabulary = {
+        "predicates": [{"prefixed": "a:p"}, {"prefixed": "a:q"}],
+        "types": [{"prefixed": "a:T"}],
+    }
+    monkeypatch.setattr(ms.ctx, "vocabulary", lambda _tax: vocabulary)
+
+    assert ms._known_names(zoo) == ["a:p", "a:q", "a:T"]
+
+
+def test_a_vocabulary_that_failed_offers_no_names_to_compare_with(zoo, monkeypatch):
+    monkeypatch.setattr(ms.ctx, "vocabulary", lambda _tax: {"error": "no_source_file"})
+
+    assert ms._known_names(zoo) == []
+
+
+def test_a_vocabulary_with_only_types_still_offers_them(zoo, monkeypatch):
+    monkeypatch.setattr(ms.ctx, "vocabulary", lambda _tax: {"types": [{"prefixed": "a:T"}]})
+
+    assert ms._known_names(zoo) == ["a:T"]
+
+
+# ── the PREFIX lines a retry put in front of a query ──────────────────────────
+
+
+def test_the_prefixes_a_retry_added_are_the_ones_in_front_of_the_original_query():
+    original = "SELECT ?s WHERE { ?s rdf:type skos:Concept }"
+    declared = f"PREFIX rdf: <{RDF}>\nPREFIX skos: <{SKOS}>\n{original}"
+
+    assert ms._added_prefixes(declared, original) == ["rdf", "skos"]
+
+
+def test_a_prefix_the_original_query_declared_itself_is_not_counted_as_added():
+    original = f"PREFIX mine: <{NS}>\nSELECT ?s WHERE {{ ?s mine:p skos:Concept }}"
+    declared = f"PREFIX skos: <{SKOS}>\n{original}"
+
+    assert ms._added_prefixes(declared, original) == ["skos"]
+
+
+def test_a_query_nothing_was_added_to_has_no_added_prefixes():
+    assert ms._added_prefixes("SELECT 1", "SELECT 1") == []

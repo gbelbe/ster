@@ -12,7 +12,6 @@ from rdflib.namespace import RDF as RDF_NAMESPACE
 
 from ster import mcp_server as ms
 from ster.api import SSEBroadcaster, create_app
-from ster.model import Concept, Label, LabelType, Taxonomy
 
 scenarios("../features/mcp/mcp_response_budget.feature")
 
@@ -69,18 +68,6 @@ def _rest(ctx: dict[str, Any], **body: Any) -> dict:
 
 
 # ── givens ────────────────────────────────────────────────────────────────────
-
-
-@given(parsers.parse("a graph with {count:d} concepts"))  # noqa: V103
-def graph(ctx: dict[str, Any], count: int) -> None:
-    tax = Taxonomy()
-    tax.ontology_uri = "https://example.org/zoo"
-    for i in range(count):
-        uri = f"{NS}C{i}"
-        tax.concepts[uri] = Concept(
-            uri=uri, labels=[Label(lang="en", value=f"C{i}", type=LabelType.PREF)]
-        )
-    ctx["taxonomy"] = tax
 
 
 @given("an agent has run a query matching more than 25 rows")  # noqa: V103

@@ -8,7 +8,7 @@ code path. Nothing here knows a protocol: the MCP adapter chooses to apply it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from .query_shaping import Window, compress_uris, top_n
@@ -40,6 +40,20 @@ def shape_answer(payload: dict[str, Any], prefixes: Mapping[str, str]) -> dict[s
     if used:
         out["prefixes"] = used
     return out
+
+
+def shape_hits(hits: Sequence[Mapping[str, Any]], prefixes: Mapping[str, str]) -> dict[str, Any]:
+    """Search hits with their URIs written as prefixed names, and the table of the prefixes that were used."""
+    rows, used = compress_uris([[hit["uri"]] for hit in hits], prefixes)
+    shaped = [{**hit, "uri": row[0]} for hit, row in zip(hits, rows, strict=True)]
+    return {"results": shaped, "prefixes": used} if used else {"results": shaped}
+
+
+def unsent_prefixes(used: Mapping[str, str], sent: Mapping[str, str]) -> dict[str, str]:
+    """The prefixes in *used* that *sent* does not already hold, for a session that was told those earlier."""
+    return {
+        prefix: namespace for prefix, namespace in used.items() if sent.get(prefix) != namespace
+    }
 
 
 def shape_vocabulary(

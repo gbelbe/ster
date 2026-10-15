@@ -309,7 +309,11 @@ def test_call_get_entity_returns_the_entity(zoo):
 
 def test_call_search_entities_finds_by_label(zoo):
     payload, _ = _call(zoo, "search_entities", {"query": "dog"})
-    assert [h["uri"] for h in payload] == [NS + "Dog"]
+    [hit] = payload["results"]
+    prefix, _, local = hit["uri"].partition(":")
+    assert (
+        payload["prefixes"][prefix] + local == NS + "Dog"
+    )  # written short, with the table to read it back
 
 
 def test_call_unknown_tool_is_an_error_result_not_an_exception(zoo):

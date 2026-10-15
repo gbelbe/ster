@@ -9,11 +9,15 @@ from __future__ import annotations
 import pytest
 
 from ster.query_shaping import (
+    TERM_CAP,
     Page,
+    Term,
     Window,
+    closest,
     compress_uris,
     declare_prefixes,
     paged,
+    query_terms,
     slice_page,
     top_n,
     trim_page,
@@ -343,3 +347,79 @@ def test_a_prefix_followed_by_a_name_that_is_not_ascii_is_a_use():
     out = declare_prefixes("SELECT * WHERE { zoo:Éléphant ?p ?o }", PREFIXES)
 
     assert out.startswith(f"PREFIX zoo: <{NS}>\n")
+
+
+# ── query_terms: the names a query uses, as full IRIs ─────────────────────────
+
+ZOO_DOG = NS + "Dog"
+
+
+def test_a_prefixed_name_is_read_with_its_full_iri():
+    terms = query_terms("SELECT ?s WHERE { ?s a zoo:Dog }", PREFIXES)
+
+    assert terms == [Term("zoo:Dog", ZOO_DOG)]
+
+
+def test_an_iri_between_brackets_is_a_term():
+    terms = query_terms(f"SELECT ?s WHERE {{ ?s <{NS}hasTail> ?o }}", PREFIXES)
+
+    assert terms == [Term(f"<{NS}hasTail>", NS + "hasTail")]
+
+
+def test_a_prefix_the_query_declares_itself_is_used_to_expand():
+    query = "PREFIX my: <https://mine.org/>\nSELECT ?s WHERE { ?s my:p ?o }"
+
+    assert query_terms(query, PREFIXES) == [Term("my:p", "https://mine.org/p")]
+
+
+def test_the_declaration_itself_is_not_a_term():
+    query = f"PREFIX zoo: <{NS}>\nSELECT ?s WHERE {{ ?s ?p ?o }}"
+
+    assert query_terms(query, PREFIXES) == []
+
+
+def test_a_prefix_nobody_knows_is_not_a_term():
+    assert query_terms("SELECT ?s WHERE { ?s nope:p ?o }", PREFIXES) == []
+
+
+def test_text_inside_a_string_literal_is_not_a_term():
+    assert query_terms('SELECT ?s WHERE { ?s ?p "see zoo:Dog" }', PREFIXES) == []
+
+
+def test_a_term_used_twice_is_listed_once_in_order_of_first_use():
+    terms = query_terms("SELECT * WHERE { zoo:b zoo:a zoo:b . zoo:c zoo:a ?o }", PREFIXES)
+
+    assert [t.text for t in terms] == ["zoo:b", "zoo:a", "zoo:c"]
+
+
+def test_a_comment_is_not_read_for_terms():
+    assert query_terms("SELECT ?s WHERE { ?s ?p ?o } # zoo:Dog", PREFIXES) == []
+
+
+def test_no_more_than_the_cap_of_terms_are_returned():
+    body = " ".join(f"zoo:t{i} ?p ?o ." for i in range(TERM_CAP + 5))
+
+    assert len(query_terms(f"SELECT * WHERE {{ {body} }}", PREFIXES)) == TERM_CAP
+
+
+# ── closest: the known name a typo most likely meant ──────────────────────────
+
+
+def test_a_misspelt_name_gets_the_closest_known_one():
+    assert closest("zoo:hasTial", ["zoo:hasTail", "zoo:eats"]) == "zoo:hasTail"
+
+
+def test_a_name_that_resembles_nothing_gets_no_suggestion():
+    assert closest("zoo:qqqqq", ["zoo:hasTail", "zoo:eats"]) is None
+
+
+def test_the_suggestion_is_the_best_of_several_close_ones():
+    assert closest("zoo:hasTai", ["zoo:hasTails", "zoo:hasTail"]) == "zoo:hasTail"
+
+
+def test_nothing_known_gives_no_suggestion():
+    assert closest("zoo:p", []) is None
+
+
+def test_a_name_only_two_thirds_alike_is_not_offered_as_what_was_meant():
+    assert closest("zoo:partOf", ["zoo:hasPart"]) is None

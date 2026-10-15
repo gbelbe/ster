@@ -40,7 +40,7 @@ def _mcp_classes(client: TestClient) -> set[str]:
     }
     reply = client.post("/mcp", json=body, headers=AUTH).json()
     payload = json.loads(reply["result"]["content"][0]["text"])
-    return {hit["uri"] for hit in payload}
+    return {hit["uri"] for hit in payload["results"]}
 
 
 def _rest_classes(client: TestClient) -> set[str]:

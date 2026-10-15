@@ -21,12 +21,13 @@ import json
 import re
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from . import agent_view, warmup
+from . import agent_view, schema_check, warmup
 from . import mcp_context as ctx
+from .graph_source import source_of
 from .mcp_views import INLINE_HINT, ApiPost, open_view
 from .model import Taxonomy
 from .query_shaping import declare_prefixes
@@ -92,6 +93,7 @@ _MESSAGE: Final = "message"  # the key a failure carries its explanation under
 _ARG_LIMIT: Final = "limit"
 _ARG_OFFSET: Final = "offset"
 _ARG_PREDICATES: Final = "predicates"
+_PREFIXES: Final = "prefixes"  # the key an answer carries its table of prefixes under
 _ARG_TYPES: Final = "types"
 _LIMIT_SCHEMA = {"type": _INTEGER, _MINIMUM: 1, "maximum": 200}
 
@@ -111,16 +113,11 @@ _DATE_RANGE_ARGS: Final[dict[str, Any]] = {
     _ARG_AFTER: {
         **_STRING,
         _DESC: (
-            "Keep only timeline moments on or after this date/dateTime/year "
-            "(e.g. '2025' or '2025-01-01'). Filters moments, not which entities "
-            "are considered — an entity dated both before and after this bound "
-            "still appears, with only its later moment shown."
+            "Timeline: keep only moments on or after this date/dateTime/year (e.g. '2025-01-01'). "
+            "Filters moments, not which entities are considered."
         ),
     },
-    _ARG_BEFORE: {
-        **_STRING,
-        _DESC: "Keep only timeline moments on or before this date. Set both for a between filter.",
-    },
+    _ARG_BEFORE: {**_STRING, _DESC: "Timeline: keep only moments on or before this date."},
 }
 
 
@@ -135,27 +132,32 @@ _TIMELINE_LOOK_ARGS: Final[dict[str, Any]] = {
     _ARG_GROUP: {
         **_STRING,
         _DESC: (
-            "Timeline only: open it grouped into foldable swimlanes. One of 'class', "
-            "'when:year' / 'when:quarter' / 'when:month', or 'link:<predicate IRI>' (what each "
-            "entity points to, e.g. its product), 'inverse:<predicate IRI>' (what points at it) "
-            "or 'value:<predicate IRI>' (a property's value, e.g. a status). The result's "
-            "'view_groupings' lists the ones that exist for these entities with their 'by' "
-            "values: ask once, read it, then pass one back here."
+            "Timeline: swimlanes. 'class', 'when:year'|'when:quarter'|'when:month', or "
+            "'link:'|'inverse:'|'value:' followed by a predicate IRI. The result's 'view_groupings' "
+            "lists those that exist for these entities: read it, then pass one back."
         ),
     },
     _ARG_LANE: {
         **_STRING,
-        _DESC: (
-            "Timeline only: the lanes inside each swimlane, as a dimension like 'group'. "
-            "Defaults to 'class'; 'none' gives each swimlane a single row."
-        ),
+        _DESC: "Timeline: lanes inside each swimlane, as 'group'. Default 'class'; 'none' for one row.",
     },
     _ARG_FOLD: {
         **_STRING,
-        _DESC: (
-            "Timeline only: which swimlanes open folded to one summary bar — 'all', or their "
-            "keys (an entity IRI, a value, a bucket such as 2026-Q2) separated by commas."
-        ),
+        _DESC: "Timeline: swimlanes that open folded: 'all', or their keys separated by commas.",
+    },
+}
+
+
+# run_sparql takes the same timeline parameters as open_view, which documents them: repeating five long
+# descriptions in the list of tools every model reads at the start of a session costs more than it explains.
+_TIMELINE_ARGS_SEE_OPEN_VIEW: Final[dict[str, Any]] = {
+    **{
+        name: {**_STRING, _DESC: "Timeline view only: as for open_view."}
+        for name in (_ARG_AFTER, _ARG_BEFORE, _ARG_LANE, _ARG_FOLD)
+    },
+    _ARG_GROUP: {
+        **_STRING,
+        _DESC: "Timeline view only, as for open_view: the result's 'view_groupings' lists the options.",
     },
 }
 
@@ -210,15 +212,12 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "get_vocabulary",
         (
-            "The predicates, types, prefixes and language tags this file actually uses. "
-            "Call this before writing any SPARQL: it tells you whether labels are on "
-            "skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or "
-            "rdfs:subClassOf, and which language tags exist — the three things that "
-            "otherwise get guessed wrong and return zero rows. Predicates and types come "
-            "as [name, count] pairs, most used first; a name is already what a query "
-            "writes. Only the most used are listed (30 predicates, 15 types): "
-            "'predicates_more' and 'types_more' say how many were left out, and the "
-            "'predicates' and 'types' arguments ask for more."
+            "The predicates, types, prefixes and language tags this file uses. Call it before writing "
+            "SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the "
+            "hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are "
+            "[name, count] pairs, most used first, already as a query writes them. Only the 30 most "
+            "used predicates and 15 types are listed: 'predicates_more' and 'types_more' say how "
+            "many were left out, and the 'predicates' and 'types' arguments ask for more."
         ),
         {
             _ARG_PREDICATES: {"type": _INTEGER, _MINIMUM: 0},
@@ -237,21 +236,15 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "run_sparql",
         (
-            "Run a read-only SPARQL query (SELECT or ASK) against the open file and get "
-            "columns plus rows. Update forms (INSERT/DELETE/DROP/CLEAR/LOAD) are refused. "
-            "Use this for questions the other tools cannot answer directly, such as counting "
-            "or filtering by an arbitrary predicate.\n"
-            "Call get_vocabulary first and build the query from the predicates it reports — "
-            "do not assume a vocabulary. At most 'limit' rows come back (default 25); "
-            "'row_count' is the full count and 'truncated' says when rows were cut — "
-            "then read on with 'offset' set to 'next_offset', or better aggregate "
-            "(COUNT, GROUP BY), filter or add a LIMIT rather than listing. URIs of known namespaces "
-            "come as prefixed names, with the 'prefixes' that were used. A query is stopped after 10 seconds and returns a "
-            "'timeout' error: avoid unbounded joins and paths. If a "
-            "query returns zero rows, re-check the vocabulary "
-            "rather than guessing again; drop one triple pattern at a time to find the "
-            "empty one. Avoid naming a variable after a write keyword (?add, ?copy, ?create, "
-            "?move): the read-only guard matches those words and will refuse the query."
+            "Run a read-only SPARQL query (SELECT or ASK) against the open file; update forms are "
+            "refused. Call get_vocabulary first and build the query from the predicates it reports. "
+            "At most 'limit' rows come back (default 25): 'row_count' is the full count and "
+            "'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or "
+            "better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces "
+            "come as prefixed names, with the 'prefixes' used. A query is stopped after 10 seconds "
+            "('timeout'). On zero rows, 'unknown_terms' names what the graph has never heard of, "
+            "with a 'did_you_mean'. Do not name a variable after a write keyword (?add, ?copy, "
+            "?create, ?move): the read-only guard refuses it."
         ),
         {
             _ARG_QUERY: _STRING,
@@ -259,26 +252,19 @@ TOOLS: list[dict[str, Any]] = [
                 "type": "string",
                 "maxLength": _QUESTION_MAX,
                 _DESC: (
-                    "In one plain sentence, what this query looks for (for example 'Count the "
-                    "open epics of the CCDP'), in the language of the user's question. It is "
-                    "recorded in the query trace and shown as the step's title. Give it on "
-                    "every call: most clients cannot set the _meta field that carries it "
-                    "otherwise."
+                    "One plain sentence: what this query looks for, in the user's language (e.g. "
+                    "'Count the open epics of the CCDP'). It titles the step in the trace: give it "
+                    "on every call."
                 ),
             },
             "view": {
                 **_VIEW_ENUM,
                 _DESC: (
-                    "Show these results in ster's map, graph or timeline view. 'map' needs "
-                    "rows carrying coordinates, or naming an entity that does; 'timeline' "
-                    "needs rows naming dated entities; 'graph' needs a CONSTRUCT or "
-                    "DESCRIBE, since it draws triples. When the view cannot be built the "
-                    "rows still come back and 'view_unavailable' says why. On a caller "
-                    "running on the same machine as ster, the page opens on its own — "
-                    "'opened' says whether it did. Only when it did not (a remote caller, "
-                    "or nothing on a screen anyone is watching) do you need to hand "
-                    "'view_url' to the user as a link, rather than opening or "
-                    "screenshotting it yourself."
+                    "Also show the result in ster's 'map' (rows with coordinates, or naming an "
+                    "entity that has them), 'timeline' (dated entities) or 'graph' (needs a CONSTRUCT "
+                    "or DESCRIBE). Opens by itself when ster runs on the caller's machine ('opened' "
+                    "says whether it did); otherwise hand 'view_url' to the user. If it cannot be "
+                    "built, 'view_unavailable' says why."
                 ),
             },
             "open": {
@@ -291,35 +277,27 @@ TOOLS: list[dict[str, Any]] = [
                 "maximum": agent_view.AGENT_ROW_LIMIT_MAX,
                 _DESC: (
                     f"Most rows to return (default {agent_view.AGENT_ROW_LIMIT}, at most "
-                    f"{agent_view.AGENT_ROW_LIMIT_MAX}). Does not change row_count."
+                    f"{agent_view.AGENT_ROW_LIMIT_MAX})."
                 ),
             },
             _ARG_OFFSET: {
                 "type": _INTEGER,
                 _MINIMUM: 0,
-                _DESC: "Rows to skip: pass the 'next_offset' of a cut answer to read the next page.",
+                _DESC: "Rows to skip: the 'next_offset' of a cut answer reads the next page.",
             },
-            **_DATE_RANGE_ARGS,
-            **_TIMELINE_LOOK_ARGS,
+            **_TIMELINE_ARGS_SEE_OPEN_VIEW,
         },
         [_ARG_QUERY],
     ),
     _tool(
         "open_view",
         (
-            "Show a SPARQL query's result to the user in one of ster's views: 'map' "
-            "(places), 'timeline' (dated things) or 'graph' (the triples of a CONSTRUCT "
-            "or DESCRIBE). Opens the page in the user's browser when you run on the same "
-            "machine as ster; otherwise returns the link for you to give them. Checks "
-            "the result first and opens nothing when the view would be empty, saying "
-            "why in 'view_unavailable'. Returns the url, whether it was opened, and how "
-            "much the view shows. Build the query as for run_sparql. For 'timeline', "
-            "'after'/'before' keep only moments in a date range — pass these instead of "
-            "trying to bound dates in the SPARQL WHERE clause: the view resolves every "
-            "moment of each entity the query names, so a FILTER on the query's own date "
-            "variable narrows which entities are picked but not which of their moments "
-            "are drawn, and a document dated both decades ago and this week would still "
-            "show its old date."
+            "Show a SPARQL query's result to the user in one of ster's views: 'map' (places), "
+            "'timeline' (dated things) or 'graph' (the triples of a CONSTRUCT or DESCRIBE). Opens "
+            "the page when you run on the same machine as ster, otherwise returns the link. Opens "
+            "nothing for an empty view ('view_unavailable' says why). Build the query as for "
+            "run_sparql. For a timeline bound dates with 'after'/'before': a FILTER on the query's "
+            "own date variable picks entities, not which of their moments are drawn."
         ),
         {
             "view": _VIEW_ENUM,
@@ -406,8 +384,10 @@ def _tool_get_entity(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
     return ctx.entity(tax, args["uri"], args.get("lang", "en"))
 
 
-def _tool_search_entities(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
-    return ctx.search(tax, args[_ARG_QUERY], int(args.get(_ARG_LIMIT, 20)), args.get("lang", "en"))
+def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
+    hits = ctx.search(tax, args[_ARG_QUERY], int(args.get(_ARG_LIMIT, 20)), args.get("lang", "en"))
+    shaped = agent_view.shape_hits(hits, _prefix_table(tax))
+    return _told_once(shaped, call.agent_session_id)
 
 
 def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
@@ -479,6 +459,40 @@ def _failed_on_a_prefix(payload: dict[str, Any]) -> bool:
     return payload.get(_ERROR) == "query_error" and bool(_UNDECLARED_PREFIX.search(message))
 
 
+def _known_names(tax: Taxonomy) -> list[str]:
+    """The predicates and types the graph uses, as a query writes them: the names a mistyped one is compared with."""
+    vocabulary = ctx.vocabulary(tax)
+    return [
+        entry["prefixed"] for key in ("predicates", "types") for entry in vocabulary.get(key, [])
+    ]
+
+
+def _with_unknown_terms(
+    answer: dict[str, Any], tax: Taxonomy, query: str, prefixes: Mapping[str, str]
+) -> dict[str, Any]:
+    """*answer*, a query that found nothing, with the names it uses that the graph has never heard of.
+
+    Advice only: the rows, the count and everything else stay as the engine gave them.
+    """
+    unknown = schema_check.unknown_terms(source_of(tax), query, prefixes, _known_names(tax))
+    return {**answer, "unknown_terms": unknown} if unknown else answer
+
+
+def _told_once(answer: dict[str, Any], session_id: str | None) -> dict[str, Any]:
+    """*answer* with the prefix table cut down to the prefixes this session has not been given yet."""
+    if _PREFIXES not in answer:
+        return answer
+    fresh = _SENT_PREFIXES.unsent(session_id, answer[_PREFIXES])
+    rest = {key: value for key, value in answer.items() if key != _PREFIXES}
+    return {**rest, _PREFIXES: fresh} if fresh else rest
+
+
+def _added_prefixes(declared: str, query: str) -> list[str]:
+    """The prefixes of the ``PREFIX`` lines put in front of *query* to make *declared*."""
+    added = declared[: len(declared) - len(query)]
+    return re.findall(r"^PREFIX (\S*):", added, re.MULTILINE)
+
+
 def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any]:
     """The answer a model is given to a query: a page, URIs written short, a missing prefix declared once."""
     query = args[_ARG_QUERY]
@@ -490,10 +504,13 @@ def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any
     declared = declare_prefixes(query, prefixes) if _failed_on_a_prefix(payload) else query
     if declared != query:
         payload = _sparql(tax, call, args, declared, window)
-        payload["declared_prefixes"] = re.findall(
-            r"^PREFIX (\S*):", declared[: len(declared) - len(query)], re.MULTILINE
-        )
-    return payload if _ERROR in payload else agent_view.shape_answer(payload, prefixes)
+        payload["declared_prefixes"] = _added_prefixes(declared, query)
+    if _ERROR in payload:
+        return payload
+    shaped = agent_view.shape_answer(payload, prefixes)
+    if not shaped["rows"]:
+        shaped = _with_unknown_terms(shaped, tax, declared, prefixes)
+    return _told_once(shaped, call.agent_session_id)
 
 
 def _with_step_question(call: CallContext, args: dict) -> CallContext:
@@ -771,36 +788,57 @@ def _traced_tool_call(
     return result
 
 
-class _Reminders:
-    """The sessions that were already told, in full, what question metadata a call should carry.
-
-    Bounded: the oldest session is forgotten past *capacity*, and is then told again, which costs a few tokens
-    and nothing else.
-    """
+class _SessionMemory:
+    """What a bounded number of sessions were already told. The oldest session is forgotten first, and is then
+    told again, which costs a few tokens and nothing else."""
 
     def __init__(self, capacity: int) -> None:
         self._capacity = capacity
-        self._seen: OrderedDict[str, None] = OrderedDict()
+        self._told: OrderedDict[str, dict[str, str]] = OrderedDict()
         self._lock = threading.Lock()
+
+    def _record(self, session_id: str) -> tuple[dict[str, str], bool]:
+        """What *session_id* was told and whether the session was known. Call with the lock held."""
+        known = session_id in self._told
+        if known:
+            self._told.move_to_end(session_id)
+        else:
+            self._told[session_id] = {}
+            while len(self._told) > self._capacity:
+                # Only the key is read, and None is as falsy as False: the oldest goes either way.
+                self._told.popitem(last=False)  # pragma: no mutate
+        return self._told[session_id], known
+
+    def clear(self) -> None:
+        with self._lock:
+            self._told.clear()
+
+
+class _Reminders(_SessionMemory):
+    """The sessions that were already told, in full, what question metadata a call should carry."""
 
     def first_time(self, session_id: str) -> bool:
         """True the first time *session_id* is asked about (and remembers it); False after."""
         with self._lock:
-            if session_id in self._seen:
-                self._seen.move_to_end(session_id)
-                return False
-            self._seen[session_id] = None  # pragma: no mutate
-            while len(self._seen) > self._capacity:
-                # Only the key is read, and None is as falsy as False: the oldest goes either way.
-                self._seen.popitem(last=False)  # pragma: no mutate
-            return True
+            return not self._record(session_id)[1]
 
-    def clear(self) -> None:
+
+class _SentPrefixes(_SessionMemory):
+    """The prefixes each session was already given a table for, so that a table is not sent twice."""
+
+    def unsent(self, session_id: str | None, used: Mapping[str, str]) -> dict[str, str]:
+        """The prefixes in *used* this session has not been told yet (all of them without a session)."""
+        if session_id is None:
+            return dict(used)
         with self._lock:
-            self._seen.clear()
+            told, _known = self._record(session_id)
+            fresh = agent_view.unsent_prefixes(used, told)
+            told.update(fresh)
+            return fresh
 
 
 _REMINDERS: Final = _Reminders(capacity=512)
+_SENT_PREFIXES: Final = _SentPrefixes(capacity=512)
 
 
 def _add_question_metadata_notice(payload: dict[str, Any], call: CallContext) -> None:
