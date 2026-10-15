@@ -101,12 +101,19 @@ def test_the_workflow_runs_the_campaign_only_when_asked_to():
         "mutation-ratchet"
     ]
     steps = {step.get("name") or step.get("uses", ""): step for step in job["steps"]}
-    guarded = "steps.scope.outputs.touched == 'true'"
+    # run only when the change can move the score AND the gate is on for this repo (pyproject.toml)
+    guarded = "steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'"
     assert (
         "scripts/mutation_scope.py" in steps["Does this change touch what mutmut mutates?"]["run"]
     )
-    for name in ("uv sync --extra mutation --extra dev", "mutmut run", "Cache mutmut results"):
+    assert "gate_config.py mutation" in steps["Is the mutation ratchet on for this repo?"]["run"]
+    for name in (
+        "uv sync --extra mutation --extra dev",
+        "mutmut run (diff-scoped)",
+        "Cache mutmut results",
+    ):
         assert steps[name]["if"] == guarded, name
+    assert "scripts/mutation_plan.py run" in steps["mutmut run (diff-scoped)"]["run"]
     ratchet = next(v for k, v in steps.items() if k.startswith("Mutation ratchet"))
     assert ratchet["if"] == guarded
     # scheduled and manual runs never ask: they always run the campaign

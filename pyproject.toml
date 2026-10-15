@@ -192,8 +192,9 @@ pytest_add_cli_args_test_selection = [
     "-m",
     "mutation",
 ]
-cache_invalidation_files = ["tests/**/*.py", "conftest.py"]
-on_dependency_change = "rerun"
+# scripts/mutation_plan.py decides what a change invalidates (an edited test re-tests the functions it covers, not the whole
+# campaign); mutmut's own blunt invalidation is turned down so it does not reset everything first.
+on_dependency_change = "warn"
 
 # ── Entry points ──────────────────────────────────────────────────────────────
 
@@ -219,6 +220,9 @@ Issues     = "https://github.com/gbelbe/ster/issues"
 testpaths    = ["tests", "agent-app/tests"]  # the agent app is part of the wheel, so its tests are part of the coverage
 addopts      = "--tb=short --strict-markers --strict-config"
 asyncio_mode = "auto"
+# craft-gate's scripts import their siblings (astfuncs, gitdiff, craftcov_core…) as top-level modules, as they do when run
+# from scripts/; the tests that import them as scripts.<name> need the same resolution.
+pythonpath   = [".", "scripts"]
 markers = [
     "integration: end-to-end test that exercises real I/O (deselect with -m 'not integration')",
     "mutation: focused behavioral tests used by mutmut to kill mutants",
@@ -366,3 +370,10 @@ name = "domain leaf layers do not import the cross dispatcher"
 type = "forbidden"
 source_modules = ["ster.domain.skos", "ster.domain.owl", "ster.domain.onto"]
 forbidden_modules = ["ster.domain.cross"]
+
+[tool.craft-gate.patch-coverage]
+source = "ster"
+
+[tool.craft-gate.bdd]
+# the scenarios are bound to their steps in tests/step_defs; tests/features holds the .feature files
+paths = ["tests/features", "tests/step_defs"]

@@ -136,15 +136,19 @@ jobs:
             echo "touched=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Is the mutation ratchet on for this repo?
+        id: gate
+        run: python3 scripts/gate_config.py mutation
+
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
-        if: steps.scope.outputs.touched == 'true'
+        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
 
       - name: uv sync --extra mutation --extra dev
-        if: steps.scope.outputs.touched == 'true'
+        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
         run: uv sync --extra mutation --extra dev
 
       - name: Cache mutmut results
-        if: steps.scope.outputs.touched == 'true'
+        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mutants
@@ -155,17 +159,59 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: rm -rf mutants
 
-      - name: mutmut run
-        if: steps.scope.outputs.touched == 'true'
-        run: uv run mutmut run
+      # A full campaign on first initialisation and on the few cache-wide causes (a lock file, the dependency
+      # list, pytest's arguments, the root conftest); otherwise only what the diff can have changed.
+      - name: mutmut run (diff-scoped)
+        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
+        run: uv run python3 scripts/mutation_plan.py run --base "origin/${{ github.base_ref || 'main' }}"
 
       - name: "Mutation ratchet: touched functions' mutation score"
-        if: steps.scope.outputs.touched == 'true'
-        run: uv run python3 scripts/check_mutation_ratchet.py --base "origin/${{ github.base_ref || 'main' }}" --threshold 80
+        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
+        run: >
+          uv run python3 scripts/check_mutation_ratchet.py
+          --base "origin/${{ github.base_ref || 'main' }}"
+          --threshold ${{ steps.gate.outputs.threshold }}
+          --improvement ${{ steps.gate.outputs.improvement }}
 
       - name: Nothing mutated was touched
         if: steps.scope.outputs.touched != 'true'
         run: echo "No mutated file, selected test or mutmut setting changed - the mutation score cannot have moved."
+
+  # ── 1c-bis. Behaviour coverage (Gherkin) ────────────────────────────────────
+  # Runs only the scenarios and applies diff-cover to that report: every line the diff changed must be
+  # exercised by a scenario, not only by a unit test. On unless declared off in pyproject.toml's
+  # [tool.craft-gate.bdd] (see CRAFTSMANSHIP.md, "Test gates").
+  behaviour-coverage:
+    name: Behaviour coverage (Gherkin)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !endsWith(github.actor, '[bot]')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+
+      - name: Is this gate on for this repo?
+        id: gate
+        run: python3 scripts/gate_config.py bdd
+
+      - name: uv sync --extra dev
+        if: steps.gate.outputs.status == 'run'
+        run: uv sync --extra dev
+
+      - name: Run the behaviour tests with coverage
+        if: steps.gate.outputs.status == 'run'
+        run: uv run pytest ${{ steps.gate.outputs.paths }} --cov --cov-report=xml:coverage-bdd.xml
+
+      - name: "Behaviour coverage: changed lines must be covered by scenarios"
+        if: steps.gate.outputs.status == 'run'
+        run: |
+          set -f   # the exclude globs are for diff-cover, not for this shell
+          uv run diff-cover coverage-bdd.xml \
+            --compare-branch "origin/${{ github.base_ref }}" \
+            --fail-under ${{ steps.gate.outputs.threshold }} \
+            ${{ steps.gate.outputs.exclude && format('--exclude {0}', steps.gate.outputs.exclude) || '' }}
 
   # ── 1d. Tidy First ratchet (diff-aware) ──────────────────────────────────────
   # Text-only check on commit messages — no deps to install, no build. Kept as
@@ -375,15 +421,22 @@ jobs:
             coverage.xml
             pytest-report.xml
 
-      - name: Patch coverage — changed lines must be ≥ 90% covered
-        # Diff-aware: only on PRs, once (latest Python).
-        # The 90% floor applies to every module — the curses-era exclusions
-        # (viewer.py / ai_model_picker.py) went away with those files.
+      - name: Is patch coverage on for this repo?
+        id: gate
         if: matrix.python-version == '3.13' && github.event_name == 'pull_request'
-        run: >
-          uv run diff-cover coverage.xml
-          --compare-branch "origin/${{ github.base_ref }}"
-          --fail-under 90
+        run: python3 scripts/gate_config.py patch-coverage
+
+      - name: Patch coverage — changed lines must be covered
+        # Diff-aware: only on PRs, once (latest Python). The threshold (90) and what is left out of the
+        # measurement (test files: their own lines always run) are settings in pyproject.toml's
+        # [tool.craft-gate.patch-coverage], not edits here.
+        if: matrix.python-version == '3.13' && github.event_name == 'pull_request' && steps.gate.outputs.status == 'run'
+        run: |
+          set -f   # the exclude globs are for diff-cover, not for this shell
+          uv run diff-cover coverage.xml \
+            --compare-branch "origin/${{ github.base_ref }}" \
+            --fail-under ${{ steps.gate.outputs.threshold }} \
+            ${{ steps.gate.outputs.exclude && format('--exclude {0}', steps.gate.outputs.exclude) || '' }}
 
       - name: Upload coverage to Codecov
         # Upload only once (latest Python) to avoid duplicate reports

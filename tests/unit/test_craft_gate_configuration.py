@@ -24,8 +24,9 @@ def test_mutmut_is_a_default_dependency_and_configured_for_ster() -> None:
     assert '"mutmut>=' in pyproject
     assert "[tool.mutmut]" in pyproject
     assert 'source_paths = ["ster"]' in pyproject
-    assert 'cache_invalidation_files = ["tests/**/*.py", "conftest.py"]' in pyproject
-    assert 'on_dependency_change = "rerun"' in pyproject
+    # scripts/mutation_plan.py decides what a change invalidates; mutmut's own reset is turned down
+    assert 'on_dependency_change = "warn"' in pyproject
+    assert "cache_invalidation_files" not in pyproject
 
 
 def test_github_ci_keeps_mutation_and_reporting_jobs() -> None:

@@ -1,6 +1,12 @@
 ---
 name: tidy-first
-description: Before writing a feature or fix, check the code you're about to touch against the craftsmanship catalog (Beck's Tidy First, Fowler's Refactoring smells, Clean Code, Feathers' legacy-code method) and tidy it first as its own commit, separate from the behavioral one. Use before starting any change to an existing file, class, or function, before writing new code (as a design checklist), and when the tidy-ratchet (pre-push hook / CI) blocks a push for missing a tidy(<type>): or test(characterize): commit.
+description: >-
+  Before writing a feature or fix, check the code you're about to touch against the
+  craftsmanship catalog (Beck's Tidy First, Fowler's Refactoring smells, Clean Code, Feathers'
+  legacy-code method) and tidy it first as its own commit, separate from the behavioral one.
+  Use before starting any change to an existing file, class, or function, before writing new
+  code (as a design checklist), and when the tidy-ratchet (pre-push hook / CI) blocks a push
+  for missing a tidy(<type>): or test(characterize): commit.
 ---
 
 # Tidy First
@@ -38,10 +44,6 @@ section instead — scope craftCov to the touched file, fix one instance of
 every heuristic it finds present, bundle all of it into one `tidy(multi):`
 commit. No judgment call needed there: presence (count > 0) *is* the
 decision, and CI's `refactor-first` gate checks the outcome mechanically.
-New code is never exempt there: no touched file may gain a finding of any of
-those heuristics, and a new file must have none, even with a `Tidy-Exempt:`
-trailer (which waives only the duty to end lower). Write what you add clean
-from the start.
 
 **Same exception** for cyclomatic/cognitive complexity, invariant return,
 and duplicated string literal (CG032-CG035) — `scripts/
@@ -72,3 +74,10 @@ hides the patch-coverage step. Run the gates on the *committed* range, then push
   become the rule").
 - `catalog.yaml` — machine-readable mirror of the catalog table, for tooling
   that wants to consume it programmatically rather than parse markdown.
+
+## Numbers and exemptions come from the repo's config
+
+The thresholds the gates use, and what a `Tidy-Exempt:` trailer may waive, are in
+`craft-gate.toml` (or `[tool.craft-gate]` in `pyproject.toml`) at the repo root. Read it rather
+than assuming the defaults, and never loosen a value to make a gate pass: fix the code.
+`CRAFTSMANSHIP.md`'s "Configuration" section has the rules.

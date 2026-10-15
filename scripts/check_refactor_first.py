@@ -11,12 +11,12 @@ heuristic type (the workflow this gate checks the outcome of) always drops
 the total by exactly the number of heuristic types that were present, so a
 strict total decrease is exactly what that workflow produces.
 
-A `Tidy-Exempt:` trailer anywhere in the commit range waives only that "must
-go down" duty (the same escape hatch check_tidy_ratchet.sh already uses). It
-never waives the rule on new code: no touched file may end with more findings
-of any one heuristic than it began with, and a new file must have none at all.
-Code you add arrives clean, exempt or not. The "before" is the merge-base, so
-what landed on main since the branch began is never counted against it.
+Also fails on any finding that sits on a line the change added or rewrote: new
+code is not legacy, so there is nothing to grandfather. A new file must scan clean.
+
+A `Tidy-Exempt:` trailer anywhere in the commit range — the same escape hatch
+check_tidy_ratchet.sh uses — waives the per-file ratchet above (nothing to tidy,
+so no tidy to demand), not the new-code rule.
 
 Needs its own full-corpus scan of the merge-base tree via a throwaway `git
 worktree` (dupes is corpus-wide — a duplicate only means anything relative
@@ -36,60 +36,45 @@ Examples:
 
 from __future__ import annotations
 
-import argparse
-import subprocess
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from craftcov import (
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent)
+)  # siblings by bare name, also when imported as scripts.<name>
+from craftcov import (  # noqa: E402
+    Finding,
+    aggregate,
     build_detector_index,
     discover_python_files,
     load_catalog,
     merge_corpus_findings,
     scan_files,
 )
+from gate_config import (  # noqa: E402
+    REFACTOR_FIRST,
+    ConfigError,
+    Waive,
+    find_root,
+    load_settings,
+    waive_from,
+)
+from gitdiff import (  # noqa: E402
+    added_lines,
+    base_ref_parser,
+    git,
+    has_tidy_exempt,
+    touched_python_files,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+MUST_DECREASE = "must-decrease"
 
 
-def _git(args: list[str], cwd: Path, check: bool = True) -> str:
-    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
-    if check and proc.returncode != 0:
-        raise SystemExit(f"✗ git {' '.join(args)} failed:\n{proc.stderr}")
-    return proc.stdout
-
-
-def touched_python_files(repo: Path, base_sha: str, head_ref: str) -> list[tuple[str, str]]:
-    """(old_rel, new_rel) for every added/copied/modified/renamed .py file
-    between base_sha and head_ref — old == new except for a real rename."""
-    out = _git(
-        ["diff", "--name-status", "-M", "--diff-filter=ACMR", base_sha, head_ref, "--", "*.py"],
-        cwd=repo,
-    )
-    pairs: list[tuple[str, str]] = []
-    for line in out.splitlines():
-        if not line:
-            continue
-        parts = line.split("\t")
-        status = parts[0]
-        if status.startswith("R"):
-            pairs.append((parts[1], parts[2]))
-        else:
-            pairs.append((parts[1], parts[1]))
-    return pairs
-
-
-def has_tidy_exempt(repo: Path, base_sha: str, head_ref: str) -> bool:
-    out = _git(["log", "--format=%B", f"{base_sha}..{head_ref}"], cwd=repo, check=False)
-    return any(line.startswith("Tidy-Exempt:") for line in out.splitlines())
-
-
-def per_file_findings(root: Path) -> dict[str, Counter[str]]:
-    """Findings across the 8 detectable heuristics, per file and per heuristic,
-    for a full scan of `root` — bypasses craftcov.py's cache (see module docstring).
+def scan_findings(root: Path) -> dict[str, list[Finding]]:
+    """Every finding across the 8 detectable heuristics, per file, for a
+    full scan of `root` — bypasses craftcov.py's cache (see module docstring).
 
     `root` MUST be fully resolved (no symlink components) before this is
     called, matching craftcov.py's own `main()` convention: ruff/vulture
@@ -104,69 +89,126 @@ def per_file_findings(root: Path) -> dict[str, Counter[str]]:
     files = discover_python_files(root)
     by_file = scan_files(root, files, rule_maps, whole_tool, vulture_min_confidence=0)
     merge_corpus_findings(root, files, by_file, corpus_tool)
-    counted = {rel: Counter(f["heuristic_id"] for f in found) for rel, found in by_file.items()}
-    return {rel: c for rel, c in counted.items() if c}  # a file with 0 findings is simply absent
+    return by_file
 
 
-def scan_ref(repo: Path, ref: str, scratch_parent: Path) -> dict[str, Counter[str]]:
-    """per_file_findings for `ref`, checked out into a throwaway worktree —
+def per_file_totals(root: Path) -> dict[str, int]:
+    """rel -> number of findings; a file with 0 findings is simply absent."""
+    return aggregate(scan_findings(root)).by_file
+
+
+def scan_ref(repo: Path, ref: str, scratch_parent: Path, scan=scan_findings):
+    """`scan` (findings by default) of `ref`, checked out into a throwaway worktree —
     unless `ref` is exactly what's already on disk (HEAD in the normal CI
     checkout), which is scanned in place to skip a redundant checkout."""
     if ref == "HEAD":
-        return per_file_findings(repo)
+        return scan(repo)
     worktree = (scratch_parent / "refactor-first-ref").resolve()
-    _git(["worktree", "add", "--detach", str(worktree), ref], cwd=repo)
+    git(["worktree", "add", "--detach", str(worktree), ref], cwd=repo)
     try:
-        return per_file_findings(worktree)
+        return scan(worktree)
     finally:
-        _git(["worktree", "remove", "--force", str(worktree)], cwd=repo, check=False)
+        git(["worktree", "remove", "--force", str(worktree)], cwd=repo, check=False)
 
 
-def check_files(
+def regressions(
     pairs: list[tuple[str, str]],
-    base_found: dict[str, Counter[str]],
-    head_found: dict[str, Counter[str]],
-    exempt: bool,
+    base_totals: dict[str, int],
+    head_totals: dict[str, int],
+    mode: str = MUST_DECREASE,
 ) -> list[str]:
-    """One message per touched file that breaks the gate.
+    """One report line per touched file whose total broke the per-file rule.
 
-    Never waived: a heuristic whose count rose (a new file has no "before", so any finding is a rise).
-    Waived by `exempt`: the file's total not going down (or, at 0, staying there is all that is asked)."""
+    A clean file must stay clean. Otherwise *mode* decides: "must-decrease" (the default)
+    wants a strictly lower total; "must-not-increase" accepts an unchanged one.
+    """
+    strict = mode == MUST_DECREASE
     failures: list[str] = []
     for old_rel, new_rel in pairs:
-        before, after = base_found.get(old_rel, Counter()), head_found.get(new_rel, Counter())
-        label = new_rel if old_rel == new_rel else f"{old_rel} -> {new_rel}"
-        rose = sorted(h for h in after if after[h] > before[h])
-        if rose:
-            added = ", ".join(f"{h} {before[h]} -> {after[h]}" for h in rose)
-            failures.append(f"  {label}: new code adds findings ({added}); no exemption applies")
+        before = base_totals.get(old_rel, 0)
+        after = head_totals.get(new_rel, 0)
+        if (after == 0) if before == 0 else ((after < before) if strict else (after <= before)):
             continue
-        total_before, total_after = sum(before.values()), sum(after.values())
-        if not exempt and total_before and total_after >= total_before:
-            failures.append(f"  {label}: {total_before} -> {total_after} (needed < {total_before})")
+        label = new_rel if old_rel == new_rel else f"{old_rel} -> {new_rel}"
+        needed = "0" if before == 0 else f"{'<' if strict else '<='} {before}"
+        failures.append(f"  {label}: {before} -> {after} (needed {needed})")
     return failures
 
 
+def new_code_findings(
+    repo: Path,
+    span: tuple[str, str],
+    pairs: list[tuple[str, str]],
+    head_findings: dict[str, list[Finding]],
+) -> list[str]:
+    """One report line per finding sitting on a line this change added or rewrote.
+
+    New code has no legacy to grandfather, so this holds whatever a `Tidy-Exempt:` trailer
+    says. A brand-new file is all added lines, so it must scan clean.
+    """
+    base, head = span
+    failures: list[str] = []
+    for old_rel, new_rel in pairs:
+        added = added_lines(base, head, repo, tuple(dict.fromkeys((old_rel, new_rel))))
+        for f in sorted(head_findings.get(new_rel, []), key=lambda x: x["line"]):
+            if f["line"] in added:
+                failures.append(
+                    f"  {new_rel}:{f['line']}  {f['heuristic_code']} {f['heuristic_id']}"
+                )
+    return failures
+
+
+def report_new_code(failures: list[str]) -> None:
+    print(
+        "✗ Refactor First gate: new code is not clean "
+        "(a Tidy-Exempt: trailer does not waive this):",
+        file=sys.stderr,
+    )
+    for f in failures:
+        print(f, file=sys.stderr)
+    print(
+        "\n  A finding on a line this change added is not legacy to grandfather. Fix it in the\n"
+        "  same change (see CRAFTSMANSHIP.md's 'Refactor First'; craftcov.py --file <path>).",
+        file=sys.stderr,
+    )
+
+
+def report_failures(failures: list[str]) -> None:
+    print(
+        "✗ Refactor First gate: total detectable-heuristic count did not go down for:",
+        file=sys.stderr,
+    )
+    for f in failures:
+        print(f, file=sys.stderr)
+    print(
+        "\n  Fix one instance of every heuristic craftcov.py finds present in a touched\n"
+        "  file (see CRAFTSMANSHIP.md's 'Refactor First'), bundled into one tidy(multi):\n"
+        "  commit, or add a Tidy-Exempt: trailer if nothing genuinely applies.",
+        file=sys.stderr,
+    )
+
+
+def _waived(waive: Waive) -> str:
+    rules = [
+        name
+        for name, off in (
+            ("the per-file ratchet", waive.legacy_debt),
+            ("the new-code rule", waive.new_code),
+        )
+        if off
+    ]
+    return " and ".join(rules)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument(
-        "--base", required=True, help="base ref this branch diverged from, e.g. origin/main"
-    )
+    parser = base_ref_parser(__doc__)
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--path", default=str(REPO_ROOT), help="repo root (default: this repo)")
     args = parser.parse_args()
 
     repo = Path(args.path).resolve()
 
-    verify = subprocess.run(
-        ["git", "rev-parse", "--verify", "--quiet", args.base],
-        cwd=repo,
-        capture_output=True,
-        check=False,
-    )
-    if verify.returncode != 0:
+    if not git(["rev-parse", "--verify", "--quiet", args.base], cwd=repo, check=False).strip():
         print(
             f"⚠ refactor-first gate: '{args.base}' not found locally — "
             "skipping (git fetch it first)",
@@ -174,37 +216,47 @@ def main() -> int:
         )
         return 0
 
-    merge_base = _git(["merge-base", args.base, args.head], cwd=repo).strip()
+    merge_base = git(["merge-base", args.base, args.head], cwd=repo).strip()
 
     pairs = touched_python_files(repo, merge_base, args.head)
     if not pairs:
         return 0  # nothing touched, nothing to check
 
-    exempt = has_tidy_exempt(repo, merge_base, args.head)
+    try:
+        settings = load_settings(find_root(repo))
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    waive = waive_from(settings, has_tidy_exempt(merge_base, args.head, cwd=repo))
+    if waive.legacy_debt or waive.new_code:
+        print(
+            f"refactor-first gate: Tidy-Exempt: trailer found in {merge_base[:8]}..{args.head}"
+            f" — waiving: {_waived(waive)}."
+        )
 
     with tempfile.TemporaryDirectory(prefix="craft-gate-refactor-first-") as tmp:
         scratch = Path(tmp)
-        base_found = scan_ref(repo, merge_base, scratch)
-        head_found = scan_ref(repo, args.head, scratch)
-
-    failures = check_files(pairs, base_found, head_found, exempt)
-    if failures:
-        print("✗ Refactor First gate:", file=sys.stderr)
-        for f in failures:
-            print(f, file=sys.stderr)
-        print(
-            "\n  New code arrives clean, with or without a Tidy-Exempt: trailer: do not add a\n"
-            "  finding of any heuristic. Beyond that, fix one instance of every heuristic found\n"
-            "  present in a touched file (see CRAFTSMANSHIP.md's 'Refactor First'), bundled into\n"
-            "  one tidy(multi): commit; Tidy-Exempt: waives only that second duty.",
-            file=sys.stderr,
+        head_findings = scan_ref(repo, args.head, scratch)
+        base_totals = (
+            {} if waive.legacy_debt else scan_ref(repo, merge_base, scratch, per_file_totals)
         )
-        return 1
 
-    if exempt:
-        print("refactor-first gate: Tidy-Exempt: waives the 'must go down' duty only.")
-    print(f"✓ Refactor First gate: {len(pairs)} touched file(s) OK.")
-    return 0
+    status = 0
+    head_totals = aggregate(head_findings).by_file
+    mode = settings[REFACTOR_FIRST]["per-file"]
+    failures = [] if waive.legacy_debt else regressions(pairs, base_totals, head_totals, mode)
+    if failures:
+        report_failures(failures)
+        status = 1
+    spans = (merge_base, args.head)
+    new_failures = [] if waive.new_code else new_code_findings(repo, spans, pairs, head_findings)
+    if new_failures:
+        report_new_code(new_failures)
+        status = 1
+
+    if status == 0:
+        print(f"✓ Refactor First gate: {len(pairs)} touched file(s) OK.")
+    return status
 
 
 if __name__ == "__main__":
