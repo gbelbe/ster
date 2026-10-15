@@ -26,9 +26,8 @@ because `ster/tui` and `ster/nav` import nearly all of `ster/core`, `store`,
 real coverage.
 
 **Tests run on the current Python only locally** (fast feedback). GitHub Actions
-runs the **3.12 / 3.13 matrix** on every PR — multi-version support is enforced
-on the PR rather than locally. After pushing, check `gh pr checks` to confirm
-every version is green.
+runs the tests on **Python 3.13** on every PR (3.12 is no longer tested). After
+pushing, check `gh pr checks` to confirm they are green.
 
 The git pre-push hook (prek runs `scripts/pre-push.sh`, installed via
 `bash scripts/install-hooks.sh`) blocks any `git push` that does not have a

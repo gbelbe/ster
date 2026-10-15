@@ -13,11 +13,11 @@ process from first clone to merged pull request.
 | uv | latest | `pip install uv` or `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | git | 2.x+ | system package manager |
 
-To run both Python versions in the test matrix you need both interpreters
+CI tests on Python 3.13; to match it locally you need that interpreter
 installed. `uv` can manage them for you:
 
 ```bash
-uv python install 3.12 3.13
+uv python install 3.13
 ```
 
 ---
@@ -83,9 +83,8 @@ can't drift:
 | craftCov reports | local Markdown report + SARIF artifact |
 
 Tests run on your current interpreter locally; **GitHub Actions runs the
-3.12 / 3.13 matrix on every PR** — so support for both is enforced on the PR,
-not locally. After pushing, check `gh pr checks` to confirm every version is
-green.
+tests on Python 3.13 on every PR** (3.12 is no longer tested). After pushing,
+check `gh pr checks` to confirm they are green.
 
 On success `scripts/ci.sh` writes a `.ci-passed` sentinel. The pre-push hook reads
 it and blocks `git push` if the gate has not passed in the last 24 hours.
@@ -220,10 +219,10 @@ The sentinel expires after 24 hours (60 minutes for `scripts/release.sh`). Re-ru
 
 Run `bash scripts/install-hooks.sh` once after cloning.
 
-**A Python version is missing from the test matrix**
+**The Python version CI tests on (3.13) is missing**
 
 ```bash
-uv python install 3.12   # or 3.13
+uv python install 3.13
 bash scripts/ci.sh
 ```
 
