@@ -11,8 +11,6 @@ from ster.query_trace import jsonl, retention
 from ster.query_trace.jsonl import JsonlTraceRecorder
 from ster.query_trace.retention import Policy
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
-
 TODAY = date(2026, 10, 10)
 TEXT = "utf-8"
 MB = 1024 * 1024

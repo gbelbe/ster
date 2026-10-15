@@ -9,8 +9,6 @@ import pytest
 
 from ster.store import _cache
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
-
 OLD = 1_000_000_000  # a modification time well before the files were written
 TEXT = "utf-8"
 

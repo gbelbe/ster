@@ -13,8 +13,6 @@ from ster.query_trace import jsonl, layout
 from ster.query_trace.jsonl import JsonlTraceRecorder, read_events
 from ster.query_trace.model import Event
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
-
 DAY = "2026-10-09T23:59:59.500000Z"
 NEXT_DAY = "2026-10-10T00:00:01.000000Z"
 TEXT = "utf-8"

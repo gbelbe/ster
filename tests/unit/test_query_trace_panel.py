@@ -14,8 +14,6 @@ from textual.widgets import Button, Label, Static
 
 from ster.plugins.query_trace.panel import MAX_RUNS, TracePanel
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
-
 TEXT = "utf-8"
 TODAY = date(2026, 10, 10)
 LIMITS = {"STER_QUERY_TRACE_RETENTION_DAYS": "30", "STER_QUERY_TRACE_MAX_MB": "100"}

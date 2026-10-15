@@ -9,8 +9,6 @@ from ster.plugins import talk_to_graph
 from ster.tui import query
 from ster.tui.app import OntologyApp
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
-
 ADDRESS = "http://127.0.0.1:8781"
 OPENING = "Opening the agent page…"
 STILL = "Still opening the agent page — one moment."
