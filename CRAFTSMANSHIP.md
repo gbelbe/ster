@@ -616,7 +616,9 @@ a person or a coding agent. Know these in advance and the first push is the last
 
 - Prek stashes unstaged changes into a user-global directory (`~/.cache/prek/patches/`) when a hook
   rewrites files; leftovers make a later full run refuse to start. They are replayed into your tree, so
-  look at what they hold before deleting them.
+  look at what they hold before deleting them. `scripts/ci.sh` ignores (and names) a leftover whose
+  changes are already in the working tree it runs in; one that would change the tree, or that was left
+  by another worktree or project, still stops it.
 - GitHub sometimes answers a push with `Internal Server Error`. Retry after a minute or two before
   suspecting the branch.
 

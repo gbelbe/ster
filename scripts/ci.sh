@@ -92,7 +92,14 @@ ok "no untracked Python files"
 # half hour if you do not know to look here.
 step "Pre-flight: stale prek stash patches"
 PREK_PATCHES="${HOME}/.cache/prek/patches"
-STALE=$(ls -1 "$PREK_PATCHES"/*.patch 2>/dev/null || true)
+PATCH_STATE=$(bash scripts/prek-patch-state.sh "$PREK_PATCHES")
+STALE=$(grep '^stale:' <<< "$PATCH_STATE" | cut -d: -f2- || true)
+ALREADY=$(grep '^already:' <<< "$PATCH_STATE" | cut -d: -f2- || true)
+if [[ -n "$ALREADY" ]]; then
+  # Its changes are in this tree already, so replaying it would change nothing: not worth stopping for.
+  warn "ignoring leftover prek patches whose changes are already in this working tree:"
+  while IFS= read -r f; do echo "  $(basename "$f")"; done <<< "$ALREADY"
+fi
 if [[ -n "$STALE" ]]; then
   echo -e "${FAIL} Leftover prek stash patches — these will be replayed into your working tree:"
   while IFS= read -r f; do echo "  $(basename "$f")  ($(wc -l < "$f" | tr -d ' ') lines)"; done <<< "$STALE"
