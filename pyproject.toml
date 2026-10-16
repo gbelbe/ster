@@ -178,6 +178,7 @@ only_mutate = [
     "ster/sparql_run.py",
     "ster/schema_check.py",
     "ster/live_source.py",
+    "ster/live_vocabulary.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_context_files.py",
@@ -204,6 +205,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_schema_check.py",
     "tests/unit/test_agent_view.py",
     "tests/unit/test_live_source.py",
+    "tests/unit/test_live_vocabulary.py",
     "-m",
     "mutation",
 ]

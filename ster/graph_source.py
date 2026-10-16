@@ -10,7 +10,7 @@ line in :func:`source_of`; nothing above it changes.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from .query_shaping import Page, Window, slice_page
 
@@ -57,12 +57,19 @@ class LocalSource:
         return Answer(result, slice_page(result.rows, window))
 
 
+LIVE_ENDPOINT_ATTRIBUTE = "_ster_live_endpoint"
+
+
+def live_endpoint_of(taxonomy: Taxonomy) -> Any:
+    """The endpoint a session is live on (an ``EndpointSource``), None when its graph is held in memory."""
+    return getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
+
+
 def source_of(taxonomy: Taxonomy) -> GraphSource:
     """The source a session's queries run on: its live endpoint when it has one, else the graph in memory."""
-    from .live_source import (  # noqa: PLC0415  # live_source imports this module
-        LIVE_ENDPOINT_ATTRIBUTE,
-        LiveSource,
-    )
+    live = live_endpoint_of(taxonomy)
+    if live is None:
+        return LocalSource(taxonomy)
+    from .live_source import LiveSource  # noqa: PLC0415  # live_source imports this module
 
-    live = getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
-    return LocalSource(taxonomy) if live is None else LiveSource(live)
+    return LiveSource(live)

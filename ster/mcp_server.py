@@ -422,7 +422,7 @@ def _optional_int(value: Any) -> int | None:
 
 def _prefix_table(tax: Taxonomy) -> dict[str, str]:
     """The prefixes this graph is written with, from its (cached) vocabulary; empty if it has none to give."""
-    return ctx.vocabulary(tax).get("namespaces", {})
+    return ctx.known_vocabulary(tax).get("namespaces", {})
 
 
 def _sparql(
@@ -461,7 +461,7 @@ def _failed_on_a_prefix(payload: dict[str, Any]) -> bool:
 
 def _known_names(tax: Taxonomy) -> list[str]:
     """The predicates and types the graph uses, as a query writes them: the names a mistyped one is compared with."""
-    vocabulary = ctx.vocabulary(tax)
+    vocabulary = ctx.known_vocabulary(tax)
     return [
         entry["prefixed"] for key in ("predicates", "types") for entry in vocabulary.get(key, [])
     ]

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
-from .graph_source import Answer, GraphSource, source_of
+from .graph_source import Answer, GraphSource, live_endpoint_of, source_of
 from .model import Taxonomy, is_builtin_uri
 from .query_shaping import Window, paged
 from .query_trace.layout import trace_root
@@ -266,11 +266,38 @@ def vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     answer. Same lifetime as the other per-model caches: a reload or a mutation
     builds a new Taxonomy and the count goes with the old one.
     """
+    if live_endpoint_of(taxonomy) is not None:
+        return _live_vocabulary(
+            taxonomy
+        )  # remembered for a lifetime of its own, by live_vocabulary
     return single_flight(
         ("vocabulary", id(taxonomy)),
         lambda: getattr(taxonomy, "_ster_vocabulary", None),
         lambda: _remember_vocabulary(taxonomy),
     )
+
+
+def known_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
+    """The vocabulary when it costs nothing to give: always for a graph held here, and for a live endpoint only
+    once it has been counted. Shaping a query's answer must not send the endpoint three counting queries."""
+    live = live_endpoint_of(taxonomy)
+    if live is not None:
+        from .live_vocabulary import known  # noqa: PLC0415
+
+        if known(live) is None:
+            return {}
+    return vocabulary(taxonomy)
+
+
+def _live_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
+    """The vocabulary of a session whose graph stays at its endpoint: counted there, a failure told as an answer."""
+    from .live_vocabulary import failure  # noqa: PLC0415
+    from .sparql_endpoint import EndpointError  # noqa: PLC0415
+
+    try:
+        return _compute_vocabulary(taxonomy)
+    except EndpointError as exc:
+        return failure(exc)
 
 
 def _remember_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
@@ -342,6 +369,24 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
     )
 
 
+def _facts_from_endpoint(source: Any) -> _Facts:
+    """What a live endpoint counted for itself; it has no subjects to list, and binds no prefixes of its own."""
+    from rdflib import Graph  # noqa: PLC0415
+
+    from .live_vocabulary import facts_of  # noqa: PLC0415
+
+    counted = facts_of(source)
+    names = Graph()  # only for its prefix handling: the default bindings
+    return _Facts(
+        predicates=counted.predicates,
+        types=counted.types,
+        subjects=set(),
+        languages=counted.languages,
+        prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
+        normalize=names.namespace_manager.normalizeUri,
+    )
+
+
 def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
     """The facts to report: the files on disk when there are some.
 
@@ -351,6 +396,9 @@ def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
     snapshot arrived in, else the graph the model makes of itself.
     """
     # Lazy, like run_sparql: rdflib is heavy and the TUI must not pay for it.
+    live = live_endpoint_of(taxonomy)
+    if live is not None:
+        return _facts_from_endpoint(live)
     if taxonomy.file_path is not None:
         from .sparql_query import load_graph_cached  # noqa: PLC0415
         from .store import source_files  # noqa: PLC0415

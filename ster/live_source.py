@@ -10,14 +10,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import sparql_endpoint as endpoint
-from .graph_source import Answer
+from .graph_source import LIVE_ENDPOINT_ATTRIBUTE, Answer
 from .query_shaping import Page, Window, query_form, slice_page, trim_page, windowed
 
 if TYPE_CHECKING:
     from .model import Taxonomy
     from .sparql_endpoint import EndpointSource
 
-LIVE_ENDPOINT_ATTRIBUTE = "_ster_live_endpoint"
 LIVE_ROW_CAP = 10_000  # rows read when the caller set no window: a safety net, not a page size
 LIVE_TIMEOUT_S = 30.0
 _FORWARDED = ("SELECT", "ASK")
