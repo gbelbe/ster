@@ -76,7 +76,7 @@ def _write_config(ctx, url: str, port: int) -> None:
 
     cfg_file = tmp / "server_config.json"
     mp.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
-    srv.save_server_config(url, port)
+    server_settings.save_server_config(url, port)
 
     token_file = tmp / "api_token"
     token_file.write_text("test-token")

@@ -198,9 +198,9 @@ def timeline_url(sparql: str, focus: str | None = None) -> str:
     """
     from urllib.parse import quote  # noqa: PLC0415
 
-    from ster.api_server import load_server_config  # noqa: PLC0415
+    from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    url, port = load_server_config()
+    url, port = current().address()
     page = f"{url}:{port}/timeline?q={quote(sparql)}"
     return page + (f"&focus={quote(focus)}" if focus else "")
 
@@ -237,9 +237,9 @@ def server_is_running() -> bool:
     (``viz_vowl.is_live_server``), so both views fail the same way: a message in
     the TUI rather than a browser tab on a dead address.
     """
-    from ster.api_server import is_running  # noqa: PLC0415
+    from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    return is_running()
+    return current().is_running()
 
 
 def ensure_server(tax: Taxonomy, path: Path | None) -> str:
@@ -273,9 +273,9 @@ def server_unavailable_reason(what: str = "the map") -> str:
     for the graph view), so the message names it here too rather than leaving
     the reader to go looking.
     """
-    from ster.api_server import load_server_config  # noqa: PLC0415
+    from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    _url, port = load_server_config()
+    _url, port = current().address()
     try:
         from ster.viz_vowl import port_holder  # noqa: PLC0415
 
@@ -291,9 +291,9 @@ def server_unavailable_reason(what: str = "the map") -> str:
 
 def server_is_serving() -> bool:
     """True once this process's own server is bound and answering: the port it listens on is then known."""
-    from ster.api_server import is_serving  # noqa: PLC0415
+    from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    return is_serving()
+    return current().is_serving()
 
 
 def wait_for_server(seconds: float, every: float = 0.2) -> bool:

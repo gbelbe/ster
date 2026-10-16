@@ -59,7 +59,7 @@ def render_vowl_html(
     classes, top concepts) when a server backs the page — *full* opts back
     into the unscoped graph, and a "Show all nodes" button offers the same.
     """
-    from ..api_server import load_graph_viz_config  # noqa: PLC0415 - avoids an import cycle
+    from ..server_settings import load_graph_viz_config  # noqa: PLC0415 - avoids an import cycle
 
     # Read once per render, not per builder call: the thresholds are a user
     # setting (ster setup → Graph Viz), and one page should be laid out by one

@@ -18,14 +18,10 @@ from typing import Any
 
 from . import warmup
 from .server_settings import (
-    GRAPH_VIZ_DEFAULTS,  # noqa: F401  # re-exported: callers have always imported these from here
     _load_or_create_token,
     configured_server,
-    load_graph_viz_config,  # noqa: F401
+    load_graph_viz_config,  # noqa: F401  # still imported from here by api.py, talk_to_graph, tui/app/_helpers
     load_token,  # noqa: F401
-    save_graph_viz_config,  # noqa: F401
-    save_server_config,  # noqa: F401
-    save_token,  # noqa: F401
     token_file,
 )
 

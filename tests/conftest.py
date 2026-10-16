@@ -63,6 +63,7 @@ _SERVER_OWN_TESTS = frozenset(
         "tests.unit.test_server_startup",
         "tests.unit.test_api_server_background",
         "tests.unit.test_own_port",
+        "tests.unit.test_tui_context_server",
         "tests.step_defs.test_server_startup",
     }
 )
@@ -397,3 +398,28 @@ def _mutation_tests_run_the_query_in_process(request, monkeypatch):
         raise OSError("the sandbox is not started for mutation-marked tests")
 
     monkeypatch.setattr(_sandbox, "run_with_timeout", no_sandbox)
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _the_viewer_server_is_installed(request):
+    """What the CLI does at start-up: the TUI talks to a viewer server through a port.
+
+    Tests run against the real adapter, which answers from ``ster.api_server``, so the tests that
+    patch that module keep working. Except that it never *starts* a server for a test that is not
+    about one (the rule of ``_no_background_api_server``, applied at the port): the TUI starts its
+    server on a daemon thread that can outlive the test, and a thread that looks the function up
+    late would find the unpatched one and bind a real port.
+    """
+    from ster.tui import viewer_server as front_end
+    from ster.viewer_server import ApiServerViewer
+
+    class QuietViewer(ApiServerViewer):
+        def start_background(self, taxonomy, file_path=None, **options):
+            return False
+
+    about_a_server = "integration" in request.keywords or (
+        request.module.__name__ in _SERVER_OWN_TESTS
+    )
+    front_end.install(ApiServerViewer() if about_a_server else QuietViewer())
+    yield
+    front_end.install(None)

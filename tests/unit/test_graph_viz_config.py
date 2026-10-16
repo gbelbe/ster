@@ -18,6 +18,9 @@ import pytest
 from ster import api_server as A
 from ster import server_settings
 
+SAVED_NODE_LIMIT = 1200
+SERVER_PORT = 9999
+
 
 @pytest.fixture
 def cfg(tmp_path, monkeypatch):
@@ -28,44 +31,50 @@ def cfg(tmp_path, monkeypatch):
 
 
 def test_every_threshold_has_a_default(cfg):
-    assert A.load_graph_viz_config() == A.GRAPH_VIZ_DEFAULTS
+    assert server_settings.load_graph_viz_config() == server_settings.GRAPH_VIZ_DEFAULTS
 
 
 def test_a_saved_threshold_comes_back(cfg):
-    A.save_graph_viz_config({"lodNodes": 1200})
+    server_settings.save_graph_viz_config({"lodNodes": SAVED_NODE_LIMIT})
 
-    assert A.load_graph_viz_config()["lodNodes"] == 1200
+    assert server_settings.load_graph_viz_config()["lodNodes"] == SAVED_NODE_LIMIT
 
 
 def test_saving_one_threshold_leaves_the_others_at_their_defaults(cfg):
-    A.save_graph_viz_config({"lodNodes": 1200})
+    server_settings.save_graph_viz_config({"lodNodes": SAVED_NODE_LIMIT})
 
-    assert A.load_graph_viz_config()["lodEdges"] == A.GRAPH_VIZ_DEFAULTS["lodEdges"]
+    assert (
+        server_settings.load_graph_viz_config()["lodEdges"]
+        == server_settings.GRAPH_VIZ_DEFAULTS["lodEdges"]
+    )
 
 
 def test_saving_the_server_does_not_erase_the_thresholds(cfg):
     """The old save_server_config wrote the file whole, so it would have."""
-    A.save_graph_viz_config({"lodNodes": 1200})
-    A.save_server_config("http://127.0.0.1", 9999)
+    server_settings.save_graph_viz_config({"lodNodes": SAVED_NODE_LIMIT})
+    server_settings.save_server_config("http://127.0.0.1", SERVER_PORT)
 
-    assert A.load_graph_viz_config()["lodNodes"] == 1200
+    assert server_settings.load_graph_viz_config()["lodNodes"] == SAVED_NODE_LIMIT
 
 
 def test_saving_the_thresholds_does_not_erase_the_server(cfg):
-    A.save_server_config("http://127.0.0.1", 9999)
-    A.save_graph_viz_config({"lodNodes": 1200})
+    server_settings.save_server_config("http://127.0.0.1", SERVER_PORT)
+    server_settings.save_graph_viz_config({"lodNodes": SAVED_NODE_LIMIT})
 
-    assert A.load_server_config() == ("http://127.0.0.1", 9999)
+    assert A.load_server_config() == ("http://127.0.0.1", SERVER_PORT)
 
 
 @pytest.mark.parametrize("nonsense", [0, -1, "abc", None])
 def test_a_threshold_that_cannot_mean_anything_falls_back(cfg, nonsense):
     cfg.write_text(json.dumps({"graphViz": {"lodNodes": nonsense}}))
 
-    assert A.load_graph_viz_config()["lodNodes"] == A.GRAPH_VIZ_DEFAULTS["lodNodes"]
+    assert (
+        server_settings.load_graph_viz_config()["lodNodes"]
+        == server_settings.GRAPH_VIZ_DEFAULTS["lodNodes"]
+    )
 
 
 def test_an_unreadable_config_falls_back_rather_than_raising(cfg):
     cfg.write_text("{not json")
 
-    assert A.load_graph_viz_config() == A.GRAPH_VIZ_DEFAULTS
+    assert server_settings.load_graph_viz_config() == server_settings.GRAPH_VIZ_DEFAULTS

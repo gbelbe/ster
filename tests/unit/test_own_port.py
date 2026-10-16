@@ -28,7 +28,7 @@ def _taxonomy() -> Taxonomy:
 def _fresh_state(monkeypatch, tmp_path):
     monkeypatch.setattr(srv, "_bg", srv._Background())
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    srv.save_server_config(LOCAL, BASE)
+    server_settings.save_server_config(LOCAL, BASE)
     token = tmp_path / "api_token"
     token.write_text("test-token")
     monkeypatch.setattr(server_settings, "_TOKEN_FILE", token)
@@ -86,7 +86,7 @@ def test_a_held_port_makes_the_next_free_one_the_servers():
 def test_every_link_and_page_follows_the_port_actually_bound():
     _start({BASE}, fallback_ports=2)
     assert srv.load_server_config() == (LOCAL, BASE + 1)
-    assert srv.configured_server() == (LOCAL, BASE)
+    assert server_settings.configured_server() == (LOCAL, BASE)
 
 
 def test_before_any_server_the_configured_port_is_what_is_asked_for():

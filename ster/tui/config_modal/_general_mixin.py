@@ -79,7 +79,7 @@ class _GeneralMixin(_ModalState):
         """Persist the local-server URL / port / bearer token (auto-save)."""
         if event.input.id not in _SERVER_INPUT_IDS or not self._ready:
             return
-        from ster.api_server import save_server_config, save_token
+        from ster.server_settings import save_server_config, save_token
 
         url = self.query_one("#cfg-server-url", Input).value.strip()
         port_raw = self.query_one("#cfg-server-port", Input).value.strip()

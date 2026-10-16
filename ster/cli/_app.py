@@ -15,6 +15,8 @@ from rich.console import Console
 
 from .._version import __version__ as _VERSION
 from ..display import console
+from ..tui.viewer_server import install as install_viewer_server
+from ..viewer_server import ApiServerViewer
 
 app = typer.Typer(
     name="ster",
@@ -23,6 +25,10 @@ app = typer.Typer(
     invoke_without_command=True,
 )
 err = Console(stderr=True)
+
+# The composition root: the front-ends talk to the viewer server through a port, and this is
+# where the real one is chosen.
+install_viewer_server(ApiServerViewer())
 
 
 def _version_callback(value: bool) -> None:

@@ -32,7 +32,7 @@ def _fresh_state(monkeypatch, tmp_path):
     monkeypatch.setattr(srv, "_bg", srv._Background())
     cfg = tmp_path / "server_config.json"
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg)
-    srv.save_server_config("http://127.0.0.1", 9611)
+    server_settings.save_server_config("http://127.0.0.1", 9611)
     token_file = tmp_path / "api_token"
     token_file.write_text("test-token")
     monkeypatch.setattr(server_settings, "_TOKEN_FILE", token_file)

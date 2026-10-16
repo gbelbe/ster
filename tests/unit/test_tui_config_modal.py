@@ -616,7 +616,8 @@ def test_block_is_one_focus_stop_with_arrow_toggle_and_tab_exits_to_tabs() -> No
 
 def test_local_server_config_autosaves(tmp_path) -> None:
     async def scenario() -> None:
-        from ster.api_server import load_server_config, load_token
+        from ster.api_server import load_server_config
+        from ster.server_settings import load_token
 
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:

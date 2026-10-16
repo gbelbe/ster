@@ -111,7 +111,8 @@ def _settle_server(
     port: int,
 ) -> Claim:
     """A ``ster serve`` holds the port: reuse it, replace it, or leave it."""
-    from ..api_server import load_server_config, load_token  # noqa: PLC0415
+    from ..api_server import load_server_config  # noqa: PLC0415
+    from ..server_settings import load_token  # noqa: PLC0415
 
     pid, command = holder
     base_url = f"{load_server_config()[0]}:{port}"  # scheme from config, never a literal

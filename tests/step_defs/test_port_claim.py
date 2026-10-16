@@ -25,7 +25,7 @@ def ctx(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         lambda *a, **k: {"file": state["served"]} if state["served"] else None,
     )
     monkeypatch.setattr(_claim, "server_build", lambda *a, **k: _version.__version__)
-    monkeypatch.setattr("ster.api_server.load_token", lambda: "tok")
+    monkeypatch.setattr("ster.server_settings.load_token", lambda: "tok")
     monkeypatch.setattr(
         _server, "free_port", lambda pid, *a, **k: state["freed"].append(pid) or True
     )

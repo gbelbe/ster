@@ -232,9 +232,10 @@ class ConfigModal(  # type: ignore[misc]
         self._can_declare = can_declare
         self._base_uri = base_uri
         self._project_path = project_path
-        from ster.api_server import load_server_config, load_token
+        from ster.server_settings import load_token
+        from ster.tui.viewer_server import current
 
-        self._server_url, self._server_port = load_server_config()
+        self._server_url, self._server_port = current().address()
         self._server_token = load_token()
         self._ready = False  # suppress Changed until fully composed
 

@@ -29,14 +29,17 @@ def _start_context_server(taxonomy: Taxonomy, path: Path | None) -> bool:
     opened and starting the editor still does not pay for the visualisation.
     """
     try:
-        from ...api_server import start_background  # noqa: PLC0415
+        from ..viewer_server import current  # noqa: PLC0415
 
+        server = current()
         render = _graph_page_renderer(path)
-        if start_background(taxonomy, path, html_renderer=render):
+        if server.start_background(taxonomy, path, html_renderer=render):
             return True
         if _served_by_same_file(path):
             return False
-        return start_background(taxonomy, path, html_renderer=render, fallback_ports=FALLBACK_PORTS)
+        return server.start_background(
+            taxonomy, path, html_renderer=render, fallback_ports=FALLBACK_PORTS
+        )
     except Exception:  # noqa: BLE001 — the editor must open regardless
         return False
 
@@ -69,9 +72,10 @@ def _served_by_same_file(path: Path | None) -> bool:
 
 def _moved_notice() -> tuple[str, str] | None:
     """The toast for a server that started on another port than the configured one, else None."""
-    from ...api_server import bound_port, configured_server  # noqa: PLC0415
+    from ...server_settings import configured_server  # noqa: PLC0415
+    from ..viewer_server import current  # noqa: PLC0415
 
-    bound, wanted = bound_port(), configured_server()[1]
+    bound, wanted = current().bound_port(), configured_server()[1]
     if bound is None or bound == wanted:
         return None
     return (

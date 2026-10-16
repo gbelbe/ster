@@ -32,14 +32,14 @@ def when_load(ctx):
 
 @when('I save server config with URL "http://192.168.1.10" and port 8765')
 def when_save_custom_url(ctx):
-    from ster.api_server import save_server_config
+    from ster.server_settings import save_server_config
 
     save_server_config("http://192.168.1.10", 8765)
 
 
 @when('I save server config with URL "http://127.0.0.1" and port 9000')
 def when_save_custom_port(ctx):
-    from ster.api_server import save_server_config
+    from ster.server_settings import save_server_config
 
     save_server_config("http://127.0.0.1", 9000)
 

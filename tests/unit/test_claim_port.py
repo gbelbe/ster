@@ -37,7 +37,7 @@ def wire(monkeypatch):
             _claim, "server_overview", lambda *a, **k: {"file": served} if served else None
         )
         monkeypatch.setattr(_claim, "server_build", lambda *a, **k: build)
-        monkeypatch.setattr("ster.api_server.load_token", lambda: "tok")
+        monkeypatch.setattr("ster.server_settings.load_token", lambda: "tok")
         monkeypatch.setattr(_server, "free_port", lambda pid, *a, **k: freed.append(pid) or frees)
         return freed
 

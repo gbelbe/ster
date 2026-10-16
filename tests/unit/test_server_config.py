@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from ster import server_settings
-from ster.api_server import load_server_config, save_server_config
+from ster.api_server import load_server_config
+from ster.server_settings import save_server_config
 from ster.viz_vowl import API_PORT
 
 _CONFIG_FILE = Path.home() / ".config" / "ster" / "server_config.json"

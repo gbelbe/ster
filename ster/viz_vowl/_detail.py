@@ -115,7 +115,7 @@ def _data_script(graph: dict, meta: dict, api_token: str, taxonomy: dict | None 
     tell "no taxonomy" apart from "empty taxonomy" with a single key check.
     """
     from .._version import __version__  # noqa: PLC0415
-    from ..api_server import load_graph_viz_config  # noqa: PLC0415 - avoids an import cycle
+    from ..server_settings import load_graph_viz_config  # noqa: PLC0415 - avoids an import cycle
 
     payload: dict[str, Any] = {
         "data": strip_detail(graph),

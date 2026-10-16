@@ -319,9 +319,9 @@ class _LifecycleMixin(_AppState):
         self._refresh_for_new_model()
         self._show(detail.OVERVIEW_URI)
         try:
-            from ster.api_server import push_taxonomy  # noqa: PLC0415
+            from ster.tui.viewer_server import current  # noqa: PLC0415
 
-            push_taxonomy(taxonomy)  # the open graph, map and timeline follow
+            current().push_taxonomy(taxonomy)  # the open graph, map and timeline follow
         except Exception:  # noqa: BLE001 — a view of the old data is not worth failing for
             pass
         self.notify(

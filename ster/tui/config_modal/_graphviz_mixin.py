@@ -4,7 +4,7 @@ viewer starts holding detail back, and its auto-save handler.
 Every setting here is a node count, and every one exists because the right
 number depends on the ontology and on the machine looking at it: a 200-class
 vocabulary on a laptop is not a 20,000-individual dataset on a workstation.
-The defaults live in :data:`ster.api_server.GRAPH_VIZ_DEFAULTS` and are what a
+The defaults live in :data:`ster.server_settings.GRAPH_VIZ_DEFAULTS` and are what a
 fresh install uses.
 """
 
@@ -52,7 +52,7 @@ class _GraphVizMixin(_ModalState):
     """Graph Viz tab: how much the graph viewer draws before it holds back."""
 
     def _graphviz_tab(self) -> ComposeResult:
-        from ster.api_server import load_graph_viz_config
+        from ster.server_settings import load_graph_viz_config
 
         values = load_graph_viz_config()
         yield Static(
@@ -86,7 +86,7 @@ class _GraphVizMixin(_ModalState):
         """
         if event.input.id not in _GRAPHVIZ_INPUT_IDS or not self._ready:
             return
-        from ster.api_server import save_graph_viz_config
+        from ster.server_settings import save_graph_viz_config
 
         values: dict[str, int] = {}
         for key in _FIELDS:

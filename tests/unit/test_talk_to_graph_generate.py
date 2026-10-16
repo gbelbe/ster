@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from agent_app import choice, oneshot
 
-from ster import api_server, plugins, server_settings
+from ster import plugins, server_settings
 from ster.plugins import talk_to_graph
 
 
@@ -68,8 +68,8 @@ def test_generate_sparql_passes_vocabulary_and_endpoint_to_oneshot(
 
     monkeypatch.setattr(oneshot, "generate", fake_generate)
     monkeypatch.setattr("ster.mcp_context.vocabulary", lambda tax: {"predicates": ["ex:p"]})
-    api_server.save_token("tok")
-    api_server.save_server_config("http://127.0.0.1", 9999)
+    server_settings.save_token("tok")
+    server_settings.save_server_config("http://127.0.0.1", 9999)
     tax = SimpleNamespace(file_path=tmp_path / "o.ttl")
 
     result = talk_to_graph.generate_sparql("what?", tax)  # type: ignore[arg-type]

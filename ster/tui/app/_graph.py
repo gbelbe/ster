@@ -100,9 +100,9 @@ class _GraphMixin(_AppState):
         pid, command = holder
         kind = viz_vowl.holder_kind(command)
         if kind != viz_vowl.SERVER:
-            from ster.api_server import load_server_config
+            from ster.tui.viewer_server import current
 
-            port = load_server_config()[1]
+            port = current().address()[1]
             self.notify(
                 f"Couldn't open the graph: {viz_vowl.holder_message(pid, command, port)}",
                 severity=_WARN,

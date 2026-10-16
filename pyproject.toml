@@ -386,6 +386,17 @@ type = "forbidden"
 source_modules = ["ster.domain.skos", "ster.domain.owl", "ster.domain.onto"]
 forbidden_modules = ["ster.domain.cross"]
 
+# The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
+# composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
+# Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which
+# later steps of that plan take apart.
+[[tool.importlinter.contracts]]
+name = "the TUI does not import the web server"
+type = "forbidden"
+source_modules = ["ster.tui", "ster.nav"]
+forbidden_modules = ["ster.api_server", "ster.api"]
+allow_indirect_imports = true
+
 [tool.craft-gate.patch-coverage]
 source = "ster"
 

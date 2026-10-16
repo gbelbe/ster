@@ -169,8 +169,8 @@ class _WorkingFileMixin(_AppState):
         this session, and switching files must work regardless.
         """
         try:
-            from ster.api_server import publish_working_file  # noqa: PLC0415
+            from ster.tui.viewer_server import current  # noqa: PLC0415
 
-            publish_working_file(self.tax, self._path, self._context_files or [])
+            current().publish_working_file(self.tax, self._path, self._context_files or [])
         except Exception:  # noqa: BLE001 — publishing context must never break the editor
             pass

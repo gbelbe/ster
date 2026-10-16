@@ -123,7 +123,7 @@ def test_save_url_persists_to_config(tmp_path, monkeypatch):
     cfg_file = tmp_path / "server_config.json"
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
 
-    srv.save_server_config("http://192.168.1.10", 8765)
+    server_settings.save_server_config("http://192.168.1.10", 8765)
     url, _ = srv.load_server_config()
     assert url == "http://192.168.1.10"
 
@@ -134,6 +134,6 @@ def test_save_port_persists_to_config(tmp_path, monkeypatch):
     cfg_file = tmp_path / "server_config.json"
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
 
-    srv.save_server_config("http://127.0.0.1", 9999)
+    server_settings.save_server_config("http://127.0.0.1", 9999)
     _, port = srv.load_server_config()
     assert port == 9999

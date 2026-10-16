@@ -820,7 +820,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
             from .viz_vowl import graph_from_query  # noqa: PLC0415
 
             return graph_from_query(_tax(), q)  # type: ignore[return-value]
-        from .api_server import load_graph_viz_config  # noqa: PLC0415
+        from .server_settings import load_graph_viz_config  # noqa: PLC0415
 
         limits = load_graph_viz_config()
         graph = (
