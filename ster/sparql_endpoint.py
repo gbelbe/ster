@@ -43,10 +43,15 @@ _CHUNK_BYTES: Final = 64 * 1024
 _MAX_ANSWER_MB: Final = 512
 _MAX_ANSWER_BYTES: Final = _MAX_ANSWER_MB * 1024 * 1024
 _SELECT_ANSWER_BYTES: Final = 1024 * 1024  # a count and a list of graphs: far less than this
+_QUERY_ANSWER_BYTES: Final = (
+    16 * 1024 * 1024
+)  # a page of rows (a thousand at most) with long URIs: far less
 _ERROR_BODY_BYTES: Final = 400
 _ERROR_BODY_CHARS: Final = 200
 _REDIRECT_CODES: Final = range(300, 400)
 _AUTH_CODES: Final = (401, 403)
+_FIRST_PRINTABLE = 32  # below it: ASCII control characters
+_DELETE = 127
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _CONFIG_FILE = Path.home() / ".config" / "ster" / "endpoint.json"
 
@@ -105,7 +110,9 @@ def _check_url(url: str) -> None:
             "The URL must not carry a user name or password; "
             "send credentials with --header 'Authorization: …'."
         )
-    if not url.isascii() or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+    if not url.isascii() or any(
+        c.isspace() or ord(c) < _FIRST_PRINTABLE or ord(c) == _DELETE for c in url
+    ):
         raise EndpointError(
             f"{shown!r} must not contain spaces, control or non-ASCII characters "
             "(percent-encode them)."
@@ -313,11 +320,14 @@ def _endpoint_error(
     return EndpointError(f"Could not reach {source.shown}: {reason}")
 
 
-def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str, str]]:
-    """The rows of a SPARQL ``SELECT`` against *source*, each as ``{variable: value}``.
+def _not_results(source: EndpointSource) -> NotRdfError:
+    return NotRdfError(f"{source.shown} did not answer a SPARQL query with results.")
 
-    For asking an endpoint about itself (how many triples, which graphs) before reading it. *timeout* bounds the
-    whole request, and it is the caller's: a probe must fail fast where a load may wait minutes.
+
+def _post_query(source: EndpointSource, query: str, timeout: float, limit: int) -> dict:
+    """*query* sent to *source* and its ``application/sparql-results+json`` answer, decoded.
+
+    *timeout* bounds the whole request and is the caller's; at most *limit* bytes of the answer are read.
     """
     request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
         source.url,
@@ -332,14 +342,62 @@ def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str,
         request.add_header(name, value)
     try:
         with _OPENER.open(request, timeout=timeout) as response:
-            body = response.read(_SELECT_ANSWER_BYTES)
+            body = response.read(limit)
     except (http.client.HTTPException, OSError) as exc:  # an HTTPError is an OSError
         raise _endpoint_error(source, exc, timeout) from None
     try:
-        bindings = json.loads(body.decode(_ENCODING))["results"]["bindings"]
-        return [{var: cell["value"] for var, cell in row.items()} for row in bindings]
-    except (ValueError, KeyError, TypeError):
-        raise NotRdfError(f"{source.shown} did not answer a SPARQL query with results.") from None
+        answer = json.loads(body.decode(_ENCODING))
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict):
+        raise _not_results(source)
+    return answer
+
+
+def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str, str]]:
+    """The rows of a SPARQL ``SELECT`` against *source*, each as ``{variable: value}``.
+
+    For asking an endpoint about itself (how many triples, which graphs) before reading it. *timeout* bounds the
+    whole request, and it is the caller's: a probe must fail fast where a load may wait minutes.
+    """
+    answer = _post_query(source, query, timeout, _SELECT_ANSWER_BYTES)
+    try:
+        return [
+            {var: cell["value"] for var, cell in row.items()}
+            for row in answer["results"]["bindings"]
+        ]
+    except (KeyError, TypeError, AttributeError):
+        raise _not_results(source) from None
+
+
+@dataclass(frozen=True)
+class RemoteAnswer:
+    """What an endpoint answered to a ``SELECT`` (*columns* and *rows*, as text) or an ``ASK`` (*boolean*)."""
+
+    columns: list[str]
+    rows: list[list[str]]
+    boolean: bool | None = None
+
+
+def query(source: EndpointSource, text: str, timeout: float) -> RemoteAnswer:
+    """*text*, a SPARQL ``SELECT`` or ``ASK``, run on *source*: columns in the order the endpoint names them.
+
+    A variable a row leaves unbound is an empty cell. *timeout* bounds the whole request. Raises
+    :class:`EndpointError` (a timeout is :class:`EndpointTimeout`) and :class:`NotRdfError` when the answer is
+    not SPARQL results.
+    """
+    answer = _post_query(source, text, timeout, _QUERY_ANSWER_BYTES)
+    try:
+        if "boolean" in answer:
+            return RemoteAnswer([], [], bool(answer["boolean"]))
+        columns = list(answer["head"]["vars"])
+        rows = [
+            [row.get(name, {}).get("value", "") for name in columns]
+            for row in answer["results"]["bindings"]
+        ]
+    except (KeyError, TypeError, AttributeError):
+        raise _not_results(source) from None
+    return RemoteAnswer(columns, rows)
 
 
 def _read_answer(response, source: EndpointSource, deadline: float) -> bytes:

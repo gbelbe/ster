@@ -58,5 +58,11 @@ class LocalSource:
 
 
 def source_of(taxonomy: Taxonomy) -> GraphSource:
-    """The source a session's queries run on. Every session is local today; a live endpoint will be chosen here."""
-    return LocalSource(taxonomy)
+    """The source a session's queries run on: its live endpoint when it has one, else the graph in memory."""
+    from .live_source import (  # noqa: PLC0415  # live_source imports this module
+        LIVE_ENDPOINT_ATTRIBUTE,
+        LiveSource,
+    )
+
+    live = getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
+    return LocalSource(taxonomy) if live is None else LiveSource(live)

@@ -6,9 +6,11 @@ tests talk to this stdlib server on a free local port instead.
 
 from __future__ import annotations
 
+import json
+import re
 import threading
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 
 TTL = (
     b"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
@@ -83,11 +85,42 @@ class MisbehavingEndpoint:
             def log_message(self, *_args):  # noqa: V105
                 pass
 
-        self.server = HTTPServer(("127.0.0.1", 0), Handler)
-        self.server.daemon_threads = True
+        self.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), Handler
+        )  # its request threads are daemons
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+
+
+def paged_reply(columns: list[str], rows: list[list[str]]):
+    """A reply that cuts *rows* by the ``LIMIT`` and ``OFFSET`` of the query it receives, as a real endpoint does.
+
+    An ``ASK`` answers true; any other query is read as a SELECT over *columns*.
+    """
+
+    def reply(query: str):
+        if query.lstrip().upper().startswith("ASK"):
+            return (
+                200,
+                "application/sparql-results+json",
+                json.dumps({"head": {}, "boolean": True}).encode(),
+            )
+        limit = re.search(r"LIMIT (\d+)", query)
+        offset = re.search(r"OFFSET (\d+)", query)
+        start = int(offset.group(1)) if offset else 0
+        stop = start + int(limit.group(1)) if limit else None
+        bindings = [
+            {
+                name: {"type": "literal", "value": value}
+                for name, value in zip(columns, row, strict=True)
+            }
+            for row in rows[start:stop]
+        ]
+        body = {"head": {"vars": columns}, "results": {"bindings": bindings}}
+        return 200, "application/sparql-results+json", json.dumps(body).encode()
+
+    return reply

@@ -1,6 +1,6 @@
 """What every source of rows must do, whether the graph is in memory or at the other end of a connection.
 
-The contract is run against the real local source and against a stand-in that behaves like a live endpoint: it
+The contract is run against the real local source, the real live source over a fake endpoint, and a stand-in that behaves like a live endpoint: it
 applies the window itself, asks for one row more than it needs, and cannot say how many there are in all. If the
 shaping above them is right for both, it is right for a source that does not exist yet.
 """
@@ -10,9 +10,12 @@ from __future__ import annotations
 import pytest
 
 from ster.graph_source import Answer, GraphSource, LocalSource, source_of
+from ster.live_source import LiveSource, attach_live_endpoint
 from ster.model import Taxonomy
 from ster.query_shaping import Window, trim_page
+from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import QueryResult
+from tests._fake_endpoint import FakeEndpoint, paged_reply
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -51,14 +54,22 @@ def _local(rows: list[list[str]], error: str = "", monkeypatch=None) -> GraphSou
     return LocalSource(Taxonomy())
 
 
-@pytest.fixture(params=["local", "live-like"])
+@pytest.fixture(params=["local", "live-like", "live"])
 def make_source(request, monkeypatch):
+    servers: list[FakeEndpoint] = []
+
     def make(rows: list[list[str]], error: str = "") -> GraphSource:
         if request.param == "local":
             return _local(rows, error, monkeypatch)
-        return LiveLikeSource(rows, error)
+        if request.param == "live-like":
+            return LiveLikeSource(rows, error)
+        reply = (400, "text/plain", error.encode()) if error else paged_reply(COLUMNS, rows)
+        servers.append(FakeEndpoint(reply))
+        return LiveSource(EndpointSource(servers[-1].url))
 
-    return make
+    yield make
+    for server in servers:
+        server.close()
 
 
 def test_a_window_gives_exactly_its_rows(make_source):
@@ -128,7 +139,7 @@ def test_an_engine_error_comes_back_as_an_error_and_an_empty_page(make_source):
         "SELECT ?s WHERE {{{", Window(FIRST_PAGE, 0), None
     )
 
-    assert answer.result.error == "Expected {"
+    assert "Expected {" in answer.result.error
     assert answer.page.rows == []
     assert answer.page.has_more is False
 
@@ -164,5 +175,12 @@ def test_the_local_source_passes_the_timeout_to_the_engine(monkeypatch):
     assert seen == [2.5]
 
 
-def test_a_session_is_read_through_the_local_source_for_now():
+def test_a_session_is_read_through_the_local_source_by_default():
     assert isinstance(source_of(Taxonomy()), LocalSource)
+
+
+def test_a_session_with_a_live_endpoint_is_read_through_it():
+    taxonomy = Taxonomy()
+    attach_live_endpoint(taxonomy, EndpointSource("https://example.org/sparql"))
+
+    assert isinstance(source_of(taxonomy), LiveSource)

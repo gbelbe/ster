@@ -218,3 +218,80 @@ def closest(name: str, candidates: Collection[str]) -> str | None:
     """The candidate *name* most likely meant, or None when nothing resembles it."""
     matches = difflib.get_close_matches(name, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
     return matches[0] if matches else None
+
+
+_MASKED = re.compile(f"{_STRING_LITERAL}|{_IRI_REFERENCE}|#[^\\n]*")
+_FORM = re.compile(r"\b(SELECT|ASK|CONSTRUCT|DESCRIBE)\b", re.IGNORECASE)
+_PAGE_CLAUSE = re.compile(r"\b(LIMIT|OFFSET)\s+(\d+)\b", re.IGNORECASE)
+_COMMENT = re.compile(r"#[^\n]*")
+
+
+def _masked(query: str) -> str:
+    """*query* with every string, IRI and comment blanked out, position for position: what is left is structure."""
+    return _MASKED.sub(lambda match: " " * len(match.group()), query)
+
+
+def query_form(query: str) -> str:
+    """``SELECT``, ``ASK``, ``CONSTRUCT`` or ``DESCRIBE`` for a query; empty for anything else."""
+    found = _FORM.search(_masked(query))
+    return found.group(1).upper() if found else ""
+
+
+def _end_of_group(masked: str) -> int | None:
+    """Where the first top-level ``{ ... }`` of a masked query ends: the end of its ``WHERE`` group.
+
+    None when the braces do not balance. Whatever follows may still hold more braces (a trailing ``VALUES``),
+    which is for the caller to judge.
+    """
+    depth, end = 0, None
+    for index, char in enumerate(masked):
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0 and end is None:
+                end = index
+            elif depth < 0:
+                return None
+    return end if depth == 0 else None
+
+
+def windowed(query: str, window: Window) -> str | None:
+    """*query* asking for *window* and one row more, as a ``LIMIT`` and an ``OFFSET`` at its very end.
+
+    The spare row is how "there is more" is known without counting. The clauses go after ``ORDER BY`` and not
+    around the query as a sub-select, where the order would not be guaranteed and the pages would not be stable.
+    A ``LIMIT`` and an ``OFFSET`` the query already ends with are folded in: its rows are the ones paged through.
+    Anything but a SELECT is returned as it is. None when the end of the query cannot be told (no group to end,
+    or a ``VALUES`` block after the modifiers): the caller then reads the answer without a window.
+    """
+    if query_form(query) != "SELECT":
+        return query
+    masked = _masked(query)
+    end = _end_of_group(masked)
+    if end is None or any(brace in masked[end + 1 :] for brace in "{}"):  # pragma: no mutate
+        return None
+    own_limit: int | None = None
+    own_offset = 0
+    tail = query[end + 1 :]
+    for clause in _PAGE_CLAUSE.finditer(masked[end + 1 :]):  # pragma: no mutate
+        if clause.group(1).upper() == "LIMIT":
+            own_limit = int(clause.group(2))
+        else:
+            own_offset = int(clause.group(2))
+    # Drop the clauses and any trailing comment (the new clauses would end up inside it), last to first.
+    cuts = [clause.span() for clause in _PAGE_CLAUSE.finditer(masked[end + 1 :])]
+    cuts += [comment.span() for comment in _COMMENT.finditer(_masked_keep_comments(tail))]
+    for start, stop in sorted(cuts, reverse=True):
+        tail = tail[:start] + tail[stop:]
+    limit = window.limit + 1
+    if own_limit is not None:
+        limit = min(limit, max(0, own_limit - window.offset))
+    offset = own_offset + window.offset
+    page = f" LIMIT {limit}" + (f" OFFSET {offset}" if offset else "")
+    return (query[: end + 1] + tail).rstrip() + page
+
+
+def _masked_keep_comments(text: str) -> str:
+    """*text* with strings and IRIs blanked but comments kept: where a trailing comment starts."""
+    return re.sub(f"{_STRING_LITERAL}|{_IRI_REFERENCE}", lambda m: " " * len(m.group()), text)

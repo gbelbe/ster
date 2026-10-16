@@ -13,14 +13,17 @@ from ster.query_shaping import (
     Page,
     Term,
     Window,
+    _end_of_group,
     closest,
     compress_uris,
     declare_prefixes,
     paged,
+    query_form,
     query_terms,
     slice_page,
     top_n,
     trim_page,
+    windowed,
 )
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -423,3 +426,144 @@ def test_nothing_known_gives_no_suggestion():
 
 def test_a_name_only_two_thirds_alike_is_not_offered_as_what_was_meant():
     assert closest("zoo:partOf", ["zoo:hasPart"]) is None
+
+
+# ── query_form: which kind of query this is ───────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("query", "form"),
+    [
+        ("SELECT ?s WHERE { ?s ?p ?o }", "SELECT"),
+        ("select ?s where { ?s ?p ?o }", "SELECT"),
+        ("ASK { ?s ?p ?o }", "ASK"),
+        ("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", "CONSTRUCT"),
+        ("DESCRIBE <https://example.org/a>", "DESCRIBE"),
+        (f"PREFIX zoo: <{NS}>\nASK {{ zoo:a ?p ?o }}", "ASK"),
+        ("# a SELECT in a comment\nASK { ?s ?p ?o }", "ASK"),
+        ("", ""),
+        ("INSERT DATA { <a> <b> <c> }", ""),
+    ],
+)
+def test_the_kind_of_a_query_is_its_first_query_keyword(query, form):
+    assert query_form(query) == form
+
+
+def test_a_keyword_inside_an_iri_or_a_string_is_not_the_form():
+    assert query_form('PREFIX x: <https://example.org/SELECT#> ASK { ?s ?p "SELECT" }') == "ASK"
+
+
+# ── windowed: the page asked for, as a LIMIT and an OFFSET at the end of the query ──
+
+LISTING = "SELECT ?s ?p ?o WHERE { ?s ?p ?o } ORDER BY ?s"
+FIRST = Window(25, 0)
+LATER_PAGE = Window(25, 25)
+SMALL = Window(5, 0)
+
+
+def test_a_query_without_limit_gets_one_row_more_than_the_page_so_that_more_is_known():
+    assert windowed(LISTING, FIRST) == LISTING + " LIMIT 26"
+
+
+def test_a_later_page_gets_an_offset_too():
+    assert windowed(LISTING, LATER_PAGE) == LISTING + " LIMIT 26 OFFSET 25"
+
+
+def test_the_order_by_is_kept_in_front_of_the_limit_so_that_pages_are_stable():
+    out = windowed(LISTING, FIRST)
+
+    assert out.index("ORDER BY") < out.index("LIMIT")
+
+
+def test_a_limit_smaller_than_the_page_is_kept():
+    assert windowed(LISTING + " LIMIT 10", FIRST) == LISTING + " LIMIT 10"
+
+
+def test_a_limit_larger_than_the_page_is_cut_to_the_page_and_a_spare_row():
+    assert windowed(LISTING + " LIMIT 100", SMALL) == LISTING + " LIMIT 6"
+
+
+def test_a_limit_of_the_exact_page_size_asks_for_no_spare_row():
+    assert windowed(LISTING + " LIMIT 5", SMALL) == LISTING + " LIMIT 5"
+
+
+def test_the_offset_the_query_wrote_is_added_to_the_page_s():
+    assert windowed(LISTING + " OFFSET 7", LATER_PAGE) == LISTING + " LIMIT 26 OFFSET 32"
+
+
+def test_a_limit_and_an_offset_in_either_order_are_both_understood():
+    one = windowed(LISTING + " LIMIT 30 OFFSET 2", FIRST)
+    other = windowed(LISTING + " OFFSET 2 LIMIT 30", FIRST)
+
+    assert one == other == LISTING + " LIMIT 26 OFFSET 2"
+
+
+def test_the_page_after_the_last_row_of_a_limited_query_asks_for_nothing_more():
+    assert windowed(LISTING + " LIMIT 30", LATER_PAGE) == LISTING + " LIMIT 5 OFFSET 25"
+
+
+def test_a_page_wholly_beyond_the_limit_asks_for_zero_rows():
+    assert windowed(LISTING + " LIMIT 10", LATER_PAGE) == LISTING + " LIMIT 0 OFFSET 25"
+
+
+def test_the_word_limit_is_case_insensitive():
+    assert windowed(LISTING + " limit 3", FIRST) == LISTING + " LIMIT 3"
+
+
+def test_a_limit_in_a_string_an_iri_or_a_comment_is_not_the_queries_limit():
+    query = 'SELECT ?s WHERE { ?s <https://example.org/LIMIT#9> "LIMIT 9" } # LIMIT 9'
+
+    out = windowed(query, FIRST)
+
+    assert out == 'SELECT ?s WHERE { ?s <https://example.org/LIMIT#9> "LIMIT 9" } LIMIT 26'
+
+
+def test_a_limit_inside_a_subquery_is_left_alone_and_the_page_is_added_at_the_end():
+    query = "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 3 } }"
+
+    assert windowed(query, FIRST) == query + " LIMIT 26"
+
+
+def test_a_group_by_and_having_stay_in_front_of_the_limit():
+    query = "SELECT ?p (COUNT(*) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING (COUNT(*) > 1)"
+
+    assert windowed(query, FIRST) == query + " LIMIT 26"
+
+
+def test_an_ask_is_left_as_it_is():
+    assert windowed("ASK { ?s ?p ?o }", FIRST) == "ASK { ?s ?p ?o }"
+
+
+def test_a_construct_is_left_as_it_is():
+    query = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }"
+
+    assert windowed(query, FIRST) == query
+
+
+def test_a_values_block_after_the_modifiers_cannot_be_windowed_safely():
+    query = "SELECT ?s WHERE { ?s ?p ?o } VALUES ?s { <https://example.org/a> }"
+
+    assert windowed(query, FIRST) is None
+
+
+def test_a_query_with_no_group_to_end_cannot_be_windowed():
+    assert windowed("SELECT", FIRST) is None
+
+
+def test_the_end_of_the_first_group_is_the_end_of_the_first_group():
+    assert _end_of_group("{a}{b}") == len("{a}") - 1
+    assert _end_of_group("{a} {") is None
+
+
+def test_a_limit_written_right_against_the_closing_brace_is_still_the_querys_limit():
+    assert windowed("SELECT ?s WHERE {?s ?p ?o}LIMIT 5", Window(25, 0)) == (
+        "SELECT ?s WHERE {?s ?p ?o} LIMIT 5"
+    )
+
+
+def test_a_hash_inside_a_string_after_the_group_does_not_start_a_comment():
+    query = 'SELECT ?s WHERE { ?s ?p ?o } GROUP BY ?s HAVING (STR(?s) != "a#b") LIMIT 5 # note'
+
+    assert windowed(query, Window(25, 0)) == (
+        'SELECT ?s WHERE { ?s ?p ?o } GROUP BY ?s HAVING (STR(?s) != "a#b") LIMIT 5'
+    )

@@ -6,6 +6,7 @@ server that records the request it got and answers with canned Turtle.
 
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -582,3 +583,91 @@ def test_an_untrusted_certificate_without_truststore_says_how_to_install_it(monk
     assert "needs the truststore package, which is not installed" in message
     assert "Run: " in message
     assert "SSL_CERT_FILE" not in message
+
+
+# ── query: any SELECT or ASK, with its columns in order ───────────────────────
+
+RESULTS = "application/sparql-results+json"
+QUERY_TIMEOUT = 5.0
+SHORT_TIMEOUT_S = 0.3
+SLOW_ANSWER_S = 1.5
+
+
+def _results(variables: list[str], *rows: dict[str, str]) -> bytes:
+    bindings = [
+        {name: {"type": "literal", "value": value} for name, value in row.items()} for row in rows
+    ]
+    return json.dumps({"head": {"vars": variables}, "results": {"bindings": bindings}}).encode()
+
+
+def _ask(answer: bool) -> bytes:
+    return json.dumps({"head": {}, "boolean": answer}).encode()
+
+
+def test_a_select_comes_back_with_its_columns_in_the_order_the_endpoint_names_them(fake):
+    server = fake((200, RESULTS, _results(["b", "a"], {"a": "1", "b": "2"})))
+
+    answer = ep.query(EndpointSource(server.url), "SELECT ?b ?a WHERE {}", QUERY_TIMEOUT)
+
+    assert answer.columns == ["b", "a"]
+    assert answer.rows == [["2", "1"]]
+    assert answer.boolean is None
+
+
+def test_a_variable_a_row_leaves_unbound_is_an_empty_cell(fake):
+    server = fake((200, RESULTS, _results(["a", "b"], {"a": "1"}, {"b": "2"})))
+
+    answer = ep.query(EndpointSource(server.url), "SELECT ?a ?b WHERE {}", QUERY_TIMEOUT)
+
+    assert answer.rows == [["1", ""], ["", "2"]]
+
+
+def test_an_ask_comes_back_as_its_boolean(fake):
+    yes = fake((200, RESULTS, _ask(True)))
+    no = fake((200, RESULTS, _ask(False)))
+
+    assert ep.query(EndpointSource(yes.url), "ASK {}", QUERY_TIMEOUT).boolean is True
+    assert ep.query(EndpointSource(no.url), "ASK {}", QUERY_TIMEOUT).boolean is False
+
+
+def test_no_row_is_an_empty_list_with_the_columns_still_named(fake):
+    server = fake((200, RESULTS, _results(["a"])))
+
+    answer = ep.query(EndpointSource(server.url), "SELECT ?a WHERE {}", QUERY_TIMEOUT)
+
+    assert (answer.columns, answer.rows) == (["a"], [])
+
+
+def test_the_query_is_sent_as_the_endpoint_expects_it_with_the_login(fake):
+    server = fake((200, RESULTS, _ask(True)))
+    source = EndpointSource(server.url, login="alice", password="s3cret")
+
+    ep.query(source, "ASK { ?s ?p ?o }", QUERY_TIMEOUT)
+
+    [request] = server.requests
+    assert request["query"] == "ASK { ?s ?p ?o }"
+    assert request["headers"]["Accept"] == RESULTS
+    assert request["headers"]["Authorization"].startswith("Basic ")
+
+
+def test_an_answer_that_is_not_sparql_results_is_reported_as_such(fake):
+    server = fake((200, "text/html", b"<html>log in</html>"))
+
+    with pytest.raises(NotRdfError):
+        ep.query(EndpointSource(server.url), "SELECT ?a WHERE {}", QUERY_TIMEOUT)
+
+
+def test_an_error_status_is_an_endpoint_error_that_carries_the_complaint(fake):
+    server = fake((400, "text/plain", b"Parse error at line 1"))
+
+    with pytest.raises(EndpointError) as caught:
+        ep.query(EndpointSource(server.url), "SELECT ?a WHERE {{{", QUERY_TIMEOUT)
+
+    assert "Parse error at line 1" in str(caught.value)
+
+
+def test_an_endpoint_that_does_not_answer_in_time_is_a_timeout(misbehaving):
+    server = misbehaving(lambda handler: time.sleep(SLOW_ANSWER_S))
+
+    with pytest.raises(ep.EndpointTimeout):
+        ep.query(EndpointSource(server.url), "SELECT ?a WHERE {}", SHORT_TIMEOUT_S)
