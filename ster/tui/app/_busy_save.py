@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from textual.css.query import NoMatches
 from textual.widgets import Static
 
 from ._constants import _READ_ONLY_MESSAGE
@@ -33,20 +34,32 @@ class _BusySaveMixin(_AppState):
         if not self._activities:
             widget.display = False
             widget.update("")
-            if self._busy_timer is not None:
-                self._busy_timer.stop()
-                self._busy_timer = None
+            self._stop_busy_timer()
             return
         widget.display = True
         self._render_busy()
         if self._busy_timer is None:  # animate while off-thread work runs (UI thread is free)
             self._busy_timer = self.set_interval(0.1, self._render_busy)
 
+    def _stop_busy_timer(self) -> None:
+        if self._busy_timer is not None:
+            self._busy_timer.stop()
+            self._busy_timer = None
+
     def _render_busy(self) -> None:
-        """Paint the current spinner frame + every running job's label."""
+        """Paint the current spinner frame + every running job's label.
+
+        The overlay can be gone by the time the timer ticks (the screen holding it closed while a job ran);
+        the timer then has nothing to paint and stops, rather than crashing the app on every tick.
+        """
+        try:
+            widget = self.query_one("#busy", Static)
+        except NoMatches:
+            self._stop_busy_timer()
+            return
         self._spinner_frame = (self._spinner_frame + 1) % len(self._SPINNER)
         labels = " · ".join(f"{lbl}…" for lbl in self._activities.values())
-        self.query_one("#busy", Static).update(f"{self._SPINNER[self._spinner_frame]} {labels}")
+        widget.update(f"{self._SPINNER[self._spinner_frame]} {labels}")
 
     def _apply_command(
         self, command: object, select: str | None = None, *, focus_tree: bool = False
