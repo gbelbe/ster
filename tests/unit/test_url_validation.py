@@ -65,7 +65,10 @@ from unittest.mock import patch  # noqa: E402
 
 import pytest  # noqa: E402
 
-from ster import store  # noqa: E402
+from ster import (
+    server_settings,
+    store,  # noqa: E402
+)
 from ster.tui.app import OntologyApp  # noqa: E402
 
 DEMO = Path(__file__).resolve().parents[2] / "ster" / "tui" / "demo.ttl"
@@ -73,12 +76,11 @@ DEMO = Path(__file__).resolve().parents[2] / "ster" / "tui" / "demo.ttl"
 
 @pytest.fixture(autouse=True)
 def _isolate_prefs(tmp_path, monkeypatch):
-    from ster import api_server
     from ster.nav import prefs
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
 
 
 def test_clicking_a_link_errors_on_malformed_and_opens_a_web_link() -> None:

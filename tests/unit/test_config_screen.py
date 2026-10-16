@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ster import server_settings
 from ster.nav.logic import build_global_fields
 
 
@@ -81,11 +82,10 @@ def test_config_fields_token_hidden_by_default():
 
 
 def test_config_fields_token_visible_when_revealed(tmp_path, monkeypatch):
-    import ster.api_server as srv
 
     token_file = tmp_path / "api_token"
     token_file.write_text("my-secret-token")
-    monkeypatch.setattr(srv, "_TOKEN_FILE", token_file)
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", token_file)
 
     fields = build_global_fields(
         None, None, "en", server_url="http://127.0.0.1", server_port=8765, show_token=True
@@ -121,7 +121,7 @@ def test_save_url_persists_to_config(tmp_path, monkeypatch):
     import ster.api_server as srv
 
     cfg_file = tmp_path / "server_config.json"
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", cfg_file)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
 
     srv.save_server_config("http://192.168.1.10", 8765)
     url, _ = srv.load_server_config()
@@ -132,7 +132,7 @@ def test_save_port_persists_to_config(tmp_path, monkeypatch):
     import ster.api_server as srv
 
     cfg_file = tmp_path / "server_config.json"
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", cfg_file)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
 
     srv.save_server_config("http://127.0.0.1", 9999)
     _, port = srv.load_server_config()

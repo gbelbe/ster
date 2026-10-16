@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from ster import store, viz_vowl
+from ster import server_settings, store, viz_vowl
 from ster.tui.app import OntologyApp
 from ster.tui.choice_modal import ChoiceModal
 
@@ -27,12 +27,11 @@ DEMO = Path(__file__).resolve().parents[2] / "ster" / "tui" / "demo.ttl"
 
 @pytest.fixture(autouse=True)
 def _isolate_prefs(tmp_path, monkeypatch):
-    from ster import api_server
     from ster.nav import prefs
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
 
 
 def _stub_graph(monkeypatch, holder: str = "ster serve onto.ttl --port 8765") -> dict:

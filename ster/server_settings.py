@@ -1,0 +1,129 @@
+"""Where the ster server's settings live: its address, the graph-viewer thresholds and the API token.
+
+Plain file IO under ``~/.config/ster``. It knows nothing about the running server (no uvicorn, no
+watcher), so a front-end that only needs to read or edit a setting does not import the server.
+:mod:`ster.api_server` re-exports the public names, so existing imports keep working.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+from pathlib import Path
+from typing import Final
+
+_TOKEN_FILE = Path.home() / ".config" / "ster" / "api_token"
+_SERVER_CONFIG_FILE = Path.home() / ".config" / "ster" / "server_config.json"
+
+_DEFAULT_SERVER_URL = "http://127.0.0.1"  # NOSONAR - local-only address, not a network destination
+_DEFAULT_SERVER_PORT = 8765
+
+
+# How much of a graph the viewer draws before it starts holding things back.
+# Every one is a count of nodes, and every one is editable in `ster setup` →
+# Graph Viz, because the right number depends on the ontology and on the machine
+# looking at it — a 200-class vocabulary on a laptop is not a 20,000-individual
+# dataset on a workstation.
+GRAPH_VIZ_DEFAULTS: Final[dict[str, int]] = {
+    # Above this many classes (or concepts), the first view shows roots only.
+    "classCollapse": 150,
+    # Above this many individuals, they are replaced by a count on their class.
+    "individualCollapse": 150,
+    # Most individuals one class hands back when expanded.
+    "classExpand": 200,
+    # Above this many nodes, edge labels and arrowheads stop being drawn.
+    "lodEdges": 300,
+    # Above this many nodes, node labels stop being drawn and nodes shrink.
+    "lodNodes": 800,
+}
+
+
+def _read_config() -> dict:
+    """The whole config file, or an empty dict when absent or unreadable."""
+    if not _SERVER_CONFIG_FILE.exists():
+        return {}
+    try:
+        data = json.loads(_SERVER_CONFIG_FILE.read_text())
+    except Exception:  # noqa: BLE001 - an unreadable config falls back to defaults
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _merge_config(**changes: object) -> None:
+    """Write *changes* into the config file, leaving every other key alone.
+
+    The file holds more than one section now, so a section that writes it whole
+    silently erases the others — which is exactly what the previous
+    ``save_server_config`` did.
+    """
+    data = _read_config()
+    data.update(changes)
+    _SERVER_CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _SERVER_CONFIG_FILE.write_text(json.dumps(data, indent=2))
+
+
+def configured_server() -> tuple[str, int]:
+    """The (url, port) the config names, or the defaults: where ster would like to serve."""
+    data = _read_config()
+    try:
+        return str(data.get("url", _DEFAULT_SERVER_URL)), int(
+            data.get("port", _DEFAULT_SERVER_PORT)
+        )
+    except (TypeError, ValueError):  # a hand-edited port that is not a number
+        return _DEFAULT_SERVER_URL, _DEFAULT_SERVER_PORT
+
+
+def save_server_config(url: str, port: int) -> None:
+    """Persist server url and port, leaving the other config sections intact."""
+    _merge_config(url=url, port=port)
+
+
+def load_graph_viz_config() -> dict[str, int]:
+    """The graph-viewer thresholds, each falling back to its own default.
+
+    Per key rather than all-or-nothing: a config written by an older ster, or
+    hand-edited to set one value, still gets defaults for everything it omits.
+    A value that is not a positive integer is ignored in favour of the default —
+    a threshold of 0 or -1 would mean "always collapse", which no one wants and
+    which reads as a typo.
+    """
+    stored = _read_config().get("graphViz")
+    stored = stored if isinstance(stored, dict) else {}
+    out: dict[str, int] = {}
+    for key, fallback in GRAPH_VIZ_DEFAULTS.items():
+        try:
+            value = int(stored[key])
+        except (KeyError, TypeError, ValueError):
+            value = fallback
+        out[key] = value if value > 0 else fallback
+    return out
+
+
+def save_graph_viz_config(values: dict[str, int]) -> None:
+    """Persist the graph-viewer thresholds, leaving url/port intact."""
+    _merge_config(graphViz={k: int(values[k]) for k in GRAPH_VIZ_DEFAULTS if k in values})
+
+
+def _load_or_create_token() -> str:
+    if _TOKEN_FILE.exists():
+        return _TOKEN_FILE.read_text().strip()
+    token = secrets.token_urlsafe(32)
+    _TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _TOKEN_FILE.write_text(token)
+    return token
+
+
+def load_token() -> str:
+    """Return the persisted API bearer token (creating one if absent)."""
+    return _load_or_create_token()
+
+
+def save_token(token: str) -> None:
+    """Persist the API bearer token."""
+    _TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _TOKEN_FILE.write_text(token.strip())
+
+
+def token_file() -> Path:
+    """Where the API bearer token is persisted."""
+    return _TOKEN_FILE

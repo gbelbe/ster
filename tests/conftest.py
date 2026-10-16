@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ster import store
+from ster import server_settings, store
 from ster.model import Concept, ConceptScheme, Definition, Label, Taxonomy
 from tests._fake_endpoint import FakeEndpoint
 
@@ -173,7 +173,6 @@ def _isolate_prefs_globally(tmp_path_factory, monkeypatch):
     re-expose whatever paths the local version forgets to patch. Keeping the
     names distinct makes both run, so the full set is always covered.
     """
-    from ster import api_server
     from ster.git.manager import _config_store as git_config_store
     from ster.nav import prefs
     from ster.plugins.semanticlint import config as sl_config
@@ -191,8 +190,8 @@ def _isolate_prefs_globally(tmp_path_factory, monkeypatch):
     # Module-level constants rather than functions, so they are patched by value.
     # Both were found by _forbid_real_config_writes above, which is what it is
     # for: this list is one somebody has to remember to extend, and nobody did.
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", d / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", d / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", d / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", d / "api_token")
     monkeypatch.setattr(git_config_store, "CONFIG_FILE", d / "git_repos.json")
     monkeypatch.setattr(git_config_store, "CONFIG_DIR", d)
     from ster import sparql_endpoint

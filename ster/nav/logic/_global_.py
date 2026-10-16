@@ -98,10 +98,11 @@ def build_scheme_fields(
 
 def _load_bearer_token() -> str:
     """Return the persisted bearer token, or a placeholder if not yet created."""
-    from ...api_server import _TOKEN_FILE  # noqa: PLC0415
+    from ...server_settings import token_file  # noqa: PLC0415
 
-    if _TOKEN_FILE.exists():
-        return _TOKEN_FILE.read_text().strip()
+    path = token_file()
+    if path.exists():
+        return path.read_text().strip()
     return "(not yet created — launch ster view first)"
 
 

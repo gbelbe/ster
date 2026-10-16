@@ -5,15 +5,16 @@ from __future__ import annotations
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
+from ster import server_settings
+
 scenarios("../features/api/server_config.feature")
 
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
-    import ster.api_server as _mod
 
     fake = tmp_path / "server_config.json"
-    monkeypatch.setattr(_mod, "_SERVER_CONFIG_FILE", fake)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", fake)
     return {}
 
 

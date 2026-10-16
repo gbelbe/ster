@@ -16,13 +16,14 @@ import json
 import pytest
 
 from ster import api_server as A
+from ster import server_settings
 
 
 @pytest.fixture
 def cfg(tmp_path, monkeypatch):
     """Point the config at a temp file — never the developer's own."""
     path = tmp_path / "server_config.json"
-    monkeypatch.setattr(A, "_SERVER_CONFIG_FILE", path)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", path)
     return path
 
 

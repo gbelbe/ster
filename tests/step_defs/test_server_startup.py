@@ -10,6 +10,8 @@ from unittest.mock import patch
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
+from ster import server_settings
+
 scenarios("../features/api/server_startup.feature")
 
 NS = "https://example.org/onto#"
@@ -73,12 +75,12 @@ def _write_config(ctx, url: str, port: int) -> None:
     mp.setattr(srv, "_bg", srv._Background())
 
     cfg_file = tmp / "server_config.json"
-    mp.setattr(srv, "_SERVER_CONFIG_FILE", cfg_file)
+    mp.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
     srv.save_server_config(url, port)
 
     token_file = tmp / "api_token"
     token_file.write_text("test-token")
-    mp.setattr(srv, "_TOKEN_FILE", token_file)
+    mp.setattr(server_settings, "_TOKEN_FILE", token_file)
 
     ctx["url"] = url
     ctx["port"] = port

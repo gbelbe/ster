@@ -14,6 +14,7 @@ from unittest.mock import patch
 import pytest
 
 import ster.api_server as srv
+from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 
 NS = "https://example.org/onto#"
@@ -30,11 +31,11 @@ def _fresh_state(monkeypatch, tmp_path):
     """Every test starts with no server running and config/token in tmp files."""
     monkeypatch.setattr(srv, "_bg", srv._Background())
     cfg = tmp_path / "server_config.json"
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", cfg)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg)
     srv.save_server_config("http://127.0.0.1", 9611)
     token_file = tmp_path / "api_token"
     token_file.write_text("test-token")
-    monkeypatch.setattr(srv, "_TOKEN_FILE", token_file)
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", token_file)
 
 
 # ── is_running / current_app ──────────────────────────────────────────────────

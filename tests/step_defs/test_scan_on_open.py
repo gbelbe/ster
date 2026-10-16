@@ -8,7 +8,7 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 from textual.widgets import Button
 
-from ster import store
+from ster import server_settings, store
 from ster.model import LabelType
 from ster.plugins.semanticlint import config
 from ster.tui.app import OntologyApp
@@ -37,14 +37,13 @@ ex:Dog a skos:Concept ; skos:inScheme ex:Scheme ; skos:topConceptOf ex:Scheme ;
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
-    from ster import api_server
     from ster.nav import prefs
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(prefs, "_lang_prefs_path", lambda: tmp_path / "lang.json")
     monkeypatch.setattr(prefs, "_configured_langs_path", lambda: tmp_path / "clangs.json")
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
     return {"dir": tmp_path}
 

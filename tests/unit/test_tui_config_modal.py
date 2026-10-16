@@ -9,7 +9,7 @@ import pytest
 from textual.app import App
 from textual.widgets import Button, Checkbox, Input, Select, Tabs
 
-from ster import store
+from ster import server_settings, store
 from ster.metadata_coverage import MetaProp
 from ster.nav.prefs import _load_prefs, load_configured_langs, save_configured_langs
 from ster.tui.app import OntologyApp
@@ -25,7 +25,6 @@ DEMO = Path(__file__).resolve().parents[2] / "ster" / "tui" / "demo.ttl"
 @pytest.fixture(autouse=True)  # noqa: V103
 def _isolate_prefs(tmp_path, monkeypatch):
     """Redirect all preference files to a temp dir so tests don't touch real config."""
-    from ster import api_server
     from ster.nav import prefs
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
@@ -35,8 +34,8 @@ def _isolate_prefs(tmp_path, monkeypatch):
     monkeypatch.setattr(
         prefs, "_entity_metadata_props_path", lambda: tmp_path / "entity_metaprops.json"
     )
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
     from ster.plugins.semanticlint import config as sl_config
 
     monkeypatch.setattr(sl_config, "_config_path", lambda: tmp_path / "quality.json")

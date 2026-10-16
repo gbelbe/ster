@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from agent_app import choice, oneshot
 
-from ster import api_server, plugins
+from ster import api_server, plugins, server_settings
 from ster.plugins import talk_to_graph
 
 
@@ -17,8 +17,8 @@ from ster.plugins import talk_to_graph
 def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr("ster.nav.prefs._prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(choice, "GLOBAL_FILE", tmp_path / "agent.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
 
 
 def test_agent_choice_roundtrip() -> None:

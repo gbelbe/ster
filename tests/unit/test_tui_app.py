@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from ster import store
+from ster import server_settings, store
 from ster.tui.app import EntitySearch, OntologyApp
 
 from .test_tui_data import DEMO, ZOO
@@ -27,14 +27,13 @@ pytestmark = pytest.mark.tui
 def _isolate_prefs(tmp_path, monkeypatch):
     """Keep the app independent of the developer's real prefs (theme, language) so
     snapshots and theme-default assertions are deterministic."""
-    from ster import api_server
     from ster.nav import prefs
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(prefs, "_lang_prefs_path", lambda: tmp_path / "lang.json")
     monkeypatch.setattr(prefs, "_configured_langs_path", lambda: tmp_path / "clangs.json")
-    monkeypatch.setattr(api_server, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
-    monkeypatch.setattr(api_server, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
 
 
 def _run(scenario: Callable[..., Awaitable[None]]) -> None:

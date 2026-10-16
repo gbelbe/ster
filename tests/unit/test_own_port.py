@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 import ster.api_server as srv
+from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 from ster.tui.app import _helpers
 
@@ -26,11 +27,11 @@ def _taxonomy() -> Taxonomy:
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _fresh_state(monkeypatch, tmp_path):
     monkeypatch.setattr(srv, "_bg", srv._Background())
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
     srv.save_server_config(LOCAL, BASE)
     token = tmp_path / "api_token"
     token.write_text("test-token")
-    monkeypatch.setattr(srv, "_TOKEN_FILE", token)
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", token)
 
 
 def _uvicorn(held: set[int], tried: list[int]):

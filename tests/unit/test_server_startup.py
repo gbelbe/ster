@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 
 NS = "https://example.org/onto#"
@@ -51,12 +52,12 @@ def _setup_globals(monkeypatch, tmp_path, url: str, port: int):
     monkeypatch.setattr(srv, "_bg", srv._Background())
 
     cfg_file = tmp_path / "server_config.json"
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", cfg_file)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
     srv.save_server_config(url, port)
 
     token_file = tmp_path / "api_token"
     token_file.write_text("test-token")
-    monkeypatch.setattr(srv, "_TOKEN_FILE", token_file)
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", token_file)
 
 
 def _mock_uvicorn_start(monkeypatch, tmp_path, url: str, port: int) -> dict:
@@ -115,12 +116,12 @@ def _mock_serve(monkeypatch, tmp_path, cfg_port: int, explicit_port: int | None 
     import ster.api_server as srv
 
     cfg_file = tmp_path / "server_config.json"
-    monkeypatch.setattr(srv, "_SERVER_CONFIG_FILE", cfg_file)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", cfg_file)
     srv.save_server_config("http://127.0.0.1", cfg_port)
 
     token_file = tmp_path / "api_token"
     token_file.write_text("test-token")
-    monkeypatch.setattr(srv, "_TOKEN_FILE", token_file)
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", token_file)
 
     ttl_file = tmp_path / "test.ttl"
     ttl_file.write_text(_MINIMAL_TTL)

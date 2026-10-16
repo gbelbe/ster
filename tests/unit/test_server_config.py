@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from ster import server_settings
 from ster.api_server import load_server_config, save_server_config
 from ster.viz_vowl import API_PORT
 
@@ -15,10 +16,9 @@ _CONFIG_FILE = Path.home() / ".config" / "ster" / "server_config.json"
 @pytest.fixture(autouse=True)
 def _clean_config(tmp_path, monkeypatch):
     """Redirect config file to a temp dir for each test."""
-    import ster.api_server as _mod
 
     fake = tmp_path / "server_config.json"
-    monkeypatch.setattr(_mod, "_SERVER_CONFIG_FILE", fake)
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", fake)
     yield fake
 
 
