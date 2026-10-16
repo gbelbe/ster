@@ -213,7 +213,7 @@ def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
 
 
 def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT))
+    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT))
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -221,7 +221,7 @@ def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probe
 
 
 def test_menu_passes_a_header_through(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "Authorization: Bearer t", "default", "preview")
+    _answers(monkeypatch, URL, "", "Authorization: Bearer t", "default", "copy", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -238,15 +238,23 @@ def test_menu_passes_the_login_through_to_every_source(monkeypatch, launched, pr
 
 
 def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "all")
+    _answers(monkeypatch, URL, "", "", "default", "copy", "all")
 
     cli_endpoint.run_endpoint_interactive()
 
     assert launched[0][0].limit == ALL_TRIPLES
 
 
+def test_menu_stays_live_without_asking_a_limit(monkeypatch, launched, probed):
+    _answers(monkeypatch, URL, "", "", "default", "live")  # no limit, no saved copy asked
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].live is True
+
+
 def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "limit", "lots", "preview")
+    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", "lots", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -627,7 +635,7 @@ def test_expected_triples(source_kwargs, count, expected):
 def test_menu_loads_the_saved_copy_when_chosen(monkeypatch, launched, probed):
     copy = _copy()
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: copy)
-    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT), "saved")
+    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT), "saved")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -636,7 +644,7 @@ def test_menu_loads_the_saved_copy_when_chosen(monkeypatch, launched, probed):
 
 def test_menu_fetches_again_when_chosen(monkeypatch, launched, probed):
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: _copy())
-    _answers(monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT), "fetch")
+    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT), "fetch")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -646,7 +654,7 @@ def test_menu_fetches_again_when_chosen(monkeypatch, launched, probed):
 def test_menu_does_not_ask_without_a_saved_copy(monkeypatch, launched, probed):
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: None)
     _answers(
-        monkeypatch, URL, "", "", "default", "limit", str(MENU_LIMIT)
+        monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT)
     )  # a 6th ask would exhaust the queue
 
     cli_endpoint.run_endpoint_interactive()

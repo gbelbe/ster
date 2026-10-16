@@ -106,6 +106,23 @@ def choose_limit(info: EndpointInfo, available: int | None, ask_text: _Ask, save
             console.print(f"[red]{describe('That', picked, available)}[/red]")
 
 
+def choose_live(info: EndpointInfo, available: int | None, ask_text: _Ask) -> bool:
+    """True to open the endpoint live (queries go to it, nothing is copied), False to load a copy.
+
+    A copy is the default only when everything fits and loads quickly; otherwise live is, since a preview
+    would hide most of what the endpoint holds.
+    """
+    full = full_offer(info, available)
+    fits = full is not None and full.fits and full.cost.seconds <= _LONGEST_COMFORTABLE_S
+    answer = ask_text(
+        "Load a [bold]copy[/bold] into memory, or stay [bold]live[/bold]? Live: nothing is copied, "
+        "queries go to the endpoint and the tree shows the schema only",
+        choices=["live", "copy"],
+        default="copy" if fits else "live",
+    )
+    return answer == "live"
+
+
 def _pick(choice: str, menu: _Menu) -> Offer | None:
     if choice == "preview":
         return menu.preview
@@ -153,7 +170,12 @@ def ensure_fits(source: EndpointSource) -> None:
     Nothing is checked when the memory is unknown or the read is a custom query, whose size nobody can know.
     """
     available = available_memory()
-    if available is None or not source.limited or offer(source.limit, available).fits:
+    if (
+        available is None
+        or source.live
+        or not source.limited
+        or offer(source.limit, available).fits
+    ):
         return
     try:
         info = probe(source)

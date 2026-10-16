@@ -148,6 +148,9 @@ class EndpointSource:
     login: str | None = None
     password: str = field(default="", repr=False)
     saved: endpoint_cache.SavedCopy | None = None  # read this copy instead of asking the endpoint
+    live: bool = (
+        False  # read the schema only; the queries stay at the endpoint (see ster.live_source)
+    )
 
     def __post_init__(self) -> None:
         _check_url(self.url)
@@ -159,6 +162,8 @@ class EndpointSource:
             raise EndpointError("The timeout must be more than 0 seconds.")
         if self.graph and self.query:
             raise EndpointError("Give either a named graph or a query, not both.")
+        if self.live and (self.graph or self.query):
+            raise EndpointError("A live session reads the default graph only.")
         if self.limit < 1:
             raise EndpointError("The row limit must be at least 1.")
         if self.query is not None and not _is_construct(self.query):
@@ -221,7 +226,11 @@ def _is_construct(query: str) -> bool:
 
 
 def build_query(source: EndpointSource) -> str:
-    """The query to send: the reader's own, else the default or named graph, limited."""
+    """The query to send: the schema for a live session, the reader's own, else the default or named graph, limited."""
+    if source.live:
+        from .live_schema import schema_query  # noqa: PLC0415
+
+        return schema_query()
     if source.query is not None:
         return source.query
     pattern = "?s ?p ?o"
@@ -465,10 +474,23 @@ def _snapshot_of(source: EndpointSource, data: bytes, progress: Progress | None)
         taxonomy = store.taxonomy_from_bytes(data)
     except Exception as exc:  # noqa: BLE001 — any parser's complaint means "not RDF"
         raise NotRdfError(f"{source.shown} did not return RDF ({_gist(exc)}).") from None
+    if source.live:
+        return _live_snapshot(source, taxonomy, data)
     _say(progress, 90, "Preparing the query engine")
     triples = store.attach_query_store(taxonomy, data) or 0
     truncated = source.limited and triples >= source.limit
     return Snapshot(taxonomy, triples, truncated)
+
+
+def _live_snapshot(source: EndpointSource, taxonomy: Taxonomy, data: bytes) -> Snapshot:
+    """The schema as the model, and the endpoint marked as where this session's queries go (no local store)."""
+    from . import live_schema  # noqa: PLC0415
+    from .graph_source import LIVE_ENDPOINT_ATTRIBUTE  # noqa: PLC0415
+    from .store import count_triples  # noqa: PLC0415
+
+    setattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, source)
+    triples = count_triples(data)
+    return Snapshot(taxonomy, triples, triples >= live_schema.SCHEMA_TRIPLES_CAP)
 
 
 def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
@@ -498,6 +520,8 @@ def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:
     remember_endpoint(source.url)
     if source.login:
         _credentials.remember(source.shown, source.login, source.password)
+    if source.live:
+        return  # a schema is not the endpoint's content: a saved copy of it would stand in for a real one
     fetched = endpoint_cache.Fetched(
         source.url,
         source.graph,
@@ -533,11 +557,29 @@ def _origin_of(source: EndpointSource, snapshot: Snapshot) -> graph_origin.Graph
         triples=snapshot.triples,
         truncated=snapshot.truncated,
         limit=source.limit if source.limited else None,
-        loaded_from="saved copy" if snapshot.from_saved else "endpoint",
+        loaded_from=_loaded_from(source, snapshot),
     )
 
 
+def _loaded_from(source: EndpointSource, snapshot: Snapshot) -> str:
+    if source.live:
+        return "endpoint (live)"
+    return "saved copy" if snapshot.from_saved else "endpoint"
+
+
+def _live_notice(snapshot: Snapshot) -> str:
+    notice = (
+        "Live: your queries go to the endpoint, and nothing of its data is copied here. "
+        "The tree shows the schema only (classes and properties, no individuals)."
+    )
+    if snapshot.truncated:
+        notice += f" The schema itself was cut at {snapshot.triples:,} triples."
+    return notice
+
+
 def _notice_for(snapshot: Snapshot, source: EndpointSource) -> str | None:
+    if source.live:
+        return _live_notice(snapshot)
     if source.saved is not None:
         age = endpoint_cache.age_text(source.saved.fetched_at, datetime.now(UTC))
         return f"Loaded the saved copy from {age} ago. Press R to fetch it again."

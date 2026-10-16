@@ -28,6 +28,7 @@ from ..sparql_endpoint import (
 from . import _app
 from ._endpoint_plan import (
     choose_limit,
+    choose_live,
     choose_saved,
     ensure_fits,
     expected_triples,
@@ -206,11 +207,7 @@ def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
         for line in summary(probed, info):
             console.print(line)
         source, scope = _what_to_read(url, headers, probed, info)
-        if source.limited:
-            limit = choose_limit(scope, available_memory(), ask.text, saved_limit())
-            source = replace(source, limit=limit)
-            save_limit(limit)
-        source = _with_saved_copy(source, scope)
+        source = _opened_as(source, scope)
     except (KeyboardInterrupt, EOFError):
         return
     except EndpointError as exc:
@@ -219,6 +216,25 @@ def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
     except typer.Exit:
         return
     show(source, "en", plain=False, handles=False, concept=None)
+
+
+def _opened_as(source: EndpointSource, scope: EndpointInfo) -> EndpointSource:
+    """*source* set to stay live, or to load a copy of the size and from the place the reader picks.
+
+    Live is offered for the default graph only: a named graph or a query of the reader's own cannot be
+    handed on to the agent's queries.
+    """
+    if (
+        source.graph is None
+        and source.query is None
+        and choose_live(scope, available_memory(), ask.text)
+    ):
+        return cast(EndpointSource, replace(source, live=True))
+    if source.limited:
+        limit = choose_limit(scope, available_memory(), ask.text, saved_limit())
+        source = replace(source, limit=limit)
+        save_limit(limit)
+    return _with_saved_copy(source, scope)
 
 
 def _with_saved_copy(source: EndpointSource, scope: EndpointInfo) -> EndpointSource:

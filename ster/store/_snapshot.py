@@ -11,6 +11,7 @@ what arrived rather than from a graph rebuilt out of the model.
 from __future__ import annotations
 
 import io
+from typing import Any
 
 from rdflib import Graph
 
@@ -19,8 +20,10 @@ from ..model import Taxonomy
 from ._from_graph import _taxonomy_from_index, graph_to_taxonomy
 from ._graph_io import _OX_FORMATS, _bindings_graph, _native_index_from_stream
 
+_TURTLE = "turtle"
 
-def taxonomy_from_bytes(data: bytes, fmt: str = "turtle") -> Taxonomy:
+
+def taxonomy_from_bytes(data: bytes, fmt: str = _TURTLE) -> Taxonomy:
     """The taxonomy described by *data* (RDF in format *fmt*), with handles assigned.
 
     Parsed in Rust when pyoxigraph can; otherwise by rdflib, which raises on
@@ -39,12 +42,8 @@ def taxonomy_from_bytes(data: bytes, fmt: str = "turtle") -> Taxonomy:
     return taxonomy
 
 
-def attach_query_store(taxonomy: Taxonomy, data: bytes, fmt: str = "turtle") -> int | None:
-    """Load *data* into the oxigraph store the query engine prefers; its triple count.
-
-    None when the native engine is absent or rejects the bytes — the engine then
-    falls back to rdflib, as it does for any file.
-    """
+def _oxigraph_store(data: bytes, fmt: str) -> Any:
+    """*data* loaded into a pyoxigraph store, or None when the native engine is absent or rejects it."""
     ox_format = _OX_FORMATS.get(fmt)
     if ox_format is None:
         return None
@@ -55,8 +54,28 @@ def attach_query_store(taxonomy: Taxonomy, data: bytes, fmt: str = "turtle") -> 
         store.bulk_load(io.BytesIO(data), format=getattr(ox.RdfFormat, ox_format))
     except Exception:  # noqa: BLE001 — a missing or unhappy native engine is not an error
         return None
+    return store
+
+
+def attach_query_store(taxonomy: Taxonomy, data: bytes, fmt: str = _TURTLE) -> int | None:
+    """Load *data* into the oxigraph store the query engine prefers; its triple count.
+
+    None when the native engine is absent or rejects the bytes — the engine then
+    falls back to rdflib, as it does for any file.
+    """
+    store = _oxigraph_store(data, fmt)
+    if store is None:
+        return None
     taxonomy._ster_graph_oxigraph = store  # type: ignore[attr-defined]
     return len(store)
+
+
+def count_triples(data: bytes, fmt: str = _TURTLE) -> int:
+    """How many triples *data* holds, without keeping them anywhere (a session that queries elsewhere)."""
+    store = _oxigraph_store(data, fmt)
+    if store is not None:
+        return len(store)
+    return len(Graph().parse(data=data, format=fmt))
 
 
 def query_store_of(taxonomy: Taxonomy) -> object | None:
