@@ -50,6 +50,7 @@ from __future__ import annotations
 
 from ._activity import file_activity as file_activity
 from ._commit import _CommitMixin
+from ._commit_check import CheckResult, CommitCheck
 from ._config import _ConfigMixin
 from ._config_store import CONFIG_DIR as CONFIG_DIR
 from ._config_store import CONFIG_FILE as CONFIG_FILE
@@ -63,6 +64,8 @@ from ._sync import _SyncMixin
 __all__ = [
     "CONFIG_DIR",
     "CONFIG_FILE",
+    "CheckResult",
+    "CommitCheck",
     "GitManager",
     "file_activity",
     "render_diff",

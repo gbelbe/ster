@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import _config_store
+from ._commit_check import CommitCheck
 from ._state import _ManagerState
 
 
@@ -17,8 +18,9 @@ class _ConfigMixin(_ManagerState):
     """Instance construction, opt-out/configured checks, and the repo-path
     resolver every other mixin calls to find the linked repository."""
 
-    def __init__(self, taxonomy_path: Path) -> None:
+    def __init__(self, taxonomy_path: Path, commit_check: CommitCheck | None = None) -> None:
         self.taxonomy_path = taxonomy_path.resolve()
+        self._commit_check = commit_check
         self._global_cfg = _config_store._load_global_config()
         self._cfg: dict = self._global_cfg.get(str(self.taxonomy_path), {})
 

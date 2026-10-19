@@ -141,6 +141,7 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     screen while only *taxonomy_file* can be edited.
     """
     from ..git.manager import GitManager
+    from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
     from ..tui import launch_file
 
     # Without a terminal the Textual _app.app spins its event loop at ~100% CPU and
@@ -159,7 +160,7 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
 
     _prewarm_lint(taxonomy_file)
     pre_hash = store.file_hash(taxonomy_file) if _state.converted_from else ""
-    gm = GitManager(taxonomy_file)
+    gm = GitManager(taxonomy_file, commit_check=SemanticlintCommitCheck())
     fetch_event = _start_git_fetch(gm)
     taxonomy = launch_file(taxonomy_file, source=taxonomy_file.name, lang=lang, context=context)
     if taxonomy is None:

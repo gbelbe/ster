@@ -1,22 +1,17 @@
-"""Commit flow: staged-changes gate, semanticlint quality gate, commit message
+"""Commit flow: staged-changes gate, the pre-commit check, commit message
 prompt, and the post-commit push-strategy choice (direct vs. feature+PR).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from . import _console, _subprocess
+from ._commit_check import CheckResult
 from ._state import _ManagerState
 
 _LIT_BRANCH_STRATEGY: Final = "branch_strategy"
 _LIT_DIRECT: Final = "direct"
-
-
-if TYPE_CHECKING:  # types only — semanticlint is an optional plugin dependency
-    from semanticlint.checks.base import Severity, Violation
-
-    _LintState = tuple[list[Violation], Severity]
 
 
 class _CommitMixin(_ManagerState):
@@ -52,45 +47,35 @@ class _CommitMixin(_ManagerState):
         main = self._cfg.get("main_branch", "main")
         self._push_direct(repo, main)
 
-    def _run_commit_lint(self) -> _LintState | None:
-        """Run semanticlint over the file when the plugin is active, returning
-        ``(violations, fail_on)``. Uses the plugin's global ``quality.json`` — the same
-        config the TUI live view uses — so the commit gate matches what you saw editing.
-        ``None`` when the plugin is disabled / not installed (gate skipped)."""
-        from ster.plugins import semanticlint
+    def _run_commit_lint(self) -> CheckResult | None:
+        """What the commit check found in the file: the quality gate of the commit.
 
-        if not semanticlint.is_active():
+        ``None`` when no check was given to the manager or the check is switched off, so every
+        use below is skipped and ster behaves as standard.
+        """
+        if self._commit_check is None:
             return None
-        from ...plugins.semanticlint import config
-        from ...plugins.semanticlint.runner import lint_files
+        return self._commit_check.run([self.taxonomy_path])
 
-        return lint_files(
-            [self.taxonomy_path], config.build_check_config()
-        ), config.fail_on_severity()
-
-    def _lint_blocks_commit(self, lint: _LintState | None) -> bool:
-        """Prompt when the lint introduces blocking issues; True to *cancel* the commit.
-        A no-op returning False when *lint* is None (plugin disabled)."""
+    def _lint_blocks_commit(self, lint: CheckResult | None) -> bool:
+        """Prompt when the check found blocking issues; True to *cancel* the commit.
+        A no-op returning False when *lint* is None (no check, or switched off)."""
         from ster import ask
 
-        from ...plugins.semanticlint.runner import display_violations, has_blocking_violations
-
-        if lint is None or not has_blocking_violations(*lint):
+        if lint is None or not lint.blocks():
             return False
-        display_violations(*lint)
+        lint.show()
         if ask.confirm("Issues found. Commit anyway?", default=False, console=_console.console):
             return False
         _console.console.print("[dim]Commit cancelled.[/dim]")
         return True
 
-    def _display_lint(self, lint: _LintState | None, *, only_when_clean: bool = False) -> None:
-        """Print the lint results (after commit/push); no-op when *lint* is None. With
-        *only_when_clean*, print only when there are no blocking issues (already shown)."""
-        from ...plugins.semanticlint.runner import display_violations, has_blocking_violations
-
-        if lint is None or (only_when_clean and has_blocking_violations(*lint)):
+    def _display_lint(self, lint: CheckResult | None, *, only_when_clean: bool = False) -> None:
+        """Print what the check found (after commit/push); no-op when *lint* is None. With
+        *only_when_clean*, print only when nothing blocks (what blocks was already shown)."""
+        if lint is None or (only_when_clean and lint.blocks()):
             return
-        display_violations(*lint)
+        lint.show()
 
     def commit_and_push(self) -> None:
         """Interactive post-edit flow: commit message → commit → push/PR."""
@@ -108,8 +93,8 @@ class _CommitMixin(_ManagerState):
         main = self._cfg.get("main_branch", "main")
         strat = self._cfg.get(_LIT_BRANCH_STRATEGY, _LIT_DIRECT)
 
-        # Semanticlint quality gate (only when the plugin is active). ``lint`` is None
-        # when disabled, so every use below is skipped and ster behaves as standard.
+        # The pre-commit check (only when one was given and it is on). ``lint`` is None
+        # otherwise, so every use below is skipped and ster behaves as standard.
         lint = self._run_commit_lint()
         if self._lint_blocks_commit(lint):
             return

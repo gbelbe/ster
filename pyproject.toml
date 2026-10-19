@@ -345,13 +345,13 @@ name = "semanticlint only via the semanticlint plugin"
 type = "forbidden"
 source_modules = ["ster"]
 forbidden_modules = ["semanticlint"]
-# The plugin's runner/checks are the sole runtime gateway; git.manager's edge is a
+# The plugin's runner/checks are the sole runtime gateway; commit_check's edge is a
 # TYPE_CHECKING-only import of Severity/Violation (no runtime dependency).
 ignore_imports = [
     "ster.plugins.semanticlint.runner -> semanticlint",
     "ster.plugins.semanticlint.checks -> semanticlint",
     "ster.plugins.semanticlint.config -> semanticlint",
-    "ster.git.manager._commit -> semanticlint",
+    "ster.plugins.semanticlint.commit_check -> semanticlint",
 ]
 
 [[tool.importlinter.contracts]]
@@ -399,6 +399,15 @@ name = "the TUI does not import the web server"
 type = "forbidden"
 source_modules = ["ster.tui", "ster.nav"]
 forbidden_modules = ["ster.api_server", "ster.api"]
+allow_indirect_imports = true
+
+# The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
+# hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
+[[tool.importlinter.contracts]]
+name = "git and store import no plugin"
+type = "forbidden"
+source_modules = ["ster.git", "ster.store"]
+forbidden_modules = ["ster.plugins"]
 allow_indirect_imports = true
 
 [tool.craft-gate.patch-coverage]

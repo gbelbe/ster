@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ._commit_check import CommitCheck
 
     class _ManagerState:
         """Every attribute/method a mixin may borrow from a sibling mixin, for
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 
         # set in GitManager.__init__ (_config.py)
         taxonomy_path: Path
+        _commit_check: CommitCheck | None
         _cfg: dict
         _global_cfg: dict
 
