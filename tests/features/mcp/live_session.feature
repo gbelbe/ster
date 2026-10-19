@@ -32,6 +32,18 @@ Feature: Opening an endpoint live keeps no copy of its data
     When the endpoint is opened live
     Then the notice says queries go to the endpoint and the tree shows the schema only
 
+  Scenario: A schema the endpoint cannot give does not stop the session
+    Given a live endpoint that cannot answer the schema question
+    When the endpoint is opened live
+    Then the session opens with an empty tree
+    And the notice says the schema could not be read and gives the reason
+    And queries still go to the endpoint
+
+  Scenario: Refused credentials still stop the session
+    Given a live endpoint that refuses the credentials
+    When the endpoint is opened live and refused
+    Then the opening fails with the refusal
+
   Scenario: A named graph cannot be opened live
     When a live source is made for a named graph
     Then it is refused with a reason

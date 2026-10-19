@@ -55,14 +55,14 @@ def _ask(ctx: dict[str, Any]) -> None:
     ctx["answer"] = json.loads(reply["result"]["content"][0]["text"])
 
 
-@given("a live SPARQL endpoint that counts its predicates and types")  # noqa: V103
+@given("a live SPARQL endpoint that names its types and predicates")  # noqa: V103
 def counting_endpoint(ctx: dict[str, Any]) -> None:
     ctx["reply"] = _reply
 
 
-@given("the endpoint refuses to count")  # noqa: V103
+@given("the endpoint refuses to answer")  # noqa: V103
 def refuses(ctx: dict[str, Any]) -> None:
-    ctx["reply"] = (400, "text/plain", b"too heavy to count")
+    ctx["reply"] = (400, "text/plain", b"too heavy to list")
 
 
 @when("an agent asks for the vocabulary")  # noqa: V103
@@ -91,14 +91,18 @@ def rest(ctx: dict[str, Any]) -> None:
     ctx["rest"] = TestClient(app).get("/api/vocabulary", headers=LOCAL).json()
 
 
-@then("the predicates come with the counts the endpoint gave")  # noqa: V103
+@then("the predicates are the names the endpoint gave, with no count")  # noqa: V103
 def predicates(ctx: dict[str, Any]) -> None:
-    assert {count for _name, count in ctx["answer"]["predicates"]} == {7, 3}
+    assert ctx["answer"]["predicates"] == [
+        "skos:prefLabel",
+        "<https://example.org/zoo#eats>",
+        "<https://example.org/zoo#lives>",
+    ]
 
 
-@then("the types come with the counts the endpoint gave")  # noqa: V103
+@then("the types are the names the endpoint gave, with no count")  # noqa: V103
 def types(ctx: dict[str, Any]) -> None:
-    assert [count for _name, count in ctx["answer"]["types"]] == [5]
+    assert ctx["answer"]["types"] == ["skos:Concept", "skos:ConceptScheme"]
 
 
 @then("the shape says the graph is a SKOS taxonomy")  # noqa: V103
@@ -106,12 +110,12 @@ def shape(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["shape"] == "skos"
 
 
-@then("every request the endpoint received is an aggregate")  # noqa: V103
-def aggregates(ctx: dict[str, Any]) -> None:
+@then("every request the endpoint received is a bounded distinct")  # noqa: V103
+def bounded(ctx: dict[str, Any]) -> None:
     queries = [r["query"] for r in ctx["server"].requests]
     assert queries
-    assert all("GROUP BY" in q or "DISTINCT" in q for q in queries)
-    assert all("CONSTRUCT" not in q for q in queries)
+    assert all(q.startswith("SELECT DISTINCT") and "LIMIT" in q for q in queries)
+    assert not any("COUNT" in q or "GROUP BY" in q for q in queries)
 
 
 @then("the endpoint received its requests only once")  # noqa: V103
@@ -127,12 +131,17 @@ def asked_again(ctx: dict[str, Any]) -> None:
 @then("the answer is an error naming the endpoint's complaint")  # noqa: V103
 def error(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["error"] == "endpoint_error"
-    assert "too heavy to count" in ctx["answer"]["message"]
+    assert "too heavy to list" in ctx["answer"]["message"]
 
 
-@then("the REST predicates come with the counts the endpoint gave")  # noqa: V103
+@then("the REST predicates are the names the endpoint gave")  # noqa: V103
 def rest_predicates(ctx: dict[str, Any]) -> None:
-    assert {entry["count"] for entry in ctx["rest"]["predicates"]} == {7, 3}
+    assert [entry["prefixed"] for entry in ctx["rest"]["predicates"]] == [
+        "skos:prefLabel",
+        "<https://example.org/zoo#eats>",
+        "<https://example.org/zoo#lives>",
+    ]
+    assert all("count" not in entry for entry in ctx["rest"]["predicates"])
 
 
 TYPES_QUERY = "SELECT ?t WHERE { ?s a ?t }"

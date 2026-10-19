@@ -41,9 +41,9 @@ Feature: A model is given small answers, and the way to ask for more
     Then the answer is the engine's error
     And no prefix was declared
 
-  Scenario: The vocabulary is the most used terms, without their duplicate URI
+  Scenario: The vocabulary is the most relevant terms, as names
     When an agent asks for the vocabulary
-    Then each predicate is a name and a count
+    Then each predicate is a name and no count
     And no full URI is repeated beside the names
 
   Scenario: An agent asks for fewer terms and is told how many were left out

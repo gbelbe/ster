@@ -59,19 +59,19 @@ def unsent_prefixes(used: Mapping[str, str], sent: Mapping[str, str]) -> dict[st
 def shape_vocabulary(
     vocabulary: dict[str, Any], predicates: int | None, types: int | None
 ) -> dict[str, Any]:
-    """The vocabulary a model reads before composing a query: the most used terms, compactly.
+    """The vocabulary a model reads before composing a query: the most relevant terms, as names.
 
-    Each term is ``[name, count]``: the name is already what a query writes (a prefixed name, or an ``<iri>``
-    when no prefix is bound), so the full URI that used to sit beside it is a duplicate. A list that was cut says
-    how many terms it left out. A failure is passed on as it is.
+    Each term is the name a query writes (a prefixed name, or an ``<iri>`` when no prefix is bound); the order is
+    the relevance, no count is given. A list that was cut says how many terms it left out. A failure is passed on
+    as it is.
     """
     if "error" in vocabulary:
         return vocabulary
     kept_predicates, more_predicates = top_n(vocabulary[_PREDICATES], predicates)
     kept_types, more_types = top_n(vocabulary[_TYPES], types)
     out = {key: value for key, value in vocabulary.items() if key not in _CUT_KEYS}
-    out[_PREDICATES] = _pairs(kept_predicates)
-    out[_TYPES] = _pairs(kept_types)
+    out[_PREDICATES] = _names(kept_predicates)
+    out[_TYPES] = _names(kept_types)
     if more_predicates:
         out["predicates_more"] = more_predicates
     if more_types:
@@ -83,13 +83,13 @@ def shape_vocabulary(
 _CUT_KEYS: Final = (_PREDICATES, _TYPES, _NAMESPACES)
 
 
-def _pairs(entries: list[dict[str, Any]]) -> list[list[Any]]:
-    return [[entry["prefixed"], entry["count"]] for entry in entries]
+def _names(entries: list[dict[str, Any]]) -> list[str]:
+    return [entry["prefixed"] for entry in entries]
 
 
 def _namespaces_in_use(namespaces: Mapping[str, str], shaped: dict[str, Any]) -> dict[str, str]:
     """The prefix bindings that the terms still shown actually write; the others are noise once terms are cut."""
-    names = [name for name, _count in shaped[_PREDICATES] + shaped[_TYPES]]
+    names = shaped[_PREDICATES] + shaped[_TYPES]
     names += shaped.get("label_predicates", []) + shaped.get("hierarchy_predicates", [])
     written = {_prefix_of(name) for name in names}
     return {prefix: uri for prefix, uri in namespaces.items() if prefix in written}

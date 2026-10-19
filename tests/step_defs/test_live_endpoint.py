@@ -28,6 +28,8 @@ TOKEN = "t"
 LOCAL = {"Authorization": f"Bearer {TOKEN}", "Origin": "https://localhost:8000"}
 SHORT_TIMEOUT_S = 0.3
 SLOW_ANSWER_S = 1.5
+SHORT_WAIT_S = 0.3
+SHORTER_THAN_THE_WAIT_S = 0.1  # the agent-side default, far below what a live query is given
 SMALL_CAP = 40
 
 
@@ -103,7 +105,14 @@ def answers_error(ctx: dict[str, Any]) -> None:
 @given("the endpoint does not answer in time")  # noqa: V103
 def too_slow(ctx: dict[str, Any], monkeypatch) -> None:
     ctx["reply"] = lambda _query: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b"")
-    monkeypatch.setattr(ms.ctx, "SPARQL_TIMEOUT_S", SHORT_TIMEOUT_S)
+    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_TIMEOUT_S)
+
+
+@given("the endpoint answers after a short wait")  # noqa: V103
+def short_wait(ctx: dict[str, Any], monkeypatch) -> None:
+    answer = paged_reply(COLUMNS, [[f"https://example.org/zoo#E{i}"] for i in range(ctx["rows"])])
+    ctx["reply"] = lambda query: time.sleep(SHORT_WAIT_S) or answer(query)
+    monkeypatch.setattr(ms.ctx, "SPARQL_TIMEOUT_S", SHORTER_THAN_THE_WAIT_S)
 
 
 # ── whens ─────────────────────────────────────────────────────────────────────
@@ -232,6 +241,12 @@ def received_nothing(ctx: dict[str, Any]) -> None:
 def names_complaint(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["error"] == "query_error"
     assert "Parse error at line 1" in ctx["answer"]["message"]
+
+
+@then("the answer holds the rows")  # noqa: V103
+def holds_the_rows(ctx: dict[str, Any]) -> None:
+    assert "error" not in ctx["answer"]
+    assert ctx["answer"]["rows"]
 
 
 @then("the answer is a timeout")  # noqa: V103

@@ -222,12 +222,14 @@ def _shape_of(type_uris: set[str]) -> str:
     return "unknown"
 
 
-def _ranked(counter: Any, normalize: Any) -> list[dict[str, Any]]:
-    """Counter → [{uri, prefixed, count}], most-used first."""
-    return [
-        {"uri": str(uri), "prefixed": normalize(uri), "count": count}
-        for uri, count in counter.most_common()
-    ]
+def _ranked(uris: Any, normalize: Any) -> list[dict[str, Any]]:
+    """URIs, most relevant first → [{uri, prefixed}]. No counts: the order says what matters, a number is not asked."""
+    return [{"uri": str(uri), "prefixed": normalize(uri)} for uri in uris]
+
+
+def _by_use(counter: Counter) -> list[Any]:
+    """The keys of *counter*, most used first: counting is only a means of ranking, the counts do not leave."""
+    return [key for key, _count in counter.most_common()]
 
 
 def _used_namespaces(prefixes: list[tuple[str, str]], used: set[str]) -> dict[str, str]:
@@ -279,7 +281,7 @@ def vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
 
 def known_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     """The vocabulary when it costs nothing to give: always for a graph held here, and for a live endpoint only
-    once it has been counted. Shaping a query's answer must not send the endpoint three counting queries."""
+    once it has been asked for. Shaping a query's answer must not send the endpoint a round of questions."""
     live = live_endpoint_of(taxonomy)
     if live is not None:
         from .live_vocabulary import known  # noqa: PLC0415
@@ -290,7 +292,7 @@ def known_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
 
 
 def _live_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
-    """The vocabulary of a session whose graph stays at its endpoint: counted there, a failure told as an answer."""
+    """The vocabulary of a session whose graph stays at its endpoint: named there, a failure told as an answer."""
     from .live_vocabulary import failure  # noqa: PLC0415
     from .sparql_endpoint import EndpointError  # noqa: PLC0415
 
@@ -314,8 +316,8 @@ def _remember_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
 class _Facts:
     """What a vocabulary is made of, whatever it was counted from."""
 
-    predicates: Counter
-    types: Counter
+    predicates: list[Any]  # most relevant first
+    types: list[Any]
     subjects: set[str]
     languages: list[str]
     prefixes: list[tuple[str, str]]  # (prefix, namespace) bindings available
@@ -326,8 +328,8 @@ def _facts_from_graph(graph: Any) -> _Facts:
     from rdflib.namespace import RDF  # noqa: PLC0415
 
     return _Facts(
-        predicates=Counter(graph.predicates()),
-        types=Counter(graph.objects(None, RDF.type)),
+        predicates=_by_use(Counter(graph.predicates())),
+        types=_by_use(Counter(graph.objects(None, RDF.type))),
         subjects={str(s) for s in graph.subjects()},
         languages=_languages(graph),
         prefixes=[(str(p), str(u)) for p, u in graph.namespaces()],
@@ -360,8 +362,8 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
     for prefix, namespace in bindings.items():
         names.bind(prefix, namespace)
     return _Facts(
-        predicates=predicates,
-        types=types,
+        predicates=_by_use(predicates),
+        types=_by_use(types),
         subjects=subjects,
         languages=sorted(languages),
         prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
@@ -370,18 +372,18 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
 
 
 def _facts_from_endpoint(source: Any) -> _Facts:
-    """What a live endpoint counted for itself; it has no subjects to list, and binds no prefixes of its own."""
+    """What a live endpoint named for itself; it has no subjects to list, and binds no prefixes of its own."""
     from rdflib import Graph  # noqa: PLC0415
 
     from .live_vocabulary import facts_of  # noqa: PLC0415
 
-    counted = facts_of(source)
+    named = facts_of(source)
     names = Graph()  # only for its prefix handling: the default bindings
     return _Facts(
-        predicates=counted.predicates,
-        types=counted.types,
+        predicates=named.predicates,
+        types=named.types,
         subjects=set(),
-        languages=counted.languages,
+        languages=[],  # asking for them is a scan of every literal: a query can ask when it needs one
         prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
         normalize=names.namespace_manager.normalizeUri,
     )

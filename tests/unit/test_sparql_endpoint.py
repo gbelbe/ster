@@ -168,7 +168,7 @@ def test_a_loaded_snapshot_answers_get_vocabulary_regression(fake):
     out = json.loads(reply["result"]["content"][0]["text"])
 
     assert "error" not in out
-    assert {name for name, _count in out["predicates"]} == {
+    assert set(out["predicates"]) == {
         "skos:prefLabel",
         "skos:broader",
         "rdf:type",

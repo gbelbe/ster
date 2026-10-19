@@ -211,12 +211,10 @@ def none_declared(ctx: dict[str, Any]) -> None:
     assert "declared_prefixes" not in ctx["answer"]
 
 
-@then("each predicate is a name and a count")  # noqa: V103
-def name_and_count(ctx: dict[str, Any]) -> None:
-    for entry in ctx["answer"]["predicates"]:
-        name, count = entry
-        assert isinstance(name, str)
-        assert isinstance(count, int)
+@then("each predicate is a name and no count")  # noqa: V103
+def name_and_no_count(ctx: dict[str, Any]) -> None:
+    assert ctx["answer"]["predicates"]
+    assert all(isinstance(entry, str) for entry in ctx["answer"]["predicates"])
 
 
 @then("no full URI is repeated beside the names")  # noqa: V103

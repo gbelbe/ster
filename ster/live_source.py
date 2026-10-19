@@ -18,7 +18,9 @@ if TYPE_CHECKING:
     from .sparql_endpoint import EndpointSource
 
 LIVE_ROW_CAP = 10_000  # rows read when the caller set no window: a safety net, not a page size
-LIVE_TIMEOUT_S = 30.0
+LIVE_TIMEOUT_S = (
+    60.0  # the source's own wait; the caller's default (10 s for an agent) is for a local graph
+)
 _FORWARDED = ("SELECT", "ASK")
 _NO_ROWS = Page(rows=[], total=None, has_more=False, offset=0)
 
@@ -35,7 +37,7 @@ def _failed(message: str, *, timed_out: bool = False) -> Answer:
 
 
 class LiveSource:
-    """Queries run on the endpoint itself."""
+    """Queries run on the endpoint itself, each waiting up to :data:`LIVE_TIMEOUT_S` whatever the caller's *timeout*."""
 
     def __init__(self, source: EndpointSource) -> None:
         self._source = source
@@ -50,9 +52,7 @@ class LiveSource:
         window = window or Window(LIVE_ROW_CAP, 0)  # pragma: no mutate
         asked = windowed(query, window)  # None: the end of the query can't be told
         try:
-            remote = endpoint.query(
-                self._source, query if asked is None else asked, timeout or LIVE_TIMEOUT_S
-            )
+            remote = endpoint.query(self._source, query if asked is None else asked, LIVE_TIMEOUT_S)
         except endpoint.EndpointTimeout as exc:
             return _failed(str(exc), timed_out=True)
         except endpoint.EndpointError as exc:  # includes NotRdfError

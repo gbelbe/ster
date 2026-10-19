@@ -98,8 +98,8 @@ def test_shaping_an_answer_does_not_change_the_payload_it_was_given():
 # ── shape_vocabulary ──────────────────────────────────────────────────────────
 
 
-def _entry(name: str, count: int) -> dict:
-    return {"uri": f"{NS}{name}", "prefixed": f"zoo:{name}", "count": count}
+def _entry(name: str) -> dict:
+    return {"uri": f"{NS}{name}", "prefixed": f"zoo:{name}"}
 
 
 def _vocabulary(predicates: int = 3, types: int = 2) -> dict:
@@ -110,29 +110,29 @@ def _vocabulary(predicates: int = 3, types: int = 2) -> dict:
             "skos": "https://www.w3.org/2004/02/skos/core#",
             "ex": "https://example.org/",
         },
-        "predicates": [_entry(f"p{i}", 100 - i) for i in range(predicates)],
+        "predicates": [_entry(f"p{i}") for i in range(predicates)],
         "label_predicates": ["skos:prefLabel"],
         "hierarchy_predicates": ["skos:broader"],
-        "types": [_entry(f"T{i}", 50 - i) for i in range(types)],
+        "types": [_entry(f"T{i}") for i in range(types)],
         "languages": ["en", "fr"],
     }
 
 
-def test_a_vocabulary_that_fits_keeps_every_term_without_its_duplicate_uri():
+def test_a_vocabulary_that_fits_keeps_every_term_as_a_name():
     out = agent_view.shape_vocabulary(_vocabulary(3, 2), predicates=5, types=5)
 
-    assert out["predicates"] == [["zoo:p0", 100], ["zoo:p1", 99], ["zoo:p2", 98]]
-    assert out["types"] == [["zoo:T0", 50], ["zoo:T1", 49]]
+    assert out["predicates"] == ["zoo:p0", "zoo:p1", "zoo:p2"]
+    assert out["types"] == ["zoo:T0", "zoo:T1"]
     assert "predicates_more" not in out
     assert "types_more" not in out
 
 
-def test_a_long_vocabulary_is_cut_to_the_most_used_and_says_how_many_are_left():
+def test_a_long_vocabulary_is_cut_to_the_most_relevant_and_says_how_many_are_left():
     out = agent_view.shape_vocabulary(
         _vocabulary(MANY_PREDICATES, MANY_TYPES), predicates=KEPT_PREDICATES, types=KEPT_TYPES
     )
 
-    assert [term for term, _count in out["predicates"]] == ["zoo:p0", "zoo:p1", "zoo:p2", "zoo:p3"]
+    assert out["predicates"] == ["zoo:p0", "zoo:p1", "zoo:p2", "zoo:p3"]
     assert out["predicates_more"] == MANY_PREDICATES - KEPT_PREDICATES
     assert len(out["types"]) == KEPT_TYPES
     assert out["types_more"] == MANY_TYPES - KEPT_TYPES
@@ -165,11 +165,11 @@ def test_the_rest_of_the_vocabulary_is_kept_as_it_is():
 
 def test_a_term_with_no_bound_prefix_needs_no_namespace():
     vocab = _vocabulary(0, 0)
-    vocab["predicates"] = [{"uri": "https://x.org/a", "prefixed": "<https://x.org/a>", "count": 1}]
+    vocab["predicates"] = [{"uri": "https://x.org/a", "prefixed": "<https://x.org/a>"}]
 
     out = agent_view.shape_vocabulary(vocab, predicates=5, types=5)
 
-    assert out["predicates"] == [["<https://x.org/a>", 1]]
+    assert out["predicates"] == ["<https://x.org/a>"]
     assert "zoo" not in out["namespaces"]
 
 
@@ -222,7 +222,7 @@ def test_a_namespace_only_the_hierarchy_predicates_write_is_kept():
 
 
 def test_a_vocabulary_without_label_or_hierarchy_predicates_keeps_only_what_its_terms_write():
-    vocabulary = _bare_vocabulary(predicates=[{"prefixed": "zoo:p", "count": 1}])
+    vocabulary = _bare_vocabulary(predicates=[{"prefixed": "zoo:p"}])
 
     out = agent_view.shape_vocabulary(vocabulary, 5, 5)
 

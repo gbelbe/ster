@@ -163,12 +163,10 @@ def test_a_query_that_declares_its_prefixes_is_not_touched(zoo):
 # ── get_vocabulary: the most used terms, and how to ask for more ──────────────
 
 
-def test_the_vocabulary_lists_terms_as_name_and_count_without_their_full_uri(zoo):
+def test_the_vocabulary_lists_terms_as_names_without_count_or_full_uri(zoo):
     answer = _call(zoo, "get_vocabulary")
 
-    name, count = answer["predicates"][0]
-    assert isinstance(name, str)
-    assert isinstance(count, int)
+    assert all(isinstance(name, str) for name in answer["predicates"] + answer["types"])
     assert "uri" not in json.dumps(answer["predicates"])
 
 

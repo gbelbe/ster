@@ -23,6 +23,7 @@ LISTING = "SELECT ?s ?label WHERE { ?s ?p ?label } ORDER BY ?s"
 SHORT_DEADLINE_S = 0.3
 SLOW_ANSWER_S = 1.5
 SMALL_CAP = 5
+A_MINUTE_S = 60.0
 OWN_LIMIT = 10
 
 
@@ -173,18 +174,22 @@ def test_an_answer_that_is_not_sparql_results_becomes_the_queries_error(endpoint
     assert "did not answer a SPARQL query" in answer.result.error
 
 
-def test_an_endpoint_too_slow_is_a_timeout(endpoint):
+def test_an_endpoint_too_slow_is_a_timeout(endpoint, monkeypatch):
     import time
 
+    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_DEADLINE_S)
     server = endpoint(lambda _query: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b""))
 
-    answer = _live(server).run(LISTING, Window(PAGE, 0), SHORT_DEADLINE_S)
+    answer = _live(server).run(LISTING, Window(PAGE, 0), None)
 
     assert answer.result.timed_out is True
     assert "did not answer within" in answer.result.error
 
 
-def test_the_timeout_the_caller_gave_is_the_one_applied(endpoint, monkeypatch):
+@pytest.mark.parametrize("callers", [None, SHORT_DEADLINE_S, 10.0])
+def test_a_live_query_waits_as_long_as_the_source_does_whatever_the_caller_asked(
+    endpoint, monkeypatch, callers
+):
     seen: list[float] = []
 
     def spy(_source, _text, timeout):
@@ -193,23 +198,13 @@ def test_the_timeout_the_caller_gave_is_the_one_applied(endpoint, monkeypatch):
 
     monkeypatch.setattr(ep, "query", spy)
 
-    _live(endpoint()).run(LISTING, Window(PAGE, 0), SHORT_DEADLINE_S)
-
-    assert seen == [SHORT_DEADLINE_S]
-
-
-def test_with_no_timeout_given_a_default_one_is_applied(endpoint, monkeypatch):
-    seen: list[float] = []
-
-    def spy(_source, _text, timeout):
-        seen.append(timeout)
-        return ep.RemoteAnswer(COLUMNS, [])
-
-    monkeypatch.setattr(ep, "query", spy)
-
-    _live(endpoint()).run(LISTING, Window(PAGE, 0), None)
+    _live(endpoint()).run(LISTING, Window(PAGE, 0), callers)
 
     assert seen == [live_source.LIVE_TIMEOUT_S]
+
+
+def test_a_live_query_waits_a_minute():
+    assert live_source.LIVE_TIMEOUT_S == A_MINUTE_S
 
 
 # ── which source a session is read through ────────────────────────────────────

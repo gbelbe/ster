@@ -74,6 +74,10 @@ class EndpointTimeout(EndpointError):
     """The endpoint did not answer in time: slow or busy, which is not the same as unreachable."""
 
 
+class EndpointAuthError(EndpointError):
+    """The endpoint refused the credentials (or the lack of them): nothing else it says can be relied on."""
+
+
 class NotRdfError(EndpointError):
     """The endpoint answered, but not with RDF ster can read (a login page, an empty reply)."""
 
@@ -203,6 +207,9 @@ class Snapshot:
         None  # when the endpoint answered; a saved copy keeps its own time
     )
     from_saved: bool = False
+    note: str | None = (
+        None  # something the reader should know about how this was read (a live schema that failed)
+    )
 
     @property
     def empty(self) -> bool:
@@ -313,7 +320,8 @@ def _endpoint_error(
 
     *timeout* is the wait that was applied when it is not the source's own."""
     if isinstance(exc, urllib.error.HTTPError):
-        return EndpointError(_http_message(source, exc))
+        kind = EndpointAuthError if exc.code in _AUTH_CODES else EndpointError
+        return kind(_http_message(source, exc))
     if isinstance(exc, http.client.HTTPException):
         return EndpointError(
             f"{source.shown} closed the connection before the answer was complete "
@@ -504,15 +512,35 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
         return cast(
             Snapshot, replace(snapshot, fetched_at=source.saved.fetched_at, from_saved=True)
         )
-    data = fetch(source, progress)
-    snapshot = cast(
-        Snapshot, replace(_snapshot_of(source, data, progress), fetched_at=datetime.now(UTC))
+    data, note = (
+        _schema_or_fetch(source, progress) if source.live else (fetch(source, progress), None)
     )
-    if (
-        not snapshot.empty
-    ):  # an endpoint that gave nothing to browse is not one worth coming back to
+    snapshot = cast(
+        Snapshot,
+        replace(_snapshot_of(source, data, progress), fetched_at=datetime.now(UTC), note=note),
+    )
+    # an endpoint that gave nothing to browse is not one worth coming back to; a live one still answers queries
+    if not snapshot.empty or source.live:
         _remember(source, data, snapshot)
     return snapshot
+
+
+def _schema_or_fetch(source: EndpointSource, progress: Progress | None) -> tuple[bytes, str | None]:
+    """A live session's schema, or nothing and the reason when the endpoint cannot give it.
+
+    Reading the schema is a convenience (the tree); the queries are the point. A store that cannot answer the
+    schema question in time, or at all, still answers queries, so the session opens without a tree and says why.
+    A refusal of the credentials is not forgiven: no query would be answered either.
+    """
+    from .live_source import LIVE_TIMEOUT_S  # noqa: PLC0415
+
+    bounded = cast(EndpointSource, replace(source, timeout=min(source.timeout, LIVE_TIMEOUT_S)))
+    try:
+        return fetch(bounded, progress), None
+    except EndpointAuthError:
+        raise
+    except EndpointError as exc:
+        return b"", str(exc)
 
 
 def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:
@@ -567,10 +595,14 @@ def _loaded_from(source: EndpointSource, snapshot: Snapshot) -> str:
     return "saved copy" if snapshot.from_saved else "endpoint"
 
 
+_LIVE_NOTICE = "Live: your queries go to the endpoint, and nothing of its data is copied here. "
+
+
 def _live_notice(snapshot: Snapshot) -> str:
+    if snapshot.note:
+        return f"{_LIVE_NOTICE}The schema could not be read, so the tree is empty: {snapshot.note}"
     notice = (
-        "Live: your queries go to the endpoint, and nothing of its data is copied here. "
-        "The tree shows the schema only (classes and properties, no individuals)."
+        f"{_LIVE_NOTICE}The tree shows the schema only (classes and properties, no individuals)."
     )
     if snapshot.truncated:
         notice += f" The schema itself was cut at {snapshot.triples:,} triples."

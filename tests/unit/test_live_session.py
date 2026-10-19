@@ -28,6 +28,8 @@ SCHEMA_TTL = (
 ).encode()
 SMALL_CAP = 3
 CHOSEN_LIMIT = 123
+SHORT_WAIT_S = 0.3
+SLOW_S = 1.5
 PAGE = 25
 INDIVIDUALS = [[f"{NS}felix{i}"] for i in range(60)]
 
@@ -368,3 +370,94 @@ def test_a_live_session_is_not_refused_for_its_size(monkeypatch):
     monkeypatch.setattr(plan, "available_memory", lambda: 1)
 
     plan.ensure_fits(EndpointSource("https://example.org/sparql", live=True, limit=10**9))
+
+
+# ── a schema that cannot be read ──────────────────────────────────────────────
+
+
+def _construct_fails(status: int, message: bytes) -> FakeEndpoint:
+    def reply(query: str):
+        if query.lstrip().upper().startswith("CONSTRUCT"):
+            return status, "text/plain", message
+        from tests._fake_endpoint import paged_reply  # noqa: PLC0415
+
+        return paged_reply(["s"], INDIVIDUALS)(query)
+
+    return FakeEndpoint(reply)
+
+
+def test_a_schema_the_endpoint_cannot_give_leaves_the_session_open_and_says_why():
+    server = _construct_fails(500, b"cannot unfold")
+    try:
+        taxonomy, notice = ep.loader_for(_live(server.url))(None)
+    finally:
+        server.close()
+
+    assert live_endpoint_of(taxonomy) is not None
+    assert taxonomy.owl_classes == {}
+    assert notice is not None
+    assert "schema could not be read" in notice
+    assert "cannot unfold" in notice
+
+
+def test_a_schema_that_times_out_leaves_the_session_open(monkeypatch):
+    import time  # noqa: PLC0415
+
+    from ster import live_source  # noqa: PLC0415
+
+    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    server = FakeEndpoint(lambda _q: time.sleep(SLOW_S) or (200, "text/turtle", SCHEMA_TTL))
+    try:
+        taxonomy, notice = ep.loader_for(_live(server.url))(None)
+    finally:
+        server.close()
+
+    assert live_endpoint_of(taxonomy) is not None
+    assert notice is not None
+    assert "did not answer within" in notice
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_refused_credentials_still_stop_the_session(status):
+    server = _construct_fails(status, b"no")
+    try:
+        with pytest.raises(ep.EndpointAuthError):
+            ep.loader_for(_live(server.url))(None)
+    finally:
+        server.close()
+
+
+def test_the_schema_read_never_waits_longer_than_a_live_query(monkeypatch):
+    seen: list[float] = []
+    real = ep.fetch
+
+    def spy(source, progress=None):
+        seen.append(source.timeout)
+        return real(source, progress)
+
+    monkeypatch.setattr(ep, "fetch", spy)
+    server = _endpoint_answering()
+    try:
+        ep.load(EndpointSource(server.url, live=True, timeout=ep.DEFAULT_TIMEOUT))
+    finally:
+        server.close()
+
+    assert seen == [live_source_timeout()]
+
+
+def live_source_timeout() -> float:
+    from ster import live_source  # noqa: PLC0415
+
+    return live_source.LIVE_TIMEOUT_S
+
+
+def test_a_live_endpoint_is_remembered_even_when_its_schema_was_empty(monkeypatch):
+    remembered: list[str] = []
+    monkeypatch.setattr(ep, "remember_endpoint", remembered.append)
+    server = _construct_fails(500, b"cannot unfold")
+    try:
+        ep.load(_live(server.url))
+    finally:
+        server.close()
+
+    assert remembered == [server.url]

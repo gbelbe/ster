@@ -330,12 +330,11 @@ def test_vocabulary_reports_mixed_shape(tmp_path):
     assert out["shape"] == "mixed"
 
 
-def test_vocabulary_ranks_predicates_by_use(tmp_path):
+def test_vocabulary_ranks_predicates_by_use_and_gives_no_count(tmp_path):
     out = mc.vocabulary(_tax_from(tmp_path, SKOS_TTL))
-    counts = [p["count"] for p in out["predicates"]]
-    assert counts == sorted(counts, reverse=True)
-    # skos:prefLabel is asserted 5 times, more than any other predicate here.
+    # skos:prefLabel is asserted 5 times, more than any other predicate here: first.
     assert out["predicates"][0]["prefixed"] == "skos:prefLabel"
+    assert all("count" not in entry for entry in out["predicates"] + out["types"])
 
 
 def test_vocabulary_identifies_the_dominant_label_predicate(tmp_path):
@@ -366,10 +365,9 @@ def test_vocabulary_lists_every_language_tag(tmp_path):
     assert mc.vocabulary(_tax_from(tmp_path, SKOS_TTL))["languages"] == ["en", "fr"]
 
 
-def test_vocabulary_counts_types(tmp_path):
+def test_vocabulary_lists_the_types_in_use(tmp_path):
     out = mc.vocabulary(_tax_from(tmp_path, SKOS_TTL))
-    concept = next(t for t in out["types"] if t["prefixed"] == "skos:Concept")
-    assert concept["count"] == 3
+    assert "skos:Concept" in [t["prefixed"] for t in out["types"]]
 
 
 def test_vocabulary_answers_a_taxonomy_that_has_no_file_regression(zoo):
@@ -398,9 +396,9 @@ def test_a_snapshot_has_the_vocabulary_its_file_would_have(tmp_path, ttl):
     assert "error" not in from_bytes
     for key in ("shape", "languages", "label_predicates", "hierarchy_predicates"):
         assert from_bytes[key] == from_file[key], key
-    counted = lambda out, field: {e["prefixed"]: e["count"] for e in out[field]}  # noqa: E731
-    assert counted(from_bytes, "predicates") == counted(from_file, "predicates")
-    assert counted(from_bytes, "types") == counted(from_file, "types")
+    named = lambda out, field: {e["prefixed"] for e in out[field]}  # noqa: E731
+    assert named(from_bytes, "predicates") == named(from_file, "predicates")
+    assert named(from_bytes, "types") == named(from_file, "types")
 
 
 def test_a_snapshot_reports_what_arrived_not_the_links_the_model_derives():
@@ -422,7 +420,7 @@ def test_a_snapshot_with_no_triples_has_an_empty_vocabulary():
     assert out["predicates"] == [] and out["types"] == [] and out["languages"] == []
 
 
-def test_the_facts_of_a_store_count_each_kind_on_its_own():
+def test_the_facts_of_a_store_rank_each_kind_on_its_own():
     import pyoxigraph as ox
 
     data = (
@@ -436,12 +434,11 @@ def test_the_facts_of_a_store_count_each_kind_on_its_own():
 
     facts = mc._facts_from_store(store_, {"ex": "https://example.org/"})
 
-    uses_of_p = 4  # three literals and one link
-    assert facts.predicates["https://example.org/p"] == uses_of_p
-    assert facts.types == {
-        "https://example.org/T": 2,
-        "https://example.org/U": 1,
-    }  # not the blank node's
+    assert facts.predicates[0] == "https://example.org/p"  # four uses: three literals and one link
+    assert facts.types == [
+        "https://example.org/T",
+        "https://example.org/U",
+    ]  # most used first, and not the blank node's
     assert facts.subjects == {
         "https://example.org/a",
         "https://example.org/b",

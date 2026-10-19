@@ -52,6 +52,11 @@ Feature: An agent queries an endpoint as it is, without copying it first
     When an agent runs a listing query
     Then the answer is a timeout
 
+  Scenario: The agent's own short default does not cut a live query short
+    Given the endpoint answers after a short wait
+    When an agent runs a listing query
+    Then the answer holds the rows
+
   Scenario: The REST API asks the endpoint for the page it was given
     When a page asks the REST API for 25 rows of the listing
     Then the endpoint was asked for 26 rows, not 60

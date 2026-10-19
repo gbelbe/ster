@@ -215,8 +215,8 @@ TOOLS: list[dict[str, Any]] = [
             "The predicates, types, prefixes and language tags this file uses. Call it before writing "
             "SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the "
             "hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are "
-            "[name, count] pairs, most used first, already as a query writes them. Only the 30 most "
-            "used predicates and 15 types are listed: 'predicates_more' and 'types_more' say how "
+            "names, most relevant first, already as a query writes them. Only the 30 first "
+            "predicates and 15 types are listed: 'predicates_more' and 'types_more' say how "
             "many were left out, and the 'predicates' and 'types' arguments ask for more."
         ),
         {
