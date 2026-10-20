@@ -7,6 +7,7 @@ menu asks this on every redraw, and the page runs in its own process.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import socket
@@ -55,7 +56,11 @@ def _status(port: int, timeout: float = 1.0) -> dict | None:
     try:
         with urllib.request.urlopen(f"http://{HOST}:{port}/api/status", timeout=timeout) as r:
             data = json.load(r)
-    except (OSError, ValueError):
+    except (
+        OSError,
+        ValueError,
+        http.client.HTTPException,
+    ):  # not HTTP at all: BadStatusLine is neither
         return None
     return data if isinstance(data, dict) and "root" in data else None
 

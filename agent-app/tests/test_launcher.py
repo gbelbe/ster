@@ -191,6 +191,27 @@ class FindingAPage(unittest.TestCase):  # noqa: V102
             f"http://127.0.0.1:{self.start + 2}",
         )
 
+    def test_a_service_that_does_not_speak_http_is_ignored_regression(self):
+        # Root cause of a CI-only failure: a listener answering with something that is not an HTTP status line
+        # raises http.client.BadStatusLine, which is not an OSError, so the search crashed instead of moving on.
+        garbage = socket.socket()
+        garbage.bind(("127.0.0.1", self.start))
+        garbage.listen()
+        self.addCleanup(garbage.close)
+
+        def answer():
+            conn, _ = garbage.accept()
+            conn.recv(1024)
+            conn.sendall(b"GET /api/status HTTP/1.1\r\n\r\n")
+            conn.close()
+
+        threading.Thread(target=answer, daemon=True).start()
+        self.page(self.project, self.start + 1)
+        self.assertEqual(
+            launcher.find_page(Path(self.project), ports=self.ports),
+            f"http://127.0.0.1:{self.start + 1}",
+        )
+
     def test_two_projects_each_find_their_own_page(self):
         other = str(Path(tempfile.mkdtemp()).resolve())
         self.page(self.project, self.start)
