@@ -48,6 +48,17 @@ jobs:
       - name: prek — lint, format, types, security, imports, hygiene
         run: SKIP=complexity-ratchet,tidy-ratchet uvx prek run --all-files
 
+      # A report, not a gate: how tangled ster is, so each PR of the decoupling
+      # programme shows its effect (docs/architecture/baseline.md has the starting point).
+      - name: Import footprint (report)
+        run: |
+          {
+            echo '### Import footprint'
+            echo '```'
+            python3 scripts/import_footprint.py
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # ── 1b. JavaScript lint & syntax ─────────────────────────────────────────────
   js:
     name: Lint JS (eslint + node --check)
