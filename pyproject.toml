@@ -418,6 +418,39 @@ source_modules = ["ster.git", "ster.store"]
 forbidden_modules = ["ster.plugins"]
 allow_indirect_imports = true
 
+# The visualisations (graph, map, timeline) sit below the query side: nothing in them reaches the SPARQL
+# sources, the shaping or the MCP layer. Measured at 1 import when this contract was added (below), so it only keeps
+# it true while the viz tools are moved behind their own contract (docs/architecture/implementation-plan.md,
+# phase 0). Direct imports only, as for the contracts above. One import is known and ignored: the graph view
+# builds its graph by running a query (viz_vowl/_from_query.py); it goes when the graph tool moves (phase 4).
+[[tool.importlinter.contracts]]
+name = "the visualisations import no query or MCP module"
+type = "forbidden"
+source_modules = [
+    "ster.viz_vowl", "ster.viz_shared", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
+    "ster.timeline_html", "ster.time_results", "ster.time_shapes",
+]
+forbidden_modules = [
+    "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.view_links", "ster.graph_source",
+    "ster.live_source", "ster.live_schema", "ster.live_vocabulary", "ster.sparql_endpoint",
+    "ster.sparql_run", "ster.sparql_query", "ster.query_shaping", "ster.agent_view", "ster.query_trace",
+]
+ignore_imports = ["ster.viz_vowl._from_query -> ster.sparql_query"]
+allow_indirect_imports = true
+
+# The query side (SPARQL sources, shaping, the MCP layer) does not reach the terminal editor, so a query service
+# can run without a TUI. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the query side and MCP import no TUI"
+type = "forbidden"
+source_modules = [
+    "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.view_links", "ster.graph_source",
+    "ster.live_source", "ster.live_schema", "ster.live_vocabulary", "ster.sparql_endpoint",
+    "ster.sparql_run", "ster.sparql_query", "ster.query_shaping", "ster.agent_view", "ster.query_trace",
+]
+forbidden_modules = ["ster.tui", "ster.nav"]
+allow_indirect_imports = true
+
 [tool.craft-gate.patch-coverage]
 source = "ster"
 
