@@ -390,6 +390,14 @@ type = "forbidden"
 source_modules = ["ster.domain.skos", "ster.domain.owl", "ster.domain.onto"]
 forbidden_modules = ["ster.domain.cross"]
 
+# The rules for "what kind of data is this" are pure: they read columns and cells, never the graph, the
+# server or a view. That is what lets every viz tool and adapter share the one copy.
+[[tool.importlinter.contracts]]
+name = "the result profile imports nothing of ster"
+type = "forbidden"
+source_modules = ["ster.result_profile"]
+forbidden_modules = ["ster.api", "ster.api_server", "ster.model", "ster.store", "ster.tui", "ster.nav", "ster.sparql_query", "ster.viz_vowl", "ster.viz_shared"]
+
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
 # composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which
