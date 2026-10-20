@@ -1,6 +1,6 @@
 {
   "__meta__": {
-    "diff_fingerprint": "ef8a9a7f0b80c8035cbbaf1a4d5af1b0eab9767fdc7fd3f7321786546967c27e"
+    "diff_fingerprint": "ee6e709829b5df821837ea3285e099011d7e2f6be3ee9f6283f5a2d573c8eefe"
   },
   "ster/agent_view.py::_namespaces_in_use": 100.0,
   "ster/agent_view.py::_pairs": 100.0,

@@ -511,16 +511,9 @@ def sparql_payload(
     *timeout* (seconds) runs the query where it can be stopped; past it the
     answer is a ``timeout`` error. ``None`` runs it in-process, without a deadline.
     """
-    run = SparqlRun.begin(query, options)
-    if not is_read_only_sparql(query):
-        return run.fail(Failure("read_only", "This server accepts SELECT/ASK queries only."))
-    run.executing()
-    answer = _execute(source_of(taxonomy), query, _window_of(options), options.get("timeout"))
-    if isinstance(answer, Failure):
-        return run.fail(answer)
-    result = answer.result
-    trace = run.completed(result, _trace_bindings(taxonomy, result), options.get("token_usage"))
-    payload = _answer_of(answer, trace)
+    payload, result = _run_query(taxonomy, query, options)
+    if result is None:
+        return payload
     # *view* is handled here rather than in either caller, for the reason this
     # function exists: a protocol is a way in, not a place where behaviour
     # lives. Putting it in the MCP tool alone would have given the agent a
@@ -528,6 +521,27 @@ def sparql_payload(
     from .view_links import annotate  # noqa: PLC0415
 
     return annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
+
+
+def _run_query(
+    taxonomy: Taxonomy, query: str, options: PayloadOptions
+) -> tuple[dict[str, Any], Any]:
+    """The answer to *query*, with no view in it, and the result it was made from.
+
+    The result is ``None`` when the run failed: the payload is then the failure the agent sees.
+    Nothing here knows what a view is, so the data a query returns and the links offered to see
+    it are two steps that can be taken apart.
+    """
+    run = SparqlRun.begin(query, options)
+    if not is_read_only_sparql(query):
+        return run.fail(Failure("read_only", "This server accepts SELECT/ASK queries only.")), None
+    run.executing()
+    answer = _execute(source_of(taxonomy), query, _window_of(options), options.get("timeout"))
+    if isinstance(answer, Failure):
+        return run.fail(answer), None
+    result = answer.result
+    trace = run.completed(result, _trace_bindings(taxonomy, result), options.get("token_usage"))
+    return _answer_of(answer, trace), result
 
 
 def _window_of(options: PayloadOptions) -> Window | None:

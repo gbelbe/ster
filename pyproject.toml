@@ -199,6 +199,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_sparql_view_parity.py",
     "tests/unit/test_sparql_payload_trace.py",
     "tests/unit/test_sparql_run.py",
+    "tests/unit/test_run_query.py",
     "tests/unit/test_graph_source_contract.py",
     "tests/unit/test_mcp_agent_profile.py",
     "tests/unit/test_mcp_tools_call_errors.py",
