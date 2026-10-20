@@ -396,7 +396,7 @@ forbidden_modules = ["ster.domain.cross"]
 [[tool.importlinter.contracts]]
 name = "the result profile and the viz contract import no adapter"
 type = "forbidden"
-source_modules = ["ster.result_profile", "ster.viz_tool", "ster.viz_registry"]
+source_modules = ["ster.result_profile", "ster.viz_tool", "ster.viz_registry", "ster.viz_kit"]
 forbidden_modules = ["ster.api", "ster.api_server", "ster.model", "ster.store", "ster.tui", "ster.nav", "ster.sparql_query", "ster.viz_vowl", "ster.viz_shared"]
 
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the

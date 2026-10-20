@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 from ster.result_profile import ResultProfile
@@ -54,3 +55,15 @@ class RecordingHost:
 
     def render(self, path: str, embed: bool = False) -> str:
         return self.pages[path](PageRequest({}, embed))  # type: ignore[operator]
+
+
+class EscapingTool(FakeTool):
+    """A well-behaved tool: it escapes what it is given, and says which cells would break a page."""
+
+    def mount(self, host: PageHost) -> None:
+        host.page("/", lambda request: f"<p>{escape(request.query.get('q', ''))}</p>")
+
+    def samples(self) -> ToolSamples:
+        base = super().samples()
+        hostile = Sample("hostile", ("x",), (('<b onclick="x">',),))
+        return ToolSamples(base.shows, base.does_not_show, (hostile,))
