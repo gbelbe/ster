@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ... import paths
+
 if TYPE_CHECKING:  # semanticlint is optional — imported lazily in build_check_config
     from semanticlint.checks.base import CheckConfig
 
@@ -47,7 +49,7 @@ DEFAULT_FAIL_ON = "error"
 
 
 def _config_path() -> Path:
-    return Path.home() / ".config" / "ster" / "quality.json"
+    return paths.config_dir() / "quality.json"
 
 
 def load_config() -> dict:

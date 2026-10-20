@@ -7,7 +7,7 @@ from typing import Final
 
 import typer
 
-from .. import ask
+from .. import ask, paths
 from ..display import console
 from ..project import Project, _git_root
 from . import (
@@ -70,7 +70,7 @@ def _forget_choices(root: Path) -> None:
 
 # Where the removed "Import External Ontology" screen downloaded vocabularies.
 # Nothing reads it any more; cleared on start so the feature leaves nothing on disk.
-_RETIRED_CACHE: Final = Path.home() / ".cache" / "ster" / "ontologies"
+_RETIRED_CACHE: Final = paths.cache_dir() / "ontologies"
 
 
 def _clear_retired_cache() -> None:

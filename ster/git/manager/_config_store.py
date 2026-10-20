@@ -14,9 +14,10 @@ effective regardless of which mixin's method triggers the read/write.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-CONFIG_DIR = Path.home() / ".config" / "ster"
+from ... import paths
+
+CONFIG_DIR = paths.config_dir()
 CONFIG_FILE = CONFIG_DIR / "git_repos.json"
 
 

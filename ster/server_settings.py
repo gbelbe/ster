@@ -12,8 +12,10 @@ import secrets
 from pathlib import Path
 from typing import Final
 
-_TOKEN_FILE = Path.home() / ".config" / "ster" / "api_token"
-_SERVER_CONFIG_FILE = Path.home() / ".config" / "ster" / "server_config.json"
+from . import paths
+
+_TOKEN_FILE = paths.config_dir() / "api_token"
+_SERVER_CONFIG_FILE = paths.config_dir() / "server_config.json"
 
 _DEFAULT_SERVER_URL = "http://127.0.0.1"  # NOSONAR - local-only address, not a network destination
 _DEFAULT_SERVER_PORT = 8765

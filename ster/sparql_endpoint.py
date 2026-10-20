@@ -26,10 +26,9 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Final, cast
 
-from . import endpoint_cache, graph_origin
+from . import endpoint_cache, graph_origin, paths
 from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
 from .dependencies import Dependency
@@ -53,7 +52,7 @@ _AUTH_CODES: Final = (401, 403)
 _FIRST_PRINTABLE = 32  # below it: ASCII control characters
 _DELETE = 127
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-_CONFIG_FILE = Path.home() / ".config" / "ster" / "endpoint.json"
+_CONFIG_FILE = paths.config_dir() / "endpoint.json"
 
 # A prologue declaration the query form may follow (comments are skipped line by line,
 # since a "#" inside an IRI such as <https://e#> is not a comment).

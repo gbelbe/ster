@@ -19,6 +19,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from ... import paths
+
 # One entry per linted file; a user opens dozens, not thousands. Capping keeps the
 # single JSON small so the full-blob rewrite on each write stays cheap.
 _MAX_ENTRIES = 100
@@ -28,7 +30,7 @@ LintResult = tuple[dict[str, int], list[dict[str, str]]]
 
 
 def _cache_path() -> Path:
-    return Path.home() / ".cache" / "ster" / "lint_cache.json"
+    return paths.cache_dir() / "lint_cache.json"
 
 
 def _file_hash(path: Path) -> str:

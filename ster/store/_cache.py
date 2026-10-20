@@ -11,6 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
+from .. import paths
 from ..model import Taxonomy
 
 _ENCODING: Final = "utf-8"
@@ -20,7 +21,7 @@ _HASH_CHUNK: Final = 1 << 20
 
 def _bin_cache_dir() -> Path:
     """Return the directory for binary taxonomy caches."""
-    return Path.home() / ".cache" / "ster" / "bin_cache"
+    return paths.cache_dir() / "bin_cache"
 
 
 @lru_cache(maxsize=1)

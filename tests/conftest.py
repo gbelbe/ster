@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
-from ster import server_settings, store
+import tests
+from ster import store
 from ster.model import Concept, ConceptScheme, Definition, Label, Taxonomy
 from tests._fake_endpoint import FakeEndpoint
 
 BASE = "https://example.org/test/"
+
+# The modules whose subject is the update check: they run it for real (the network is mocked there).
+_UPDATE_CHECK_TESTS = frozenset({"tests.test_cli", "tests.unit.test_version"})
 
 
 @pytest.fixture(autouse=True)
@@ -94,30 +100,23 @@ def _no_background_api_server(request, monkeypatch):
     monkeypatch.setattr(api_server, "start_background", lambda *args, **kwargs: False)
 
 
-@pytest.fixture(autouse=True)
-def _disable_version_check(request, monkeypatch):
-    """Prevent tests from spawning background threads to check PyPI.
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _the_update_check_is_off(request, monkeypatch):
+    """Keep the run from spawning background threads that ask PyPI.
 
-    This avoids non-deterministic cache updates and network noise.
-    We skip this for the tests that specifically test the version check logic.
+    ``tests/__init__.py`` sets ``STER_NO_UPDATE_CHECK`` for the whole run, which avoids
+    non-deterministic cache updates and network noise. The tests of the check itself turn it back on.
     """
-    if request.module.__name__ in ("tests.test_cli", "tests.test_version"):
-        return
-
-    from ster import _version as version_module
-    from ster import cli
-
-    # Mock the high-level functions that trigger the check
-    monkeypatch.setattr(cli._app, "_check_new_version", lambda: None)
-    monkeypatch.setattr(version_module, "check_update", lambda: None)
+    if request.module.__name__ in _UPDATE_CHECK_TESTS:
+        monkeypatch.delenv("STER_NO_UPDATE_CHECK")
 
 
 @pytest.fixture(autouse=True)
 def _forbid_real_config_writes(monkeypatch):
     """Fail loudly if a test reaches the developer's real ~/.config/ster.
 
-    ``_isolate_prefs_globally`` below redirects every path we know about, but
-    that is a list someone has to remember to extend. A module that adds a new
+    ``tests/__init__.py`` moves every path ster reads (``ster/paths.py``), but a module that
+    spells ~/.config/ster itself would not follow. A module that adds a new
     config file, or an autouse fixture that writes one before the redirect is
     in place, silently starts using the real thing — and then the suite passes
     or fails depending on whose machine it runs on, which is the worst kind of
@@ -141,7 +140,7 @@ def _forbid_real_config_writes(monkeypatch):
             if target is not None and real_home.resolve() in target.parents:
                 raise AssertionError(
                     f"test wrote to the real user config: {target}\n"
-                    "Redirect it in _isolate_prefs_globally (tests/conftest.py) "
+                    "Ask ster.paths for the folder (see ster/paths.py) "
                     "rather than letting the suite depend on this machine."
                 )
         return real_open(file, mode, *args, **kwargs)
@@ -158,56 +157,28 @@ def _forbid_real_config_writes(monkeypatch):
     monkeypatch.setattr(Path, "write_text", guarded_write_text)
 
 
-@pytest.fixture(autouse=True)
-def _isolate_prefs_globally(tmp_path_factory, monkeypatch):
-    """Redirect every on-disk preference file to a per-test tmp dir.
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _fresh_user_files(monkeypatch):
+    """Start every test with empty ster settings and caches.
 
-    Without this, tests read (and *write*) the developer's real
-    ~/.config/ster/*.json — theme, configured languages, the metadata-property
-    catalogs, the plugin config. That both pollutes real config and makes tests
-    order-dependent: e.g. the annotation picker's options come from
-    ``load_metadata_props()``, so a leaked catalog changes what predicates are
-    offered. Isolating the prefs makes every test see the clean defaults.
+    They live in the run's own home (``tests/__init__.py``), so a test that reads or writes a preference,
+    the plugin config, the git settings or an endpoint's credentials never touches the developer's real
+    ~/.config/ster. Without this the suite read, and wrote, that folder: it polluted it and made tests
+    order-dependent (the annotation picker's options come from ``load_metadata_props()``, so a leaked
+    catalog changed what predicates were offered).
 
-    The name is deliberately *not* ``_isolate_prefs``: several modules define a
-    local autouse fixture by that name, which would shadow this one and silently
-    re-expose whatever paths the local version forgets to patch. Keeping the
-    names distinct makes both run, so the full set is always covered.
+    No ster module is imported or patched here: the paths are decided in ``ster.paths``. The one piece of
+    process-wide state is cleared if its module is loaded; a test that never imported it needs nothing.
     """
-    from ster.git.manager import _config_store as git_config_store
-    from ster.nav import prefs
-    from ster.plugins.semanticlint import config as sl_config
-
-    d = tmp_path_factory.mktemp("ster-prefs")
-    for attr in (
-        "_prefs_path",
-        "_lang_prefs_path",
-        "_configured_langs_path",
-        "_metadata_props_path",
-        "_entity_metadata_props_path",
-    ):
-        monkeypatch.setattr(prefs, attr, lambda a=attr: d / f"{a}.json")
-    monkeypatch.setattr(sl_config, "_config_path", lambda: d / "quality.json")
-    # Module-level constants rather than functions, so they are patched by value.
-    # Both were found by _forbid_real_config_writes above, which is what it is
-    # for: this list is one somebody has to remember to extend, and nobody did.
-    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", d / "server_config.json")
-    monkeypatch.setattr(server_settings, "_TOKEN_FILE", d / "api_token")
-    monkeypatch.setattr(git_config_store, "CONFIG_FILE", d / "git_repos.json")
-    monkeypatch.setattr(git_config_store, "CONFIG_DIR", d)
-    from ster import sparql_endpoint
-
-    monkeypatch.setattr(sparql_endpoint, "_CONFIG_FILE", d / "endpoint.json")
-    from ster import endpoint_cache, endpoint_credentials, graph_origin
-
-    monkeypatch.setattr(endpoint_credentials, "_FILE", d / "endpoint_credentials.json")
-
-    monkeypatch.setattr(endpoint_cache, "CACHE_DIR", d / "endpoints")
-    # Process-wide state: no test may inherit another's endpoint (undone by monkeypatch after each test).
-    monkeypatch.setattr(graph_origin, "_current", None)
-    from ster.cli import _home
-
-    monkeypatch.setattr(_home, "_RETIRED_CACHE", d / "retired-ontologies-cache")
+    for folder in (tests.SANDBOX_CONFIG, tests.SANDBOX_CACHE):
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(
+            parents=True, exist_ok=True
+        )  # a straggling writer may have recreated it already
+    graph_origin = sys.modules.get("ster.graph_origin")
+    if graph_origin is not None:
+        # no test may inherit another's endpoint (undone by monkeypatch after each test)
+        monkeypatch.setattr(graph_origin, "_current", None)
 
 
 MINIMAL_TURTLE = """\

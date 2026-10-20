@@ -10,15 +10,16 @@ from __future__ import annotations
 import json
 import threading
 import time
-from pathlib import Path
 from typing import Any, Final
+
+from . import paths
 
 LOADING: Final = "loading"
 
 # Never shown as finished while still loading: only ster saying it is ready ends the wait.
 _PERCENT_CEILING: Final = 99
 
-_DURATIONS_FILE = Path.home() / ".cache" / "ster" / "warmup_durations.json"
+_DURATIONS_FILE = paths.cache_dir() / "warmup_durations.json"
 
 _lock = threading.Lock()
 _current: dict[str, Any] = {}

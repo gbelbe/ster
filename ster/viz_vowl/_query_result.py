@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from .. import paths
 from ..model import Taxonomy, is_builtin_uri
 from ..viz import (
     _detail_class,
@@ -239,6 +240,6 @@ def _ster_cache_dir() -> Path:
     every generated-file cache, so the ``".cache"``/``"ster"`` path components live in
     exactly one spot.
     """
-    cache_dir = Path.home() / ".cache" / "ster"
+    cache_dir = paths.cache_dir()
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir

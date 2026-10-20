@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 from typing import Final
 
+from ster import paths
 from ster.metadata_coverage import MetaProp
 
-_STER_CONFIG_DIR: Final = Path.home() / ".config" / "ster"
+_STER_CONFIG_DIR: Final = paths.config_dir()
 
 # ── lang persistence ──────────────────────────────────────────────────────────
 

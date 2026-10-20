@@ -22,6 +22,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from . import paths
 from .taxonomy_analysis import (
     SchemeAnalysis,
     analyze_taxonomy,
@@ -54,7 +55,7 @@ _MAX_ENTRIES = 100
 
 
 def _cache_path() -> Path:
-    return Path.home() / ".cache" / "ster" / "analysis_cache.json"
+    return paths.cache_dir() / "analysis_cache.json"
 
 
 def _prune(raw: dict) -> dict:

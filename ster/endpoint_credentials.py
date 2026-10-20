@@ -11,11 +11,12 @@ from __future__ import annotations
 import base64
 import json
 import os
-from pathlib import Path
 from typing import Final
 
+from . import paths
+
 _ENCODING: Final = "utf-8"
-_FILE = Path.home() / ".config" / "ster" / "endpoint_credentials.json"
+_FILE = paths.config_dir() / "endpoint_credentials.json"
 _OWNER_ONLY: Final = 0o600
 _LOGIN_AND_PASSWORD: Final = 2  # an entry is [login, password]
 

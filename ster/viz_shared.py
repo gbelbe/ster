@@ -24,6 +24,7 @@ from pathlib import Path
 import rdflib
 from rdflib.namespace import RDF, RDFS, SKOS
 
+from . import paths
 from .model import is_builtin_uri
 
 # Cell prefixes that make a SPARQL result string a URI. Results arrive as plain
@@ -48,7 +49,7 @@ def embed_style(hidden: tuple[str, ...]) -> str:
 
 def ster_cache_dir() -> Path:
     """The directory vendored libraries and generated pages live in."""
-    path = Path.home() / ".cache" / "ster"
+    path = paths.cache_dir()
     path.mkdir(parents=True, exist_ok=True)
     return path
 

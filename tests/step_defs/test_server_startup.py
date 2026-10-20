@@ -32,7 +32,13 @@ def _make_taxonomy():
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
-    return {"tmp_path": tmp_path, "monkeypatch": monkeypatch}
+    yield {"tmp_path": tmp_path, "monkeypatch": monkeypatch}
+    # Starting the real server also starts the warm-up thread, which writes into the cache folder. Left running
+    # it wrote there while the next test's fixture was emptying that folder (FileExistsError, CI-only, as the
+    # warm-up there is slower): the scenario that started it waits for it to finish.
+    for thread in threading.enumerate():
+        if thread.name == "ster-warmup":
+            thread.join(timeout=60)
 
 
 # ── Given ─────────────────────────────────────────────────────────────────────

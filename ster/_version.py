@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import threading
 import urllib.request
@@ -15,6 +16,8 @@ except PackageNotFoundError:
 
 _PYPI_URL = "https://pypi.org/pypi/ster/json"
 _VERSION_CACHE = Path(tempfile.gettempdir()) / "ster_version_check.json"
+# Set to anything to skip the update check (a sandbox, CI, a test run): no network, no cache write.
+NO_UPDATE_CHECK_ENV = "STER_NO_UPDATE_CHECK"
 
 
 def _newer(a: str, b: str) -> bool:
@@ -33,8 +36,10 @@ def check_update() -> str | None:
     Non-blocking: reads from a temp-file cache (12 h TTL) and starts a
     background daemon thread to refresh it. Returns None on cache miss or
     when the installed version is already current.
-    Shares the cache file with the CLI's version check.
+    Shares the cache file with the CLI's version check. None at once when ``STER_NO_UPDATE_CHECK`` is set.
     """
+    if os.environ.get(NO_UPDATE_CHECK_ENV):
+        return None
     now = datetime.now()
     cached_latest: str | None = None
 

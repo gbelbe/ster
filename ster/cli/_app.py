@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import tempfile
 import threading
@@ -13,6 +14,7 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from .._version import NO_UPDATE_CHECK_ENV
 from .._version import __version__ as _VERSION
 from ..display import console
 from ..tui.viewer_server import install as install_viewer_server
@@ -140,7 +142,10 @@ def _check_new_version() -> tuple[str, str] | None:
     cached in a temp file).  Release notes are parsed from the package description
     (README ## Changelog section) returned by the same API response.
     The network fetch always runs in a background daemon thread — never blocks.
+    Nothing at all when ``STER_NO_UPDATE_CHECK`` is set.
     """
+    if os.environ.get(NO_UPDATE_CHECK_ENV):
+        return None
     now = datetime.now()
     cached_latest: str | None = None
     cached_notes: str = ""

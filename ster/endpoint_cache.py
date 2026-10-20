@@ -17,7 +17,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-CACHE_DIR = Path.home() / ".cache" / "ster" / "endpoints"
+from . import paths
+
+CACHE_DIR = paths.cache_dir() / "endpoints"
 MAX_COPIES: Final = 5
 _SNAPSHOT: Final = "snapshot.ttl"
 _META: Final = "meta.json"
