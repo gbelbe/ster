@@ -163,6 +163,7 @@ from ._viewer import (
     _prewarm_lint,
     _start_git_fetch,
 )
+from ._viz_cmd import cmd_viz_new  # noqa: F401  (registers `ster viz new`)
 from ._workspace_ui import (
     _CHECKBOX_MOVES,
     _context_checkbox_picker,
