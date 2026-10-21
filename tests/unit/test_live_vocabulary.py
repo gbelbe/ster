@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import pytest
 
@@ -46,8 +48,8 @@ def endpoint():
     servers: list[FakeEndpoint] = []
     lv.forget_all()
 
-    def start(reply=_reply) -> FakeEndpoint:
-        servers.append(FakeEndpoint(reply))
+    def start(reply=_reply, *, threaded: bool = False) -> FakeEndpoint:
+        servers.append(FakeEndpoint(reply, threaded=threaded))
         return servers[-1]
 
     yield start
@@ -318,3 +320,169 @@ def test_remembered_names_are_forgotten_after_their_lifetime(endpoint, monkeypat
 
     moment[0] += lv.LIFETIME_S
     assert lv.known(source) is None
+
+
+# ── which types are asked about, and how: the domain's own first, together ────
+
+RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+RDFS_NS = "http://www.w3.org/2000/01/rdf-schema#"
+OWL_NS = "http://www.w3.org/2002/07/owl#"
+XSD_NS = "http://www.w3.org/2001/XMLSchema#"
+OWN_A, OWN_B = f"{NS}Animal", f"{NS}Keeper"
+META_TYPES = [f"{RDF_NS}Property", f"{OWL_NS}Class", f"{RDFS_NS}Datatype", f"{XSD_NS}string"]
+SLOW = 0.15
+
+
+def _typed(types, *, slow=0.0, failing=(), tracker=None):
+    """The replies of an endpoint naming *types*; each predicate question can be slow, fail, and be counted while in flight."""
+    lock = threading.Lock()
+
+    def reply(query: str):
+        if "?s a ?t" in query:
+            return _bindings("t", types)
+        if tracker is not None:
+            with lock:
+                tracker["inflight"] += 1
+                tracker["peak"] = max(tracker["peak"], tracker["inflight"])
+        try:
+            time.sleep(slow)
+            if any(f"<{each}>" in query for each in failing):
+                return 500, "text/plain", b"cannot unfold"
+            owner = next((each for each in types if f"?s a <{each}>" in query), "")
+            return _bindings("p", [f"{owner}/p"])
+        finally:
+            if tracker is not None:
+                with lock:
+                    tracker["inflight"] -= 1
+
+    return reply
+
+
+def _asked_types(server) -> list[str]:
+    return [
+        r["query"].split("?s a <")[1].split(">")[0]
+        for r in server.requests
+        if "?s a <" in r["query"]
+    ]
+
+
+def test_domain_types_are_probed_before_w3c_types(endpoint):
+    server = endpoint(_typed([META_TYPES[0], OWN_A, META_TYPES[1], OWN_B]), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert sorted(_asked_types(server)) == sorted([OWN_A, OWN_B])
+
+
+@pytest.mark.parametrize("meta", [RDF_NS, RDFS_NS, OWL_NS, XSD_NS])
+def test_each_meta_vocabulary_namespace_is_skipped(endpoint, meta):
+    server = endpoint(_typed([f"{meta}Thing", OWN_A]), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert _asked_types(server) == [OWN_A]
+
+
+def test_skos_types_are_the_readers_own_and_are_still_probed(endpoint):
+    server = endpoint(_typed([f"{RDF_NS}Property", CONCEPT]), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert _asked_types(server) == [CONCEPT]
+
+
+def test_an_endpoint_naming_only_meta_types_is_still_described(endpoint):
+    server = endpoint(_typed(META_TYPES), threaded=True)
+
+    facts = lv.facts_of(EndpointSource(server.url))
+
+    assert sorted(_asked_types(server)) == sorted(META_TYPES)
+    assert facts.predicates
+
+
+def test_at_most_the_usual_number_of_domain_types_is_asked_about(endpoint):
+    own = [f"{NS}T{i}" for i in range(MANY_TYPES)]
+    server = endpoint(_typed([*META_TYPES, *own]), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert len(_asked_types(server)) == lv.PROBED_TYPES
+    assert set(_asked_types(server)) <= set(own)
+
+
+def test_the_predicate_questions_are_in_flight_together(endpoint):
+    tracker = {"inflight": 0, "peak": 0}
+    own = [f"{NS}T{i}" for i in range(lv.PROBED_TYPES)]
+    server = endpoint(_typed(own, slow=SLOW, tracker=tracker), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert 1 < tracker["peak"] <= lv.PROBE_WORKERS
+
+
+def test_the_questions_take_less_time_together_than_one_after_the_other(endpoint):
+    own = [f"{NS}T{i}" for i in range(lv.PROBED_TYPES)]
+    server = endpoint(_typed(own, slow=SLOW), threaded=True)
+
+    started = time.monotonic()
+    lv.facts_of(EndpointSource(server.url))
+
+    assert time.monotonic() - started < SLOW * lv.PROBED_TYPES
+
+
+def test_the_predicates_follow_the_order_the_types_were_named(endpoint):
+    own = [f"{NS}T{i}" for i in range(lv.PROBED_TYPES)]
+
+    # the first type answers last: a parallel run must not reorder by arrival
+    def reply(query: str):
+        if "?s a ?t" in query:
+            return _bindings("t", own)
+        if f"?s a <{own[0]}>" in query:
+            time.sleep(SLOW)
+        owner = next(each for each in own if f"?s a <{each}>" in query)
+        return _bindings("p", [f"{owner}/p"])
+
+    server = endpoint(reply, threaded=True)
+
+    facts = lv.facts_of(EndpointSource(server.url))
+
+    assert facts.predicates == [f"{each}/p" for each in own]
+
+
+def test_a_failing_type_is_skipped_and_the_others_still_tell(endpoint):
+    own = [f"{NS}T{i}" for i in range(3)]
+    server = endpoint(_typed(own, failing=[own[1]]), threaded=True)
+
+    facts = lv.facts_of(EndpointSource(server.url))
+
+    assert facts.predicates == [f"{own[0]}/p", f"{own[2]}/p"]
+
+
+def test_blank_node_and_non_iri_types_are_never_probed(endpoint):
+    server = endpoint(_typed(["_:b0", "not an iri", OWN_A]), threaded=True)
+
+    lv.facts_of(EndpointSource(server.url))
+
+    assert _asked_types(server) == [OWN_A]
+
+
+def test_the_vocabulary_of_a_warmed_live_session_is_known_without_asking(endpoint):
+    from ster import mcp_context, warmup  # noqa: PLC0415
+    from ster import sparql_endpoint as ep  # noqa: PLC0415
+    from tests.unit.test_live_session import SCHEMA_TTL  # noqa: PLC0415
+
+    typed = _typed([OWN_A, OWN_B])
+
+    def reply(query: str):
+        if query.lstrip().upper().startswith("CONSTRUCT"):
+            return 200, "text/turtle", SCHEMA_TTL
+        return typed(query)
+
+    server = endpoint(reply, threaded=True)
+    taxonomy = ep.load(ep.EndpointSource(server.url, live=True)).taxonomy
+    warmup._warm(taxonomy, threading.Event())
+    sent = len(server.requests)
+
+    mcp_context.vocabulary(taxonomy)
+
+    assert len(server.requests) == sent

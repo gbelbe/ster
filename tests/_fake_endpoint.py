@@ -29,7 +29,7 @@ DEAD_ENDPOINT = f"{_SCHEME}://127.0.0.1:1/sparql"
 class FakeEndpoint:
     """A throwaway endpoint; ``reply`` is (status, content_type, body), or a function of the query returning that."""
 
-    def __init__(self, reply=(200, "text/turtle", TTL)):
+    def __init__(self, reply=(200, "text/turtle", TTL), *, threaded: bool = False):
         self.reply = reply
         self.requests: list[dict] = []
         fake = self
@@ -52,7 +52,8 @@ class FakeEndpoint:
             def log_message(self, *_args):  # noqa: V105
                 pass
 
-        self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        server_class = ThreadingHTTPServer if threaded else HTTPServer
+        self.server = server_class(("127.0.0.1", 0), Handler)
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

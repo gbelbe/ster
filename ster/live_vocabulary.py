@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from . import sparql_endpoint as endpoint
@@ -19,6 +20,7 @@ from .sparql_endpoint import EndpointSource
 
 TERM_CAP = 200  # names asked for per list; an agent is shown far fewer
 PROBED_TYPES = 8  # how many types are asked which predicates their instances carry
+PROBE_WORKERS = 4  # how many of those questions are in flight at once
 LIFETIME_S = 600.0  # how long names are trusted; a live graph moves, a vocabulary barely does
 
 _IRI = re.compile(
@@ -85,21 +87,43 @@ def _names(source: EndpointSource, text: str) -> list[str]:
     return [row[0] for row in answer.rows if row and row[0]]
 
 
+def _own_types(types: list[str]) -> list[str]:
+    """The types worth asking about: absolute IRIs, those of the reader's domain before the meta-vocabularies.
+
+    An endpoint that infers its own schema lists ``rdf:Property``, ``owl:Class``, ``rdfs:Datatype`` and the like
+    among its first types, and asking what their instances carry is the slowest question there is (every property
+    of the graph) while telling an agent nothing about the domain. They are asked about only when the endpoint
+    names nothing else.
+    """
+    from rdflib.namespace import OWL, RDF, RDFS, XSD  # noqa: PLC0415
+
+    meta = tuple(str(namespace) for namespace in (RDF, RDFS, OWL, XSD))
+    asked = [t for t in types if _IRI.fullmatch(t)]
+    return ([t for t in asked if not t.startswith(meta)] or asked)[:PROBED_TYPES]
+
+
+def _predicates_of(source: EndpointSource, each: str) -> list[str]:
+    """The predicates carried by the instances of *each*; none when that type cannot be asked about."""
+    try:
+        return _names(
+            source, f"SELECT DISTINCT ?p WHERE {{ ?s a <{each}> ; ?p ?o }} LIMIT {TERM_CAP}"
+        )
+    except endpoint.EndpointError:
+        return []
+
+
 def _predicates(source: EndpointSource, types: list[str]) -> list[str]:
-    """The predicates carried by the instances of the first types, each type asked about on its own.
+    """The predicates carried by the instances of the first types, each type asked about on its own, together.
 
     A type that cannot be asked about is skipped (the others still tell); with no type at all the predicates
-    are asked for directly.
+    are asked for directly. The answers are put back in the order the types were named.
     """
     if not types:
         return _names(source, _ANY_PREDICATE)
+    asked = _own_types(types)
+    with ThreadPoolExecutor(max_workers=PROBE_WORKERS) as pool:
+        answers = list(pool.map(lambda each: _predicates_of(source, each), asked))
     found: dict[str, None] = {}
-    for each in [t for t in types if _IRI.fullmatch(t)][:PROBED_TYPES]:
-        try:
-            names = _names(
-                source, f"SELECT DISTINCT ?p WHERE {{ ?s a <{each}> ; ?p ?o }} LIMIT {TERM_CAP}"
-            )
-        except endpoint.EndpointError:
-            continue
+    for names in answers:
         found.update(dict.fromkeys(names))
     return list(found)
