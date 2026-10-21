@@ -289,6 +289,9 @@ select = [
     "C4",  # flake8-comprehensions (cleaner list/dict/set comprehensions)
     "SIM", # flake8-simplify
     "S",   # flake8-bandit (security SAST — replaces standalone bandit)
+    # These two mirror what SonarQube rejects on a PR, so the finding shows up before the push.
+    "PGH004",  # a bare `# noqa` hides every rule; Sonar reads such comments as malformed
+    "B014",    # a handler naming the same exception twice (Sonar S5713, redundant exception class)
 ]
 ignore = [
     "E501",   # line too long — enforced by formatter, not linter

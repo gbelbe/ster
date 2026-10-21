@@ -100,6 +100,17 @@ repos:
         # commit path while passing every other way.
         stages: [manual]
 
+      - id: sonar-parity
+        # Diff-aware, so manual like complexity-ratchet (it needs --base). scripts/ci.sh and
+        # the CI complexity job run it against the PR's base. Project-owned: when SonarQube
+        # rejects a new kind of finding, fix it, then add its check to the script (or a ruff rule).
+        name: sonar parity (suppression syntax, backtracking regex, redundant except)
+        entry: python3 scripts/check_sonar_parity.py --base origin/main
+        language: system
+        types: [python]
+        pass_filenames: false
+        stages: [manual]
+
       - id: refactor-first
         # Diff-aware gate: a touched .py file's total across craftCov's 8
         # detectable heuristics must go down (or stay at 0). manual, same

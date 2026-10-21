@@ -144,6 +144,15 @@ else
   warn "origin/main not found — skipping ratchet (run: git fetch origin main)"
 fi
 
+# Diff-aware like the ratchet above (needs --base): the SonarQube traps ruff cannot see.
+step "Sonar parity (vs origin/main)"
+if git rev-parse --verify --quiet origin/main >/dev/null; then
+  python3 scripts/check_sonar_parity.py --base origin/main
+  ok "sonar parity"
+else
+  warn "origin/main not found — skipping sonar parity (run: git fetch origin main)"
+fi
+
 # ── 2a2. Tidy First ratchet — run directly, exactly as CI does ──────────────
 # Same reason as the complexity ratchet: diff-aware, needs --base, prek can't
 # supply one. Text-only check on commit messages, no test run — milliseconds.

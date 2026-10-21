@@ -53,6 +53,24 @@ uv run pytest tests/ -q --cov=ster --cov-report=term-missing
 | SIM103 | `if cond: return False; return True` | `return not cond` |
 | B905 | `zip(a, b)` without `strict=` | `zip(a, b, strict=False)` or `strict=True` |
 
+## SonarQube findings: fix once, then make the linters catch them (mandatory)
+
+SonarQube judges new code on the server and nothing else here reproduces most of its rules, so a finding
+costs a push and a wait. Before pushing, run `python3 scripts/check_sonar_parity.py --base origin/main`
+(`scripts/ci.sh` does). It catches the traps ruff cannot: a `# noqa` reason after a dash instead of a
+second `#`, adjacent `\s*` runs that backtrack, a repeated range under IGNORECASE, an exception listed
+beside its base class. craft-gate's `CRAFTSMANSHIP.md`, "SonarQube", lists every trap with its fix.
+
+**After you fix a finding SonarQube raised, close the loop in the same PR** so it never comes back:
+1. If a ruff rule catches it and adds **no** violation to the repo, add its code to `select` in
+   `pyproject.toml`.
+2. Otherwise add a check to `scripts/check_sonar_parity.py` (judge only the lines the change added, one
+   small function, a unit test in `tests/unit/test_sonar_parity.py` that fails without it).
+3. Never raise a shared ruff setting such as `max-args` to match Sonar: craftCov reads it, so the
+   stricter gate would silently weaken.
+4. A false positive (an RDF namespace read as a clear-text URL, a parameter an interface imposes) gets its
+   documented suppression with a reason, and **no** rule.
+
 ## Mypy rules to follow in new code
 
 - `str | None` passed where `str` expected → add `assert x is not None` before the call
