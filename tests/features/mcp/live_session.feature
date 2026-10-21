@@ -3,15 +3,9 @@ Feature: Opening an endpoint live keeps no copy of its data
   header, and for SKOS the concept schemes and their top concepts) and sends every query an agent writes to the
   endpoint itself.
 
-  Scenario: The menu offers live by default when everything would not fit
-    Given an endpoint whose full content does not fit this machine
+  Scenario: The menu offers live by default, before anything is counted
     When the reader is asked how to open it
     Then live is the default answer
-
-  Scenario: The menu offers a copy by default when everything fits
-    Given an endpoint whose full content fits this machine
-    When the reader is asked how to open it
-    Then a copy is the default answer
 
   Scenario: Live reads only the schema
     Given a live endpoint holding a schema and many individuals

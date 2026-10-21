@@ -250,43 +250,23 @@ class _Answers:
         return self.replies.pop(0)
 
 
-BIG = EndpointInfo(triples=500_000_000)
-SMALL = EndpointInfo(triples=50_000)
-
-
-def test_live_is_the_default_when_everything_would_not_fit():
+def test_live_is_the_default_because_nothing_has_been_counted():
     ask = _Answers("live")
 
-    plan.choose_live(BIG, 2 * GB, ask)
-
-    assert ask.asked[0]["default"] == "live"
-
-
-def test_a_copy_is_the_default_when_everything_fits():
-    ask = _Answers("copy")
-
-    plan.choose_live(SMALL, 8 * GB, ask)
-
-    assert ask.asked[0]["default"] == "copy"
-
-
-def test_live_is_the_default_when_the_size_is_unknown_and_no_preview_can_be_trusted():
-    ask = _Answers("live")
-
-    plan.choose_live(EndpointInfo(None), 2 * GB, ask)
+    plan.choose_live(ask)
 
     assert ask.asked[0]["default"] == "live"
 
 
 @pytest.mark.parametrize(("reply", "expected"), [("live", True), ("copy", False)])
 def test_the_answer_is_whether_to_stay_live(reply, expected):
-    assert plan.choose_live(BIG, 2 * GB, _Answers(reply)) is expected
+    assert plan.choose_live(_Answers(reply)) is expected
 
 
 def test_both_ways_are_offered():
     ask = _Answers("copy")
 
-    plan.choose_live(SMALL, 8 * GB, ask)
+    plan.choose_live(ask)
 
     assert ask.asked[0]["choices"] == ["live", "copy"]
 
@@ -294,7 +274,7 @@ def test_both_ways_are_offered():
 def test_the_question_says_what_live_means():
     ask = _Answers("copy")
 
-    plan.choose_live(SMALL, 8 * GB, ask)
+    plan.choose_live(ask)
 
     prompt = ask.asked[0]["prompt"].lower()
     assert "nothing is copied" in prompt
@@ -319,51 +299,30 @@ def test_a_listing_goes_to_the_endpoint_page_by_page(server):
 # ── the home-menu flow ────────────────────────────────────────────────────────
 
 
-def _menu(monkeypatch, *, live: bool):
+def _menu(monkeypatch):
     from ster.cli import _endpoint  # noqa: PLC0415
 
-    monkeypatch.setattr(_endpoint, "choose_live", lambda *_a: live)
     monkeypatch.setattr(_endpoint, "choose_limit", lambda *_a: CHOSEN_LIMIT)
     monkeypatch.setattr(_endpoint, "save_limit", lambda _limit: None)
     monkeypatch.setattr(_endpoint, "_with_saved_copy", lambda source, _scope: source)
     return _endpoint
 
 
-def test_staying_live_sets_the_source_live_and_asks_no_limit(monkeypatch):
-    menu = _menu(monkeypatch, live=True)
-    monkeypatch.setattr(
-        menu, "choose_limit", lambda *_a: pytest.fail("a live session has no limit")
-    )
+def test_staying_live_sets_the_source_live():
+    from ster.cli import _endpoint  # noqa: PLC0415
 
-    opened = menu._opened_as(EndpointSource("https://example.org/sparql"), SMALL)
+    opened = _endpoint._live(EndpointSource("https://example.org/sparql"))
 
     assert opened.live is True
 
 
 def test_loading_a_copy_asks_the_limit_and_stays_not_live(monkeypatch):
-    menu = _menu(monkeypatch, live=False)
+    menu = _menu(monkeypatch)
 
-    opened = menu._opened_as(EndpointSource("https://example.org/sparql"), SMALL)
+    opened = menu._opened_as(EndpointSource("https://example.org/sparql"), EndpointInfo(50_000))
 
     assert opened.live is False
     assert opened.limit == CHOSEN_LIMIT
-
-
-def test_a_named_graph_is_not_offered_live(monkeypatch):
-    menu = _menu(monkeypatch, live=True)
-
-    opened = menu._opened_as(EndpointSource("https://example.org/sparql", graph=f"{NS}g"), SMALL)
-
-    assert opened.live is False
-
-
-def test_a_query_of_the_readers_own_is_not_offered_live(monkeypatch):
-    menu = _menu(monkeypatch, live=True)
-    own = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }"
-
-    opened = menu._opened_as(EndpointSource("https://example.org/sparql", query=own), SMALL)
-
-    assert opened.live is False
 
 
 def test_a_live_session_is_not_refused_for_its_size(monkeypatch):

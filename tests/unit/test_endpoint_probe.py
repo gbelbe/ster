@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -11,6 +12,7 @@ from ster.cli import _endpoint_plan as plan
 from ster.endpoint_probe import (
     EndpointInfo,
     available_memory,
+    check_connection,
     estimate,
     full_offer,
     human_bytes,
@@ -347,3 +349,67 @@ def test_a_named_graph_is_sized_from_the_listing():
     assert source.graph == "https://e/g1"
     assert scope.triples == IN_GRAPH
     assert plan.graph_scope(source, info, "https://e/other")[1].triples is None
+
+
+# ── the connection check: one question, whatever the size ─────────────────────
+
+
+def _asking(boolean: bool) -> FakeEndpoint:
+    return FakeEndpoint((200, JSON, json.dumps({"head": {}, "boolean": boolean}).encode()))
+
+
+def _check(endpoint: FakeEndpoint, **kwargs):
+    try:
+        return check_connection(EndpointSource(url=endpoint.url), **kwargs)
+    finally:
+        endpoint.close()
+
+
+def test_check_connection_true_when_graph_has_a_triple():
+    assert _check(_asking(True)).has_data is True
+
+
+def test_check_connection_false_when_graph_is_empty():
+    assert _check(_asking(False)).has_data is False
+
+
+def test_check_connection_sends_one_ask_query_and_no_count():
+    endpoint = _asking(True)
+    _check(endpoint)
+    assert [r["query"] for r in endpoint.requests] == ["ASK { ?s ?p ?o }"]
+
+
+def test_check_connection_auth_error_propagates():
+    with pytest.raises(EndpointError):
+        _check(FakeEndpoint((401, "text/plain", b"unauthorized")))
+
+
+def test_check_connection_unreachable_propagates():
+    with pytest.raises(EndpointError):
+        check_connection(EndpointSource(url=DEAD_ENDPOINT))
+
+
+def test_check_connection_timeout_is_reported_not_raised():
+    def slow(_query: str):
+        time.sleep(0.6)
+        return 200, JSON, b'{"head": {}, "boolean": true}'
+
+    connection = _check(FakeEndpoint(slow), timeout=0.2)
+    assert connection.has_data is None
+    assert "did not answer within" in (connection.note or "")
+
+
+def test_check_connection_an_answer_that_is_not_sparql_results_is_not_a_failure():
+    """Some endpoints only answer CONSTRUCT: a copy can still be read."""
+    connection = _check(FakeEndpoint((200, "text/html", b"<html>login</html>")))
+    assert connection.has_data is None
+    assert connection.note
+
+
+def test_connection_line_names_the_login_and_the_outcome():
+    source = EndpointSource(url="https://e.example/sparql", login="registry")
+    from ster.endpoint_probe import Connection
+
+    assert "as registry" in plan.connection_line(source, Connection(True))
+    assert "empty" in plan.connection_line(source, Connection(False))
+    assert "slow" in plan.connection_line(source, Connection(None, "slow"))

@@ -16,7 +16,7 @@ from ster.graph_source import source_of
 from ster.live_source import LiveSource
 from ster.sparql_endpoint import EndpointAuthError, EndpointError, EndpointSource
 from tests._fake_endpoint import FakeEndpoint, paged_reply
-from tests.unit.test_live_session import BIG, GB, INDIVIDUALS, SMALL, _endpoint_answering
+from tests.unit.test_live_session import INDIVIDUALS, _endpoint_answering
 
 scenarios("../features/mcp/live_session.feature")
 
@@ -40,16 +40,6 @@ class _Asked:
     def __call__(self, _prompt: str, **options: Any) -> str:
         self.default = options["default"]
         return self.default
-
-
-@given("an endpoint whose full content does not fit this machine")  # noqa: V103
-def does_not_fit(ctx: dict[str, Any]) -> None:
-    ctx["info"], ctx["memory"] = BIG, 2 * GB
-
-
-@given("an endpoint whose full content fits this machine")  # noqa: V103
-def fits(ctx: dict[str, Any]) -> None:
-    ctx["info"], ctx["memory"] = SMALL, 8 * GB
 
 
 @given("a live endpoint holding a schema and many individuals")  # noqa: V103
@@ -90,7 +80,7 @@ def opened_live_and_refused(ctx: dict[str, Any]) -> None:
 @when("the reader is asked how to open it")  # noqa: V103
 def asked(ctx: dict[str, Any]) -> None:
     ctx["ask"] = _Asked()
-    plan.choose_live(ctx["info"], ctx["memory"], ctx["ask"])
+    plan.choose_live(ctx["ask"])
 
 
 @when(parsers.parse("an agent runs a listing query for {count:d} rows"))  # noqa: V103
@@ -114,11 +104,6 @@ def named_graph(ctx: dict[str, Any]) -> None:
 @then("live is the default answer")  # noqa: V103
 def live_default(ctx: dict[str, Any]) -> None:
     assert ctx["ask"].default == "live"
-
-
-@then("a copy is the default answer")  # noqa: V103
-def copy_default(ctx: dict[str, Any]) -> None:
-    assert ctx["ask"].default == "copy"
 
 
 @then("the session holds the classes and properties")  # noqa: V103

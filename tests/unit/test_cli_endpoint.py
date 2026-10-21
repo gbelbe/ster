@@ -17,6 +17,7 @@ from ster.cli import _endpoint as cli_endpoint
 from ster.cli import app
 from ster.cli._exit import ExitCode
 from ster.endpoint_cache import SavedCopy
+from ster.endpoint_probe import Connection
 from ster.sparql_endpoint import EndpointError, NotRdfError
 
 _runner = CliRunner()
@@ -198,13 +199,14 @@ def probed(monkeypatch):
 
     info = {"value": EndpointInfo(228_761)}
     monkeypatch.setattr(cli_endpoint, "probe", lambda _source: info["value"])
+    monkeypatch.setattr(cli_endpoint, "check_connection", lambda _source: Connection(True))
     monkeypatch.setattr(cli_endpoint, "available_memory", lambda: 8 * 1024**3)
     monkeypatch.setattr(_endpoint_plan, "available_memory", lambda: 8 * 1024**3)
     return info
 
 
 def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "graph", "https://g/1", "limit", "300")
+    _answers(monkeypatch, URL, "", "", "copy", "graph", "https://g/1", "limit", "300")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -213,7 +215,7 @@ def test_menu_entry_prompts_and_launches(monkeypatch, launched, probed):
 
 
 def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT))
+    _answers(monkeypatch, URL, "", "", "copy", "default", "limit", str(MENU_LIMIT))
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -221,7 +223,7 @@ def test_menu_remembers_the_row_limit_for_next_time(monkeypatch, launched, probe
 
 
 def test_menu_passes_a_header_through(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "Authorization: Bearer t", "default", "copy", "preview")
+    _answers(monkeypatch, URL, "", "Authorization: Bearer t", "copy", "default", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -229,7 +231,9 @@ def test_menu_passes_a_header_through(monkeypatch, launched, probed):
 
 
 def test_menu_passes_the_login_through_to_every_source(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "alice", "s3cret", "", "graph", "https://g/1", "limit", "300")
+    _answers(
+        monkeypatch, URL, "alice", "s3cret", "", "copy", "graph", "https://g/1", "limit", "300"
+    )
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -238,7 +242,7 @@ def test_menu_passes_the_login_through_to_every_source(monkeypatch, launched, pr
 
 
 def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "copy", "all")
+    _answers(monkeypatch, URL, "", "", "copy", "default", "all")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -246,7 +250,7 @@ def test_menu_offers_everything_and_reads_it_all(monkeypatch, launched, probed):
 
 
 def test_menu_stays_live_without_asking_a_limit(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "live")  # no limit, no saved copy asked
+    _answers(monkeypatch, URL, "", "", "live")  # no sizing, no limit, no saved copy asked
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -254,7 +258,7 @@ def test_menu_stays_live_without_asking_a_limit(monkeypatch, launched, probed):
 
 
 def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
-    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", "lots", "preview")
+    _answers(monkeypatch, URL, "", "", "copy", "default", "limit", "lots", "preview")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -263,7 +267,7 @@ def test_menu_asks_again_after_a_bad_row_limit(monkeypatch, launched, probed):
 
 def test_menu_sizes_nothing_for_a_query_of_your_own(monkeypatch, launched, probed):
     query = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 5"
-    _answers(monkeypatch, URL, "", "", "query", query)
+    _answers(monkeypatch, URL, "", "", "copy", "query", query)
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -274,7 +278,7 @@ def test_menu_stops_on_an_unreachable_endpoint_and_says_why(monkeypatch, launche
     def refuse(_source):
         raise EndpointError("Could not reach the endpoint")
 
-    monkeypatch.setattr(cli_endpoint, "probe", refuse)
+    monkeypatch.setattr(cli_endpoint, "check_connection", refuse)
     _answers(monkeypatch, URL, "", "")
 
     cli_endpoint.run_endpoint_interactive()
@@ -635,7 +639,7 @@ def test_expected_triples(source_kwargs, count, expected):
 def test_menu_loads_the_saved_copy_when_chosen(monkeypatch, launched, probed):
     copy = _copy()
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: copy)
-    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT), "saved")
+    _answers(monkeypatch, URL, "", "", "copy", "default", "limit", str(MENU_LIMIT), "saved")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -644,7 +648,7 @@ def test_menu_loads_the_saved_copy_when_chosen(monkeypatch, launched, probed):
 
 def test_menu_fetches_again_when_chosen(monkeypatch, launched, probed):
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: _copy())
-    _answers(monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT), "fetch")
+    _answers(monkeypatch, URL, "", "", "copy", "default", "limit", str(MENU_LIMIT), "fetch")
 
     cli_endpoint.run_endpoint_interactive()
 
@@ -654,9 +658,60 @@ def test_menu_fetches_again_when_chosen(monkeypatch, launched, probed):
 def test_menu_does_not_ask_without_a_saved_copy(monkeypatch, launched, probed):
     monkeypatch.setattr(cli_endpoint, "saved_copy", lambda _source: None)
     _answers(
-        monkeypatch, URL, "", "", "default", "copy", "limit", str(MENU_LIMIT)
+        monkeypatch, URL, "", "", "copy", "default", "limit", str(MENU_LIMIT)
     )  # a 6th ask would exhaust the queue
 
     cli_endpoint.run_endpoint_interactive()
 
     assert launched[0][0].saved is None
+
+
+# ── the connection check comes before the choice of how to read ──────────────
+
+
+def test_menu_live_never_sizes_the_endpoint(monkeypatch, launched, probed):
+    def forbidden(_source):
+        raise AssertionError("a live session counts nothing")
+
+    monkeypatch.setattr(cli_endpoint, "probe", forbidden)
+    _answers(monkeypatch, URL, "", "", "live")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched[0][0].live is True
+
+
+def test_menu_copy_sizes_the_endpoint_after_the_choice(monkeypatch, launched, probed):
+    order: list[str] = []
+    monkeypatch.setattr(
+        cli_endpoint, "check_connection", lambda _s: order.append("connect") or Connection(True)
+    )
+    monkeypatch.setattr(cli_endpoint, "probe", lambda _s: order.append("size") or probed["value"])
+    _answers(monkeypatch, URL, "", "", "copy", "default", "preview")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert order == ["connect", "size"]
+
+
+def test_menu_stops_on_a_refused_login_before_asking_how_to_read(
+    monkeypatch, launched, probed, capsys
+):
+    def refuse(_source):
+        raise ep.EndpointAuthError("The endpoint refused the login")
+
+    monkeypatch.setattr(cli_endpoint, "check_connection", refuse)
+    _answers(monkeypatch, URL, "", "")  # a 4th ask (live or copy) would exhaust the queue
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert launched == []
+    assert "refused" in capsys.readouterr().err
+
+
+def test_menu_says_it_is_connected_before_asking(monkeypatch, launched, probed, capsys):
+    _answers(monkeypatch, URL, "", "", "live")
+
+    cli_endpoint.run_endpoint_interactive()
+
+    assert "Connected to" in capsys.readouterr().out

@@ -21,7 +21,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from .sparql_endpoint import EndpointError, EndpointSource, EndpointTimeout, NotRdfError, select
+from .sparql_endpoint import (
+    EndpointError,
+    EndpointSource,
+    EndpointTimeout,
+    NotRdfError,
+    select,
+)
+from .sparql_endpoint import query as run_query
 
 _KB: Final = 1024
 _MB: Final = 1024 * _KB
@@ -57,6 +64,15 @@ class EndpointInfo:
     triples: int | None
     graphs: tuple[tuple[str, int], ...] = ()
     notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Connection:
+    """What a first, cheap question showed: ``has_data`` is True or False once the endpoint answered, and None
+    when it could not be told (``note`` says why). Unreachable or refused is not a Connection: it raises."""
+
+    has_data: bool | None
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +118,22 @@ def preview_offer(info: EndpointInfo, available: int | None) -> Offer:
 def full_offer(info: EndpointInfo, available: int | None) -> Offer | None:
     """Reading everything, or None when the endpoint could not say how much there is."""
     return None if not info.triples else offer(info.triples, available)
+
+
+def check_connection(source: EndpointSource, timeout: float = PROBE_TIMEOUT_S) -> Connection:
+    """Ask *source* whether it holds anything: one ``ASK``, which a store answers at its first triple.
+
+    It crosses the network, the TLS handshake and the login, and costs the same on any size of graph, so it can
+    come before the choice of how to read. Unreachable or refused raises :class:`EndpointError`; an endpoint that
+    is slow, or does not answer an ``ASK`` in SPARQL results, is reported as not told, so it can still be opened.
+    """
+    try:
+        answer = run_query(source, "ASK { ?s ?p ?o }", timeout)
+    except EndpointTimeout:
+        return Connection(None, f"The endpoint did not answer within {timeout:g} s.")
+    except NotRdfError:
+        return Connection(None, "The endpoint did not answer an ASK query: reading may still work.")
+    return Connection(bool(answer.boolean))
 
 
 def probe(source: EndpointSource, timeout: float = PROBE_TIMEOUT_S) -> EndpointInfo:

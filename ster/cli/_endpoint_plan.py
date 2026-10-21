@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from ..display import console
 from ..endpoint_cache import SavedCopy, age_text, delta_text
 from ..endpoint_probe import (
+    Connection,
     EndpointInfo,
     Offer,
     available_memory,
@@ -106,21 +107,28 @@ def choose_limit(info: EndpointInfo, available: int | None, ask_text: _Ask, save
             console.print(f"[red]{describe('That', picked, available)}[/red]")
 
 
-def choose_live(info: EndpointInfo, available: int | None, ask_text: _Ask) -> bool:
+def choose_live(ask_text: _Ask) -> bool:
     """True to open the endpoint live (queries go to it, nothing is copied), False to load a copy.
 
-    A copy is the default only when everything fits and loads quickly; otherwise live is, since a preview
-    would hide most of what the endpoint holds.
+    Asked before anything is counted, so live is the default: only a copy needs to know the size.
     """
-    full = full_offer(info, available)
-    fits = full is not None and full.fits and full.cost.seconds <= _LONGEST_COMFORTABLE_S
     answer = ask_text(
-        "Load a [bold]copy[/bold] into memory, or stay [bold]live[/bold]? Live: nothing is copied, "
+        "Stay [bold]live[/bold], or load a [bold]copy[/bold] into memory? Live: nothing is copied, "
         "queries go to the endpoint and the tree shows the schema only",
         choices=["live", "copy"],
-        default="copy" if fits else "live",
+        default="live",
     )
     return answer == "live"
+
+
+def connection_line(source: EndpointSource, connection: Connection) -> str:
+    """What the first question showed, in one line."""
+    if connection.note:
+        return f"[yellow]{source.shown} — {connection.note}[/yellow]"
+    who = f" as {source.login}" if source.login else ""
+    if connection.has_data:
+        return f"Connected to [bold]{source.shown}[/bold]{who}."
+    return f"[yellow]Connected to {source.shown}{who}, but its default graph is empty.[/yellow]"
 
 
 def _pick(choice: str, menu: _Menu) -> Offer | None:

@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import typer
 
 from .. import ask
 from .. import endpoint_credentials as credentials
 from ..display import console
-from ..endpoint_probe import EndpointInfo, available_memory, probe
+from ..endpoint_probe import EndpointInfo, available_memory, check_connection, probe
 from ..sparql_endpoint import (
     DEFAULT_TIMEOUT,
     EndpointError,
@@ -30,6 +30,7 @@ from ._endpoint_plan import (
     choose_limit,
     choose_live,
     choose_saved,
+    connection_line,
     ensure_fits,
     expected_triples,
     graph_scope,
@@ -191,23 +192,26 @@ def _signed_in(source: EndpointSource, like: EndpointSource) -> EndpointSource:
     return EndpointSource(**{**vars(source), "login": like.login, "password": like.password})
 
 
+def _changed(source: EndpointSource, **changes: Any) -> EndpointSource:
+    """*source* with *changes*, typed as what it is: ``dataclasses.replace`` is not, for the checkers that read this."""
+    return cast(EndpointSource, replace(source, **changes))
+
+
 def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
-    """The home-menu flow: ask for the endpoint, look at it, then what to read and how much."""
+    """The home-menu flow: ask for the endpoint, check the connection, then live or a copy (and how much)."""
     console.print("\n[bold]Open a SPARQL endpoint[/bold] [dim](read-only)[/dim]\n")
     try:
         url = choose_endpoint(endpoint_history())
         login, password = ask_login(url)
         header = ask.text("Header, e.g. 'Authorization: Bearer …' (blank for none)", default="")
         headers = [header] if header.strip() else None
-        probed = replace(
+        probed = _changed(
             build_source(url, None, None, saved_limit(), headers), login=login, password=password
         )
-        with console.status("Asking the endpoint about itself…"):
-            info = probe(probed)
-        for line in summary(probed, info):
-            console.print(line)
-        source, scope = _what_to_read(url, headers, probed, info)
-        source = _opened_as(source, scope)
+        with console.status("Connecting to the endpoint…"):
+            connection = check_connection(probed)
+        console.print(connection_line(probed, connection))
+        source = _live(probed) if choose_live(ask.text) else _copy(url, headers, probed)
     except (KeyboardInterrupt, EOFError):
         return
     except EndpointError as exc:
@@ -218,21 +222,26 @@ def run_endpoint_interactive() -> None:  # pragma: no cover - interactive tty
     show(source, "en", plain=False, handles=False, concept=None)
 
 
-def _opened_as(source: EndpointSource, scope: EndpointInfo) -> EndpointSource:
-    """*source* set to stay live, or to load a copy of the size and from the place the reader picks.
+def _live(probed: EndpointSource) -> EndpointSource:
+    """*probed* set to stay live: the default graph only, nothing sized or counted."""
+    return _changed(probed, live=True)
 
-    Live is offered for the default graph only: a named graph or a query of the reader's own cannot be
-    handed on to the agent's queries.
-    """
-    if (
-        source.graph is None
-        and source.query is None
-        and choose_live(scope, available_memory(), ask.text)
-    ):
-        return cast(EndpointSource, replace(source, live=True))
+
+def _copy(url: str, headers: list[str] | None, probed: EndpointSource) -> EndpointSource:
+    """The source to load a copy of: size the endpoint, then ask what to read and how much of it."""
+    with console.status("Asking the endpoint about its size…"):
+        info = probe(probed)
+    for line in summary(probed, info):
+        console.print(line)
+    source, scope = _what_to_read(url, headers, probed, info)
+    return _opened_as(source, scope)
+
+
+def _opened_as(source: EndpointSource, scope: EndpointInfo) -> EndpointSource:
+    """*source* set to load a copy of the size the reader picks, from the saved one when they prefer it."""
     if source.limited:
         limit = choose_limit(scope, available_memory(), ask.text, saved_limit())
-        source = replace(source, limit=limit)
+        source = _changed(source, limit=limit)
         save_limit(limit)
     return _with_saved_copy(source, scope)
 
@@ -241,7 +250,7 @@ def _with_saved_copy(source: EndpointSource, scope: EndpointInfo) -> EndpointSou
     """*source* set to read its saved copy when there is one and the reader prefers it to a fresh fetch."""
     copy = saved_copy(source)
     if copy is not None and choose_saved(copy, expected_triples(source, scope), ask.text):
-        return cast(EndpointSource, replace(source, saved=copy))
+        return _changed(source, saved=copy)
     return source
 
 
