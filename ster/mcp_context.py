@@ -23,6 +23,8 @@ from .query_shaping import Window, paged
 from .query_trace.layout import trace_root
 from .single_flight import single_flight
 from .sparql_run import Failure, SparqlRun, exception_details
+from .viz_offers import links_for
+from .viz_registry import VizRegistry
 
 # Entity kinds, in the order a URI is looked up. A dispatch table rather than an
 # if/elif chain so adding a kind is one row.
@@ -486,6 +488,7 @@ class PayloadOptions(TypedDict, total=False):
     token_usage: dict[str, Any] | None
     agent_session_question: str | None
     agent: dict[str, str] | None  # which agent and model asked, see ster.query_trace.agent
+    viz: VizRegistry | None  # the enabled viz tools: the answer then carries their links
 
 
 def sparql_payload(
@@ -511,7 +514,7 @@ def sparql_payload(
     *timeout* (seconds) runs the query where it can be stopped; past it the
     answer is a ``timeout`` error. ``None`` runs it in-process, without a deadline.
     """
-    payload, result = _run_query(taxonomy, query, options)
+    payload, result = run_query(taxonomy, query, options)
     if result is None:
         return payload
     # *view* is handled here rather than in either caller, for the reason this
@@ -520,10 +523,16 @@ def sparql_payload(
     # capability the REST endpoint does not have.
     from .view_links import annotate  # noqa: PLC0415
 
-    return annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
+    answer = annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
+    registry = options.get("viz")
+    if registry is not None and (links := links_for(registry, result, query, base)):
+        answer["links"] = (
+            links  # none to offer is no key: an answer without a viz tool is unchanged
+        )
+    return answer
 
 
-def _run_query(
+def run_query(
     taxonomy: Taxonomy, query: str, options: PayloadOptions
 ) -> tuple[dict[str, Any], Any]:
     """The answer to *query*, with no view in it, and the result it was made from.

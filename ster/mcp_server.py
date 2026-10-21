@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from . import agent_view, schema_check, warmup
+from . import agent_view, mcp_viz, schema_check, warmup
 from . import mcp_context as ctx
 from .graph_source import source_of
 from .mcp_tools import (
@@ -49,6 +49,8 @@ from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
 from .sparql_run import exception_details
+from .viz_registry import VizRegistry
+from .viz_tool import VizTool
 
 SERVER_NAME = "ster"
 
@@ -127,6 +129,8 @@ class CallContext:  # pylint: disable=too-many-instance-attributes  # what one M
     base_url: str | None = None
     # how the views tools link to a view and show it; the default does neither
     views: ViewOpener = HttpViewOpener()
+    # the enabled viz tools: each one is a show_<view> tool, and an answer carries their links
+    viz: VizRegistry | None = None
     agent_session_id: str | None = None
     agent_question: str | None = None
     agent_session_question: str | None = None
@@ -208,6 +212,7 @@ def _sparql(
         token_usage=call.token_usage,
         agent_session_question=call.agent_session_question,
         agent=call.agent,
+        viz=call.viz,
     )
 
 
@@ -303,6 +308,20 @@ def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
         elif call.views.inline:
             payload["view_hint"] = INLINE_HINT
     return payload
+
+
+def _show_impl(call: CallContext, name: str) -> Callable[[Taxonomy, CallContext, dict], Any] | None:
+    """The implementation of a ``show_<view>`` tool, when *name* is one of the enabled viz tools."""
+    tool = mcp_viz.tool_for(call.viz, name)
+    return None if tool is None else lambda tax, caller, args: _tool_show(tool, tax, caller, args)
+
+
+def _tool_show(tool: VizTool, tax: Taxonomy, call: CallContext, args: dict) -> Any:
+    """Run the query, then show its result in *tool*; a failed query is the answer as it is."""
+    payload, result = ctx.run_query(tax, args[ARG_QUERY], {"timeout": ctx.SPARQL_TIMEOUT_S})
+    if result is None:
+        return payload
+    return mcp_viz.show(tool, result, args, call.base_url, call.views)
 
 
 def _tool_open_view(_tax: Taxonomy, call: CallContext, args: dict) -> Any:
@@ -441,23 +460,25 @@ def _handle_initialize(params: dict, _tax: Taxonomy, _call: CallContext) -> dict
     }
 
 
-def _handle_tools_list(_params: dict, _tax: Taxonomy, _call: CallContext) -> dict[str, Any]:
-    return {"tools": TOOLS}
+def _handle_tools_list(_params: dict, _tax: Taxonomy, call: CallContext) -> dict[str, Any]:
+    return {"tools": [*TOOLS, *mcp_viz.show_tools(call.viz)]}
 
 
 # the tools that read the whole graph; the others answer from the model already in memory
 _NEEDS_GRAPH: Final = frozenset({"get_overview", "get_vocabulary", "run_sparql"})
+# a show_<view> tool runs a query, so it needs the graph too
 
 
 def _handle_tools_call(params: dict, tax: Taxonomy, call: CallContext) -> dict[str, Any]:
     # Normalise to str: a missing or null name becomes "", which matches no tool
     # and falls through to the unknown_tool result below.
     name = str(params.get("name") or "")
-    impl = _IMPLS.get(name)
+    impl = _IMPLS.get(name) or _show_impl(call, name)
     if impl is None:
         return _text_result({"error": "unknown_tool", "tool": name}, is_error=True)
     args = params.get("arguments") or {}
-    loading = warmup.loading_seconds(tax) if name in _NEEDS_GRAPH else None
+    runs_a_query = name in _NEEDS_GRAPH or name.startswith(mcp_viz.SHOW_PREFIX)
+    loading = warmup.loading_seconds(tax) if runs_a_query else None
     if loading is not None:
         return _text_result(
             {
@@ -467,7 +488,9 @@ def _handle_tools_call(params: dict, tax: Taxonomy, call: CallContext) -> dict[s
             },
             is_error=True,
         )
-    missing = next((arg for arg in _REQUIRED.get(name, []) if not args.get(arg)), None)
+    # a show_<view> tool is in no schema of _REQUIRED: it needs a query, as run_sparql does
+    required = _REQUIRED.get(name, [ARG_QUERY])
+    missing = next((arg for arg in required if not args.get(arg)), None)
     if missing:
         return _text_result({"error": "missing_argument", "argument": missing}, is_error=True)
     try:

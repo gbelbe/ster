@@ -533,7 +533,8 @@ def create_app(
     _register_events(app, token, broadcaster)
     _register_mcp(app, _st, _tax, _check_auth, token)
     _register_trace_answers(app, _check_auth)
-    _register_capabilities(app, _check_auth, viz_registry or VizRegistry(()))
+    app.state.viz_registry = viz_registry or VizRegistry(())
+    _register_capabilities(app, _check_auth, app.state.viz_registry)
 
     return app
 
@@ -1790,6 +1791,7 @@ def _register_mcp(
                     else None,
                     inline=_caller_shows_views_inline(request),
                 ),
+                viz=app.state.viz_registry,
                 user_agent=request.headers.get("user-agent"),
                 agent_session_question=_caller_session_question(request),
             ),

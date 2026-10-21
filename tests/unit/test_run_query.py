@@ -1,4 +1,4 @@
-"""``_run_query``: the answer to a query with no view in it, apart from the links offered for it."""
+"""``run_query``: the answer to a query with no view in it, apart from the links offered for it."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _refuse_views(monkeypatch) -> None:
 def test_the_run_alone_answers_with_data_and_no_view_field(monkeypatch):
     _engine_returns(monkeypatch, QueryResult(columns=["s"], rows=[[SUBJECT]]))
 
-    payload, result = mc._run_query(Taxonomy(), QUERY, {})
+    payload, result = mc.run_query(Taxonomy(), QUERY, {})
 
     assert payload["rows"] == [[SUBJECT]]
     assert payload["columns"] == ["s"]
@@ -41,11 +41,11 @@ def test_the_run_alone_never_asks_for_a_view(monkeypatch):
     _engine_returns(monkeypatch, QueryResult(columns=["s"], rows=[[SUBJECT]]))
     _refuse_views(monkeypatch)
 
-    mc._run_query(Taxonomy(), QUERY, {})
+    mc.run_query(Taxonomy(), QUERY, {})
 
 
 def test_a_refused_query_gives_the_failure_and_no_result():
-    payload, result = mc._run_query(Taxonomy(), "DELETE WHERE { ?s ?p ?o }", {})
+    payload, result = mc.run_query(Taxonomy(), "DELETE WHERE { ?s ?p ?o }", {})
 
     assert result is None
     assert payload[ERROR] == "read_only"
@@ -54,7 +54,7 @@ def test_a_refused_query_gives_the_failure_and_no_result():
 def test_a_query_that_fails_gives_the_failure_and_no_result(monkeypatch):
     _engine_returns(monkeypatch, QueryResult(columns=[], rows=[], error="boom"))
 
-    payload, result = mc._run_query(Taxonomy(), QUERY, {})
+    payload, result = mc.run_query(Taxonomy(), QUERY, {})
 
     assert result is None
     assert payload[ERROR] == "query_error"

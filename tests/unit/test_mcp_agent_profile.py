@@ -14,6 +14,9 @@ from rdflib.namespace import SKOS as SKOS_NAMESPACE
 
 from ster import mcp_server as ms
 from ster.model import Concept, Label, LabelType, Taxonomy
+from ster.viz_registry import VizRegistry
+
+VIZ = VizRegistry(())
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -325,6 +328,7 @@ def test_the_run_is_handed_to_the_business_layer_with_everything_the_caller_gave
         agent_session_question="g",
         token_usage={"total": 1},
         agent={"name": "claude"},
+        viz=VIZ,
     )
     args = {
         "view": "timeline",
@@ -354,6 +358,7 @@ def test_the_run_is_handed_to_the_business_layer_with_everything_the_caller_gave
         "token_usage": {"total": 1},
         "agent_session_question": "g",
         "agent": {"name": "claude"},
+        "viz": VIZ,
     }
 
 

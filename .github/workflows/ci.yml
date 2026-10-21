@@ -382,7 +382,9 @@ jobs:
             echo "run_tui=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git fetch origin "${{ github.base_ref }}" --depth=1
+          # no --depth: the checkout above is full, and a depth-1 fetch of a base that moved on since the branch was cut
+          # shortens the history to that tip, so `origin/base...HEAD` has "no merge base" and the job fails
+          git fetch origin "${{ github.base_ref }}"
           CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
           if [ -z "$CHANGED" ]; then
             echo "run_tui=false" >> "$GITHUB_OUTPUT"
