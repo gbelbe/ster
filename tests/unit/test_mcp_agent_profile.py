@@ -407,7 +407,9 @@ def test_a_view_is_opened_on_the_callers_machine_and_the_hint_to_hand_it_over_go
 ):
     opener = Opener(opens=True)
 
-    out = _run_with_view(monkeypatch, zoo, call=ms.CallContext(open_browser=opener))
+    out = _run_with_view(
+        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener))
+    )
 
     assert opener.urls == [VIEW_URL]
     assert out["opened"] is True
@@ -418,7 +420,10 @@ def test_a_caller_that_asked_not_to_open_gets_the_link_and_nothing_is_opened(mon
     opener = Opener(opens=True)
 
     out = _run_with_view(
-        monkeypatch, zoo, call=ms.CallContext(open_browser=opener), args={"open": False}
+        monkeypatch,
+        zoo,
+        call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener)),
+        args={"open": False},
     )
 
     assert opener.urls == []
@@ -435,14 +440,18 @@ def test_a_caller_with_no_way_to_open_a_browser_is_told_it_was_not_opened(monkey
 def test_a_browser_that_would_not_open_is_reported_as_not_opened(monkeypatch, zoo):
     opener = Opener(opens=False)
 
-    out = _run_with_view(monkeypatch, zoo, call=ms.CallContext(open_browser=opener))
+    out = _run_with_view(
+        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener))
+    )
 
     assert opener.urls == [VIEW_URL]
     assert out["opened"] is False
 
 
 def test_a_caller_that_draws_views_itself_is_told_how_when_nothing_was_opened(monkeypatch, zoo):
-    out = _run_with_view(monkeypatch, zoo, call=ms.CallContext(inline_views=True))
+    out = _run_with_view(
+        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(inline=True))
+    )
 
     assert out["opened"] is False
     assert out["view_hint"] == ms.INLINE_HINT
@@ -458,7 +467,9 @@ def test_an_answer_with_no_view_is_neither_opened_nor_marked(monkeypatch, zoo):
     opener = Opener(opens=True)
     monkeypatch.setattr(ms, "_agent_answer", lambda _tax, _call, _args: {"rows": []})
 
-    out = ms._tool_run_sparql(zoo, ms.CallContext(open_browser=opener), {"query": "ASK {}"})
+    out = ms._tool_run_sparql(
+        zoo, ms.CallContext(views=ms.HttpViewOpener(open_browser=opener)), {"query": "ASK {}"}
+    )
 
     assert opener.urls == []
     assert "opened" not in out

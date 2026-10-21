@@ -16,12 +16,13 @@ import pytest
 from ster import mcp_views
 
 URL = "http://127.0.0.1:9123/map?q=SELECT"
+FORBIDDEN = 403
 
 
 class FakeApi:
     """Records each call and answers with a canned (status, body)."""
 
-    def __init__(self, status: int = 200, body: dict[str, Any] | None = None) -> None:
+    def __init__(self, status: int = mcp_views.HTTP_OK, body: dict[str, Any] | None = None) -> None:
         self.status = status
         self.body = body if body is not None else _ready("map", 2)
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -52,8 +53,14 @@ class FakeBrowser:
         return self.works
 
 
+def _views(api, browser=None):
+    return mcp_views.HttpViewOpener(api_post=api, open_browser=browser)
+
+
 def _open(api, browser=None, **args):
-    return mcp_views.open_view({"view": "map", "query": "SELECT ?s {}", **args}, api, browser)
+    return mcp_views.open_view(
+        {"view": "map", "query": "SELECT ?s {}", **args}, _views(api, browser)
+    )
 
 
 @pytest.mark.parametrize(
@@ -61,7 +68,7 @@ def _open(api, browser=None, **args):
 )
 def test_each_view_asks_the_sparql_api_once_with_the_view(view, noun):
     api = FakeApi(body=_ready(view, 3))
-    result = mcp_views.open_view({"view": view, "query": "Q"}, api, FakeBrowser())
+    result = mcp_views.open_view({"view": view, "query": "Q"}, _views(api, FakeBrowser()))
 
     assert api.calls == [("/api/sparql_query", {"query": "Q", "view": view})]
     assert result["count"] == 3
@@ -132,16 +139,16 @@ def test_a_query_error_from_the_api_is_passed_on_not_raised():
 
 
 def test_an_http_failure_from_the_api_is_reported_not_raised():
-    result = _open(FakeApi(status=403, body={"detail": "Origin not allowed"}), FakeBrowser())
+    result = _open(FakeApi(status=FORBIDDEN, body={"detail": "Origin not allowed"}), FakeBrowser())
 
     assert result["error"] == "api_error"
-    assert "403" in result["message"]
+    assert str(FORBIDDEN) in result["message"]
     assert "Origin not allowed" in result["message"]
 
 
 def test_an_unknown_view_is_refused_before_the_api_is_asked():
     api = FakeApi()
-    result = mcp_views.open_view({"view": "chart", "query": "Q"}, api, FakeBrowser())
+    result = mcp_views.open_view({"view": "chart", "query": "Q"}, _views(api, FakeBrowser()))
 
     assert api.calls == []
     assert result["error"] == "unknown_view"
@@ -154,7 +161,7 @@ def test_an_unknown_view_is_refused_before_the_api_is_asked():
 )
 def test_a_query_too_long_for_a_link_is_refused(length, refused):
     api = FakeApi()
-    result = mcp_views.open_view({"view": "map", "query": "x" * length}, api, FakeBrowser())
+    result = mcp_views.open_view({"view": "map", "query": "x" * length}, _views(api, FakeBrowser()))
 
     assert (result.get("error") == "query_too_long") is refused
     assert (api.calls == []) is refused
@@ -164,8 +171,7 @@ def test_after_and_before_ride_along_to_the_api_only_when_given():
     api = FakeApi(body=_ready("timeline", 1))
     mcp_views.open_view(
         {"view": "timeline", "query": "Q", "after": "2025-01-01", "before": "2026-01-01"},
-        api,
-        FakeBrowser(),
+        _views(api, FakeBrowser()),
     )
 
     assert api.calls == [
@@ -180,7 +186,7 @@ def test_no_after_or_before_leaves_the_api_call_unchanged():
     """Confirms existing callers see no new required field, and nothing is sent
     for a bound that was never asked for."""
     api = FakeApi(body=_ready("timeline", 1))
-    mcp_views.open_view({"view": "timeline", "query": "Q"}, api, FakeBrowser())
+    mcp_views.open_view({"view": "timeline", "query": "Q"}, _views(api, FakeBrowser()))
 
     assert api.calls == [("/api/sparql_query", {"query": "Q", "view": "timeline"})]
 
@@ -188,6 +194,6 @@ def test_no_after_or_before_leaves_the_api_call_unchanged():
 def test_without_an_api_the_tool_says_it_needs_the_http_server():
     """Called outside an HTTP request (tests, an embedded use) there is no API
     to go through, and the tool must not fall back to calling ster directly."""
-    result = mcp_views.open_view({"view": "map", "query": "Q"}, None, FakeBrowser())
+    result = mcp_views.open_view({"view": "map", "query": "Q"}, _views(None, FakeBrowser()))
 
     assert result["error"] == "no_api"

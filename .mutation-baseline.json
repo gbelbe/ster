@@ -1,6 +1,6 @@
 {
   "__meta__": {
-    "diff_fingerprint": "3816b5239569bf78793408b48184668ed5d0aa1157ecacc5806af6462a57fcb6"
+    "diff_fingerprint": "3db1137a45e8decb7810d6372f1850d744994bde771da59aa1ed3d6ae7616dc9"
   },
   "ster/agent_view.py::_namespaces_in_use": 100.0,
   "ster/agent_view.py::_pairs": 100.0,
@@ -44,8 +44,9 @@
   "ster/mcp_server.py::_tool_get_query_trace": 100.0,
   "ster/mcp_server.py::_tool_get_timeline": 100.0,
   "ster/mcp_server.py::_tool_get_vocabulary": 88.2353,
+  "ster/mcp_server.py::_tool_open_view": 100.0,
   "ster/mcp_server.py::_tool_result_payload": 10.0,
-  "ster/mcp_server.py::_tool_run_sparql": 34.0426,
+  "ster/mcp_server.py::_tool_run_sparql": 93.3333,
   "ster/mcp_server.py::_tool_search_entities": 100.0,
   "ster/mcp_server.py::_traced_tool_call": 98.0132,
   "ster/mcp_server.py::_with_step_question": 83.3333,

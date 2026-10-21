@@ -17,12 +17,66 @@ from __future__ import annotations
 
 import webbrowser
 from collections.abc import Callable
-from typing import Any, Final
+from dataclasses import dataclass
+from typing import Any, Final, Protocol
 
 from .view_links import GRAPH, MAP, TIMELINE, VIEWS
 
 # (path, json body) -> (HTTP status, decoded JSON body)
 ApiPost = Callable[[str, dict[str, Any]], tuple[int, dict[str, Any]]]
+
+QUERY_ENDPOINT: Final = "/api/sparql_query"
+HTTP_OK: Final = 200
+
+
+class ViewOpener(Protocol):
+    """What the views tools need from the outside: a link to a view, and a way to show it.
+
+    Owned by this module, which is the consumer; the server that starts the call supplies the
+    implementation that fits where the caller is. A caller on the same machine can be given a
+    window, a remote one only the link, one that draws views inside its own answer neither.
+    """
+
+    @property
+    def inline(self) -> bool:
+        """The caller draws views itself: nothing is opened for it and it is told so."""
+
+    @property
+    def can_link(self) -> bool:
+        """Whether the query service can be asked for a link at all."""
+
+    def link(self, view: str, query: str, options: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Ask for *query* as *view*: ``(HTTP status, body)``, the body carrying the url or why not."""
+
+    def open(self, url: str) -> bool:
+        """Show *url* on the caller's screen; False when there is no screen to show it on."""
+
+
+@dataclass(frozen=True)
+class HttpViewOpener:
+    """A :class:`ViewOpener` over ster's own HTTP API and, when the caller is local, the system browser.
+
+    The default has neither: it links nothing and opens nothing, which is the answer for a call
+    that did not come over HTTP (tests, the TUI).
+    """
+
+    api_post: ApiPost | None = None
+    open_browser: Callable[[str], bool] | None = None
+    inline: bool = False
+
+    @property
+    def can_link(self) -> bool:
+        return self.api_post is not None
+
+    def link(self, view: str, query: str, options: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        assert self.api_post is not None  # can_link said so
+        payload: dict[str, Any] = {"query": query, "view": view}
+        payload.update({k: v for k, v in options.items() if v})
+        return self.api_post(QUERY_ENDPOINT, payload)
+
+    def open(self, url: str) -> bool:
+        return bool(self.open_browser is not None and self.open_browser(url))
+
 
 # The query travels in the page URL. Browsers and proxies start refusing URLs
 # somewhere past 8 KB, and a link that fails to load is worse than a clear no.
@@ -55,7 +109,7 @@ def _error(code: str, message: str) -> dict[str, Any]:
     return {"error": code, "message": message}
 
 
-def _refusal(view: str, query: str, api_post: ApiPost | None) -> dict[str, Any] | None:
+def _refusal(view: str, query: str, views: ViewOpener) -> dict[str, Any] | None:
     """Why the API should not even be asked, or None."""
     if view not in VIEWS:
         return _error("unknown_view", f"unknown view {view!r} — expected one of {', '.join(VIEWS)}")
@@ -65,7 +119,7 @@ def _refusal(view: str, query: str, api_post: ApiPost | None) -> dict[str, Any] 
             f"the query is {len(query)} characters; a view link carries at most "
             f"{MAX_QUERY_CHARS} — shorten it (fewer VALUES, fewer OPTIONALs)",
         )
-    if api_post is None:
+    if not views.can_link:
         return _error("no_api", "open_view works only through ster's HTTP server (`ster serve`)")
     return None
 
@@ -73,40 +127,30 @@ def _refusal(view: str, query: str, api_post: ApiPost | None) -> dict[str, Any] 
 _VIEW_OPTIONS = ("after", "before", "group", "lane", "fold")
 
 
-def _ask_api(api_post: ApiPost, view: str, query: str, options: dict[str, Any]) -> dict[str, Any]:
-    payload: dict[str, Any] = {"query": query, "view": view}
-    payload.update({k: v for k, v in options.items() if v})
-    status, body = api_post("/api/sparql_query", payload)
-    if status != 200:
+def _ask_api(views: ViewOpener, view: str, query: str, options: dict[str, Any]) -> dict[str, Any]:
+    status, body = views.link(view, query, options)
+    if status != HTTP_OK:
         return _error(
-            "api_error", f"/api/sparql_query answered {status}: {body.get('detail', body)}"
+            "api_error", f"{QUERY_ENDPOINT} answered {status}: {body.get('detail', body)}"
         )
     return body
 
 
-def open_view(
-    args: dict[str, Any],
-    api_post: ApiPost | None,
-    open_browser: Callable[[str], bool] | None,
-    *,
-    inline: bool = False,
-) -> dict[str, Any]:
+def open_view(args: dict[str, Any], views: ViewOpener) -> dict[str, Any]:
     """Show *args*' query as *args*' view, and say what happened.
 
-    *inline* is a caller that draws the view itself: nothing is opened for it and it is told so.
-
-    *open_browser* is None when the caller is not on this machine. The result
-    always carries the link when there is one, so an agent that could not have
-    a window opened for it still has something to hand the user.
+    A caller whose *views* draws them inline is told so and nothing is opened for it.
+    When *views* cannot open anything (the caller is not on this machine) the result still
+    carries the link when there is one, so an agent that could not have a window opened for it
+    has something to hand the user.
     """
     view = str(args.get("view") or "")
     query = str(args.get("query") or "")
     options = {name: args.get(name) or None for name in _VIEW_OPTIONS}
-    refused = _refusal(view, query, api_post)
+    refused = _refusal(view, query, views)
     if refused is not None:
         return refused
-    assert api_post is not None  # _refusal answered for None
-    body = _ask_api(api_post, view, query, options)
+    body = _ask_api(views, view, query, options)
     if "error" in body:
         return body
 
@@ -120,7 +164,7 @@ def open_view(
         }
 
     wanted = args.get("open", True) is not False
-    opened = bool(wanted and open_browser is not None and open_browser(url))
+    opened = bool(wanted and views.open(url))
     count = int(body.get("view_count") or 0)
     result: dict[str, Any] = {
         "view": view,
@@ -130,5 +174,5 @@ def open_view(
         "summary": f"{count} {_NOUN[view]}{'' if count == 1 else 's'}",
     }
     if not opened:
-        result["hint"] = INLINE_HINT if inline else _LINK_HINT
+        result["hint"] = INLINE_HINT if views.inline else _LINK_HINT
     return result

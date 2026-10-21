@@ -43,7 +43,7 @@ from .mcp_tools import (
     QUESTION_MAX,
     TOOLS,
 )
-from .mcp_views import INLINE_HINT, ApiPost, open_view
+from .mcp_views import INLINE_HINT, HttpViewOpener, ViewOpener, open_view
 from .model import Taxonomy
 from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
@@ -125,10 +125,8 @@ class CallContext:  # pylint: disable=too-many-instance-attributes  # what one M
     """
 
     base_url: str | None = None
-    # ster's own HTTP API, for tools that must go through it (open_view), and
-    # a browser opener — set only when the caller is on this machine.
-    api_post: ApiPost | None = None
-    open_browser: Callable[[str], bool] | None = None
+    # how the views tools link to a view and show it; the default does neither
+    views: ViewOpener = HttpViewOpener()
     agent_session_id: str | None = None
     agent_question: str | None = None
     agent_session_question: str | None = None
@@ -138,8 +136,6 @@ class CallContext:  # pylint: disable=too-many-instance-attributes  # what one M
     agent: dict[str, str] | None = None
     # a call that is only a health check: it answers like any other and leaves no trace
     untraced: bool = False
-    # the caller draws views inside its own answer, so no link need be handed to the user
-    inline_views: bool = False
 
 
 def _tool_get_overview(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
@@ -300,18 +296,18 @@ def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
     url = payload.get("view_url")
     if url:
         wanted = args.get("open", True) is not False
-        opened = bool(wanted and call.open_browser is not None and call.open_browser(url))
+        opened = bool(wanted and call.views.open(url))
         payload["opened"] = opened
         if opened:
             payload.pop("view_hint", None)
-        elif call.inline_views:
+        elif call.views.inline:
             payload["view_hint"] = INLINE_HINT
     return payload
 
 
 def _tool_open_view(_tax: Taxonomy, call: CallContext, args: dict) -> Any:
     # No taxonomy: the tool goes through the HTTP API, never the model.
-    return open_view(args, call.api_post, call.open_browser, inline=call.inline_views)
+    return open_view(args, call.views)
 
 
 def _tool_get_query_trace(_tax: Taxonomy, _call: CallContext, args: dict) -> Any:

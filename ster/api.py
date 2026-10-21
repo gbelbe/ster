@@ -1764,12 +1764,14 @@ def _register_mcp(
             _tax(),
             call=CallContext(
                 base_url=base_url,
-                api_post=_in_process_api(app, token, base_url),
-                open_browser=mcp_views.open_in_browser
-                if _caller_is_local(request) and not _caller_shows_views_inline(request)
-                else None,
+                views=mcp_views.HttpViewOpener(
+                    api_post=_in_process_api(app, token, base_url),
+                    open_browser=mcp_views.open_in_browser
+                    if _caller_is_local(request) and not _caller_shows_views_inline(request)
+                    else None,
+                    inline=_caller_shows_views_inline(request),
+                ),
                 user_agent=request.headers.get("user-agent"),
-                inline_views=_caller_shows_views_inline(request),
                 agent_session_question=_caller_session_question(request),
             ),
         )

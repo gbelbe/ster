@@ -35,9 +35,7 @@ def test_the_inline_header_is_recognised():
 def test_an_inline_caller_is_told_the_view_is_shown_below():
     result = mcp_views.open_view(
         {"view": "graph", "query": "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}"},
-        _api_post,
-        None,
-        inline=True,
+        mcp_views.HttpViewOpener(api_post=_api_post, inline=True),
     )
     assert result["opened"] is False
     assert result["url"] == LINK
@@ -45,12 +43,16 @@ def test_an_inline_caller_is_told_the_view_is_shown_below():
 
 
 def test_any_other_caller_still_gets_the_link_to_pass_on():
-    result = mcp_views.open_view({"view": "graph", "query": "q"}, _api_post, None)
+    result = mcp_views.open_view(
+        {"view": "graph", "query": "q"}, mcp_views.HttpViewOpener(api_post=_api_post)
+    )
     assert "give this link" in result["hint"]
 
 
 def test_the_tool_passes_the_callers_choice_on():
-    call = mcp_server.CallContext(base_url="http://x/", api_post=_api_post, inline_views=True)
+    call = mcp_server.CallContext(
+        base_url="http://x/", views=mcp_views.HttpViewOpener(api_post=_api_post, inline=True)
+    )
     result = mcp_server._tool_open_view(Taxonomy(), call, {"view": "graph", "query": "q"})
     assert result["hint"] == mcp_views.INLINE_HINT
 
@@ -86,7 +88,7 @@ def _run_sparql_tool(monkeypatch, **call_kwargs):
 
 
 def test_run_sparql_tells_an_inline_caller_the_view_is_shown_below(monkeypatch):
-    result = _run_sparql_tool(monkeypatch, inline_views=True)
+    result = _run_sparql_tool(monkeypatch, views=mcp_views.HttpViewOpener(inline=True))
 
     assert result["opened"] is False
     assert result["view_url"] == LINK
@@ -102,7 +104,10 @@ def test_run_sparql_adds_no_hint_for_a_caller_that_is_neither_inline_nor_local(m
 
 def test_run_sparql_opens_the_view_for_a_local_caller_and_drops_the_hint(monkeypatch):
     opened = []
-    result = _run_sparql_tool(monkeypatch, open_browser=lambda url: opened.append(url) or True)
+    result = _run_sparql_tool(
+        monkeypatch,
+        views=mcp_views.HttpViewOpener(open_browser=lambda url: opened.append(url) or True),
+    )
 
     assert opened == [LINK]
     assert result["opened"] is True
