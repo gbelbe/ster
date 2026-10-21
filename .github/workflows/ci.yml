@@ -21,6 +21,11 @@ concurrency:
 permissions:
   contents: read
 
+# Every job that runs `uv` uses Python 3.13, as the Test job does (#362). Without this, uv takes the
+# runner's own Python (3.12), so the mutation, behaviour and security jobs ran on another version than the tests.
+env:
+  UV_PYTHON: "3.13"
+
 # ── Jobs run in parallel; 'test' is the only matrix job (Python 3.13 only) ───────────────────────
 
 jobs:

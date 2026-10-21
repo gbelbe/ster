@@ -192,10 +192,8 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_mcp_tool_journal.py",
     "tests/unit/test_query_endpoint.py",
     "tests/unit/test_query_failures_recorded.py",
-    "tests/unit/test_query_trace.py",
     "tests/unit/test_untraced_calls.py",
     "tests/unit/test_query_trace_agent.py",
-    "tests/unit/test_query_trace_plugin.py",
     "tests/unit/test_sparql_view_parity.py",
     "tests/unit/test_sparql_payload_trace.py",
     "tests/unit/test_sparql_run.py",
@@ -455,6 +453,10 @@ allow_indirect_imports = true
 
 [tool.craft-gate.patch-coverage]
 source = "ster"
+
+[tool.craft-gate.mutation]
+# a bumped dependency (a certifi security release) re-ran all 3444 mutants for ~19 min; the nightly campaign rebuilds the cache
+dependency-change = "keep"
 
 [tool.craft-gate.bdd]
 # the scenarios are bound to their steps in tests/step_defs; tests/features holds the .feature files
