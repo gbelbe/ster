@@ -72,3 +72,22 @@ def endpoint_timeout() -> float | None:
         help="With --endpoint: give up when the endpoint has not answered, or has not "
         "finished sending, within this long (default: 600).",
     )
+
+
+def endpoint_user() -> str | None:
+    return typer.Option(  # type: ignore[return-value]
+        None,
+        "--user",
+        "-u",
+        metavar="LOGIN",
+        help="With --endpoint: sign in with HTTP Basic. The password is asked for (hidden), or read "
+        "from --password-stdin or STER_ENDPOINT_PASSWORD; it is never a command-line value.",
+    )
+
+
+def endpoint_password_stdin() -> bool:
+    return typer.Option(  # type: ignore[return-value]
+        False,
+        "--password-stdin",
+        help="With --user: read the password from standard input (one line), for scripts.",
+    )

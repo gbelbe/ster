@@ -38,6 +38,7 @@ from ._endpoint_plan import (
     summary,
 )
 from ._exit import ExitCode
+from ._login import LoginError, resolve_login
 
 _LIT_RED_CLOSE = "[/red]"
 _SOURCES = ("default", "graph", "query")
@@ -88,6 +89,16 @@ def build_source(
     except EndpointError as exc:
         _app.err.print(f"[red]{exc}{_LIT_RED_CLOSE}")
         raise typer.Exit(ExitCode.USAGE) from None
+
+
+def with_login(source: EndpointSource, user: str | None, *, password_stdin: bool) -> EndpointSource:
+    """*source* signed in as ``--user`` asks, or as ster remembered; a login that cannot be had is a usage error."""
+    try:
+        login, password = resolve_login(source.shown, user, password_stdin=password_stdin)
+    except LoginError as exc:
+        _app.err.print(f"[red]{exc}{_LIT_RED_CLOSE}")
+        raise typer.Exit(ExitCode.USAGE) from None
+    return cast(EndpointSource, replace(source, login=login, password=password))
 
 
 def show(

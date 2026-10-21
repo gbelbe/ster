@@ -33,8 +33,8 @@ from . import (
 
 
 @_app.app.command("show")
-def cmd_show(  # noqa: PLR0913 - every CLI option is a parameter; the signature is the interface
-    file: Path | None = typer.Argument(
+def cmd_show(  # noqa: PLR0913  # NOSONAR - every CLI option is a parameter; the signature is the interface
+    file: Path | None = typer.Argument(  # NOSONAR - the signature is the CLI's option list
         None, help="Taxonomy file (.ttl / .rdf / .jsonld / .trig). Auto-detected if omitted."
     ),
     concept: str | None = typer.Option(
@@ -62,6 +62,8 @@ def cmd_show(  # noqa: PLR0913 - every CLI option is a parameter; the signature 
     limit: int | None = _options.endpoint_limit(),
     header: list[str] | None = _options.endpoint_header(),
     timeout: float | None = _options.endpoint_timeout(),
+    user: str | None = _options.endpoint_user(),
+    password_stdin: bool = _options.endpoint_password_stdin(),
 ) -> None:
     """Open the interactive taxonomy browser (the Textual New-TUI) and commit on exit.
 
@@ -86,7 +88,7 @@ def cmd_show(  # noqa: PLR0913 - every CLI option is a parameter; the signature 
             lang,
             (plain, handles),
             concept,
-            timeout,
+            (timeout, user, password_stdin),
         )
         return
     taxonomy_file = _file_picker._resolve_file(file)
@@ -120,13 +122,15 @@ def _show_endpoint(  # noqa: PLR0913  # the CLI's own options, passed through
     lang: str,
     print_flags: tuple[bool, bool],
     concept: str | None,
-    timeout: float | None = None,
+    connection: tuple[float | None, str | None, bool] = (None, None, False),
 ) -> None:
     """``ster show --endpoint``: a read-only snapshot, so no FILE and no editing."""
+    timeout, user, password_stdin = connection
     if file is not None:
         _app.err.print("[red]Give a FILE or --endpoint, not both.[/red]")
         raise typer.Exit(ExitCode.USAGE)
     source = _endpoint.build_source(endpoint, graph, query, limit, header, timeout)
+    source = _endpoint.with_login(source, user, password_stdin=password_stdin)
     plain, handles = print_flags
     _endpoint.show(source, lang, plain=plain, handles=handles, concept=concept)
 

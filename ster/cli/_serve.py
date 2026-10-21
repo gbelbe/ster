@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import typer
 from rich.markup import escape
@@ -10,7 +12,8 @@ from rich.markup import escape
 from ..dependencies import Dependency, first_missing
 from ..display import console
 from ..project import Project
-from . import _app, _mcp_option, _options
+from ..sparql_endpoint import EndpointError, EndpointSource, NotRdfError
+from . import _app, _endpoint, _mcp_option, _options
 from ._exit import ExitCode
 
 
@@ -80,7 +83,7 @@ def _warn_about_other_servers() -> None:
     console.print("     [dim]Stop them with:[/dim] pkill -f 'ster serve'")
 
 
-def _claim_serve_port(file: Path, host: str | None, port: int | None) -> None:
+def _claim_serve_port(file: Path | None, host: str | None, port: int | None) -> None:
     """Refuse to start over a process that holds the port, rather than crash in uvicorn.
 
     A previous ``ster serve`` is closed only if the reader agrees; one already
@@ -94,7 +97,8 @@ def _claim_serve_port(file: Path, host: str | None, port: int | None) -> None:
 
     claim = claim_port(file, _confirm_replace, host, port)
     if claim.outcome == REUSE:
-        console.print(f"  [green]✓[/green] ster is already serving {file.name} at {claim.url}")
+        served = file.name if file else "that endpoint"
+        console.print(f"  [green]✓[/green] ster is already serving {served} at {claim.url}")
         raise typer.Exit(ExitCode.OK)
     if claim.outcome == BLOCKED:
         _app.err.print(f"[red]Can't start: {claim.message}[/red]")
@@ -122,14 +126,24 @@ def _require_explicit_context(file: Path, context_files: list[Path] | None) -> N
 
 
 @_app.app.command("serve")
-def cmd_serve(
-    file: Path = typer.Argument(..., help="Ontology file (.ttl / .rdf / .jsonld)."),
+def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
+    file: Path | None = typer.Argument(
+        None, help="Ontology file (.ttl / .rdf / .jsonld), or use --endpoint."
+    ),
     host: str | None = typer.Option(None, "--host", help="Bind host."),
     port: int | None = typer.Option(None, "--port", "-p", help="Bind port."),
     context_files: list[Path] | None = _options.context_files(),
     mcp: bool | None = _mcp_option.option(),  # type: ignore[assignment]
+    endpoint: str | None = _options.endpoint(),
+    header: list[str] | None = _options.endpoint_header(),
+    timeout: float | None = _options.endpoint_timeout(),
+    user: str | None = _options.endpoint_user(),
+    password_stdin: bool = _options.endpoint_password_stdin(),
 ) -> None:
-    """Start the live graph viewer and ontology REST API.
+    """Start the live graph viewer and ontology REST API, with the MCP server.
+
+    Serves FILE, or a SPARQL endpoint with ``--endpoint URL``: an endpoint is kept live (nothing is copied, an
+    agent's queries go to it) and cannot be edited from here.
 
     The browser view auto-refreshes when the file is edited via the ster CLI.
     API docs are available at http://<host>:<port>/docs.
@@ -141,11 +155,20 @@ def cmd_serve(
     map and relation views are only correct when they can see all of it.
     """
     try:
-        from ..api_server import serve
+        from ..api_server import serve, serve_endpoint
     except ImportError as exc:  # fastapi/uvicorn are core deps — only a broken install lands here
         _app.err.print(f"[red]{escape(_graph_server_problem(exc))}[/red]")
         raise typer.Exit(ExitCode.UNEXPECTED)
     _mcp_option.apply(mcp)
+    if endpoint is not None:
+        source = _live_source(file, context_files, endpoint, header, timeout)
+        source = _endpoint.with_login(source, user, password_stdin=password_stdin)
+        _warn_about_other_servers()
+        _claim_serve_port(None, host, port)
+        _run_endpoint(serve_endpoint, source, host, port)
+        return
+    if file is None:
+        raise typer.BadParameter("Give a FILE, or --endpoint URL.")
     _warn_about_other_servers()
     _require_explicit_context(file.resolve(), context_files)
     _claim_serve_port(file.resolve(), host, port)
@@ -155,3 +178,34 @@ def cmd_serve(
         port=port,
         context=[c.resolve() for c in (context_files or [])],
     )
+
+
+def _live_source(
+    file: Path | None,
+    context_files: list[Path] | None,
+    endpoint: str,
+    header: list[str] | None,
+    timeout: float | None,
+) -> EndpointSource:
+    """The endpoint to serve, kept live; a FILE or context files alongside it are a usage error."""
+    if file is not None:
+        raise typer.BadParameter("Give a FILE or --endpoint, not both.")
+    if context_files:
+        raise typer.BadParameter(
+            "--context-files needs a FILE: an endpoint has no files to add to."
+        )
+    source = _endpoint.build_source(endpoint, None, None, None, header, timeout)
+    return cast(EndpointSource, replace(source, live=True))
+
+
+def _run_endpoint(
+    serve_endpoint, source: EndpointSource, host: str | None, port: int | None
+) -> None:
+    """Serve *source*; an endpoint that cannot be read stops here with the reason and the matching exit code."""
+    try:
+        serve_endpoint(source, host=host, port=port)
+    except EndpointError as exc:
+        _app.err.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(
+            ExitCode.INVALID_RDF if isinstance(exc, NotRdfError) else ExitCode.FILE
+        ) from None

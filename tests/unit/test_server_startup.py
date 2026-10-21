@@ -233,7 +233,7 @@ def test_serve_binds_a_landing_page_that_matches_how_it_is_called() -> None:
 
     from ster import api_server
 
-    source = inspect.getsource(api_server.serve)
+    source = inspect.getsource(api_server.serve_target)
     # serve must not hand-roll a second landing-page callable; it shares the
     # one seam the background server already uses, so the two cannot drift.
     assert "_make_html_fn(app, _renderer, token)" in source

@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import warmup
 from .server_settings import (
@@ -25,6 +25,9 @@ from .server_settings import (
     token_file,
 )
 from .viz_discovery import build_registry
+
+if TYPE_CHECKING:
+    from .serve_target import ServeTarget
 
 # A renderer for the server's HTML landing pages: (taxonomy, root_uri, token) -> html.
 # Injected by the caller so this module stays free of any front-end feature
@@ -361,7 +364,7 @@ def serve(
     port: int | None = None,
     context: list[Path] | None = None,
 ) -> None:
-    """Start the ster API server and graph viewer.
+    """Start the ster API server and graph viewer on an ontology file.
 
     *context* names files merged in read-only, exactly as ``ster edit`` does it
     — same ``store.load`` call, same ``Taxonomy.context_source``, so a context
@@ -370,23 +373,34 @@ def serve(
 
     Blocks until the server is stopped (Ctrl-C).
     """
+    from .serve_target import FileTarget
+
+    serve_target(FileTarget(file_path, [Path(c) for c in (context or [])]), host, port)
+
+
+def serve_endpoint(source: Any, host: str | None = None, port: int | None = None) -> None:
+    """Start the ster API server and MCP on a SPARQL endpoint kept live: nothing is copied or written.
+
+    Blocks until the server is stopped (Ctrl-C).
+    """
+    from .serve_target import EndpointTarget
+
+    serve_target(EndpointTarget(source), host, port)
+
+
+def serve_target(target: ServeTarget, host: str | None = None, port: int | None = None) -> None:
+    """Start the server on *target*: the one start-up that a file and an endpoint share."""
     import uvicorn  # deferred — only available when ster[api] is installed
 
     from .api import SSEBroadcaster, create_app
-    from .store import load, save
-    from .viz_vowl import render_vowl_html
 
     cfg_url, cfg_port = configured_server()
     _host = host if host is not None else cfg_url.split("://", 1)[-1]
     _port = port if port is not None else cfg_port
 
     token = _load_or_create_token()
-    context = [Path(c) for c in (context or [])]
-    taxonomy = load(file_path, context=context)
+    taxonomy = target.load()
     broadcaster = SSEBroadcaster()
-
-    def save_fn(tax: Any) -> None:
-        save(tax, file_path)
 
     # Bound through _make_html_fn, the same seam the background server uses,
     # rather than a second hand-written landing-page callable. The duplicate
@@ -395,34 +409,25 @@ def serve(
     # query), so every landing-page request under `ster serve` raised TypeError
     # and answered 500 before rendering anything. One binding cannot drift from
     # itself.
-    def _renderer(
-        taxonomy_now: Any, root_uri: str | None, api_token: str, full: bool, sparql: str
-    ) -> str:
-        return render_vowl_html(
-            taxonomy_now,
-            file_path,
-            api_token=api_token,
-            root_uri=root_uri,
-            full=full,
-            sparql=sparql,
-        )
+    _renderer = target.renderer()
 
     app = create_app(
         taxonomy,
         token,
         broadcaster,
-        save_fn,
-        file_path=file_path,
-        context=context,
+        target.save,
+        file_path=target.file_path,
+        context=target.context,
         viz_registry=build_registry(),
     )
     warmup.start(taxonomy)
     # Also store broadcaster in shared state so the watcher can reach it
     app.state._ster["broadcaster"] = broadcaster  # type: ignore[attr-defined]
-    app.state._ster[_LIT_HTML_FN] = _make_html_fn(app, _renderer, token)  # type: ignore[attr-defined]
+    if _renderer is not None:
+        app.state._ster[_LIT_HTML_FN] = _make_html_fn(app, _renderer, token)  # type: ignore[attr-defined]
 
     def _on_startup() -> None:
-        _start_file_watcher(file_path, app, asyncio.get_running_loop(), context)
+        target.watch(app, asyncio.get_running_loop())
 
     app.router.on_startup.append(_on_startup)  # type: ignore[attr-defined]
 
@@ -430,6 +435,7 @@ def serve(
     # their own machine, not a remote address.
     _local_prefix = "http://"  # NOSONAR - local-only address, not a network destination
     print("\n  ster API server")
+    print(f"  Source: {target.label}")
     print(f"  URL  : {_local_prefix}{_host}:{_port}/")
     print(f"  Docs : {_local_prefix}{_host}:{_port}/docs")
     print(f"  MCP  : {_local_prefix}{_host}:{_port}/mcp   (read-only ontology context)")
