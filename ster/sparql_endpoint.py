@@ -26,7 +26,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from . import endpoint_cache, graph_origin, paths
 from . import endpoint_credentials as _credentials
@@ -34,6 +34,9 @@ from . import endpoint_history as _history_rules
 from ._version import __version__
 from .dependencies import Dependency
 from .model import Taxonomy
+
+if TYPE_CHECKING:
+    from . import live_schema
 
 DEFAULT_LIMIT: Final = 100_000
 _ACCEPT: Final = "text/turtle"
@@ -233,11 +236,7 @@ def _is_construct(query: str) -> bool:
 
 
 def build_query(source: EndpointSource) -> str:
-    """The query to send: the schema for a live session, the reader's own, else the default or named graph, limited."""
-    if source.live:
-        from .live_schema import schema_query  # noqa: PLC0415
-
-        return schema_query()
+    """The query to send: the reader's own, else the default or named graph, limited."""
     if source.query is not None:
         return source.query
     pattern = "?s ?p ?o"
@@ -259,8 +258,9 @@ def _add_headers(request: urllib.request.Request, source: EndpointSource) -> Non
         request.add_header(name, value)
 
 
-def _request(source: EndpointSource) -> urllib.request.Request:
-    body = urllib.parse.urlencode({"query": build_query(source)}).encode(_ENCODING)
+def _request(source: EndpointSource, query: str | None = None) -> urllib.request.Request:
+    text = build_query(source) if query is None else query
+    body = urllib.parse.urlencode({"query": text}).encode(_ENCODING)
     request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
         source.url,
         data=body,
@@ -309,8 +309,10 @@ _OPENER = urllib.request.build_opener(
 )
 
 
-def fetch(source: EndpointSource, progress: Progress | None = None) -> bytes:
-    """The endpoint's Turtle answer to :func:`build_query`, or an :class:`EndpointError`.
+def fetch(
+    source: EndpointSource, progress: Progress | None = None, *, query: str | None = None
+) -> bytes:
+    """The endpoint's Turtle answer to *query* (else :func:`build_query`), or an :class:`EndpointError`.
 
     ``source.timeout`` bounds the wait for each reply *and* the whole transfer, so a
     server that trickles bytes cannot hold the caller for longer than it.
@@ -318,7 +320,7 @@ def fetch(source: EndpointSource, progress: Progress | None = None) -> bytes:
     _say(progress, 5, "Contacting the endpoint")
     deadline = time.monotonic() + source.timeout
     try:
-        with _OPENER.open(_request(source), timeout=source.timeout) as response:
+        with _OPENER.open(_request(source, query), timeout=source.timeout) as response:
             _say(progress, 30, "Receiving triples")
             return _read_answer(response, source, deadline)
     except (http.client.HTTPException, OSError) as exc:  # an HTTPError is an OSError
@@ -523,35 +525,36 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
         return cast(
             Snapshot, replace(snapshot, fetched_at=source.saved.fetched_at, from_saved=True)
         )
-    data, note = (
-        _schema_or_fetch(source, progress) if source.live else (fetch(source, progress), None)
-    )
+    data, note, schema = _read(source, progress)
     snapshot = cast(
         Snapshot,
         replace(_snapshot_of(source, data, progress), fetched_at=datetime.now(UTC), note=note),
     )
+    if schema is not None:
+        from .graph_source import LIVE_SCHEMA_ATTRIBUTE  # noqa: PLC0415
+
+        setattr(snapshot.taxonomy, LIVE_SCHEMA_ATTRIBUTE, schema)
     # an endpoint that gave nothing to browse is not one worth coming back to; a live one still answers queries
     if not snapshot.empty or source.live:
         _remember(source, data, snapshot)
     return snapshot
 
 
-def _schema_or_fetch(source: EndpointSource, progress: Progress | None) -> tuple[bytes, str | None]:
-    """A live session's schema, or nothing and the reason when the endpoint cannot give it.
+def _read(
+    source: EndpointSource, progress: Progress | None
+) -> tuple[bytes, str | None, live_schema.SchemaStatus | None]:
+    """What *source* gave: its Turtle, and for a live session which parts of the schema could not be read.
 
-    Reading the schema is a convenience (the tree); the queries are the point. A store that cannot answer the
-    schema question in time, or at all, still answers queries, so the session opens without a tree and says why.
-    A refusal of the credentials is not forgiven: no query would be answered either.
+    Reading the schema is a convenience (the tree); the queries are the point. A store that cannot answer a part of
+    the schema question in time, or at all, still answers queries, so the session opens with what was read and says
+    what was not. A refusal of the credentials is not forgiven: no query would be answered either.
     """
-    from .live_source import LIVE_TIMEOUT_S  # noqa: PLC0415
+    if not source.live:
+        return fetch(source, progress), None, None
+    from . import live_schema  # noqa: PLC0415  # live_schema imports this module
 
-    bounded = cast(EndpointSource, replace(source, timeout=min(source.timeout, LIVE_TIMEOUT_S)))
-    try:
-        return fetch(bounded, progress), None
-    except EndpointAuthError:
-        raise
-    except EndpointError as exc:
-        return b"", str(exc)
+    read = live_schema.read_schema(source, progress)
+    return read.data, read.status.note(), read.status
 
 
 def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:
@@ -610,8 +613,10 @@ _LIVE_NOTICE = "Live: your queries go to the endpoint, and nothing of its data i
 
 
 def _live_notice(snapshot: Snapshot) -> str:
-    if snapshot.note:
+    if snapshot.note and snapshot.empty:
         return f"{_LIVE_NOTICE}The schema could not be read, so the tree is empty: {snapshot.note}"
+    if snapshot.note:
+        return f"{_LIVE_NOTICE}Part of the schema could not be read, so the tree is incomplete: {snapshot.note}"
     notice = (
         f"{_LIVE_NOTICE}The tree shows the schema only (classes and properties, no individuals)."
     )

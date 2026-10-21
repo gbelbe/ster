@@ -10,6 +10,7 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from ster.graph_source import live_endpoint_of
+from ster.live_schema import schema_parts
 from tests._fake_endpoint import FakeEndpoint
 from tests._serve_harness import TOKEN, Served, serve_cli
 from tests.unit.test_live_session import _endpoint_answering
@@ -110,8 +111,9 @@ def query_reached(ctx: dict[str, Any]) -> None:
 
 @then("the endpoint was not copied")  # noqa: V103
 def not_copied(ctx: dict[str, Any]) -> None:
-    constructs = [r for r in ctx["endpoint"].requests if r["query"].startswith("CONSTRUCT")]
-    assert len(constructs) == 1  # the schema, once
+    asked = {r["query"] for r in ctx["endpoint"].requests if r["query"].startswith("CONSTRUCT")}
+    # the schema, term by term, and nothing else: no question ever asks for the data itself
+    assert asked == {part.query for part in schema_parts()}
     assert live_endpoint_of(ctx["served"].app.state._ster["taxonomy"]) is not None
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from rdflib.namespace import OWL, RDFS, SKOS
+from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from ster import endpoint_cache, graph_origin, live_schema
 from ster import sparql_endpoint as ep
@@ -88,11 +88,14 @@ def test_a_source_is_not_live_unless_asked():
 # ── what is asked of the endpoint ─────────────────────────────────────────────
 
 
-def test_the_schema_query_is_a_capped_construct():
-    query = live_schema.schema_query()
+def _queries() -> list[str]:
+    return [part.query for part in live_schema.schema_parts()]
 
-    assert query.startswith("CONSTRUCT")
-    assert query.endswith(f"LIMIT {live_schema.SCHEMA_TRIPLES_CAP}")
+
+def test_every_schema_part_is_a_capped_construct():
+    for query in _queries():
+        assert query.startswith("CONSTRUCT { ?s ?p ?o } WHERE { ")
+        assert query.endswith(f"LIMIT {live_schema.SCHEMA_TRIPLES_CAP}")
 
 
 @pytest.mark.parametrize(
@@ -102,37 +105,37 @@ def test_the_schema_query_is_a_capped_construct():
         RDFS.Class,
         OWL.ObjectProperty,
         OWL.DatatypeProperty,
+        OWL.AnnotationProperty,
+        RDF.Property,
         OWL.Ontology,
         SKOS.ConceptScheme,
     ],
 )
-def test_the_schema_query_asks_for_each_kind_of_schema_term(term):
-    assert f"<{term}>" in live_schema.schema_query()
+def test_the_schema_parts_ask_for_each_kind_of_schema_term_once(term):
+    assert sum(f"<{term}>" in query for query in _queries()) == 1
 
 
-def test_the_schema_query_lists_its_kinds_as_one_values_block():
-    kinds = " ".join(f"<{kind}>" for kind in live_schema.schema_kinds())
+def test_the_concept_scheme_part_asks_for_top_concepts_both_ways():
+    schemes = next(p for p in live_schema.schema_parts() if p.name == "the concept schemes")
 
-    assert f"VALUES ?kind {{ {kinds} }}" in live_schema.schema_query()
-
-
-def test_the_schema_query_builds_the_triples_it_reads():
-    assert live_schema.schema_query().startswith("CONSTRUCT { ?s ?p ?o } WHERE { ")
+    assert f"<{SKOS.topConceptOf}>" in schemes.query
+    assert f"<{SKOS.hasTopConcept}>" in schemes.query
 
 
-def test_the_schema_query_asks_for_top_concepts_both_ways():
-    query = live_schema.schema_query()
+def test_the_heaviest_term_has_a_part_of_its_own():
+    other = next(p for p in live_schema.schema_parts() if p.name == "the other properties")
 
-    assert f"<{SKOS.topConceptOf}>" in query
-    assert f"<{SKOS.hasTopConcept}>" in query
+    assert f"<{RDF.Property}>" in other.query
+    assert f"<{OWL.ObjectProperty}>" not in other.query
+    assert f"<{OWL.Class}>" not in other.query
 
 
-def test_a_live_source_sends_the_schema_query(server):
+def test_a_live_source_sends_one_query_per_part(server):
     endpoint = server()
 
     ep.load(_live(endpoint.url))
 
-    assert endpoint.requests[0]["query"] == live_schema.schema_query()
+    assert sorted(r["query"] for r in endpoint.requests) == sorted(_queries())
 
 
 def test_a_source_that_is_not_live_still_sends_its_ordinary_query(server):
@@ -362,10 +365,10 @@ def test_a_schema_the_endpoint_cannot_give_leaves_the_session_open_and_says_why(
 def test_a_schema_that_times_out_leaves_the_session_open(monkeypatch):
     import time  # noqa: PLC0415
 
-    from ster import live_source  # noqa: PLC0415
-
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
-    server = FakeEndpoint(lambda _q: time.sleep(SLOW_S) or (200, "text/turtle", SCHEMA_TTL))
+    monkeypatch.setattr(live_schema, "SCHEMA_BUDGET_S", SHORT_WAIT_S)
+    server = FakeEndpoint(
+        lambda _q: time.sleep(SLOW_S) or (200, "text/turtle", SCHEMA_TTL), threaded=True
+    )
     try:
         taxonomy, notice = ep.loader_for(_live(server.url))(None)
     finally:
@@ -386,13 +389,13 @@ def test_refused_credentials_still_stop_the_session(status):
         server.close()
 
 
-def test_the_schema_read_never_waits_longer_than_a_live_query(monkeypatch):
+def test_the_schema_read_never_waits_longer_than_its_budget(monkeypatch):
     seen: list[float] = []
     real = ep.fetch
 
-    def spy(source, progress=None):
+    def spy(source, progress=None, *, query=None):
         seen.append(source.timeout)
-        return real(source, progress)
+        return real(source, progress, query=query)
 
     monkeypatch.setattr(ep, "fetch", spy)
     server = _endpoint_answering()
@@ -401,13 +404,8 @@ def test_the_schema_read_never_waits_longer_than_a_live_query(monkeypatch):
     finally:
         server.close()
 
-    assert seen == [live_source_timeout()]
-
-
-def live_source_timeout() -> float:
-    from ster import live_source  # noqa: PLC0415
-
-    return live_source.LIVE_TIMEOUT_S
+    assert len(seen) == len(live_schema.schema_parts())
+    assert all(0 < wait <= live_schema.SCHEMA_BUDGET_S for wait in seen)
 
 
 def test_a_live_endpoint_is_remembered_even_when_its_schema_was_empty(monkeypatch):

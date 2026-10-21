@@ -65,6 +65,14 @@ def live_endpoint_of(taxonomy: Taxonomy) -> Any:
     return getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
 
 
+LIVE_SCHEMA_ATTRIBUTE = "_ster_live_schema"
+
+
+def live_schema_of(taxonomy: Taxonomy) -> Any:
+    """Which parts of a live session's schema were read (a ``SchemaStatus``); None for a graph held in memory."""
+    return getattr(taxonomy, LIVE_SCHEMA_ATTRIBUTE, None)
+
+
 def source_of(taxonomy: Taxonomy) -> GraphSource:
     """The source a session's queries run on: its live endpoint when it has one, else the graph in memory."""
     live = live_endpoint_of(taxonomy)
