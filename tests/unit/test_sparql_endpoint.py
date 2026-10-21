@@ -671,3 +671,78 @@ def test_an_endpoint_that_does_not_answer_in_time_is_a_timeout(misbehaving):
 
     with pytest.raises(ep.EndpointTimeout):
         ep.query(EndpointSource(server.url), "SELECT ?a WHERE {}", SHORT_TIMEOUT_S)
+
+
+# ── who is asking: ster says so, as the endpoints' robot policies require ─────
+#
+# Regression: ster sent urllib's own "Python-urllib/3.x" and Wikidata answered 403 "Please set a user-agent and
+# respect our robot policy", which ster then presented as a refusal of credentials. Any endpoint that applies the
+# Wikimedia policy (or a firewall that drops unnamed clients) behaved the same.
+
+JSON = "application/sparql-results+json"
+ASK_TRUE = (200, JSON, b'{"head": {}, "boolean": true}')
+ROWS = (200, JSON, b'{"head": {"vars": ["a"]}, "results": {"bindings": [{"a": {"value": "1"}}]}}')
+
+
+def _agent_of(server) -> str:
+    return server.requests[0]["headers"]["User-Agent"]
+
+
+def _asked(reply, call):
+    server = _Fake(reply)
+    try:
+        call(EndpointSource(server.url))
+        return _agent_of(server)
+    finally:
+        server.close()
+
+
+def test_a_fetch_names_ster_and_its_version_in_the_user_agent_regression():
+    agent = _asked((200, "text/turtle", b"@prefix ex: <https://e/> . ex:a ex:p ex:b ."), ep.fetch)
+
+    assert agent == ep.USER_AGENT
+    assert agent.startswith("ster/")
+    assert "Python-urllib" not in agent
+
+
+def test_a_select_names_ster_in_the_user_agent_regression():
+    assert _asked(ROWS, lambda s: ep.select(s, "SELECT ?a WHERE { ?s ?p ?a }", 5)) == ep.USER_AGENT
+
+
+def test_a_query_names_ster_in_the_user_agent_regression():
+    assert _asked(ASK_TRUE, lambda s: ep.query(s, "ASK { ?s ?p ?o }", 5)) == ep.USER_AGENT
+
+
+def test_the_user_agent_says_where_to_reach_the_project():
+    assert "https://github.com/gbelbe/ster" in ep.USER_AGENT
+
+
+def test_the_user_agent_carries_only_the_name_and_the_version():
+    from ster._version import __version__  # noqa: PLC0415
+
+    assert ep.USER_AGENT.startswith(f"ster/{__version__} ")
+    assert "@" not in ep.USER_AGENT
+
+
+def test_a_user_agent_the_reader_gives_replaces_ours():
+    server = _Fake(ASK_TRUE)
+    try:
+        source = EndpointSource(server.url, headers=(("User-Agent", "my-team-tool/2"),))
+        ep.query(source, "ASK { ?s ?p ?o }", 5)
+        sent = _agent_of(server)
+    finally:
+        server.close()
+
+    assert sent == "my-team-tool/2"
+
+
+def test_a_user_agent_given_in_lower_case_also_replaces_ours():
+    server = _Fake(ASK_TRUE)
+    try:
+        source = EndpointSource(server.url, headers=(("user-agent", "my-team-tool/2"),))
+        ep.fetch(source)
+        sent = server.requests[0]["headers"]["User-Agent"]
+    finally:
+        server.close()
+
+    assert sent == "my-team-tool/2"

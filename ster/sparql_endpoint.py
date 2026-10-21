@@ -31,6 +31,7 @@ from typing import Final, cast
 from . import endpoint_cache, graph_origin, paths
 from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
+from ._version import __version__
 from .dependencies import Dependency
 from .model import Taxonomy
 
@@ -245,6 +246,19 @@ def build_query(source: EndpointSource) -> str:
     return f"CONSTRUCT {{ ?s ?p ?o }} WHERE {{ {pattern} }} LIMIT {source.limit}"
 
 
+# Who is asking. urllib's own "Python-urllib/3.x" is refused by endpoints that apply the Wikimedia robot policy
+# (Wikidata answers 403), so ster names itself and says where to reach the project; the reader's own User-Agent,
+# given as a header, replaces it.
+USER_AGENT: Final = f"ster/{__version__} (+https://github.com/gbelbe/ster)"
+
+
+def _add_headers(request: urllib.request.Request, source: EndpointSource) -> None:
+    """Name ster to the endpoint, then add the reader's own headers, which win (a login's Authorization too)."""
+    request.add_header("User-Agent", USER_AGENT)
+    for name, value in source.request_headers():
+        request.add_header(name, value)
+
+
 def _request(source: EndpointSource) -> urllib.request.Request:
     body = urllib.parse.urlencode({"query": build_query(source)}).encode(_ENCODING)
     request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
@@ -253,8 +267,7 @@ def _request(source: EndpointSource) -> urllib.request.Request:
         headers={"Accept": _ACCEPT, "Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    for name, value in source.request_headers():
-        request.add_header(name, value)
+    _add_headers(request, source)
     return request
 
 
@@ -354,8 +367,7 @@ def _post_query(source: EndpointSource, query: str, timeout: float, limit: int) 
         },
         method="POST",
     )
-    for name, value in source.request_headers():
-        request.add_header(name, value)
+    _add_headers(request, source)
     try:
         with _OPENER.open(request, timeout=timeout) as response:
             body = response.read(limit)
