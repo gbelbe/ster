@@ -203,6 +203,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_graph_source_contract.py",
     "tests/unit/test_mcp_agent_profile.py",
     "tests/unit/test_mcp_tools_call_errors.py",
+    "tests/unit/test_mcp_call_arguments.py",
     "tests/unit/test_query_shaping.py",
     "tests/unit/test_schema_check.py",
     "tests/unit/test_agent_view.py",

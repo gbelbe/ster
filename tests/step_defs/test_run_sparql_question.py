@@ -10,6 +10,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import mcp_server as ms
 from ster import query_trace
+from ster.mcp_tools import QUESTION_MAX
 from ster.model import Concept, Label, LabelType, Taxonomy
 from ster.query_trace.jsonl import read_events
 
@@ -79,7 +80,7 @@ def unusable(ctx: dict[str, Any], value: str) -> None:
     arguments = {
         '"   "': {"question": "   "},
         "42": {"question": 42},
-        "too-long": {"question": "x" * (ms._QUESTION_MAX + 1)},
+        "too-long": {"question": "x" * (QUESTION_MAX + 1)},
     }[value]
     _call(ctx, arguments)
 

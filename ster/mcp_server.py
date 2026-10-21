@@ -28,13 +28,27 @@ from typing import Any, Final
 from . import agent_view, schema_check, warmup
 from . import mcp_context as ctx
 from .graph_source import source_of
+from .mcp_tools import (
+    ARG_AFTER,
+    ARG_BEFORE,
+    ARG_FOLD,
+    ARG_GROUP,
+    ARG_LANE,
+    ARG_LIMIT,
+    ARG_OFFSET,
+    ARG_PREDICATES,
+    ARG_QUERY,
+    ARG_QUESTION,
+    ARG_TYPES,
+    QUESTION_MAX,
+    TOOLS,
+)
 from .mcp_views import INLINE_HINT, ApiPost, open_view
 from .model import Taxonomy
 from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
 from .sparql_run import exception_details
-from .view_links import VIEWS
 
 SERVER_NAME = "ster"
 
@@ -82,256 +96,8 @@ INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 
-_STRING = {"type": "string"}
-_ARG_QUERY: Final = "query"
-_ARG_QUESTION: Final = "question"
-_QUESTION_MAX: Final = 10000  # characters of a step question, from _meta or from the argument
-_VIEW_ENUM: Final = {**_STRING, "enum": list(VIEWS)}
-_INTEGER: Final = "integer"  # JSON-Schema type and bound names, written once
-_MINIMUM: Final = "minimum"
 _MESSAGE: Final = "message"  # the key a failure carries its explanation under
-_ARG_LIMIT: Final = "limit"
-_ARG_OFFSET: Final = "offset"
-_ARG_PREDICATES: Final = "predicates"
 _PREFIXES: Final = "prefixes"  # the key an answer carries its table of prefixes under
-_ARG_TYPES: Final = "types"
-_LIMIT_SCHEMA = {"type": _INTEGER, _MINIMUM: 1, "maximum": 200}
-
-# The key every tool and every parameter carries. Named once so the ratchet
-# counts one spelling, and so the schema shape stays greppable.
-_DESC: Final = "description"
-
-# Shared by every tool that can bound a timeline: keeps only the *moments* that
-# fall on or after/before these, not the entities a query or a URI names — an
-# entity dated both in 1977 and in 2026 is still named either way, but only one
-# of its two moments belongs on a timeline asked for "after 2025". Any
-# xsd:date/dateTime/gYear form works ("2025", "2025-06", "2025-06-01T10:00:00");
-# looser precision on one side of the comparison is fine.
-_ARG_AFTER: Final = "after"
-_ARG_BEFORE: Final = "before"
-_DATE_RANGE_ARGS: Final[dict[str, Any]] = {
-    _ARG_AFTER: {
-        **_STRING,
-        _DESC: (
-            "Timeline: keep only moments on or after this date/dateTime/year (e.g. '2025-01-01'). "
-            "Filters moments, not which entities are considered."
-        ),
-    },
-    _ARG_BEFORE: {**_STRING, _DESC: "Timeline: keep only moments on or before this date."},
-}
-
-
-# How the timeline opens, for the two tools that return a link to it. `group` is a *dimension*:
-# a way of sorting the entities into foldable swimlanes. The result of a first call lists, in
-# `view_groupings`, the ones that exist for its entities, so a second call picks from those
-# instead of guessing at predicates.
-_ARG_GROUP = "group"
-_ARG_LANE = "lane"
-_ARG_FOLD = "fold"
-_TIMELINE_LOOK_ARGS: Final[dict[str, Any]] = {
-    _ARG_GROUP: {
-        **_STRING,
-        _DESC: (
-            "Timeline: swimlanes. 'class', 'when:year'|'when:quarter'|'when:month', or "
-            "'link:'|'inverse:'|'value:' followed by a predicate IRI. The result's 'view_groupings' "
-            "lists those that exist for these entities: read it, then pass one back."
-        ),
-    },
-    _ARG_LANE: {
-        **_STRING,
-        _DESC: "Timeline: lanes inside each swimlane, as 'group'. Default 'class'; 'none' for one row.",
-    },
-    _ARG_FOLD: {
-        **_STRING,
-        _DESC: "Timeline: swimlanes that open folded: 'all', or their keys separated by commas.",
-    },
-}
-
-
-# run_sparql takes the same timeline parameters as open_view, which documents them: repeating five long
-# descriptions in the list of tools every model reads at the start of a session costs more than it explains.
-_TIMELINE_ARGS_SEE_OPEN_VIEW: Final[dict[str, Any]] = {
-    **{
-        name: {**_STRING, _DESC: "Timeline view only: as for open_view."}
-        for name in (_ARG_AFTER, _ARG_BEFORE, _ARG_LANE, _ARG_FOLD)
-    },
-    _ARG_GROUP: {
-        **_STRING,
-        _DESC: "Timeline view only, as for open_view: the result's 'view_groupings' lists the options.",
-    },
-}
-
-
-def _tool(
-    name: str,
-    description: str,
-    properties: dict[str, Any] | None = None,
-    required: list[str] | None = None,
-) -> dict[str, Any]:
-    """Build one MCP tool declaration without repeating JSON-Schema scaffolding."""
-    schema: dict[str, Any] = {
-        "type": "object",
-        "properties": properties or {},
-        "additionalProperties": False,
-    }
-    if required:
-        schema["required"] = required
-    return {"name": name, "description": description, "inputSchema": schema}
-
-
-TOOLS: list[dict[str, Any]] = [
-    _tool(
-        "get_overview",
-        (
-            "Orientation for the whole ontology/taxonomy: its URI and title, the number of "
-            "schemes, concepts, classes, individuals and properties, the concept schemes, "
-            "and every language present on labels."
-        ),
-        {"lang": _STRING},
-    ),
-    _tool(
-        "get_entity",
-        (
-            "Full detail for one entity by URI: kind (concept/class/individual/property/"
-            "scheme), labels, descriptions, parent and child entities, and rdf:types. "
-            "Works for both SKOS concepts (broader/narrower) and OWL classes (subClassOf)."
-        ),
-        {"uri": _STRING, "lang": _STRING},
-        ["uri"],
-    ),
-    _tool(
-        "search_entities",
-        (
-            "Find entities whose label or URI contains the query (case-insensitive), across "
-            "concepts, classes, individuals, properties and schemes. Use this to resolve a "
-            "name the user mentions into a URI before calling get_entity."
-        ),
-        {_ARG_QUERY: _STRING, _ARG_LIMIT: _LIMIT_SCHEMA, "lang": _STRING},
-        [_ARG_QUERY],
-    ),
-    _tool(
-        "get_vocabulary",
-        (
-            "The predicates, types, prefixes and language tags this file uses. Call it before writing "
-            "SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the "
-            "hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are "
-            "names, most relevant first, already as a query writes them. Only the 30 first "
-            "predicates and 15 types are listed: 'predicates_more' and 'types_more' say how "
-            "many were left out, and the 'predicates' and 'types' arguments ask for more."
-        ),
-        {
-            _ARG_PREDICATES: {"type": _INTEGER, _MINIMUM: 0},
-            _ARG_TYPES: {"type": _INTEGER, _MINIMUM: 0},
-        },
-    ),
-    _tool(
-        "get_timeline",
-        (
-            "Everything the file dates, as instants and intervals ready to plot, plus the "
-            "URL of ster's timeline page. Pass a URI to narrow it to the dated entities "
-            "that point to it, or 'after'/'before' to keep only moments in a date range."
-        ),
-        {"uri": _STRING, _ARG_LIMIT: _LIMIT_SCHEMA, **_DATE_RANGE_ARGS},
-    ),
-    _tool(
-        "run_sparql",
-        (
-            "Run a read-only SPARQL query (SELECT or ASK) against the open file; update forms are "
-            "refused. Call get_vocabulary first and build the query from the predicates it reports. "
-            "At most 'limit' rows come back (default 25): 'row_count' is the full count and "
-            "'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or "
-            "better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces "
-            "come as prefixed names, with the 'prefixes' used. A query is stopped after 10 seconds "
-            "('timeout'). On zero rows, 'unknown_terms' names what the graph has never heard of, "
-            "with a 'did_you_mean'. Do not name a variable after a write keyword (?add, ?copy, "
-            "?create, ?move): the read-only guard refuses it."
-        ),
-        {
-            _ARG_QUERY: _STRING,
-            _ARG_QUESTION: {
-                "type": "string",
-                "maxLength": _QUESTION_MAX,
-                _DESC: (
-                    "One plain sentence: what this query looks for, in the user's language (e.g. "
-                    "'Count the open epics of the CCDP'). It titles the step in the trace: give it "
-                    "on every call."
-                ),
-            },
-            "view": {
-                **_VIEW_ENUM,
-                _DESC: (
-                    "Also show the result in ster's 'map' (rows with coordinates, or naming an "
-                    "entity that has them), 'timeline' (dated entities) or 'graph' (needs a CONSTRUCT "
-                    "or DESCRIBE). Opens by itself when ster runs on the caller's machine ('opened' "
-                    "says whether it did); otherwise hand 'view_url' to the user. If it cannot be "
-                    "built, 'view_unavailable' says why."
-                ),
-            },
-            "open": {
-                "type": "boolean",
-                _DESC: "false to get the link without opening a browser (default true).",
-            },
-            _ARG_LIMIT: {
-                "type": _INTEGER,
-                _MINIMUM: 1,
-                "maximum": agent_view.AGENT_ROW_LIMIT_MAX,
-                _DESC: (
-                    f"Most rows to return (default {agent_view.AGENT_ROW_LIMIT}, at most "
-                    f"{agent_view.AGENT_ROW_LIMIT_MAX})."
-                ),
-            },
-            _ARG_OFFSET: {
-                "type": _INTEGER,
-                _MINIMUM: 0,
-                _DESC: "Rows to skip: the 'next_offset' of a cut answer reads the next page.",
-            },
-            **_TIMELINE_ARGS_SEE_OPEN_VIEW,
-        },
-        [_ARG_QUERY],
-    ),
-    _tool(
-        "open_view",
-        (
-            "Show a SPARQL query's result to the user in one of ster's views: 'map' (places), "
-            "'timeline' (dated things) or 'graph' (the triples of a CONSTRUCT or DESCRIBE). Opens "
-            "the page when you run on the same machine as ster, otherwise returns the link. Opens "
-            "nothing for an empty view ('view_unavailable' says why). Build the query as for "
-            "run_sparql. For a timeline bound dates with 'after'/'before': a FILTER on the query's "
-            "own date variable picks entities, not which of their moments are drawn."
-        ),
-        {
-            "view": _VIEW_ENUM,
-            _ARG_QUERY: _STRING,
-            "open": {
-                "type": "boolean",
-                _DESC: "false to get the link without opening a browser (default true).",
-            },
-            **_DATE_RANGE_ARGS,
-            **_TIMELINE_LOOK_ARGS,
-        },
-        ["view", _ARG_QUERY],
-    ),
-    _tool(
-        "get_query_trace",
-        (
-            "Inspect a recorded query trace by run ID. Returns the natural-language question, "
-            "status, event count, and logical steps. Query tracing must be enabled."
-        ),
-        {"run_id": _STRING},
-        ["run_id"],
-    ),
-    _tool(
-        "export_query_trace",
-        (
-            "Export a recorded query trace as PROV-O TriG text. Use the returned graph to "
-            "visualise the query process or connect it to the domain graph."
-        ),
-        {"run_id": _STRING},
-        ["run_id"],
-    ),
-]
-
-
 _ERROR: Final = "error"  # the key a failed tool's answer carries its error code under
 UNTRACED_META: Final = (
     "com.adeo/untraced"  # _meta key of a call that is only a health check: it leaves no trace
@@ -385,7 +151,7 @@ def _tool_get_entity(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
 
 
 def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
-    hits = ctx.search(tax, args[_ARG_QUERY], int(args.get(_ARG_LIMIT, 20)), args.get("lang", "en"))
+    hits = ctx.search(tax, args[ARG_QUERY], int(args.get(ARG_LIMIT, 20)), args.get("lang", "en"))
     shaped = agent_view.shape_hits(hits, _prefix_table(tax))
     return _told_once(shaped, call.agent_session_id)
 
@@ -393,8 +159,8 @@ def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
 def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
     return agent_view.shape_vocabulary(
         ctx.vocabulary(tax),
-        predicates=int(args.get(_ARG_PREDICATES, agent_view.AGENT_PREDICATES)),
-        types=int(args.get(_ARG_TYPES, agent_view.AGENT_TYPES)),
+        predicates=int(args.get(ARG_PREDICATES, agent_view.AGENT_PREDICATES)),
+        types=int(args.get(ARG_TYPES, agent_view.AGENT_TYPES)),
     )
 
 
@@ -402,16 +168,16 @@ def _tool_get_timeline(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
     return ctx.timeline(
         tax,
         args.get("uri", ""),
-        int(args.get(_ARG_LIMIT, 200)),
-        args.get(_ARG_AFTER),
-        args.get(_ARG_BEFORE),
+        int(args.get(ARG_LIMIT, 200)),
+        args.get(ARG_AFTER),
+        args.get(ARG_BEFORE),
     )
 
 
 def _question_argument(args: dict) -> str | None:
-    """The step question a caller passed as an argument: text, at most _QUESTION_MAX characters, else None."""
-    value = args.get(_ARG_QUESTION)
-    if not isinstance(value, str) or not value.strip() or len(value) > _QUESTION_MAX:
+    """The step question a caller passed as an argument: text, at most QUESTION_MAX characters, else None."""
+    value = args.get(ARG_QUESTION)
+    if not isinstance(value, str) or not value.strip() or len(value) > QUESTION_MAX:
         return None
     return value.strip()
 
@@ -434,11 +200,11 @@ def _sparql(
         query,
         view=args.get("view"),
         base=call.base_url,
-        after=args.get(_ARG_AFTER),
-        before=args.get(_ARG_BEFORE),
-        group=args.get(_ARG_GROUP),
-        lane=args.get(_ARG_LANE),
-        fold=args.get(_ARG_FOLD),
+        after=args.get(ARG_AFTER),
+        before=args.get(ARG_BEFORE),
+        group=args.get(ARG_GROUP),
+        lane=args.get(ARG_LANE),
+        fold=args.get(ARG_FOLD),
         limit=window.limit,
         offset=window.offset,
         agent_session_id=call.agent_session_id,
@@ -495,9 +261,9 @@ def _added_prefixes(declared: str, query: str) -> list[str]:
 
 def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any]:
     """The answer a model is given to a query: a page, URIs written short, a missing prefix declared once."""
-    query = args[_ARG_QUERY]
+    query = args[ARG_QUERY]
     window = agent_view.agent_window(
-        _optional_int(args.get(_ARG_LIMIT)), _optional_int(args.get(_ARG_OFFSET))
+        _optional_int(args.get(ARG_LIMIT)), _optional_int(args.get(ARG_OFFSET))
     )
     payload = _sparql(tax, call, args, query, window)
     prefixes = _prefix_table(tax)
@@ -950,8 +716,8 @@ def handle_message(
         return _err(msg_id, INVALID_PARAMS, "params must be an object.")
     metadata = params.get("_meta") or {}
     agent_session_id = _meta_text(metadata, "com.adeo/agent-session-id", _SESSION_ID_MAX)
-    agent_question = _meta_text(metadata, "com.adeo/agent-question", _QUESTION_MAX)
-    agent_session_question = _meta_text(metadata, "com.adeo/agent-session-question", _QUESTION_MAX)
+    agent_question = _meta_text(metadata, "com.adeo/agent-question", QUESTION_MAX)
+    agent_session_question = _meta_text(metadata, "com.adeo/agent-session-question", QUESTION_MAX)
     token_usage = _normalise_token_usage(metadata.get("com.adeo/token-usage"))
     call = replace(
         call or CallContext(),
