@@ -6,6 +6,9 @@
 # new credentials: the default GITHUB_TOKEN already has contents/PR write
 # on this repo, and craft-gate is only ever read from, never written to.
 #
+# The PR is opened with GITHUB_TOKEN, and GitHub does not start workflows for PRs that token opens:
+# push an empty commit to the branch (or close and reopen the PR) to get the required checks.
+#
 # Manual run any time: Actions tab -> "craft-gate update check" -> Run workflow.
 
 name: craft-gate update check
@@ -55,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LATEST: ${{ steps.check.outputs.latest }}
         run: |
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then  # untracked files count: a release can only add one
             echo "Version bumped but nothing actually changed — no PR needed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -64,18 +67,22 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add CRAFTSMANSHIP.md catalog.yaml scripts/check_tidy_ratchet.sh \
-            scripts/report_tidy_history.sh .claude/skills/tidy-first/SKILL.md \
-            .craft-gate-version
+          git add -A  # everything bootstrap.sh wrote: a partial update would still bump the version
           git commit -m "$(printf 'chore(craft-gate): update to %s\n\nTidy-Exempt: automated dependency sync, see craft-gate'"'"'s CHANGELOG\n' "$LATEST")"
           git push -u origin "$BRANCH" --force
+
+          # The `craft-gate` label is the review queue, the way Dependabot's
+          # `dependencies` label is: `gh pr list --label craft-gate --state all`.
+          gh label create craft-gate --color 5319e7 --force \
+            --description "Automated craft-gate sync or craftsmanship change"
 
           EXISTING="$(gh pr list --head "$BRANCH" --json number --jq '.[0].number // empty')"
           if [ -z "$EXISTING" ]; then
             gh pr create --title "chore: update craft-gate to $LATEST" \
               --body "Automated craft-gate sync. See https://github.com/gbelbe/craft-gate/blob/main/CHANGELOG.md for what changed. Review like any other dependency bump — nothing here auto-merges." \
-              --head "$BRANCH"
+              --head "$BRANCH" --label craft-gate
             echo "Opened a PR for $LATEST." >> "$GITHUB_STEP_SUMMARY"
           else
+            gh pr edit "$EXISTING" --add-label craft-gate
             echo "Updated existing PR #$EXISTING for $LATEST." >> "$GITHUB_STEP_SUMMARY"
           fi
