@@ -24,6 +24,7 @@ from .server_settings import (
     load_token,  # noqa: F401
     token_file,
 )
+from .viz_discovery import build_registry
 
 # A renderer for the server's HTML landing pages: (taxonomy, root_uri, token) -> html.
 # Injected by the caller so this module stays free of any front-end feature
@@ -336,6 +337,7 @@ def start_background(
         broadcaster,
         save_fn,
         file_path=file_path,
+        viz_registry=build_registry(),
     )
     app.state._ster["broadcaster"] = broadcaster
     app.state._ster["token"] = token
@@ -412,6 +414,7 @@ def serve(
         save_fn,
         file_path=file_path,
         context=context,
+        viz_registry=build_registry(),
     )
     warmup.start(taxonomy)
     # Also store broadcaster in shared state so the watcher can reach it

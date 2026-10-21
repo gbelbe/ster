@@ -106,6 +106,23 @@ def save_graph_viz_config(values: dict[str, int]) -> None:
     _merge_config(graphViz={k: int(values[k]) for k in GRAPH_VIZ_DEFAULTS if k in values})
 
 
+def load_viz_config() -> tuple[list[str] | None, dict[str, str]]:
+    """``(viz.enabled, viz.default)``: the viz tools turned on, and the one chosen per kind.
+
+    ``enabled`` is ``None`` when the setting is absent, which means every installed tool; an
+    explicit list (even an empty one) turns on exactly those. A value of the wrong shape is
+    ignored, like the graph-viewer thresholds, rather than stopping the server from starting.
+    """
+    stored = _read_config().get("viz")
+    stored = stored if isinstance(stored, dict) else {}
+    enabled = stored.get("enabled")
+    chosen = stored.get("default")
+    return (
+        [str(name) for name in enabled] if isinstance(enabled, list) else None,
+        {str(kind): str(name) for kind, name in chosen.items()} if isinstance(chosen, dict) else {},
+    )
+
+
 def _load_or_create_token() -> str:
     if _TOKEN_FILE.exists():
         return _TOKEN_FILE.read_text().strip()

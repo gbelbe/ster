@@ -23,6 +23,9 @@ from typing import Any, Final, Protocol, runtime_checkable
 
 from .result_profile import ResultProfile
 
+ENTRY_POINT_GROUP: Final = "ster.viz_tools"
+"""Where a tool declares itself: one entry point per tool, a callable that returns it."""
+
 CONTRACT_VERSION: Final = 1
 """The version of this contract. A tool declares the one it targets; a mismatch is refused."""
 

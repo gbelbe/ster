@@ -27,6 +27,8 @@ from pydantic import BaseModel, Field
 from . import warmup
 from .handles import assign_handles
 from .model import Label, LabelType, OWLIndividual, Taxonomy
+from .viz_registry import VizRegistry
+from .viz_tool import CONTRACT_VERSION as VIZ_CONTRACT_VERSION
 
 # ── Pydantic I/O models ───────────────────────────────────────────────────────
 
@@ -456,6 +458,7 @@ def create_app(
     html_fn: Any = None,  # Callable[[], str] — returns rendered HTML for GET /
     file_path: Path | None = None,
     context: list[Path] | None = None,
+    viz_registry: VizRegistry | None = None,
 ) -> FastAPI:
     """Build and return the FastAPI application.
 
@@ -530,6 +533,7 @@ def create_app(
     _register_events(app, token, broadcaster)
     _register_mcp(app, _st, _tax, _check_auth, token)
     _register_trace_answers(app, _check_auth)
+    _register_capabilities(app, _check_auth, viz_registry or VizRegistry(()))
 
     return app
 
@@ -1580,6 +1584,21 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
             "span": span_of(items),
             # Entities that rows name by label alone and that carry a date: the page offers a timeline for them.
             "named": dated_named(graph, body.labels, body.after, body.before),
+        }
+
+
+def _register_capabilities(app: FastAPI, _check_auth: Any, registry: VizRegistry) -> None:
+    """``GET /api/capabilities``: what this server offers, starting with the viz tools it has turned on."""
+
+    @app.get(  # noqa: V103
+        "/api/capabilities",
+        summary="What this server offers: the enabled viz tools",
+        tags=[_TAG_VIZ],
+    )
+    def get_capabilities(_: None = Depends(_check_auth)) -> dict[str, Any]:
+        return {
+            "viz_contract_version": VIZ_CONTRACT_VERSION,
+            "viz_tools": registry.capabilities(),
         }
 
 
