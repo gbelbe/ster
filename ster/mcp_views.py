@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-from .view_links import GRAPH, MAP, TIMELINE, VIEWS
+from .view_names import GRAPH, MAP, TIMELINE, VIEWS
 
 # (path, json body) -> (HTTP status, decoded JSON body)
 ApiPost = Callable[[str, dict[str, Any]], tuple[int, dict[str, Any]]]

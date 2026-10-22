@@ -7,6 +7,7 @@ import pytest
 from ster import mcp_context as mc
 from ster.model import Taxonomy
 from ster.sparql_query import QueryResult
+from ster.view_payload import payload_with_view
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -61,8 +62,8 @@ def test_a_query_that_fails_gives_the_failure_and_no_result(monkeypatch):
     assert payload["message"] == "boom"
 
 
-def test_a_failed_query_is_returned_by_sparql_payload_without_a_view(monkeypatch):
+def test_a_failed_query_is_returned_by_payload_with_view_without_a_view(monkeypatch):
     _engine_returns(monkeypatch, QueryResult(columns=[], rows=[], error="boom"))
     _refuse_views(monkeypatch)
 
-    assert mc.sparql_payload(Taxonomy(), QUERY, "map")[ERROR] == "query_error"
+    assert payload_with_view(Taxonomy(), QUERY, "map")[ERROR] == "query_error"

@@ -11,8 +11,8 @@ import textwrap
 from urllib.parse import parse_qs, urlparse
 
 from ster import store
-from ster.mcp_context import sparql_payload
 from ster.mcp_server import TOOLS
+from ster.view_payload import payload_with_view
 
 BASE = "http://127.0.0.1:9123"
 PRODUCT = "https://example.org/rm#product"
@@ -42,7 +42,7 @@ def _params(payload) -> dict[str, list[str]]:
 
 
 def test_the_link_carries_the_grouping_the_agent_asked_for(tmp_path):
-    payload = sparql_payload(
+    payload = payload_with_view(
         _tax(tmp_path),
         QUERY,
         "timeline",
@@ -60,13 +60,13 @@ def test_the_link_carries_the_grouping_the_agent_asked_for(tmp_path):
 
 
 def test_a_link_with_no_grouping_stays_as_it_was(tmp_path):
-    params = _params(sparql_payload(_tax(tmp_path), QUERY, "timeline", BASE))
+    params = _params(payload_with_view(_tax(tmp_path), QUERY, "timeline", BASE))
 
     assert not {"group", "lane", "fold"} & set(params)
 
 
 def test_the_answer_lists_what_this_result_could_be_grouped_by(tmp_path):
-    payload = sparql_payload(_tax(tmp_path), QUERY, "timeline", BASE)
+    payload = payload_with_view(_tax(tmp_path), QUERY, "timeline", BASE)
 
     offered = {g["by"]: g for g in payload["view_groupings"]}
     assert offered["link:" + PRODUCT]["label"] == "product"
@@ -75,7 +75,7 @@ def test_the_answer_lists_what_this_result_could_be_grouped_by(tmp_path):
 
 
 def test_a_misspelled_grouping_is_dropped_with_the_reason_and_the_link_still_works(tmp_path):
-    payload = sparql_payload(
+    payload = payload_with_view(
         _tax(tmp_path), QUERY, "timeline", BASE, group="by product", lane="class"
     )
 
@@ -88,7 +88,7 @@ def test_a_misspelled_grouping_is_dropped_with_the_reason_and_the_link_still_wor
 
 
 def test_grouping_options_never_change_a_non_timeline_view(tmp_path):
-    payload = sparql_payload(_tax(tmp_path), QUERY, "map", BASE, group="class")
+    payload = payload_with_view(_tax(tmp_path), QUERY, "map", BASE, group="class")
 
     assert "group=" not in (payload["view_url"] or "")
     assert "view_groupings" not in payload

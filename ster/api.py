@@ -1185,12 +1185,12 @@ def _register_mutation_routes(
         must not be able to script it (DNS rebinding). No other /api route needs
         it because no other one takes a query.
         """
-        from .mcp_context import sparql_payload  # noqa: PLC0415
         from .mcp_server import origin_allowed  # noqa: PLC0415
+        from .view_payload import payload_with_view  # noqa: PLC0415
 
         if not origin_allowed(request.headers.get("origin")):
             raise HTTPException(status_code=403, detail="Origin not allowed")
-        return sparql_payload(
+        return payload_with_view(
             _st[_LIT_TAXONOMY],
             body.query,
             body.view,

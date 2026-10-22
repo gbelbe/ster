@@ -12,7 +12,6 @@ from ster.query_trace import Event, TraceRef
 from ster.query_trace.recorder import NoOpTraceRecorder, set_recorder
 from ster.sparql_query import QueryResult
 from ster.sparql_run import Failure, SparqlRun
-from ster.view_links import TimelineOptions
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -246,19 +245,6 @@ def test_answer_of_a_cut_page_says_so_and_keeps_the_full_count():
     assert out["row_count"] == ROW_COUNT
     assert out["truncated"] is True
     assert out["next_offset"] == WINDOW.limit
-
-
-# ── _timeline_options ─────────────────────────────────────────────────────────
-
-
-def test_each_timeline_option_goes_to_its_own_field():
-    options = {"after": "2020", "before": "2021", "group": "kind", "lane": "year", "fold": "all"}
-
-    assert mc._timeline_options(options) == TimelineOptions("2020", "2021", "kind", "year", "all")
-
-
-def test_no_timeline_option_asked_for_is_nothing_at_all():
-    assert mc._timeline_options({}) == TimelineOptions(None, None, None, None, None)
 
 
 # ── what a trace keeps of an exception, and how long a run lasted ─────────────

@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from . import agent_view
-from .view_links import VIEWS
+from .view_names import VIEWS
 
 _STRING = {"type": "string"}
 ARG_QUERY: Final = "query"

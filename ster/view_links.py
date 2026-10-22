@@ -17,13 +17,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
+from .view_names import GRAPH, MAP, TIMELINE
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .model import Taxonomy
     from .sparql_query import QueryResult
-
-MAP: Final = "map"
-GRAPH: Final = "graph"
-TIMELINE: Final = "timeline"
 
 
 @dataclass(frozen=True)

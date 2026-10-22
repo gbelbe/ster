@@ -16,6 +16,7 @@ from ster.query_trace import Event, TraceRef
 from ster.query_trace.recorder import NoOpTraceRecorder, set_recorder
 from ster.sparql_query import QueryResult
 from ster.view_links import TimelineOptions
+from ster.view_payload import payload_with_view
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -292,10 +293,10 @@ def test_the_view_is_built_from_what_ran_and_what_the_caller_asked_for(spy, monk
         seen["args"] = args
         return {"annotated": True}
 
-    monkeypatch.setattr("ster.view_links.annotate", annotate)
+    monkeypatch.setattr("ster.view_payload.annotate", annotate)
     taxonomy = Taxonomy()
 
-    out = mc.sparql_payload(
+    out = payload_with_view(
         taxonomy,
         QUERY,
         "timeline",

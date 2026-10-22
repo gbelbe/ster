@@ -448,6 +448,25 @@ forbidden_modules = [
 ignore_imports = ["ster.viz_vowl._from_query -> ster.sparql_query"]
 allow_indirect_imports = true
 
+# The MCP layer names no view and loads no viz adapter: a query service runs with none installed, and the
+# viz tools reach MCP only through the registry (ster.viz_registry). One import is known and ignored: the
+# get_timeline tool reads the dated entities with ster.time_shapes; it goes when the timeline tool is a
+# viz tool and get_timeline becomes show_timeline (phase 4). Direct imports only, as for the contracts above.
+[[tool.importlinter.contracts]]
+name = "the MCP layer imports no view or viz adapter"
+type = "forbidden"
+source_modules = [
+    "ster.mcp_server", "ster.mcp_context", "ster.mcp_tools", "ster.mcp_views", "ster.mcp_viz",
+    "ster.viz_offers",
+]
+forbidden_modules = [
+    "ster.view_links", "ster.view_payload", "ster.time_shapes", "ster.time_results",
+    "ster.timeline_html", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
+    "ster.viz_vowl", "ster.viz_shared", "ster.viz",
+]
+ignore_imports = ["ster.mcp_context -> ster.time_shapes"]
+allow_indirect_imports = true
+
 # The query side (SPARQL sources, shaping, the MCP layer) does not reach the terminal editor, so a query service
 # can run without a TUI. Direct imports only.
 [[tool.importlinter.contracts]]

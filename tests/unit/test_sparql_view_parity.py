@@ -13,7 +13,7 @@ import inspect
 
 import pytest
 
-from ster import mcp_context
+from ster import mcp_context, view_payload
 from ster.api import QueryIn
 from ster.mcp_server import TOOLS
 
@@ -41,10 +41,11 @@ def test_view_is_optional_on_the_rest_endpoint():
     assert QueryIn.model_fields["view"].default is None
 
 
-def test_the_shared_function_is_where_view_is_handled():
-    """Not in either caller. `run_sparql` forwards and does nothing else, which
-    is what keeps the two transports honest."""
-    assert "view" in inspect.signature(mcp_context.sparql_payload).parameters
+def test_the_view_is_handled_beside_the_shared_function_and_not_in_it():
+    """The query side answers with data and links; a built-in view is added by ``view_payload``, which the
+    REST endpoint calls. ``run_sparql`` forwards and does nothing else."""
+    assert "view" not in inspect.signature(mcp_context.sparql_payload).parameters
+    assert "view" in inspect.signature(view_payload.payload_with_view).parameters
     body = inspect.getsource(mcp_context.run_sparql)
 
     assert "sparql_payload(taxonomy, query, **" in body

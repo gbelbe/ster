@@ -466,19 +466,12 @@ SPARQL_TIMEOUT_S: Final = 10.0
 
 
 class PayloadOptions(TypedDict, total=False):
-    """How a SPARQL answer is bounded: the timeline's dates, the row cap, the deadline.
+    """How a SPARQL answer is bounded: the row cap, the deadline.
 
     A parameter object so each new bound lands here, typed and named, rather
     than as one more positional every caller has to place in the right slot.
     """
 
-    after: str | None
-    before: str | None
-    # How the timeline opens (see view_links.TimelineOptions): the swimlane and lane dimensions,
-    # and which swimlanes start folded.
-    group: str | None
-    lane: str | None
-    fold: str | None
     limit: int | None
     offset: int | None  # rows to skip before the window, for the next page
     timeout: float | None
@@ -494,7 +487,6 @@ class PayloadOptions(TypedDict, total=False):
 def sparql_payload(
     taxonomy: Taxonomy,
     query: str,
-    view: str | None = None,
     base: str | None = None,
     **options: Unpack[PayloadOptions],
 ) -> dict[str, Any]:
@@ -507,29 +499,28 @@ def sparql_payload(
     the other by construction rather than by being remembered twice.
 
     *limit* caps the rows returned, not the rows computed: ``row_count`` stays
-    the full count (when the source knows it) and any view is built from the
-    full result. *offset* skips rows, to read the next page. Neither given (the
-    REST endpoint, whose own page shows the table) returns every row.
+    the full count (when the source knows it). *offset* skips rows, to read the next
+    page. Neither given (the REST endpoint, whose own page shows the table) returns
+    every row.
 
     *timeout* (seconds) runs the query where it can be stopped; past it the
     answer is a ``timeout`` error. ``None`` runs it in-process, without a deadline.
+    The answer carries the ``links`` of the enabled viz tools (*viz*), when there are any.
     """
     payload, result = run_query(taxonomy, query, options)
     if result is None:
         return payload
-    # *view* is handled here rather than in either caller, for the reason this
-    # function exists: a protocol is a way in, not a place where behaviour
-    # lives. Putting it in the MCP tool alone would have given the agent a
-    # capability the REST endpoint does not have.
-    from .view_links import annotate  # noqa: PLC0415
+    return add_links(payload, result, query, base, options)
 
-    answer = annotate(payload, taxonomy, result, query, view, base, _timeline_options(options))
+
+def add_links(
+    payload: dict[str, Any], result: Any, query: str, base: str | None, options: PayloadOptions
+) -> dict[str, Any]:
+    """*payload* with the ``links`` of the viz tools that can draw *result*; unchanged when none can."""
     registry = options.get("viz")
     if registry is not None and (links := links_for(registry, result, query, base)):
-        answer["links"] = (
-            links  # none to offer is no key: an answer without a viz tool is unchanged
-        )
-    return answer
+        return {**payload, "links": links}
+    return payload
 
 
 def run_query(
@@ -591,19 +582,6 @@ def _answer_of(answer: Answer, trace: dict[str, Any]) -> dict[str, Any]:
         "trace": trace,
     }
     return paged(base, answer.page)
-
-
-def _timeline_options(options: PayloadOptions) -> Any:
-    """How a timeline view opens, from what the caller asked for: its dates, lanes and folded swimlanes."""
-    from .view_links import TimelineOptions  # noqa: PLC0415
-
-    return TimelineOptions(
-        options.get("after"),
-        options.get("before"),
-        options.get("group"),
-        options.get("lane"),
-        options.get("fold"),
-    )
 
 
 def _trace_bindings(taxonomy: Taxonomy, result: Any) -> list[dict[str, Any]]:
@@ -672,21 +650,11 @@ def query_trace(run_id: str, export: bool = False) -> dict[str, Any]:
 class SparqlOptions(PayloadOptions, total=False):
     """Everything about a run_sparql call but the taxonomy and the query."""
 
-    view: str | None
     base: str | None
 
 
 def run_sparql(taxonomy: Taxonomy, query: str, **options: Unpack[SparqlOptions]) -> dict[str, Any]:
     """MCP's name for :func:`sparql_payload` — kept so the tool schema is stable.
-
-    *view* is advisory: the rows come back whether or not a map or graph can be
-    built from them, and an unbuildable view is reported as a reason rather than
-    raised. A failed view is not a failed query.
-
-    *after*/*before* only ever narrow the ``timeline`` view — a query naming
-    entities is still what decides *which* entities are on it; these decide
-    which of their moments are, the distinction :func:`ster.time_shapes.timeline_items`
-    exists to make.
 
     *limit* defaults to SPARQL_ROW_LIMIT: an agent always gets a bounded answer,
     with ``truncated`` and the full ``row_count`` telling it when there is more.
