@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol
 
 from . import mcp_context as ctx
-from .graph_source import live_endpoint_of
+from .graph_source import live_endpoint_of, source_of
 from .live_entity import entity as entity_live
 from .live_overview import live_overview
 from .live_search import search as search_live
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 FILE, LIVE = "file", "live"
 NOT_READ = "not_read"
 SOURCE_FILE = "file"
+PROPERTY_CAP = 100  # triples told about one entity
 
 
 class Knowledge(Protocol):
@@ -39,6 +40,17 @@ class Knowledge(Protocol):
     def search(self, query: str, limit: int, lang: str, within: str | None) -> SearchResult: ...
 
     def entity(self, uri: str, lang: str) -> dict[str, Any]: ...
+
+
+def _properties_of(taxonomy: Taxonomy, uri: str) -> dict[str, list[str]]:
+    """Every predicate of *uri* with all its values, as the graph the queries run on holds them."""
+    answer = source_of(taxonomy).run(
+        f"SELECT ?p ?o WHERE {{ <{uri}> ?p ?o }} LIMIT {PROPERTY_CAP}", None, None
+    )
+    grouped: dict[str, list[str]] = {}
+    for predicate, value, *_ in answer.result.rows:
+        grouped.setdefault(predicate, []).append(value)
+    return grouped
 
 
 def _told(answer: dict[str, Any], mode: str) -> dict[str, Any]:
@@ -76,7 +88,7 @@ class LocalKnowledge:
         answer = ctx.entity(self._taxonomy, uri, lang)
         if "error" in answer:
             return _told(answer, FILE)
-        properties = ctx.entity_properties(self._taxonomy, uri)
+        properties = _properties_of(self._taxonomy, uri)
         return _told({**answer, "properties": properties, "source": SOURCE_FILE}, FILE)
 
 

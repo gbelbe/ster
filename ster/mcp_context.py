@@ -137,20 +137,8 @@ def entity(taxonomy: Taxonomy, uri: str, lang: str = "en") -> dict[str, Any]:
     }
 
 
-PROPERTY_CAP: Final = 100  # triples told about one entity
 _LINKS: Final = "links"  # the section of a vocabulary that says how the types are linked
 _ATTRIBUTES: Final = "attributes"  # the section that says what literal values the types carry
-
-
-def entity_properties(taxonomy: Taxonomy, uri: str) -> dict[str, list[str]]:
-    """Every predicate of *uri* with all its values, as the graph the queries run on holds them."""
-    answer = source_of(taxonomy).run(
-        f"SELECT ?p ?o WHERE {{ <{uri}> ?p ?o }} LIMIT {PROPERTY_CAP}", None, None
-    )
-    grouped: dict[str, list[str]] = {}
-    for predicate, value, *_ in answer.result.rows:
-        grouped.setdefault(predicate, []).append(value)
-    return grouped
 
 
 def overview(taxonomy: Taxonomy, lang: str = "en") -> dict[str, Any]:
@@ -542,7 +530,7 @@ def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     predicate_uris = {str(p) for p in facts.predicates or []}
     type_uris = {str(t) for t in facts.types}
     used = predicate_uris | type_uris | facts.subjects
-    return {
+    answer = {
         "shape": _shape_of(type_uris),
         "namespaces": _used_namespaces(facts.prefixes, used),
         "predicates": None
@@ -556,6 +544,11 @@ def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
         "languages": facts.languages,
         **facts.extras,
     }
+    if live_endpoint_of(taxonomy) is not None:
+        # an endpoint declares rdfs:subClassOf as a property whether or not its classes use it: until the
+        # hierarchy is read, naming one would be a guess
+        del answer["hierarchy_predicates"]
+    return answer
 
 
 def is_read_only_sparql(query: str) -> bool:

@@ -224,6 +224,9 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_live_tool_descriptions.py",
     "tests/unit/test_generated_prefixes.py",
     "tests/unit/test_live_prefixes.py",
+    "tests/unit/test_entity_view.py",
+    "tests/unit/test_live_hierarchy.py",
+    "tests/unit/test_type_vocabulary.py",
     "-m",
     "mutation",
 ]

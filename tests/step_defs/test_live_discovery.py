@@ -298,7 +298,7 @@ def ask_nobody(ctx: dict[str, Any]) -> None:
 @then("the sheet comes from the endpoint, with every property it holds")  # noqa: V103
 def sheet_from_endpoint(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["source"] == "endpoint"
-    assert ctx["answer"]["properties"][f"{NS}weight"] == ["190", "191"]
+    assert ctx["answer"]["properties"]["ster_zoo:weight"] == ["190", "191"]
 
 
 @then("the answer is the endpoint's failure with its own message, not an unknown address")  # noqa: V103

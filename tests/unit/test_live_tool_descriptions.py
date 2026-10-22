@@ -10,8 +10,11 @@ import pytest
 
 from ster import mcp_server as ms
 from ster.live_source import LIVE_TIMEOUT_S, attach_live_endpoint
+from ster.mcp_tools import for_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
+
+TOOLS_BY_NAME = {tool["name"]: tool for tool in ms.TOOLS}
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -31,7 +34,7 @@ def live() -> Taxonomy:
 def test_a_file_session_is_given_the_tools_as_they_are():
     shown = _tools(Taxonomy())
 
-    assert shown["run_sparql"]["description"] == ms.TOOLS_BY_NAME["run_sparql"]["description"]
+    assert shown["run_sparql"]["description"] == TOOLS_BY_NAME["run_sparql"]["description"]
     assert "open file" in shown["run_sparql"]["description"]
 
 
@@ -68,10 +71,17 @@ def test_the_other_tools_are_not_touched(live):
     shown = _tools(live)
 
     for name in ("get_overview", "get_query_trace", "open_view"):
-        assert shown[name]["description"] == ms.TOOLS_BY_NAME[name]["description"]
+        assert shown[name]["description"] == TOOLS_BY_NAME[name]["description"]
 
 
 def test_the_schema_of_the_arguments_is_not_touched(live):
     shown = _tools(live)
 
-    assert shown["run_sparql"]["inputSchema"] == ms.TOOLS_BY_NAME["run_sparql"]["inputSchema"]
+    assert shown["run_sparql"]["inputSchema"] == TOOLS_BY_NAME["run_sparql"]["inputSchema"]
+
+
+def test_the_vocabulary_tool_of_a_live_session_says_it_can_be_asked_about_one_type():
+    live = {tool["name"]: tool for tool in for_endpoint(ms.TOOLS)}
+
+    assert "'of'" in live["get_vocabulary"]["description"]
+    assert "of" in live["get_vocabulary"]["inputSchema"]["properties"]

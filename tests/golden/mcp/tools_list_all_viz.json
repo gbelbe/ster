@@ -64,7 +64,7 @@
       },
       {
         "name": "get_vocabulary",
-        "description": "The predicates, types, prefixes and language tags this file uses. Call it before writing SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are names, most relevant first, already as a query writes them. 30 predicates and 15 types are listed: 'predicates_more' and 'types_more' say how many were left out; the 'predicates' and 'types' arguments ask for more.",
+        "description": "The predicates, types, prefixes and language tags this file uses. Call it before writing SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are names, most relevant first, as a query writes them. 'predicates_more' and 'types_more' count what was left out; 'predicates' and 'types' ask for more. 'of' names one type: its links, attributes, an example and the predicates that example uses.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -75,6 +75,9 @@
             "types": {
               "type": "integer",
               "minimum": 0
+            },
+            "of": {
+              "type": "string"
             }
           },
           "additionalProperties": false

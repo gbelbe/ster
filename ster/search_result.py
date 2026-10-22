@@ -11,7 +11,7 @@ class SearchResult:
     """The hits of a search, and what was searched: a search that found nothing in a part is not a search that
     found nothing."""
 
-    hits: list[dict[str, str]]
+    hits: list[dict[str, Any]]
     mode: str
     searched: list[str]
     complete: bool

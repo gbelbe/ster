@@ -25,7 +25,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from . import agent_view, live_vocabulary, mcp_viz, schema_check, warmup
+from . import (
+    agent_view,
+    entity_view,
+    live_vocabulary,
+    mcp_viz,
+    schema_check,
+    type_vocabulary,
+    warmup,
+)
 from . import mcp_context as ctx
 from .graph_source import live_endpoint_of, source_of
 from .knowledge import knowledge_of
@@ -146,7 +154,13 @@ def _tool_get_overview(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
 
 
 def _tool_get_entity(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
-    return knowledge_of(tax).entity(args["uri"], args.get("lang", "en"))
+    if live_endpoint_of(tax) is None:
+        return knowledge_of(tax).entity(args["uri"], args.get("lang", "en"))
+    # a search answers in short names, so the name it gave must ask for the entity; the sheet is told the same way
+    prefixes = ctx.vocabulary(tax).get("namespaces", {})
+    uri = entity_view.expanded(args["uri"], prefixes)
+    sheet = knowledge_of(tax).entity(uri, args.get("lang", "en"))
+    return entity_view.shortened(sheet, prefixes)
 
 
 def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
@@ -158,7 +172,15 @@ def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
     return _told_once(shaped, call.agent_session_id)
 
 
+def _vocabulary_of(tax: Taxonomy, name: str, lang: str) -> dict[str, Any]:
+    """The vocabulary of the type *name*, from whatever the session's graph is, and an example's own triples."""
+    known = knowledge_of(tax)
+    return type_vocabulary.of_type(known.vocabulary(), lambda uri: known.entity(uri, lang), name)
+
+
 def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
+    if args.get("of"):
+        return _vocabulary_of(tax, str(args["of"]), args.get("lang", "en"))
     return agent_view.shape_vocabulary(
         knowledge_of(tax).vocabulary(),
         predicates=int(args.get(ARG_PREDICATES, agent_view.AGENT_PREDICATES)),
@@ -521,9 +543,6 @@ def _handle_initialize(params: dict, _tax: Taxonomy, _call: CallContext) -> dict
 def _handle_tools_list(_params: dict, tax: Taxonomy, call: CallContext) -> dict[str, Any]:
     tools = for_endpoint(TOOLS) if live_endpoint_of(tax) is not None else TOOLS
     return {"tools": [*tools, *mcp_viz.show_tools(call.viz)]}
-
-
-TOOLS_BY_NAME: Final = {tool["name"]: tool for tool in TOOLS}
 
 
 # the tools that read the whole graph; the others answer from the model already in memory

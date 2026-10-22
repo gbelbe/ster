@@ -390,3 +390,28 @@ def test_a_vocabulary_without_these_sections_is_shaped_as_before():
     )
 
     assert set(shaped) == {"predicates", "types", "namespaces"}
+
+
+def test_the_type_of_a_hit_is_written_short_like_its_address():
+    prefixes = {"z": "https://example.org/zoo#"}
+    hits = [
+        {
+            "uri": "https://example.org/zoo#Cat",
+            "type": "https://example.org/zoo#Animal",
+            "types": ["https://example.org/zoo#Animal", "https://example.org/zoo#Pet"],
+            "label": "Cat",
+        }
+    ]
+
+    shaped = agent_view.shape_hits(hits, prefixes)
+
+    assert shaped["results"] == [
+        {"uri": "z:Cat", "type": "z:Animal", "types": ["z:Animal", "z:Pet"], "label": "Cat"}
+    ]
+    assert shaped["prefixes"] == prefixes
+
+
+def test_a_hit_without_a_type_is_shaped_as_before():
+    shaped = agent_view.shape_hits([{"uri": "https://example.org/zoo#Cat"}], {})
+
+    assert shaped == {"results": [{"uri": "https://example.org/zoo#Cat"}]}

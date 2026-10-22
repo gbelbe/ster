@@ -165,3 +165,46 @@ def test_a_file_tells_the_properties_of_an_entity_too(tmp_path):
     fiche = knowledge.knowledge_of(load(path)).entity(ANIMAL, "en")
 
     assert sorted(fiche["properties"]["https://example.org/zoo#note"]) == ["a", "b"]
+
+
+def test_a_live_sheet_is_written_with_short_names_whatever_was_asked_first(live_endpoint):
+    from tests._mcp_calls import call_tool  # noqa: PLC0415
+
+    _server, taxonomy = live_endpoint(_world())
+
+    sheet = call_tool(taxonomy, "get_entity", uri=LION)
+
+    assert sheet["uri"] == LION
+    assert sheet["types"] == ["ster_zoo:Animal"]
+    assert sheet["properties"]["ster_zoo:keptBy"] == [f"{NS}data/ann"]
+    assert sheet["prefixes"]["ster_zoo"] == NS
+
+
+def test_the_short_name_a_search_gave_asks_for_the_entity_regression(live_endpoint):
+    # Root cause: a search answers a class as "ster_zoo:Animal", and the entity tool only knew whole addresses, so
+    # the name an agent had just been given was an unknown address.
+    from tests._mcp_calls import call_tool  # noqa: PLC0415
+
+    _server, taxonomy = live_endpoint(_world())
+
+    sheet = call_tool(taxonomy, "get_entity", uri="ster_zoo:Animal")
+
+    assert sheet["uri"] == ANIMAL
+    assert sheet["kind"] == "class"
+
+
+def test_a_file_sheet_is_not_rewritten(tmp_path):
+    from ster.store import load  # noqa: PLC0415
+    from tests._mcp_calls import call_tool  # noqa: PLC0415
+
+    path = tmp_path / "zoo.ttl"
+    path.write_text(
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix z: <https://example.org/zoo#> .\n"
+        'z:Animal a owl:Class ; z:note "a" .\n'
+    )
+
+    sheet = call_tool(load(path), "get_entity", uri=ANIMAL)
+
+    assert "https://example.org/zoo#note" in sheet["properties"]
+    assert "prefixes" not in sheet

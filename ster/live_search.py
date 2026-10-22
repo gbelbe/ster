@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from typing import Final
+from typing import Any, Final
 
 from . import sparql_endpoint as endpoint
 from .live_vocabulary import LiveFacts, facts_of
@@ -24,10 +24,16 @@ SEARCH_TIMEOUT_S: Final = (
 SEARCHED_DECLARED: Final = "the classes, types and properties the endpoint declares"
 SEARCHED_BY_LABEL: Final = "the instances, by label"
 INSTANCES_PART: Final = "the instances"
+TYPES_PART: Final = "the types of the hits"
+TYPES_TIMEOUT_S: Final = (
+    8.0  # a hit is useful without its type, so this question is not waited for long
+)
+TYPE_ROWS_CAP: Final = 200  # types asked for all the hits at once
 NO_LABEL_PREDICATE: Final = "no standard label predicate was found at the endpoint, so the instances cannot be searched by label"
 SUGGESTIONS: Final = 3  # the closest declared names offered for a name that found nothing
 _SUGGESTION_CUTOFF: Final = 0.7
 _IRI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s<>\"{}|\\^`]*")
+_TYPE = "type"
 
 
 def _local_name(uri: str) -> str:
@@ -134,7 +140,36 @@ def _instances(
         {"uri": uri, "label": label, "kind": "individual", "source": "endpoint"}
         for uri, label, *_ in answer.rows
     ]
-    return rows, asked, []
+    rows, untyped = _with_types(source, rows, typed)
+    return rows, asked, untyped
+
+
+def _with_types(
+    source: EndpointSource, hits: list[dict[str, str]], known: str | None
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """*hits* with their type: the one searched within when there is one, else what one question about all of
+    them says. When that question fails the hits are given without a type, and the failure is told."""
+    if not hits:
+        return hits, []
+    if known is not None:
+        return [{**hit, _TYPE: known} for hit in hits], []
+    subjects = " ".join(f"<{hit['uri']}>" for hit in hits if _IRI.fullmatch(hit["uri"]))
+    text = f"SELECT ?s ?t WHERE {{ VALUES ?s {{ {subjects} }} ?s a ?t }} LIMIT {TYPE_ROWS_CAP}"
+    try:
+        answer = endpoint.query(source, text, TYPES_TIMEOUT_S)
+    except endpoint.EndpointError as exc:
+        return hits, [_missing(str(exc), TYPES_PART)]
+    types: dict[str, list[str]] = {}
+    for subject, kind, *_ in answer.rows:
+        types.setdefault(subject, []).append(kind)
+    return [_typed(hit, types.get(hit["uri"], [])) for hit in hits], []
+
+
+def _typed(hit: dict[str, str], kinds: list[str]) -> dict[str, Any]:
+    """*hit* with its first type, and all of them when it has several."""
+    if not kinds:
+        return hit
+    return {**hit, _TYPE: kinds[0], **({"types": kinds} if len(kinds) > 1 else {})}
 
 
 def _missing(reason: str, part: str = INSTANCES_PART) -> dict[str, str]:

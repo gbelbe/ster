@@ -47,10 +47,23 @@ def shape_answer(payload: dict[str, Any], prefixes: Mapping[str, str]) -> dict[s
 
 
 def shape_hits(hits: Sequence[Mapping[str, Any]], prefixes: Mapping[str, str]) -> dict[str, Any]:
-    """Search hits with their URIs written as prefixed names, and the table of the prefixes that were used."""
-    rows, used = compress_uris([[hit["uri"]] for hit in hits], prefixes)
-    shaped = [{**hit, "uri": row[0]} for hit, row in zip(hits, rows, strict=True)]
+    """Search hits with their URIs, and the types of the instances, written as prefixed names, and the table of
+    the prefixes that were used."""
+    rows, used = compress_uris(
+        [[hit["uri"], hit.get("type", ""), *hit.get(_TYPES, [])] for hit in hits], prefixes
+    )
+    shaped = [_hit_written_short(hit, row) for hit, row in zip(hits, rows, strict=True)]
     return {"results": shaped, "prefixes": used} if used else {"results": shaped}
+
+
+def _hit_written_short(hit: Mapping[str, Any], row: Sequence[str]) -> dict[str, Any]:
+    """*hit* with the names of *row* (its address, then its type, then all its types) in place of its own."""
+    written = {**hit, "uri": row[0]}
+    if "type" in hit:
+        written["type"] = row[1]
+    if _TYPES in hit:
+        written[_TYPES] = list(row[2:])
+    return written
 
 
 def unsent_prefixes(used: Mapping[str, str], sent: Mapping[str, str]) -> dict[str, str]:

@@ -130,13 +130,14 @@ TOOLS: list[dict[str, Any]] = [
             "The predicates, types, prefixes and language tags this file uses. Call it before writing "
             "SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the "
             "hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are "
-            "names, most relevant first, already as a query writes them. 30 predicates and 15 types "
-            "are listed: 'predicates_more' and 'types_more' say how many were left out; the "
-            "'predicates' and 'types' arguments ask for more."
+            "names, most relevant first, as a query writes them. 'predicates_more' and 'types_more' "
+            "count what was left out; 'predicates' and 'types' ask for more. 'of' names one type: "
+            "its links, attributes, an example and the predicates that example uses."
         ),
         {
             ARG_PREDICATES: {"type": _INTEGER, _MINIMUM: 0},
             ARG_TYPES: {"type": _INTEGER, _MINIMUM: 0},
+            "of": _STRING,
         },
     ),
     _tool(
@@ -251,7 +252,8 @@ LIVE_DESCRIPTIONS: Final = {
         "What this endpoint declares, read on the first call (about ten seconds on a large one; 'loading' "
         "means ask again): the types that hold data with an example subject, the object properties with "
         "their domain and range ('links'), the classes, and the label predicates in use. 'not_read' names "
-        "what could not be read and why: a null list is unknown, not empty."
+        "what could not be read and why: a null list is unknown, not empty. 'of' names one type: its "
+        "links, attributes, an example and the predicates that example uses."
     ),
 }
 
