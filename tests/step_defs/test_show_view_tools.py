@@ -152,6 +152,17 @@ def run_no_rows(world: dict[str, Any]) -> None:
     world[ANSWER] = _answer(world, RUN_SPARQL, {QUERY: NO_ROWS})
 
 
+@when(parsers.parse('a client runs a query with the removed argument "{argument}"'))  # noqa: V103
+def run_removed(world: dict[str, Any], argument: str) -> None:
+    world[ANSWER] = _answer(world, RUN_SPARQL, {QUERY: ROWS.format(n=1), argument: "x"})
+
+
+@then("the answer names a show tool and open_view")  # noqa: V103
+def names_where_to_go(world: dict[str, Any]) -> None:
+    assert "show_<view>" in world[ANSWER]["message"]
+    assert "open_view" in world[ANSWER]["message"]
+
+
 @then(parsers.parse("the list holds {first} and {second}"))  # noqa: V103
 def list_holds(world: dict[str, Any], first: str, second: str) -> None:
     assert {first, second} <= set(world[LISTED])

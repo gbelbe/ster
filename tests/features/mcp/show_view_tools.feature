@@ -71,3 +71,14 @@ Feature: Every enabled viz tool is a show tool, and an answer links to the views
   Scenario: Without viz tools an answer is unchanged
     When a client runs a query with 3 rows
     Then the answer has no links
+
+  Scenario Outline: run_sparql returns data only and says where to go for a view
+    When a client runs a query with the removed argument "<argument>"
+    Then the answer is the error "argument_removed"
+    And the answer names a show tool and open_view
+
+    Examples:
+      | argument |
+      | view     |
+      | open     |
+      | after    |

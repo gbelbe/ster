@@ -77,20 +77,6 @@ _TIMELINE_LOOK_ARGS: Final[dict[str, Any]] = {
 }
 
 
-# run_sparql takes the same timeline parameters as open_view, which documents them: repeating five long
-# descriptions in the list of tools every model reads at the start of a session costs more than it explains.
-_TIMELINE_ARGS_SEE_OPEN_VIEW: Final[dict[str, Any]] = {
-    **{
-        name: {**_STRING, _DESC: "Timeline view only: as for open_view."}
-        for name in (ARG_AFTER, ARG_BEFORE, ARG_LANE, ARG_FOLD)
-    },
-    ARG_GROUP: {
-        **_STRING,
-        _DESC: "Timeline view only, as for open_view: the result's 'view_groupings' lists the options.",
-    },
-}
-
-
 def _tool(
     name: str,
     description: str,
@@ -186,20 +172,6 @@ TOOLS: list[dict[str, Any]] = [
                     "on every call."
                 ),
             },
-            "view": {
-                **_VIEW_ENUM,
-                _DESC: (
-                    "Also show the result in ster's 'map' (rows with coordinates, or naming an "
-                    "entity that has them), 'timeline' (dated entities) or 'graph' (needs a CONSTRUCT "
-                    "or DESCRIBE). Opens by itself when ster runs on the caller's machine ('opened' "
-                    "says whether it did); otherwise hand 'view_url' to the user. If it cannot be "
-                    "built, 'view_unavailable' says why."
-                ),
-            },
-            "open": {
-                "type": "boolean",
-                _DESC: "false to get the link without opening a browser (default true).",
-            },
             ARG_LIMIT: {
                 "type": _INTEGER,
                 _MINIMUM: 1,
@@ -214,7 +186,6 @@ TOOLS: list[dict[str, Any]] = [
                 _MINIMUM: 0,
                 _DESC: "Rows to skip: the 'next_offset' of a cut answer reads the next page.",
             },
-            **_TIMELINE_ARGS_SEE_OPEN_VIEW,
         },
         [ARG_QUERY],
     ),

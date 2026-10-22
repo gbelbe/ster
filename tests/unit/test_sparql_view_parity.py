@@ -1,11 +1,10 @@
-"""Both transports offer the same thing, because neither owns it.
+"""Both transports call one function, because neither owns it.
 
 `/api/sparql_query` and the MCP `run_sparql` tool call one function. That is the
 stated design — the endpoint's own docstring says "MCP is a transport; the logic
-belongs here" — and `view` is handled in that function so the two cannot drift.
-
-This is the test that would have caught the first version of the feature, which
-put `view` in the MCP tool alone.
+belongs here" — and `view` is handled in that function, so the REST endpoint keeps it
+(its page and `open_view` build on it). The MCP tool does not take it any more: it
+returns data, and a result is shown by a `show_<view>` tool.
 """
 
 from __future__ import annotations
@@ -25,19 +24,19 @@ def _run_sparql_tool() -> dict:
     return next(tool for tool in TOOLS if tool["name"] == "run_sparql")
 
 
-def test_the_mcp_tool_accepts_a_view():
+def test_the_mcp_tool_returns_data_only():
+    """What run_sparql returns is data; the views of a result are the show tools' (and open_view's) to open."""
     properties = _run_sparql_tool()["inputSchema"]["properties"]
 
-    assert "view" in properties
-    assert set(properties["view"]["enum"]) == {"map", "graph", "timeline"}
+    assert not {"view", "open", "after", "before", "group", "lane", "fold"} & set(properties)
 
 
-def test_the_rest_endpoint_accepts_the_same_view():
+def test_the_rest_endpoint_still_accepts_a_view():
     assert "view" in QueryIn.model_fields
 
 
-def test_view_is_optional_on_both():
-    """Neither transport may require it: the rows are the point."""
+def test_view_is_optional_on_the_rest_endpoint():
+    """The rows are the point."""
     assert "view" not in _run_sparql_tool()["inputSchema"]["required"]
     assert QueryIn.model_fields["view"].default is None
 
@@ -50,13 +49,3 @@ def test_the_shared_function_is_where_view_is_handled():
 
     assert "sparql_payload(taxonomy, query, **" in body
     assert "annotate" not in body, "the alias must not grow logic of its own"
-
-
-def test_the_tool_description_states_both_preconditions():
-    """An agent choosing `view` should not have to discover the rules by being
-    refused."""
-    description = _run_sparql_tool()["inputSchema"]["properties"]["view"]["description"]
-
-    assert "coordinates" in description
-    assert "CONSTRUCT" in description
-    assert "view_unavailable" in description

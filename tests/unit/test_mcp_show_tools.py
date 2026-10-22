@@ -129,7 +129,7 @@ def test_the_registry_of_the_caller_reaches_the_query(tax, monkeypatch):
     monkeypatch.setattr(ms.ctx, "run_sparql", lambda _t, _q, **options: seen.update(options) or {})
     registry = VizRegistry([FakeTool()])
 
-    ms._sparql(tax, ms.CallContext(viz=registry), {}, ROWS, ms.agent_view.Window(1, 0))
+    ms._sparql(tax, ms.CallContext(viz=registry), ROWS, ms.agent_view.Window(1, 0))
 
     assert seen["viz"] is registry
 

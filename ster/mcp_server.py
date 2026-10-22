@@ -31,9 +31,6 @@ from .graph_source import source_of
 from .mcp_tools import (
     ARG_AFTER,
     ARG_BEFORE,
-    ARG_FOLD,
-    ARG_GROUP,
-    ARG_LANE,
     ARG_LIMIT,
     ARG_OFFSET,
     ARG_PREDICATES,
@@ -43,7 +40,7 @@ from .mcp_tools import (
     QUESTION_MAX,
     TOOLS,
 )
-from .mcp_views import INLINE_HINT, HttpViewOpener, ViewOpener, open_view
+from .mcp_views import HttpViewOpener, ViewOpener, open_view
 from .model import Taxonomy
 from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
@@ -192,19 +189,13 @@ def _prefix_table(tax: Taxonomy) -> dict[str, str]:
 
 
 def _sparql(
-    tax: Taxonomy, call: CallContext, args: dict, query: str, window: agent_view.Window
+    tax: Taxonomy, call: CallContext, query: str, window: agent_view.Window
 ) -> dict[str, Any]:
     """One run of *query* for this caller, over *window*."""
     return ctx.run_sparql(
         tax,
         query,
-        view=args.get("view"),
         base=call.base_url,
-        after=args.get(ARG_AFTER),
-        before=args.get(ARG_BEFORE),
-        group=args.get(ARG_GROUP),
-        lane=args.get(ARG_LANE),
-        fold=args.get(ARG_FOLD),
         limit=window.limit,
         offset=window.offset,
         agent_session_id=call.agent_session_id,
@@ -266,11 +257,11 @@ def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any
     window = agent_view.agent_window(
         _optional_int(args.get(ARG_LIMIT)), _optional_int(args.get(ARG_OFFSET))
     )
-    payload = _sparql(tax, call, args, query, window)
+    payload = _sparql(tax, call, query, window)
     prefixes = _prefix_table(tax)
     declared = declare_prefixes(query, prefixes) if _failed_on_a_prefix(payload) else query
     if declared != query:
-        payload = _sparql(tax, call, args, declared, window)
+        payload = _sparql(tax, call, declared, window)
         payload["declared_prefixes"] = _added_prefixes(declared, query)
     if _ERROR in payload:
         return payload
@@ -291,22 +282,30 @@ def _with_step_question(call: CallContext, args: dict) -> CallContext:
     return CallContext(**{**vars(call), "agent_question": question})
 
 
+# What run_sparql took when it also showed a result: it returns data only now, and a caller that still
+# passes one of these is told where to go rather than left to believe a view was opened.
+_REMOVED_ARGS: Final = ("view", "open", "after", "before", "group", "lane", "fold")
+
+
+def _removed_argument(args: dict) -> str | None:
+    return next((name for name in _REMOVED_ARGS if name in args), None)
+
+
 def _tool_run_sparql(tax: Taxonomy, call: CallContext, args: dict) -> Any:
+    removed = _removed_argument(args)
+    if removed is not None:
+        return {
+            _ERROR: "argument_removed",
+            "argument": removed,
+            _MESSAGE: (
+                "run_sparql returns data only. To show a result, call a show_<view> tool "
+                "(see tools/list) or open_view with the same query; the 'links' of the answer "
+                "say which views can draw it."
+            ),
+        }
     call = _with_step_question(call, args)
     payload = _agent_answer(tax, call, args)
     _add_question_metadata_notice(payload, call)
-    # Opening is an MCP-transport concern (whether *this caller* is on ster's own
-    # machine), so it lives here rather than in the shared sparql_payload/annotate
-    # path the REST endpoint also runs — see test_the_shared_function_is_where_view_is_handled.
-    url = payload.get("view_url")
-    if url:
-        wanted = args.get("open", True) is not False
-        opened = bool(wanted and call.views.open(url))
-        payload["opened"] = opened
-        if opened:
-            payload.pop("view_hint", None)
-        elif call.views.inline:
-            payload["view_hint"] = INLINE_HINT
     return payload
 
 
@@ -434,12 +433,14 @@ identifiers, coordinates, geometry, and other literal data unless the user
 explicitly asks for them. Build graph queries with an explicit CONSTRUCT
 allowlist; never use an unrestricted `?subject ?predicate ?object` pattern.
 
-A view opens itself when it can: on a caller running on the same machine as
-ster, `run_sparql`'s `view` and `open_view` open a browser tab on their own and
-report `opened: true`. Nothing further is needed there — do not also open or
-screenshot the page yourself. When `opened` comes back false (a remote caller,
-or nothing on a screen anyone is watching), hand the user `view_url` as a link
-instead; opening would do nothing there.
+`run_sparql` returns data; a `links` field names the views that can draw the
+result. To show one, call its `show_<view>` tool (or `open_view`) with the same
+query. A view opens itself when it can: on a caller running on the same machine
+as ster, it opens a browser tab on its own and reports `opened: true`. Nothing
+further is needed there — do not also open or screenshot the page yourself.
+When `opened` comes back false (a remote caller, or nothing on a screen anyone
+is watching), hand the user the `url` as a link instead; opening would do
+nothing there.
 
 Driving a browser to navigate and screenshot the page is the expensive path —
 real image tokens, several round trips — and earns its cost only when the page

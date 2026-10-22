@@ -330,27 +330,12 @@ def test_the_run_is_handed_to_the_business_layer_with_everything_the_caller_gave
         agent={"name": "claude"},
         viz=VIZ,
     )
-    args = {
-        "view": "timeline",
-        "after": "2020",
-        "before": "2021",
-        "group": "kind",
-        "lane": "year",
-        "fold": "all",
-    }
-
-    ms._sparql(zoo, call, args, "ASK {}", ms.agent_view.Window(7, 3))
+    ms._sparql(zoo, call, "ASK {}", ms.agent_view.Window(7, 3))
 
     assert seen["taxonomy"] is zoo
     assert seen["query"] == "ASK {}"
     assert seen["options"] == {
-        "view": "timeline",
         "base": "https://ster.local/",
-        "after": "2020",
-        "before": "2021",
-        "group": "kind",
-        "lane": "year",
-        "fold": "all",
         "limit": 7,
         "offset": 3,
         "agent_session_id": "s",
@@ -366,7 +351,7 @@ def test_a_call_that_gives_nothing_extra_hands_over_nothing_extra(zoo, monkeypat
     seen: dict = {}
     monkeypatch.setattr(ms.ctx, "run_sparql", lambda _t, _q, **options: seen.update(options) or {})
 
-    ms._sparql(zoo, ms.CallContext(), {}, "ASK {}", ms.agent_view.Window(1, 0))
+    ms._sparql(zoo, ms.CallContext(), "ASK {}", ms.agent_view.Window(1, 0))
 
     assert {key: value for key, value in seen.items() if value is not None} == {
         "limit": 1,
@@ -400,72 +385,22 @@ class Opener:
         return self.opens
 
 
-def _run_with_view(monkeypatch, zoo, *, call: ms.CallContext, args: dict | None = None) -> dict:
-    """run_sparql whose answer carries a view_url and a stale view_hint, as a view query's does."""
-    answer = {"columns": [], "rows": [], "view_url": VIEW_URL, "view_hint": "stale"}
-    monkeypatch.setattr(ms, "_agent_answer", lambda _tax, _call, _args: dict(answer))
-    return ms._tool_run_sparql(zoo, call, {"query": "ASK {}", **(args or {})})
+@pytest.mark.parametrize("name", ["view", "open", "after", "before", "group", "lane", "fold"])
+def test_run_sparql_refuses_what_it_took_when_it_also_showed_a_result(zoo, name):
+    out = ms._tool_run_sparql(zoo, ms.CallContext(), {"query": "ASK {}", name: "x"})
+
+    assert out["error"] == "argument_removed"
+    assert out["argument"] == name
+    assert "show_<view>" in out["message"]
+    assert "open_view" in out["message"]
 
 
-def test_a_view_is_opened_on_the_callers_machine_and_the_hint_to_hand_it_over_goes(
-    monkeypatch, zoo
-):
-    opener = Opener(opens=True)
-
-    out = _run_with_view(
-        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener))
+def test_run_sparql_names_the_first_removed_argument_it_finds(zoo):
+    out = ms._tool_run_sparql(
+        zoo, ms.CallContext(), {"query": "ASK {}", "fold": "all", "view": "map"}
     )
 
-    assert opener.urls == [VIEW_URL]
-    assert out["opened"] is True
-    assert "view_hint" not in out
-
-
-def test_a_caller_that_asked_not_to_open_gets_the_link_and_nothing_is_opened(monkeypatch, zoo):
-    opener = Opener(opens=True)
-
-    out = _run_with_view(
-        monkeypatch,
-        zoo,
-        call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener)),
-        args={"open": False},
-    )
-
-    assert opener.urls == []
-    assert out["opened"] is False
-    assert out["view_url"] == VIEW_URL
-
-
-def test_a_caller_with_no_way_to_open_a_browser_is_told_it_was_not_opened(monkeypatch, zoo):
-    out = _run_with_view(monkeypatch, zoo, call=ms.CallContext())
-
-    assert out["opened"] is False
-
-
-def test_a_browser_that_would_not_open_is_reported_as_not_opened(monkeypatch, zoo):
-    opener = Opener(opens=False)
-
-    out = _run_with_view(
-        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(open_browser=opener))
-    )
-
-    assert opener.urls == [VIEW_URL]
-    assert out["opened"] is False
-
-
-def test_a_caller_that_draws_views_itself_is_told_how_when_nothing_was_opened(monkeypatch, zoo):
-    out = _run_with_view(
-        monkeypatch, zoo, call=ms.CallContext(views=ms.HttpViewOpener(inline=True))
-    )
-
-    assert out["opened"] is False
-    assert out["view_hint"] == ms.INLINE_HINT
-
-
-def test_a_caller_that_does_not_draw_views_keeps_the_hint_it_was_given(monkeypatch, zoo):
-    out = _run_with_view(monkeypatch, zoo, call=ms.CallContext())
-
-    assert out["view_hint"] == "stale"
+    assert out["argument"] == "view"
 
 
 def test_an_answer_with_no_view_is_neither_opened_nor_marked(monkeypatch, zoo):
@@ -686,7 +621,7 @@ def test_the_tool_list_a_model_reads_at_the_start_of_a_session_stays_within_its_
     assert size <= TOOLS_LIST_CHAR_BUDGET
 
 
-@pytest.mark.parametrize("tool", ["run_sparql", "open_view"])
+@pytest.mark.parametrize("tool", ["open_view"])
 def test_a_tool_that_opens_a_timeline_still_documents_each_of_its_parameters(tool):
     properties = _tool_named(tool)["inputSchema"]["properties"]
 

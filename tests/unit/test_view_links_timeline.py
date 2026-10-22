@@ -50,10 +50,10 @@ def test_a_construct_with_no_triples_is_not_blamed_on_its_type(tmp_path):
     assert "no triples" in reason
 
 
-def test_run_sparql_offers_the_timeline_too():
-    run_sparql = next(tool for tool in TOOLS if tool["name"] == "run_sparql")
+def test_open_view_offers_the_timeline():
+    open_view = next(tool for tool in TOOLS if tool["name"] == "open_view")
 
-    assert "timeline" in run_sparql["inputSchema"]["properties"]["view"]["enum"]
+    assert "timeline" in open_view["inputSchema"]["properties"]["view"]["enum"]
 
 
 # ── after/before bound the timeline view, not the entities a query names ──────

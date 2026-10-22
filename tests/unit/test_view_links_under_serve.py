@@ -58,7 +58,7 @@ def test_view_links_rest_graph_link_under_serve_regression(client) -> None:
 
 
 def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -> None:
-    # run_sparql opens the view itself for a local caller (see mcp_server); stub
+    # open_view opens the view itself for a local caller (see mcp_views); stub
     # the one function ster's MCP layer touches so this stays a link-building
     # regression test rather than one that pops a real browser tab.
     monkeypatch.setattr("ster.mcp_views.open_in_browser", lambda url: True)
@@ -66,15 +66,14 @@ def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "params": {"name": "run_sparql", "arguments": {"query": CONSTRUCT, "view": "graph"}},
+        "params": {"name": "open_view", "arguments": {"query": CONSTRUCT, "view": "graph"}},
     }
     reply = client.post("/mcp", json=call, headers=_auth()).json()
     import json
 
     payload = json.loads(reply["result"]["content"][0]["text"])
 
-    assert payload["view_unavailable"] is None
-    assert payload["view_url"].startswith("http://127.0.0.1:9123/viz?q=")
+    assert payload["url"].startswith("http://127.0.0.1:9123/viz?q=")
     assert payload["opened"] is True
 
 

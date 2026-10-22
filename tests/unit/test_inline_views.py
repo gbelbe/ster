@@ -78,42 +78,6 @@ def test_the_graph_page_keeps_its_chrome_otherwise(tmp_path):
     assert "ster-embed" not in _graph_page(tmp_path, "")
 
 
-def _run_sparql_tool(monkeypatch, **call_kwargs):
-    """run_sparql asked for a view, with the view itself already built (a link in the payload)."""
-    monkeypatch.setattr(
-        mcp_server.ctx, "run_sparql", lambda *_a, **_k: {"rows": [], "view_url": LINK}
-    )
-    call = mcp_server.CallContext(base_url="http://x/", **call_kwargs)
-    return mcp_server._tool_run_sparql(Taxonomy(), call, {"query": "q", "view": "graph"})
-
-
-def test_run_sparql_tells_an_inline_caller_the_view_is_shown_below(monkeypatch):
-    result = _run_sparql_tool(monkeypatch, views=mcp_views.HttpViewOpener(inline=True))
-
-    assert result["opened"] is False
-    assert result["view_url"] == LINK
-    assert result["view_hint"] == mcp_views.INLINE_HINT
-
-
-def test_run_sparql_adds_no_hint_for_a_caller_that_is_neither_inline_nor_local(monkeypatch):
-    result = _run_sparql_tool(monkeypatch)
-
-    assert result["opened"] is False
-    assert "view_hint" not in result
-
-
-def test_run_sparql_opens_the_view_for_a_local_caller_and_drops_the_hint(monkeypatch):
-    opened = []
-    result = _run_sparql_tool(
-        monkeypatch,
-        views=mcp_views.HttpViewOpener(open_browser=lambda url: opened.append(url) or True),
-    )
-
-    assert opened == [LINK]
-    assert result["opened"] is True
-    assert "view_hint" not in result
-
-
 def test_the_users_question_comes_from_a_header_for_clients_that_cannot_set_meta():
     sent = {"x-ster-session-question": "Quels%20magasins%20%C3%A0%20Lille%3F"}
     assert _caller_session_question(_request(**sent)) == "Quels magasins à Lille?"

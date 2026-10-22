@@ -94,8 +94,8 @@ def test_grouping_options_never_change_a_non_timeline_view(tmp_path):
     assert "view_groupings" not in payload
 
 
-def test_the_tools_that_return_a_timeline_link_declare_the_options():
-    for name in ("run_sparql", "open_view"):
+def test_the_tool_that_returns_a_timeline_link_declares_the_options():
+    for name in ("open_view",):
         tool = next(t for t in TOOLS if t["name"] == name)
         properties = tool["inputSchema"]["properties"]
         assert {"group", "lane", "fold"} <= set(properties), name
