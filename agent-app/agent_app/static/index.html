@@ -644,10 +644,11 @@ function friseHtml(m, tid, items, provCount, wantProv, full) {
     <div class="fr-scroll"><div class="fr-grid"><div class="fr-axis">${m.ticks.map(k => `<span class="fr-tick" style="left:${k.pos}%">${esc(k.label)}</span>`).join("")}</div>${lanes}</div></div>
     ${m.truncated ? `<div class="viz-cap">${tx("frise.truncated", { total: full(m.truncated) })}</div>` : ""}</div>`;
 }
-/* the graph a call drew: open_view or run_sparql asked for it (view "graph"); shown here, with a button for a window of its own */
+/* the graph a call drew: open_view (view "graph") or a show_graph tool asked for it; shown here, with a button for a window of its own */
+const drewGraph = c => (c.name === "open_view" && c.input?.view === "graph") || /(^|[_.:/-])show_graph$/.test(c.name);
 function graphViz(t, M) {
   const seen = new Set();
-  return Object.values(M.tools).filter(c => (c.name === "open_view" || c.name === "run_sparql") && c.input?.view === "graph" && c.input.query && !seen.has(c.input.query) && seen.add(c.input.query)).map(c => {
+  return Object.values(M.tools).filter(c => drewGraph(c) && c.input?.query && !seen.has(c.input.query) && seen.add(c.input.query)).map(c => {
     const src = `/ster-graph?conv=${S.conv.id}&turn=${t.id}&tool=${c.id}`;
     return `<div class="viz"><div class="mapbox"><div class="maphead"><span class="lab">${tx("graph.label")}</span><span class="viz-cap">${tx("graph.sub")}</span><a class="btn" href="${esc(src)}&full=1" target="_blank" rel="noopener">${tx("map.open")}</a><button type="button" class="btn" data-copy="${esc(c.input.query)}">${tx("map.copy")}</button></div><iframe class="mapframe" loading="lazy" src="${esc(src)}" title="${tx("graph.title")}"></iframe></div></div>`;
   }).join("");

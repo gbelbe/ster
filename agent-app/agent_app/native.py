@@ -25,7 +25,8 @@ from typing import Any
 
 from . import runner
 
-# What a model may call. open_view would open a browser window and export_query_trace writes a file.
+# What a model may call. open_view and the show_<view> tools would open a browser window and export_query_trace
+# writes a file; the show tools are never in this list, they are named after the viz tools that are enabled.
 AGENT_NAME = "ster-agent-page"
 NATIVE_TOOLS = tuple(t for t in runner.STER_TOOLS if t not in ("open_view", "export_query_trace"))
 MAX_STEPS = 12
@@ -38,7 +39,7 @@ _TRIM = (
     "token usage",
     "open_view",
     "browser",
-    "view_url",
+    "show_<view>",
     "CONSTRUCT",
 )  # paragraphs written for desktop agents
 

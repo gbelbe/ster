@@ -1,0 +1,54 @@
+[
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"columns\":[\"s\"],\"query_type\":\"SELECT\",\"trace\":{\"enabled\":false},\"rows\":[[\"https://example.org/zoo\"],[\"https://example.org/zoo#Animal\"]],\"row_count\":2,\"links\":[{\"view\":\"fake\",\"kind\":\"table\",\"url\":\"https://ster.test/views/fake\",\"count\":2},{\"view\":\"road-map\",\"kind\":\"map\",\"url\":\"https://ster.test/views/road-map\",\"count\":2}],\"agent_question_required\":true,\"agent_session_question_required\":true,\"agent_question_hint\":\"Before the next MCP call, provide this step's concise natural-language subquestion in _meta.com.adeo/agent-question (run_sparql also takes it as its 'question' argument, for clients that cannot set _meta).\",\"agent_session_question_hint\":\"Before the next MCP call, provide the global user goal in _meta.com.adeo/agent-session-question.\",\"warning\":\"The call was answered, but the trace is missing step question and global user goal; provide both question fields to make the trace readable.\"}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"view\":\"road-map\",\"url\":\"https://ster.test/views/road-map\",\"count\":2,\"opened\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"error\":\"argument_removed\",\"argument\":\"view\",\"message\":\"run_sparql returns data only. To show a result, call a show_<view> tool (see tools/list) or open_view with the same query; the 'links' of the answer say which views can draw it.\"}"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"error\":\"unknown_tool\",\"tool\":\"show_time_line\"}"
+        }
+      ],
+      "isError": true
+    }
+  }
+]

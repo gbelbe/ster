@@ -80,11 +80,15 @@ class AnsiStripper:
         return _ANSI.sub("", text)
 
 
+_SHOW = re.compile(r"(?:^|[_.:/-])(show_[a-z0-9_]+)$")  # one per enabled viz tool: not a fixed list
+
+
 def ster_tool(name: str) -> str:
     for t in sorted(STER_TOOLS, key=len, reverse=True):
         if name == t or re.search(rf"[_.:/-]{t}$", name):
             return t
-    return name
+    shown = _SHOW.search(name)
+    return shown.group(1) if shown else name
 
 
 @dataclass(frozen=True)

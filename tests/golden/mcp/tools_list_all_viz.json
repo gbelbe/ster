@@ -1,0 +1,284 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "get_overview",
+        "description": "Orientation for the whole ontology/taxonomy: its URI and title, the number of schemes, concepts, classes, individuals and properties, the concept schemes, and every language present on labels.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "lang": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_entity",
+        "description": "Full detail for one entity by URI: kind (concept/class/individual/property/scheme), labels, descriptions, parent and child entities, and rdf:types. Works for both SKOS concepts (broader/narrower) and OWL classes (subClassOf).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "uri": {
+              "type": "string"
+            },
+            "lang": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "uri"
+          ]
+        }
+      },
+      {
+        "name": "search_entities",
+        "description": "Find entities whose label or URI contains the query (case-insensitive), across concepts, classes, individuals, properties and schemes. Use this to resolve a name the user mentions into a URI before calling get_entity.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "lang": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "get_vocabulary",
+        "description": "The predicates, types, prefixes and language tags this file uses. Call it before writing SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are names, most relevant first, already as a query writes them. Only the 30 first predicates and 15 types are listed: 'predicates_more' and 'types_more' say how many were left out, and the 'predicates' and 'types' arguments ask for more.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "predicates": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "types": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_timeline",
+        "description": "Everything the file dates, as instants and intervals ready to plot, plus the URL of ster's timeline page. Pass a URI to narrow it to the dated entities that point to it, or 'after'/'before' to keep only moments in a date range.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "uri": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "after": {
+              "type": "string",
+              "description": "Timeline: keep only moments on or after this date/dateTime/year (e.g. '2025-01-01'). Filters moments, not which entities are considered."
+            },
+            "before": {
+              "type": "string",
+              "description": "Timeline: keep only moments on or before this date."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "run_sparql",
+        "description": "Run a read-only SPARQL query (SELECT or ASK) against the open file; update forms are refused. Call get_vocabulary first and build the query from the predicates it reports. At most 'limit' rows come back (default 25): 'row_count' is the full count and 'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces come as prefixed names, with the 'prefixes' used. A query is stopped after 10 seconds ('timeout'). On zero rows, 'unknown_terms' names what the graph has never heard of, with a 'did_you_mean'. Do not name a variable after a write keyword (?add, ?copy, ?create, ?move): the read-only guard refuses it.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "question": {
+              "type": "string",
+              "maxLength": 10000,
+              "description": "One plain sentence: what this query looks for, in the user's language (e.g. 'Count the open epics of the CCDP'). It titles the step in the trace: give it on every call."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Most rows to return (default 25, at most 1000)."
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip: the 'next_offset' of a cut answer reads the next page."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "open_view",
+        "description": "Show a SPARQL query's result to the user in one of ster's views: 'map' (places), 'timeline' (dated things) or 'graph' (the triples of a CONSTRUCT or DESCRIBE). Opens the page when you run on the same machine as ster, otherwise returns the link. Opens nothing for an empty view ('view_unavailable' says why). Build the query as for run_sparql. For a timeline bound dates with 'after'/'before': a FILTER on the query's own date variable picks entities, not which of their moments are drawn.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "type": "string",
+              "enum": [
+                "graph",
+                "map",
+                "timeline"
+              ]
+            },
+            "query": {
+              "type": "string"
+            },
+            "open": {
+              "type": "boolean",
+              "description": "false to get the link without opening a browser (default true)."
+            },
+            "after": {
+              "type": "string",
+              "description": "Timeline: keep only moments on or after this date/dateTime/year (e.g. '2025-01-01'). Filters moments, not which entities are considered."
+            },
+            "before": {
+              "type": "string",
+              "description": "Timeline: keep only moments on or before this date."
+            },
+            "group": {
+              "type": "string",
+              "description": "Timeline: swimlanes. 'class', 'when:year'|'when:quarter'|'when:month', or 'link:'|'inverse:'|'value:' followed by a predicate IRI. The result's 'view_groupings' lists those that exist for these entities: read it, then pass one back."
+            },
+            "lane": {
+              "type": "string",
+              "description": "Timeline: lanes inside each swimlane, as 'group'. Default 'class'; 'none' for one row."
+            },
+            "fold": {
+              "type": "string",
+              "description": "Timeline: swimlanes that open folded: 'all', or their keys separated by commas."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "view",
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "get_query_trace",
+        "description": "Inspect a recorded query trace by run ID. Returns the natural-language question, status, event count, and logical steps. Query tracing must be enabled.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "run_id"
+          ]
+        }
+      },
+      {
+        "name": "export_query_trace",
+        "description": "Export a recorded query trace as PROV-O TriG text. Use the returned graph to visualise the query process or connect it to the domain graph.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "run_id"
+          ]
+        }
+      },
+      {
+        "name": "show_fake",
+        "description": "Fake. Show a query's result as a table.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The SPARQL query whose result to show; build it as for run_sparql."
+            },
+            "open": {
+              "type": "boolean",
+              "description": "false to get the link without opening a browser (default true)."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "show_road_map",
+        "description": "Road-Map. Show a query's result as a map.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The SPARQL query whose result to show; build it as for run_sparql."
+            },
+            "open": {
+              "type": "boolean",
+              "description": "false to get the link without opening a browser (default true)."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "show_time_line",
+        "description": "Time-Line. Show a query's result as a timeline.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The SPARQL query whose result to show; build it as for run_sparql."
+            },
+            "open": {
+              "type": "boolean",
+              "description": "false to get the link without opening a browser (default true)."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ]
+        }
+      }
+    ]
+  }
+}
