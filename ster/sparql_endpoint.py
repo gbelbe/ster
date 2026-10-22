@@ -384,6 +384,32 @@ def _post_query(source: EndpointSource, query: str, timeout: float, limit: int) 
     return answer
 
 
+NAMESPACES_TIMEOUT_S: Final = 5.0  # the prefixes are a courtesy: never waited for as a query is
+
+
+def namespaces(source: EndpointSource) -> dict[str, str]:
+    """The prefixes *source* keeps, from its ``namespaces`` resource (the RDF4J protocol, which GraphDB also speaks).
+
+    Best effort, and silent: a store without the resource, one that keeps none, one that is slow or whose answer
+    is not what was asked for has no namespaces to give, which is an answer and not a fault.
+    """
+    request = urllib.request.Request(  # noqa: S310  # scheme checked in EndpointSource
+        f"{source.url.rstrip('/')}/namespaces",
+        headers={"Accept": "application/sparql-results+json"},
+        method="GET",
+    )
+    _add_headers(request, source)
+    try:
+        with _OPENER.open(request, timeout=NAMESPACES_TIMEOUT_S) as response:
+            answer = json.loads(response.read(_SELECT_ANSWER_BYTES).decode(_ENCODING))
+        return {
+            row["prefix"]["value"]: row["namespace"]["value"]
+            for row in answer["results"]["bindings"]
+        }
+    except (http.client.HTTPException, OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 def select(source: EndpointSource, query: str, timeout: float) -> list[dict[str, str]]:
     """The rows of a SPARQL ``SELECT`` against *source*, each as ``{variable: value}``.
 

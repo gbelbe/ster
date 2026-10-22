@@ -364,9 +364,9 @@ def test_a_property_with_a_literal_range_is_an_attribute_not_a_link(endpoint):
 
     answer = mcp_context.vocabulary(_live_taxonomy(server.url))
 
-    assert [entry["predicate"] for entry in answer["links"]] == [f"<{KEPT_BY}>"]
+    assert [entry["predicate"] for entry in answer["links"]] == ["ster_zoo:keptBy"]
     assert [(e["predicate"], e["to"]) for e in answer["attributes"]] == [
-        (f"<{NS}age>", "xsd:integer")
+        ("ster_zoo:age", "xsd:integer")
     ]
 
 
@@ -379,7 +379,7 @@ def test_the_properties_of_the_types_that_hold_data_come_first(endpoint):
 
     answer = mcp_context.vocabulary(_live_taxonomy(server.url))
 
-    assert [entry["predicate"] for entry in answer["links"]] == [f"<{KEPT_BY}>", f"<{NS}own>"]
+    assert [entry["predicate"] for entry in answer["links"]] == ["ster_zoo:keptBy", "ster_zoo:own"]
 
 
 def test_the_label_predicates_reach_the_agent_written_short(endpoint):
@@ -532,6 +532,22 @@ def test_the_answer_to_a_tool_while_still_reading_is_loading_not_a_failure(endpo
     assert "still" in answer["message"]
 
 
+def test_an_answer_that_is_a_loading_or_a_failure_is_never_told_complete_regression(
+    endpoint, monkeypatch
+):
+    # Root cause (seen against a real endpoint): a 'loading' answer carried complete: true and not_read: [], because
+    # nothing was unread in an answer that had read nothing.
+    from ster import knowledge  # noqa: PLC0415
+
+    monkeypatch.setattr(lv, "FIRST_CALL_BUDGET_S", SHORT_BUDGET)
+    taxonomy = _live_taxonomy(endpoint(_zoo(slow=SLOW_FIRST)).url)
+
+    answer = knowledge.knowledge_of(taxonomy).vocabulary()
+
+    assert answer["error"] == "loading"
+    assert answer["complete"] is False
+
+
 # ── remembered for a while ────────────────────────────────────────────────────
 
 
@@ -608,18 +624,18 @@ def test_the_vocabulary_of_a_live_session_is_the_endpoints_names(endpoint):
 
     assert answer["shape"] == "skos"
     assert answer["links"][0] == {
-        "predicate": "<https://example.org/zoo#keptBy>",
-        "from": "<https://example.org/zoo#Animal>",
-        "to": "<https://example.org/zoo#Keeper>",
+        "predicate": "ster_zoo:keptBy",
+        "from": "ster_zoo:Animal",
+        "to": "ster_zoo:Keeper",
     }
     assert answer["examples"]["skos:Concept"] == f"{CONCEPT}/instance"
     assert [entry["prefixed"] for entry in answer["predicates"]] == [
-        "<https://example.org/zoo#keptBy>",
-        "<https://example.org/zoo#eats>",
+        "ster_zoo:keptBy",
+        "ster_zoo:eats",
     ]
     assert all("count" not in entry for entry in answer["predicates"] + answer["types"])
     assert answer["languages"] == []
-    assert answer["namespaces"] == {"skos": SKOS}
+    assert answer["namespaces"] == {"skos": SKOS, "ster_zoo": NS}
     assert answer["types"][0]["prefixed"] == "skos:Concept"
 
 

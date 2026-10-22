@@ -93,7 +93,8 @@ def check_declared(query: str, prefixes: Mapping[str, str], facts: LiveFacts) ->
             unchecked.append(term.text)
             continue
         entry = {"term": term.text}
-        if suggestion := closest(term.text, known_text):
+        # compared as the declared names are written, so a name given as an <iri> is matched with its short form
+        if suggestion := closest(_text_of(term.iri, prefixes), known_text):
             entry["did_you_mean"] = suggestion
         unknown.append(entry)
     return TermsCheck(unknown, unchecked)
@@ -101,7 +102,10 @@ def check_declared(query: str, prefixes: Mapping[str, str], facts: LiveFacts) ->
 
 def _text_of(iri: str, prefixes: Mapping[str, str]) -> str:
     """*iri* as a query writes it: with one of *prefixes* when one is its namespace, else as an ``<iri>``."""
-    for prefix, namespace in prefixes.items():
-        if iri.startswith(namespace):
-            return f"{prefix}:{iri[len(namespace) :]}"
-    return f"<{iri}>"
+    covering = [(prefix, space) for prefix, space in prefixes.items() if iri.startswith(space)]
+    if not covering:
+        return f"<{iri}>"
+    prefix, namespace = max(
+        covering, key=lambda each: len(each[1])
+    )  # a nested namespace beats its parent
+    return f"{prefix}:{iri[len(namespace) :]}"

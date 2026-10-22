@@ -222,6 +222,8 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_live_run_sparql.py",
     "tests/unit/test_live_search.py",
     "tests/unit/test_live_tool_descriptions.py",
+    "tests/unit/test_generated_prefixes.py",
+    "tests/unit/test_live_prefixes.py",
     "-m",
     "mutation",
 ]

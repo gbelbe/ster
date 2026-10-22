@@ -92,6 +92,9 @@ class LiveFacts:
     links: list[Link] = field(default_factory=list)
     examples: dict[str, str] = field(default_factory=dict)
     not_read: list[tuple[str, str]] = field(default_factory=list)
+    prefixes: dict[str, str] = field(
+        default_factory=dict
+    )  # those the endpoint keeps: asked, never required
 
     @property
     def predicates(self) -> list[str] | None:
@@ -206,6 +209,7 @@ def _described(source: EndpointSource, types: list[str]) -> LiveFacts:
         links = pool.submit(_links, source)
         examples = list(pool.map(lambda each: _example_of(source, each), asked))
         probes = list(pool.map(lambda each: _carries_labels(source, each), label_terms()))
+        kept = pool.submit(endpoint.namespaces, source)
     header_names, header_reason = header.result()
     scheme_names, schemes_reason = schemes.result()
     class_names, classes_reason = classes.result()
@@ -235,6 +239,7 @@ def _described(source: EndpointSource, types: list[str]) -> LiveFacts:
         links=[] if links_reason else links_found,
         examples={each: found for each, found in zip(asked, examples, strict=True) if found},
         not_read=list(unread.items()),
+        prefixes=kept.result(),
     )
 
 

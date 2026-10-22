@@ -286,18 +286,38 @@ def _added_prefixes(declared: str, query: str) -> list[str]:
     return re.findall(r"^PREFIX (\S*):", added, re.MULTILINE)
 
 
+def _run_with_prefixes(
+    tax: Taxonomy, call: CallContext, query: str, window: agent_view.Window
+) -> tuple[dict[str, Any], str, dict[str, str]]:
+    """The payload of the agent's query, the query as it ran, and the prefixes it was written with.
+
+    An endpoint is given the prefixes up front, since its parser is not ours and its complaint cannot be relied
+    on to be recognised (and the prefixes ster chose are known to nobody else). A file's engine is asked first
+    and helped only if it says a prefix is missing: its prefixes are read after that first run, as they always
+    were, so the answer a file gives does not change.
+    """
+    if live_endpoint_of(tax) is not None:
+        prefixes = _prefix_table(tax)
+        declared = declare_prefixes(query, prefixes)
+        payload = _sparql(tax, call, declared, window)
+    else:
+        payload = _sparql(tax, call, query, window)
+        prefixes = _prefix_table(tax)
+        declared = declare_prefixes(query, prefixes) if _failed_on_a_prefix(payload) else query
+        if declared != query:
+            payload = _sparql(tax, call, declared, window)
+    if declared != query:
+        payload["declared_prefixes"] = _added_prefixes(declared, query)
+    return payload, declared, prefixes
+
+
 def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any]:
     """The answer a model is given to a query: a page, URIs written short, a missing prefix declared once."""
-    query = args[ARG_QUERY]
     window = agent_view.agent_window(
         _optional_int(args.get(ARG_LIMIT)), _optional_int(args.get(ARG_OFFSET))
     )
-    payload = _sparql(tax, call, query, window)
-    prefixes = _prefix_table(tax)
-    declared = declare_prefixes(query, prefixes) if _failed_on_a_prefix(payload) else query
-    if declared != query:
-        payload = _sparql(tax, call, declared, window)
-        payload["declared_prefixes"] = _added_prefixes(declared, query)
+    query = args[ARG_QUERY]
+    payload, declared, prefixes = _run_with_prefixes(tax, call, query, window)
     if _ERROR in payload:
         return payload
     shaped = agent_view.shape_answer(payload, prefixes)

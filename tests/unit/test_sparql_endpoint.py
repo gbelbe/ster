@@ -746,3 +746,95 @@ def test_a_user_agent_given_in_lower_case_also_replaces_ours():
         server.close()
 
     assert sent == "my-team-tool/2"
+
+
+SHORT_NAMESPACES_WAIT_S = 0.2  # what the reader is willing to wait for the prefixes in that test
+SILENT_FOR_S = 1.0  # how long the endpoint says nothing
+SLOW_NAMESPACES_PATIENCE_S = 0.9  # under SILENT_FOR_S: the reader gave up before the endpoint spoke
+
+
+# ── the namespaces an endpoint keeps (the RDF4J protocol; a store without it is simply not asked twice) ──
+
+
+def _namespaces_reply(rows: list[tuple[str, str]]) -> tuple[int, str, bytes]:
+    body = {
+        "head": {"vars": ["prefix", "namespace"]},
+        "results": {
+            "bindings": [
+                {
+                    "prefix": {"type": "literal", "value": p},
+                    "namespace": {"type": "literal", "value": n},
+                }
+                for p, n in rows
+            ]
+        },
+    }
+    return 200, "application/sparql-results+json", json.dumps(body).encode()
+
+
+def test_the_namespaces_an_endpoint_keeps_are_read_from_its_namespaces_resource():
+    server = _Fake(ASK_TRUE)
+    server.get_reply = _namespaces_reply(
+        [("ao", "https://ontology.example/ao/"), ("zoo", "https://example.org/zoo#")]
+    )
+    try:
+        found = ep.namespaces(EndpointSource(server.url))
+        asked = server.gets[0]["path"]
+    finally:
+        server.close()
+
+    assert found == {"ao": "https://ontology.example/ao/", "zoo": "https://example.org/zoo#"}
+    assert asked.endswith("/namespaces")
+
+
+def test_the_namespaces_are_asked_with_the_login_and_the_user_agent():
+    server = _Fake(ASK_TRUE)
+    server.get_reply = _namespaces_reply([])
+    try:
+        ep.namespaces(EndpointSource(server.url, login="registry", password="secret"))
+        headers = server.gets[0]["headers"]
+    finally:
+        server.close()
+
+    assert headers["Authorization"].startswith("Basic ")
+    assert headers["User-Agent"] == ep.USER_AGENT
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        (404, "text/plain", b""),
+        (500, "text/plain", b"boom"),
+        (200, "text/html", b"<html>"),
+        (200, "application/sparql-results+json", b"[1]"),
+    ],
+)
+def test_an_endpoint_without_the_resource_or_with_a_wrong_answer_has_no_namespaces_and_no_error(
+    reply,
+):
+    server = _Fake(ASK_TRUE)
+    server.get_reply = reply
+    try:
+        found = ep.namespaces(EndpointSource(server.url))
+    finally:
+        server.close()
+
+    assert found == {}
+
+
+def test_an_unreachable_endpoint_has_no_namespaces_and_no_error():
+    assert ep.namespaces(EndpointSource(DEAD_ENDPOINT)) == {}
+
+
+def test_the_namespaces_of_a_slow_endpoint_are_not_waited_for(monkeypatch):
+    monkeypatch.setattr(ep, "NAMESPACES_TIMEOUT_S", SHORT_NAMESPACES_WAIT_S)
+    slow = MisbehavingEndpoint(lambda handler: time.sleep(SILENT_FOR_S))
+    try:
+        started = time.monotonic()
+        found = ep.namespaces(EndpointSource(slow.url))
+        took = time.monotonic() - started
+    finally:
+        slow.close()
+
+    assert found == {}
+    assert took < SLOW_NAMESPACES_PATIENCE_S

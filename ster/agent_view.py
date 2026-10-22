@@ -24,6 +24,7 @@ AGENT_CLASSES: Final = 30  # declared classes, by name
 _PREDICATES: Final = "predicates"
 _TYPES: Final = "types"
 _NAMESPACES: Final = "namespaces"
+_CLASSES: Final = "classes"
 
 
 def agent_window(limit: int | None, offset: int | None) -> Window:
@@ -108,7 +109,7 @@ def _cut_sections(vocabulary: dict[str, Any]) -> dict[str, Any]:
             cut[key] = None
             continue
         kept, more = top_n(entries, cap)
-        cut[key] = _names(kept) if key == "classes" else kept
+        cut[key] = _names(kept) if key == _CLASSES else kept
         if more:
             cut[f"{key}_more"] = more
     return cut
@@ -120,8 +121,10 @@ def _names(entries: list[dict[str, Any]]) -> list[str]:
 
 def _namespaces_in_use(namespaces: Mapping[str, str], shaped: dict[str, Any]) -> dict[str, str]:
     """The prefix bindings that the terms still shown actually write; the others are noise once terms are cut."""
-    names = (shaped[_PREDICATES] or []) + shaped[_TYPES]
+    names = (shaped[_PREDICATES] or []) + shaped[_TYPES] + (shaped.get(_CLASSES) or [])
     names += shaped.get("label_predicates", []) + shaped.get("hierarchy_predicates", [])
+    for section in ("links", "attributes"):
+        names += [name for row in shaped.get(section) or [] for name in row.values()]
     written = {_prefix_of(name) for name in names}
     return {prefix: uri for prefix, uri in namespaces.items() if prefix in written}
 

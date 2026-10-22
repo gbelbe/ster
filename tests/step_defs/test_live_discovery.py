@@ -131,10 +131,10 @@ def ask_vocabulary(ctx: dict[str, Any]) -> None:
 
 @then("Animal and Keeper come first, with an example subject each")  # noqa: V103
 def animal_keeper_first(ctx: dict[str, Any]) -> None:
-    assert ctx["answer"]["types"][:2] == [f"<{ANIMAL}>", f"<{KEEPER}>"]
+    assert ctx["answer"]["types"][:2] == ["ster_zoo:Animal", "ster_zoo:Keeper"]
     assert [name for name in ctx["answer"]["examples"] if "zoo" in name] == [
-        f"<{ANIMAL}>",
-        f"<{KEEPER}>",
+        "ster_zoo:Animal",
+        "ster_zoo:Keeper",
     ]
 
 
@@ -146,7 +146,7 @@ def meta_without_example(ctx: dict[str, Any]) -> None:
 @then("the vocabulary says that property goes from Animal to Keeper")  # noqa: V103
 def link_told(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["links"] == [
-        {"predicate": f"<{KEPT_BY}>", "from": f"<{ANIMAL}>", "to": f"<{KEEPER}>"}
+        {"predicate": "ster_zoo:keptBy", "from": "ster_zoo:Animal", "to": "ster_zoo:Keeper"}
     ]
 
 
@@ -234,7 +234,7 @@ def search_name(ctx: dict[str, Any]) -> None:
 
 @then("Animal is found with its address")  # noqa: V103
 def animal_found(ctx: dict[str, Any]) -> None:
-    assert [hit["uri"] for hit in ctx["answer"]["results"]] == [ANIMAL]
+    assert [hit["uri"] for hit in ctx["answer"]["results"]] == ["ster_zoo:Animal"]
 
 
 @then("the answer says the declared names were searched")  # noqa: V103
@@ -339,7 +339,7 @@ def carries_rows(ctx: dict[str, Any]) -> None:
 @then('it names "Animl" as unknown, with Animal as the closest declared name')  # noqa: V103
 def names_animl(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["unknown_terms"] == [
-        {"term": f"<{NS}Animl>", "did_you_mean": f"<{ANIMAL}>"}
+        {"term": f"<{NS}Animl>", "did_you_mean": "ster_zoo:Animal"}
     ]
 
 

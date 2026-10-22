@@ -456,14 +456,36 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
     )
 
 
+def _written_by(named: Any) -> list[str]:
+    """Every address a live vocabulary writes: its types, classes, predicates, links and examples."""
+    links = [each for link in named.links for each in (link.predicate, link.domain, link.range)]
+    return [
+        *named.types,
+        *(named.classes or []),
+        *(named.predicates or []),
+        *links,
+        *named.examples,
+    ]
+
+
 def _facts_from_endpoint(source: Any) -> _Facts:
-    """What a live endpoint named for itself; it has no subjects to list, and binds no prefixes of its own."""
+    """What a live endpoint named for itself; it has no subjects to list, and binds the prefixes it keeps.
+
+    A namespace it keeps no prefix for, and that its names write more than once, is given one chosen here.
+    """
     from rdflib import Graph  # noqa: PLC0415
 
+    from .generated_prefixes import generated_prefixes  # noqa: PLC0415
     from .live_vocabulary import facts_of  # noqa: PLC0415
 
     named = facts_of(source)
-    names = Graph()  # only for its prefix handling: the default bindings
+    names = Graph()  # only for its prefix handling: the default bindings, then the endpoint's own
+    for prefix, namespace in named.prefixes.items():
+        names.bind(prefix, namespace, override=True, replace=True)
+    written = _written_by(named)
+    chosen = generated_prefixes(written, {p: str(u) for p, u in names.namespaces()})
+    for prefix, namespace in chosen.items():
+        names.bind(prefix, namespace)
     short = names.namespace_manager.normalizeUri
     extras: dict[str, Any] = {
         **_link_sections(
@@ -476,10 +498,12 @@ def _facts_from_endpoint(source: Any) -> _Facts:
         "label_predicates": [short(term) for term in named.label_predicates],
         "not_read": [{"part": part, "reason": reason} for part, reason in named.not_read],
     }
+    if chosen:
+        extras["generated_prefixes"] = chosen
     return _Facts(
         predicates=named.predicates,
         types=named.types,
-        subjects=set(),
+        subjects=set(written),
         languages=[],  # asking for them is a scan of every literal: a query can ask when it needs one
         prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
         normalize=short,

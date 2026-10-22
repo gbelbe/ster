@@ -44,7 +44,8 @@ class Knowledge(Protocol):
 def _told(answer: dict[str, Any], mode: str) -> dict[str, Any]:
     """*answer* with its envelope: the mode, whether it is complete, and what could not be read."""
     not_read = list(answer.get(NOT_READ) or [])
-    return {**answer, "mode": mode, "complete": not not_read, NOT_READ: not_read}
+    complete = not not_read and "error" not in answer  # an answer that is an error has read nothing
+    return {**answer, "mode": mode, "complete": complete, NOT_READ: not_read}
 
 
 class LocalKnowledge:

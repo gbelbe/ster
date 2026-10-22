@@ -94,8 +94,8 @@ def rest(ctx: dict[str, Any]) -> None:
 @then("the predicates are the object properties the endpoint declares, with no count")  # noqa: V103
 def predicates(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["predicates"] == [
-        "<https://example.org/zoo#keptBy>",
-        "<https://example.org/zoo#eats>",
+        "ster_zoo:keptBy",
+        "ster_zoo:eats",
     ]
 
 
@@ -136,8 +136,8 @@ def error(ctx: dict[str, Any]) -> None:
 @then("the REST predicates are the names the endpoint gave")  # noqa: V103
 def rest_predicates(ctx: dict[str, Any]) -> None:
     assert [entry["prefixed"] for entry in ctx["rest"]["predicates"]] == [
-        "<https://example.org/zoo#keptBy>",
-        "<https://example.org/zoo#eats>",
+        "ster_zoo:keptBy",
+        "ster_zoo:eats",
     ]
     assert all("count" not in entry for entry in ctx["rest"]["predicates"])
 

@@ -87,3 +87,14 @@ def test_a_query_without_names_has_nothing_to_compare():
     out = _check("SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }")
 
     assert out.unknown == [] and out.unchecked == []
+
+
+def test_a_name_is_written_with_the_longest_prefix_that_covers_it_regression():
+    # Root cause: the first prefix whose namespace began the IRI won, so a name under a nested namespace was
+    # suggested through its parent's prefix ("p:zoo#Animal" instead of "z:Animal").
+    parent = "https://example.org/"
+    prefixes = {"p": parent, "z": NS}
+
+    assert schema_check._text_of(ANIMAL, prefixes) == "z:Animal"
+    out = schema_check.check_declared(f"SELECT ?s WHERE {{ ?s a <{NS}Animl> }}", prefixes, FACTS)
+    assert out.unknown[0]["did_you_mean"] == "z:Animal"
