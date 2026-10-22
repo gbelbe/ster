@@ -215,6 +215,13 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_live_source.py",
     "tests/unit/test_live_vocabulary.py",
     "tests/unit/test_live_session.py",
+    "tests/unit/test_declared_terms.py",
+    "tests/unit/test_knowledge_contract.py",
+    "tests/unit/test_live_entity.py",
+    "tests/unit/test_live_overview.py",
+    "tests/unit/test_live_run_sparql.py",
+    "tests/unit/test_live_search.py",
+    "tests/unit/test_live_tool_descriptions.py",
     "-m",
     "mutation",
 ]

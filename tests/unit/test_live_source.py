@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ster import live_source
+from ster import graph_source, live_source
 from ster import sparql_endpoint as ep
 from ster.graph_source import LocalSource, source_of
 from ster.live_source import LIVE_ENDPOINT_ATTRIBUTE, LiveSource, attach_live_endpoint
@@ -281,3 +281,41 @@ def test_the_source_chosen_is_the_one_for_the_attached_endpoint(endpoint):
     attach_live_endpoint(taxonomy, EndpointSource(server.url))
 
     assert "127.0.0.1" in repr(source_of(taxonomy))
+
+
+# ── a bound of its own, for a question that must not wait a minute ───────────
+
+
+def test_a_live_query_bounded_by_the_caller_waits_no_longer_than_that_regression(
+    endpoint, monkeypatch
+):
+    # Root cause: LiveSource ignored every caller timeout, so the 5 s check of an empty answer's terms
+    # could wait the full minute, once per term.
+    seen: list[float] = []
+
+    def spy(_source, _text, timeout):
+        seen.append(timeout)
+        return ep.RemoteAnswer(COLUMNS, [])
+
+    monkeypatch.setattr(ep, "query", spy)
+
+    _live(endpoint()).bounded(SHORT_DEADLINE_S).run(LISTING, Window(PAGE, 0), None)
+
+    assert seen == [SHORT_DEADLINE_S]
+
+
+def test_a_bound_longer_than_the_sources_own_wait_does_not_lengthen_it(endpoint, monkeypatch):
+    seen: list[float] = []
+    monkeypatch.setattr(
+        ep, "query", lambda _s, _t, timeout: seen.append(timeout) or ep.RemoteAnswer(COLUMNS, [])
+    )
+
+    _live(endpoint()).bounded(2 * A_MINUTE_S).run(LISTING, Window(PAGE, 0), None)
+
+    assert seen == [live_source.LIVE_TIMEOUT_S]
+
+
+def test_a_source_held_in_memory_needs_no_bound():
+    source = LocalSource(Taxonomy())
+
+    assert graph_source.bounded(source, SHORT_DEADLINE_S) is source

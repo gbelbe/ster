@@ -1,20 +1,20 @@
 Feature: An agent learns the vocabulary of a live endpoint from a few bounded questions
   Counting predicates and types would be a full scan of the graph, which on a virtual store is a full scan of the
   warehouse behind it, and an agent needs names, not counts. The endpoint is asked which types exist and which
-  predicates their instances carry, once, and the answer is remembered for a while.
+  object properties it declares, once, and the answer is remembered for a while.
 
   Background:
     Given a live SPARQL endpoint that names its types and predicates
 
   Scenario: The vocabulary is the endpoint's own names
     When an agent asks for the vocabulary
-    Then the predicates are the names the endpoint gave, with no count
+    Then the predicates are the object properties the endpoint declares, with no count
     And the types are the names the endpoint gave, with no count
     And the shape says the graph is a SKOS taxonomy
 
   Scenario: The endpoint is never asked to count or to group
     When an agent asks for the vocabulary
-    Then every request the endpoint received is a bounded distinct
+    Then every request the endpoint received is a bounded select
 
   Scenario: A second ask is answered from memory
     When an agent asks for the vocabulary twice

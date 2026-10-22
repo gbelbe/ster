@@ -115,3 +115,51 @@ def test_names_written_as_iris_are_checked_too():
     out = _unknown(Graph(set()), "SELECT ?s WHERE { ?s <https://other.org/q> ?o }")
 
     assert [entry["term"] for entry in out] == ["<https://other.org/q>"]
+
+
+class Bounded(Graph):
+    """A source that can be given a wait of its own, and records the ones it was given."""
+
+    def __init__(self, present: set[str]) -> None:
+        super().__init__(present)
+        self.bounds: list[float] = []
+
+    def bounded(self, seconds: float) -> Graph:
+        self.bounds.append(seconds)
+        return self
+
+
+def test_the_check_of_a_name_never_waits_longer_than_its_own_bound_regression():
+    # Root cause: a live source waits its own minute whatever the caller asks, so the 5 s check could take
+    # a minute for each name of the query.
+    graph = Bounded(set())
+
+    _unknown(graph, "SELECT ?s WHERE { ?s zoo:hasTail ?o }")
+
+    assert graph.bounds == [schema_check.CHECK_TIMEOUT_S]
+
+
+def test_a_name_whose_check_failed_is_told_as_unchecked_not_as_known():
+    out = schema_check.check_terms(
+        Graph(set(), error="boom"), "SELECT ?s WHERE { ?s zoo:p ?o }", PREFIXES, KNOWN
+    )
+
+    assert out.unknown == []
+    assert out.unchecked == ["zoo:p"]
+
+
+def test_a_name_whose_source_raised_is_told_as_unchecked():
+    graph = Graph(set(), boom=RuntimeError("gone"))
+
+    out = schema_check.check_terms(graph, "SELECT ?s WHERE { ?s zoo:p ?o }", PREFIXES, KNOWN)
+
+    assert out.unchecked == ["zoo:p"]
+
+
+def test_names_that_were_checked_are_not_told_as_unchecked():
+    out = schema_check.check_terms(
+        Graph({NS + "p"}), "SELECT ?s WHERE { ?s zoo:p ?o . ?s zoo:q ?o }", PREFIXES, KNOWN
+    )
+
+    assert [entry["term"] for entry in out.unknown] == ["zoo:q"]
+    assert out.unchecked == []

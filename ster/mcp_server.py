@@ -25,9 +25,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from . import agent_view, mcp_viz, schema_check, warmup
+from . import agent_view, live_vocabulary, mcp_viz, schema_check, warmup
 from . import mcp_context as ctx
-from .graph_source import source_of
+from .graph_source import live_endpoint_of, source_of
+from .knowledge import knowledge_of
 from .mcp_tools import (
     ARG_AFTER,
     ARG_BEFORE,
@@ -39,6 +40,7 @@ from .mcp_tools import (
     ARG_TYPES,
     QUESTION_MAX,
     TOOLS,
+    for_endpoint,
 )
 from .mcp_views import HttpViewOpener, ViewOpener, open_view
 from .model import Taxonomy
@@ -140,22 +142,25 @@ class CallContext:  # pylint: disable=too-many-instance-attributes  # what one M
 
 
 def _tool_get_overview(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
-    return ctx.overview(tax, args.get("lang", "en"))
+    return knowledge_of(tax).overview(args.get("lang", "en"))
 
 
 def _tool_get_entity(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
-    return ctx.entity(tax, args["uri"], args.get("lang", "en"))
+    return knowledge_of(tax).entity(args["uri"], args.get("lang", "en"))
 
 
 def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:
-    hits = ctx.search(tax, args[ARG_QUERY], int(args.get(ARG_LIMIT, 20)), args.get("lang", "en"))
-    shaped = agent_view.shape_hits(hits, _prefix_table(tax))
+    found = knowledge_of(tax).search(
+        args[ARG_QUERY], int(args.get(ARG_LIMIT, 20)), args.get("lang", "en"), args.get("within")
+    )
+    told = found.as_dict()
+    shaped = {**told, **agent_view.shape_hits(found.hits, _prefix_table(tax))}
     return _told_once(shaped, call.agent_session_id)
 
 
 def _tool_get_vocabulary(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
     return agent_view.shape_vocabulary(
-        ctx.vocabulary(tax),
+        knowledge_of(tax).vocabulary(),
         predicates=int(args.get(ARG_PREDICATES, agent_view.AGENT_PREDICATES)),
         types=int(args.get(ARG_TYPES, agent_view.AGENT_TYPES)),
     )
@@ -230,10 +235,40 @@ def _with_unknown_terms(
 ) -> dict[str, Any]:
     """*answer*, a query that found nothing, with the names it uses that the graph has never heard of.
 
-    Advice only: the rows, the count and everything else stay as the engine gave them.
+    Advice only: the rows, the count and everything else stay as the engine gave them. A name that could not be
+    checked is told apart from one that was found absent.
     """
-    unknown = schema_check.unknown_terms(source_of(tax), query, prefixes, _known_names(tax))
-    return {**answer, "unknown_terms": unknown} if unknown else answer
+    check = schema_check.check_terms(source_of(tax), query, prefixes, _known_names(tax))
+    return _with_check(answer, check)
+
+
+def _with_declared_terms(
+    answer: dict[str, Any], tax: Taxonomy, query: str, prefixes: Mapping[str, str]
+) -> dict[str, Any]:
+    """*answer* of a live session, with the names the query uses compared with those its endpoint declares.
+
+    Nothing is asked to do it: the comparison is with what is already known, and it is only advice. Before the
+    endpoint's names were read, the answer says so rather than staying silent.
+    """
+    facts = live_vocabulary.known(live_endpoint_of(tax))
+    if facts is None:
+        return {**answer, "terms_check": _NOT_COMPARED}
+    return _with_check(answer, schema_check.check_declared(query, prefixes, facts))
+
+
+_NOT_COMPARED: Final = {
+    "compared": False,
+    "reason": "the names the endpoint declares were not read yet: call get_vocabulary first",
+}
+
+
+def _with_check(answer: dict[str, Any], check: schema_check.TermsCheck) -> dict[str, Any]:
+    out = dict(answer)
+    if check.unknown:
+        out["unknown_terms"] = check.unknown
+    if check.unchecked:
+        out["unchecked_terms"] = check.unchecked
+    return out
 
 
 def _told_once(answer: dict[str, Any], session_id: str | None) -> dict[str, Any]:
@@ -266,7 +301,9 @@ def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any
     if _ERROR in payload:
         return payload
     shaped = agent_view.shape_answer(payload, prefixes)
-    if not shaped["rows"]:
+    if live_endpoint_of(tax) is not None:
+        shaped = _with_declared_terms(shaped, tax, declared, prefixes)
+    elif not shaped["rows"]:
         shaped = _with_unknown_terms(shaped, tax, declared, prefixes)
     return _told_once(shaped, call.agent_session_id)
 
@@ -461,8 +498,12 @@ def _handle_initialize(params: dict, _tax: Taxonomy, _call: CallContext) -> dict
     }
 
 
-def _handle_tools_list(_params: dict, _tax: Taxonomy, call: CallContext) -> dict[str, Any]:
-    return {"tools": [*TOOLS, *mcp_viz.show_tools(call.viz)]}
+def _handle_tools_list(_params: dict, tax: Taxonomy, call: CallContext) -> dict[str, Any]:
+    tools = for_endpoint(TOOLS) if live_endpoint_of(tax) is not None else TOOLS
+    return {"tools": [*tools, *mcp_viz.show_tools(call.viz)]}
+
+
+TOOLS_BY_NAME: Final = {tool["name"]: tool for tool in TOOLS}
 
 
 # the tools that read the whole graph; the others answer from the model already in memory

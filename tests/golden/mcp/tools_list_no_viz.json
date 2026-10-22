@@ -37,7 +37,7 @@
       },
       {
         "name": "search_entities",
-        "description": "Find entities whose label or URI contains the query (case-insensitive), across concepts, classes, individuals, properties and schemes. Use this to resolve a name the user mentions into a URI before calling get_entity.",
+        "description": "Find entities whose label or URI contains the query (case-insensitive), across concepts, classes, individuals, properties and schemes. Resolves a name into a URI before get_entity. On an endpoint, 'within' names a type to search.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -51,6 +51,9 @@
             },
             "lang": {
               "type": "string"
+            },
+            "within": {
+              "type": "string"
             }
           },
           "additionalProperties": false,
@@ -61,7 +64,7 @@
       },
       {
         "name": "get_vocabulary",
-        "description": "The predicates, types, prefixes and language tags this file uses. Call it before writing SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are names, most relevant first, already as a query writes them. Only the 30 first predicates and 15 types are listed: 'predicates_more' and 'types_more' say how many were left out, and the 'predicates' and 'types' arguments ask for more.",
+        "description": "The predicates, types, prefixes and language tags this file uses. Call it before writing SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are names, most relevant first, already as a query writes them. 30 predicates and 15 types are listed: 'predicates_more' and 'types_more' say how many were left out; the 'predicates' and 'types' arguments ask for more.",
         "inputSchema": {
           "type": "object",
           "properties": {

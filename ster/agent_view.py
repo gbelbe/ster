@@ -17,6 +17,9 @@ AGENT_ROW_LIMIT: Final = 25  # rows of a SELECT in a first answer: enough to see
 AGENT_ROW_LIMIT_MAX: Final = 1000  # the most a model may ask for in one call
 AGENT_PREDICATES: Final = 30  # most-used predicates in a first vocabulary
 AGENT_TYPES: Final = 15  # most-used types in a first vocabulary
+AGENT_LINKS: Final = 40  # links between types, those of the types that hold data first
+AGENT_ATTRIBUTES: Final = 40  # properties whose value is a literal, likewise
+AGENT_CLASSES: Final = 30  # declared classes, by name
 
 _PREDICATES: Final = "predicates"
 _TYPES: Final = "types"
@@ -67,20 +70,48 @@ def shape_vocabulary(
     """
     if "error" in vocabulary:
         return vocabulary
-    kept_predicates, more_predicates = top_n(vocabulary[_PREDICATES], predicates)
+    unread = (
+        vocabulary[_PREDICATES] is None
+    )  # the predicates could not be read: told as unknown, not as none
+    kept_predicates, more_predicates = top_n(vocabulary[_PREDICATES] or [], predicates)
     kept_types, more_types = top_n(vocabulary[_TYPES], types)
     out = {key: value for key, value in vocabulary.items() if key not in _CUT_KEYS}
-    out[_PREDICATES] = _names(kept_predicates)
+    out[_PREDICATES] = None if unread else _names(kept_predicates)
     out[_TYPES] = _names(kept_types)
     if more_predicates:
         out["predicates_more"] = more_predicates
     if more_types:
         out["types_more"] = more_types
+    out.update(_cut_sections(vocabulary))
     out[_NAMESPACES] = _namespaces_in_use(vocabulary[_NAMESPACES], out)
     return out
 
 
-_CUT_KEYS: Final = (_PREDICATES, _TYPES, _NAMESPACES)
+# The sections an endpoint (or a file) adds to a vocabulary, and how many of each a first answer holds; a section
+# that was cut says what it left out, and one that could not be read stays unknown (None), not empty.
+_SECTION_CAPS: Final = {
+    "links": AGENT_LINKS,
+    "attributes": AGENT_ATTRIBUTES,
+    "classes": AGENT_CLASSES,
+}
+_CUT_KEYS: Final = (_PREDICATES, _TYPES, _NAMESPACES, *_SECTION_CAPS)
+
+
+def _cut_sections(vocabulary: dict[str, Any]) -> dict[str, Any]:
+    """The capped sections of *vocabulary*: classes as names, each with a ``<section>_more`` count when it was cut."""
+    cut: dict[str, Any] = {}
+    for key, cap in _SECTION_CAPS.items():
+        if key not in vocabulary:
+            continue
+        entries = vocabulary[key]
+        if entries is None:
+            cut[key] = None
+            continue
+        kept, more = top_n(entries, cap)
+        cut[key] = _names(kept) if key == "classes" else kept
+        if more:
+            cut[f"{key}_more"] = more
+    return cut
 
 
 def _names(entries: list[dict[str, Any]]) -> list[str]:
@@ -89,7 +120,7 @@ def _names(entries: list[dict[str, Any]]) -> list[str]:
 
 def _namespaces_in_use(namespaces: Mapping[str, str], shaped: dict[str, Any]) -> dict[str, str]:
     """The prefix bindings that the terms still shown actually write; the others are noise once terms are cut."""
-    names = shaped[_PREDICATES] + shaped[_TYPES]
+    names = (shaped[_PREDICATES] or []) + shaped[_TYPES]
     names += shaped.get("label_predicates", []) + shaped.get("hierarchy_predicates", [])
     written = {_prefix_of(name) for name in names}
     return {prefix: uri for prefix, uri in namespaces.items() if prefix in written}

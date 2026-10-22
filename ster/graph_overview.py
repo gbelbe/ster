@@ -86,7 +86,7 @@ SELECT DISTINCT ?lang WHERE {
 _MASK = (1 << 64) - 1
 # When this ster process started. A client that held a connection to an earlier process (an agent whose MCP session
 # outlived a restart) can tell it is talking to a new one.
-_STARTED = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+SERVER_STARTED = datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def graph_fingerprint(taxonomy: Any) -> dict[str, Any]:
@@ -136,13 +136,9 @@ def _local_name(uri: str) -> str:
 def graph_overview(taxonomy: Any, lang: str = "en") -> dict[str, Any]:
     """Orientation: what this graph is and how much of each thing it holds, as the store sees it.
 
-    A live session holds only its schema, so its overview says so and leaves unmeasured what it did not measure.
+    For a graph held here; a session whose graph stays at its endpoint is told by ``live_overview``.
     """
-    from .graph_source import live_endpoint_of  # noqa: PLC0415
-
-    if live_endpoint_of(taxonomy) is None:
-        return _overview(taxonomy, lang, graph_fingerprint(taxonomy))
-    return _live_overview(taxonomy, lang)
+    return _overview(taxonomy, lang, graph_fingerprint(taxonomy))
 
 
 def _overview(taxonomy: Any, lang: str, graph: dict[str, Any]) -> dict[str, Any]:
@@ -154,7 +150,7 @@ def _overview(taxonomy: Any, lang: str, graph: dict[str, Any]) -> dict[str, Any]
         "title": ontology[1],
         "file": str(taxonomy.file_path) if taxonomy.file_path else None,
         "graph": graph,
-        "server": {"started": _STARTED},
+        "server": {"started": SERVER_STARTED},
         "counts": {
             "schemes": schemes,
             "concepts": concepts,
@@ -165,41 +161,6 @@ def _overview(taxonomy: Any, lang: str, graph: dict[str, Any]) -> dict[str, Any]
         "schemes": _schemes(taxonomy, lang),
         "languages": [r[0] for r in _rows(taxonomy, LANGUAGES)],
     }
-
-
-_NOT_MEASURED = ("counts.individuals", "graph.triples", "graph.fingerprint")
-
-
-def _live_overview(taxonomy: Any, lang: str) -> dict[str, Any]:
-    """The overview of a session whose graph stays at its endpoint: the schema's figures, and what is not known."""
-    from .graph_source import live_schema_of  # noqa: PLC0415
-
-    overview = _overview(taxonomy, lang, {"triples": None, "fingerprint": None})
-    overview["counts"]["individuals"] = None
-    return {
-        **overview,
-        "mode": "live",
-        "not_measured": list(_NOT_MEASURED),
-        "schema": _schema_report(live_schema_of(taxonomy)),
-    }
-
-
-def _schema_report(status: Any) -> dict[str, Any]:
-    """Which parts of the schema the figures above were counted from, and what that means for them."""
-    if status is None:
-        return {"complete": None, "read": [], "missing": []}
-    report: dict[str, Any] = {
-        "complete": status.complete,
-        "read": list(status.read),
-        "missing": [{"part": part, "reason": reason} for part, reason in status.missing],
-    }
-    if not status.complete:
-        report["message"] = (
-            "Part of the schema could not be read, so the counts above are at least those of what was read"
-            + ("; none of it was" if not status.read else "")
-            + " (a zero is not a measure of the endpoint). Ask run_sparql for what you need."
-        )
-    return report
 
 
 def _ontology(rows: list[list[str]]) -> tuple[str | None, str | None]:

@@ -51,7 +51,15 @@ def _warm_sparql_worker(taxonomy: Any) -> None:
 
 
 def start(taxonomy: Any) -> None:
-    """Begin warming *taxonomy* once; a model already being (or done being) warmed is left alone."""
+    """Begin warming *taxonomy* once; a model already being (or done being) warmed is left alone.
+
+    A session whose graph stays at its endpoint has nothing to prepare here: each knowledge tool asks the endpoint
+    for what it needs at its first call, with a wait of its own, and remembers it.
+    """
+    from .graph_source import live_endpoint_of  # noqa: PLC0415
+
+    if live_endpoint_of(taxonomy) is not None:
+        return
     with _lock:
         if _current.get("taxonomy") is taxonomy:
             return

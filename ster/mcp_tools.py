@@ -118,10 +118,10 @@ TOOLS: list[dict[str, Any]] = [
         "search_entities",
         (
             "Find entities whose label or URI contains the query (case-insensitive), across "
-            "concepts, classes, individuals, properties and schemes. Use this to resolve a "
-            "name the user mentions into a URI before calling get_entity."
+            "concepts, classes, individuals, properties and schemes. Resolves a "
+            "name into a URI before get_entity. On an endpoint, 'within' names a type to search."
         ),
-        {ARG_QUERY: _STRING, ARG_LIMIT: _LIMIT_SCHEMA, "lang": _STRING},
+        {ARG_QUERY: _STRING, ARG_LIMIT: _LIMIT_SCHEMA, "lang": _STRING, "within": _STRING},
         [ARG_QUERY],
     ),
     _tool(
@@ -130,9 +130,9 @@ TOOLS: list[dict[str, Any]] = [
             "The predicates, types, prefixes and language tags this file uses. Call it before writing "
             "SPARQL: it shows whether labels are on skos:prefLabel or rdfs:label, whether the "
             "hierarchy is skos:broader or rdfs:subClassOf, and which languages exist. Terms are "
-            "names, most relevant first, already as a query writes them. Only the 30 first "
-            "predicates and 15 types are listed: 'predicates_more' and 'types_more' say how "
-            "many were left out, and the 'predicates' and 'types' arguments ask for more."
+            "names, most relevant first, already as a query writes them. 30 predicates and 15 types "
+            "are listed: 'predicates_more' and 'types_more' say how many were left out; the "
+            "'predicates' and 'types' arguments ask for more."
         ),
         {
             ARG_PREDICATES: {"type": _INTEGER, _MINIMUM: 0},
@@ -230,3 +230,35 @@ TOOLS: list[dict[str, Any]] = [
         [ARG_RUN_ID],
     ),
 ]
+
+
+# What a session on an endpoint is told instead: its queries wait longer, and a store answers a lone pattern where
+# it may time out on a join. The static descriptions above are what a session on a file reads, and stay within the
+# size budget of the tools list; these replace them only for a live session.
+LIVE_DESCRIPTIONS: Final = {
+    "run_sparql": (
+        "Run a read-only SPARQL query (SELECT or ASK) against the endpoint; update forms are refused. "
+        "Read get_vocabulary first, resolve names into URIs with search_entities, and build the query from "
+        "what they report. Ask one thing at a time: on a large store a join of two patterns may time out "
+        "where each alone answers in a second, so query each part and join the answers yourself. Always "
+        "add a LIMIT, and never COUNT over the whole graph. At most 'limit' rows come back (default 25), "
+        "'truncated' says rows were cut, read on with 'offset'. A query is stopped after 60 seconds "
+        "('timeout'); any failure comes back with the endpoint's own message. 'unknown_terms' names what "
+        "the endpoint does not declare, with a 'did_you_mean', and 'unchecked_terms' what could not be "
+        "compared. Do not name a variable after a write keyword (?add, ?copy, ?create, ?move)."
+    ),
+    "get_vocabulary": (
+        "What this endpoint declares, read on the first call (about ten seconds on a large one; 'loading' "
+        "means ask again): the types that hold data with an example subject, the object properties with "
+        "their domain and range ('links'), the classes, and the label predicates in use. 'not_read' names "
+        "what could not be read and why: a null list is unknown, not empty."
+    ),
+}
+
+
+def for_endpoint(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """*tools* as a session on an endpoint reads them: the descriptions that change replaced, nothing else."""
+    return [
+        {**tool, "description": LIVE_DESCRIPTIONS.get(tool["name"], tool["description"])}
+        for tool in tools
+    ]

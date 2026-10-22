@@ -112,9 +112,19 @@ class EndpointTarget:
         return f"{self.source.shown} (live)"
 
     def load(self) -> Taxonomy:
-        from .sparql_endpoint import load  # noqa: PLC0415
+        """An empty session attached to the endpoint, once the endpoint has answered a bare question.
 
-        return load(self.source).taxonomy
+        Nothing is read in advance: each knowledge tool asks the endpoint what it needs on its first call, bounded
+        and remembered. A refused login still stops the start; an endpoint that is slow does not delay it.
+        """
+        from .endpoint_probe import check_connection  # noqa: PLC0415
+        from .live_source import attach_live_endpoint  # noqa: PLC0415
+        from .model import Taxonomy  # noqa: PLC0415
+
+        check_connection(self.source)
+        taxonomy = Taxonomy()
+        attach_live_endpoint(taxonomy, self.source)
+        return taxonomy
 
     def save(self, taxonomy: Taxonomy) -> None:  # NOSONAR - interface
         return None  # file_path is None, so the API never reaches a save

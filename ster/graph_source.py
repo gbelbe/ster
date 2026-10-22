@@ -39,6 +39,13 @@ class GraphSource(Protocol):
 _NO_ROWS = Page(rows=[], total=None, has_more=False, offset=0)
 
 
+def bounded(source: GraphSource, seconds: float) -> GraphSource:
+    """*source* for a question that must not wait longer than *seconds*: a source that cannot be held to a wait
+    of its own (one held in memory honours the timeout it is given) is returned as it is."""
+    hold = getattr(source, "bounded", None)
+    return hold(seconds) if callable(hold) else source
+
+
 class LocalSource:
     """A graph held in memory: the whole result is computed, then the window is cut from it."""
 
@@ -63,14 +70,6 @@ LIVE_ENDPOINT_ATTRIBUTE = "_ster_live_endpoint"
 def live_endpoint_of(taxonomy: Taxonomy) -> Any:
     """The endpoint a session is live on (an ``EndpointSource``), None when its graph is held in memory."""
     return getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
-
-
-LIVE_SCHEMA_ATTRIBUTE = "_ster_live_schema"
-
-
-def live_schema_of(taxonomy: Taxonomy) -> Any:
-    """Which parts of a live session's schema were read (a ``SchemaStatus``); None for a graph held in memory."""
-    return getattr(taxonomy, LIVE_SCHEMA_ATTRIBUTE, None)
 
 
 def source_of(taxonomy: Taxonomy) -> GraphSource:

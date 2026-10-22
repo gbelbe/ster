@@ -525,15 +525,11 @@ def load(source: EndpointSource, progress: Progress | None = None) -> Snapshot:
         return cast(
             Snapshot, replace(snapshot, fetched_at=source.saved.fetched_at, from_saved=True)
         )
-    data, note, schema = _read(source, progress)
+    data, note, _status = _read(source, progress)
     snapshot = cast(
         Snapshot,
         replace(_snapshot_of(source, data, progress), fetched_at=datetime.now(UTC), note=note),
     )
-    if schema is not None:
-        from .graph_source import LIVE_SCHEMA_ATTRIBUTE  # noqa: PLC0415
-
-        setattr(snapshot.taxonomy, LIVE_SCHEMA_ATTRIBUTE, schema)
     # an endpoint that gave nothing to browse is not one worth coming back to; a live one still answers queries
     if not snapshot.empty or source.live:
         _remember(source, data, snapshot)

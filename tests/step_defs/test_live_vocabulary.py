@@ -16,7 +16,7 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests._fake_endpoint import FakeEndpoint
-from tests.unit.test_live_vocabulary import _reply
+from tests.unit.test_live_vocabulary import _zoo
 
 scenarios("../features/mcp/live_vocabulary.feature")
 
@@ -30,7 +30,7 @@ EXPIRED = live_vocabulary.LIFETIME_S + 1
 @pytest.fixture
 def ctx(monkeypatch) -> Any:
     live_vocabulary.forget_all()
-    state: dict[str, Any] = {"reply": _reply, "moment": [1000.0]}
+    state: dict[str, Any] = {"reply": _zoo(), "moment": [1000.0]}
     monkeypatch.setattr(live_vocabulary, "_now", lambda: state["moment"][0])
     yield state
     live_vocabulary.forget_all()
@@ -57,7 +57,7 @@ def _ask(ctx: dict[str, Any]) -> None:
 
 @given("a live SPARQL endpoint that names its types and predicates")  # noqa: V103
 def counting_endpoint(ctx: dict[str, Any]) -> None:
-    ctx["reply"] = _reply
+    ctx["reply"] = _zoo()
 
 
 @given("the endpoint refuses to answer")  # noqa: V103
@@ -91,12 +91,11 @@ def rest(ctx: dict[str, Any]) -> None:
     ctx["rest"] = TestClient(app).get("/api/vocabulary", headers=LOCAL).json()
 
 
-@then("the predicates are the names the endpoint gave, with no count")  # noqa: V103
+@then("the predicates are the object properties the endpoint declares, with no count")  # noqa: V103
 def predicates(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["predicates"] == [
-        "skos:prefLabel",
+        "<https://example.org/zoo#keptBy>",
         "<https://example.org/zoo#eats>",
-        "<https://example.org/zoo#lives>",
     ]
 
 
@@ -110,11 +109,11 @@ def shape(ctx: dict[str, Any]) -> None:
     assert ctx["answer"]["shape"] == "skos"
 
 
-@then("every request the endpoint received is a bounded distinct")  # noqa: V103
+@then("every request the endpoint received is a bounded select")  # noqa: V103
 def bounded(ctx: dict[str, Any]) -> None:
     queries = [r["query"] for r in ctx["server"].requests]
     assert queries
-    assert all(q.startswith("SELECT DISTINCT") and "LIMIT" in q for q in queries)
+    assert all(q.startswith("SELECT") and "LIMIT" in q for q in queries)
     assert not any("COUNT" in q or "GROUP BY" in q for q in queries)
 
 
@@ -137,9 +136,8 @@ def error(ctx: dict[str, Any]) -> None:
 @then("the REST predicates are the names the endpoint gave")  # noqa: V103
 def rest_predicates(ctx: dict[str, Any]) -> None:
     assert [entry["prefixed"] for entry in ctx["rest"]["predicates"]] == [
-        "skos:prefLabel",
+        "<https://example.org/zoo#keptBy>",
         "<https://example.org/zoo#eats>",
-        "<https://example.org/zoo#lives>",
     ]
     assert all("count" not in entry for entry in ctx["rest"]["predicates"])
 

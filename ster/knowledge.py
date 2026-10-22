@@ -1,0 +1,116 @@
+"""What an agent is told about a graph, whether the graph is held here or stays at an endpoint.
+
+The MCP tools (overview, vocabulary, search, entity) ask one :class:`Knowledge` and shape what it gives; they do
+not know which kind it is. A file and an endpoint answer with the same fields, and differ only in how the
+knowledge is obtained and in how complete it is, which every answer says (``mode``, ``complete``, ``not_read``)
+instead of leaving an agent to read an empty list as an absence. A new kind of graph is one class and one line in
+:func:`knowledge_of`; no tool changes.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
+
+from . import mcp_context as ctx
+from .graph_source import live_endpoint_of
+from .live_entity import entity as entity_live
+from .live_overview import live_overview
+from .live_search import search as search_live
+from .live_vocabulary import facts_of, failure
+from .search_result import SearchResult
+from .sparql_endpoint import EndpointError
+
+if TYPE_CHECKING:
+    from .model import Taxonomy
+    from .sparql_endpoint import EndpointSource
+
+FILE, LIVE = "file", "live"
+NOT_READ = "not_read"
+SOURCE_FILE = "file"
+
+
+class Knowledge(Protocol):
+    """What the knowledge tools ask for, in one voice for every kind of graph."""
+
+    def overview(self, lang: str) -> dict[str, Any]: ...
+
+    def vocabulary(self) -> dict[str, Any]: ...
+
+    def search(self, query: str, limit: int, lang: str, within: str | None) -> SearchResult: ...
+
+    def entity(self, uri: str, lang: str) -> dict[str, Any]: ...
+
+
+def _told(answer: dict[str, Any], mode: str) -> dict[str, Any]:
+    """*answer* with its envelope: the mode, whether it is complete, and what could not be read."""
+    not_read = list(answer.get(NOT_READ) or [])
+    return {**answer, "mode": mode, "complete": not not_read, NOT_READ: not_read}
+
+
+class LocalKnowledge:
+    """A graph held here, read in full: every answer is complete."""
+
+    def __init__(self, taxonomy: Taxonomy) -> None:
+        self._taxonomy = taxonomy
+
+    def overview(self, lang: str) -> dict[str, Any]:
+        return _told(ctx.overview(self._taxonomy, lang), FILE)
+
+    def vocabulary(self) -> dict[str, Any]:
+        return _told(ctx.vocabulary(self._taxonomy), FILE)
+
+    def search(
+        self,
+        query: str,
+        limit: int,
+        lang: str,
+        within: str | None,  # NOSONAR - interface
+    ) -> SearchResult:
+        hits = [
+            {**hit, "source": SOURCE_FILE} for hit in ctx.search(self._taxonomy, query, limit, lang)
+        ]
+        return SearchResult(hits, FILE, ["the whole file"], complete=True)
+
+    def entity(self, uri: str, lang: str) -> dict[str, Any]:
+        answer = ctx.entity(self._taxonomy, uri, lang)
+        if "error" in answer:
+            return _told(answer, FILE)
+        properties = ctx.entity_properties(self._taxonomy, uri)
+        return _told({**answer, "properties": properties, "source": SOURCE_FILE}, FILE)
+
+
+class LiveKnowledge:
+    """A graph that stays at its endpoint: what is told is what bounded questions got, and the rest is named."""
+
+    def __init__(self, taxonomy: Taxonomy, source: EndpointSource) -> None:
+        self._taxonomy = taxonomy
+        self._source = source
+
+    def overview(self, lang: str) -> dict[str, Any]:  # NOSONAR - interface
+        try:
+            facts = facts_of(self._source)
+        except EndpointError as exc:
+            return _told(failure(exc), LIVE)
+        answer = live_overview(facts)
+        return _told({**answer, NOT_READ: answer["schema"]["missing"]}, LIVE)
+
+    def vocabulary(self) -> dict[str, Any]:
+        return _told(ctx.vocabulary(self._taxonomy), LIVE)
+
+    def search(
+        self,
+        query: str,
+        limit: int,
+        lang: str,  # NOSONAR - interface
+        within: str | None,
+    ) -> SearchResult:
+        return search_live(self._source, query, limit, within)
+
+    def entity(self, uri: str, lang: str) -> dict[str, Any]:  # NOSONAR - interface
+        return _told(entity_live(self._source, uri), LIVE)
+
+
+def knowledge_of(taxonomy: Taxonomy) -> Knowledge:
+    """The knowledge of *taxonomy*'s session: through its endpoint when it is live, from memory otherwise."""
+    live = live_endpoint_of(taxonomy)
+    return LiveKnowledge(taxonomy, live) if live is not None else LocalKnowledge(taxonomy)

@@ -89,9 +89,8 @@ def test_a_part_that_never_answers_in_time_leaves_the_others_in_the_model(served
 
     snapshot = ep.load(_live(server.url))
 
-    status = snapshot.taxonomy._ster_live_schema
-    assert "the object properties" in dict(status.missing)
-    assert "the OWL classes" in status.read
+    assert "the object properties" in (snapshot.note or "")
+    assert "the OWL classes" not in (snapshot.note or "")
     assert snapshot.taxonomy.owl_classes
 
 
@@ -138,7 +137,6 @@ def test_every_part_failing_reads_as_an_unreadable_schema(served):
     assert snapshot.empty
     assert snapshot.note is not None
     assert "cannot unfold" in snapshot.note
-    assert snapshot.taxonomy._ster_live_schema.read == ()
 
 
 def test_a_part_that_starts_with_no_time_left_is_not_asked_and_says_so(served):

@@ -1134,10 +1134,10 @@ def _register_mutation_routes(
         lang: str = Query(default="en", description="Language for labels."),
         _: None = Depends(_check_auth),
     ) -> dict[str, Any]:
-        from .mcp_context import overview  # noqa: PLC0415
+        from .knowledge import knowledge_of  # noqa: PLC0415
 
         _refuse_while_loading(_st[_LIT_TAXONOMY])
-        return overview(_st[_LIT_TAXONOMY], lang)
+        return knowledge_of(_st[_LIT_TAXONOMY]).overview(lang)
 
     @app.get(
         "/api/warmup",
@@ -1157,10 +1157,10 @@ def _register_mutation_routes(
     def get_vocabulary_endpoint(_: None = Depends(_check_auth)) -> dict[str, Any]:
         """What to read before composing a query — the terms really present,
         with counts, rather than the ones a vocabulary says ought to be."""
-        from .mcp_context import vocabulary  # noqa: PLC0415
+        from .knowledge import knowledge_of  # noqa: PLC0415
 
         _refuse_while_loading(_st[_LIT_TAXONOMY])
-        return vocabulary(_st[_LIT_TAXONOMY])
+        return knowledge_of(_st[_LIT_TAXONOMY]).vocabulary()
 
     @app.post(
         "/api/sparql_query",

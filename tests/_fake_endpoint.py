@@ -62,6 +62,16 @@ class FakeEndpoint:
         self.server.server_close()
 
 
+def layered(handler, base):
+    """A reply that gives *handler*'s answer when it has one (anything but None), and *base*'s otherwise."""
+
+    def reply(query: str):
+        answer = handler(query)
+        return base(query) if answer is None else answer
+
+    return reply
+
+
 class MisbehavingEndpoint:
     """An endpoint whose answer is whatever *behave(handler)* does with the connection.
 

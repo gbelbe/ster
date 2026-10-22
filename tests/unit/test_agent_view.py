@@ -300,3 +300,93 @@ def test_shaping_hits_does_not_change_the_hits_it_was_given():
     agent_view.shape_hits(hits, {"zoo": NS})
 
     assert hits == [DOG]
+
+
+def test_unread_predicates_reach_the_agent_as_unknown_not_as_none_regression():
+    # Root cause: a predicate list that could not be read was an empty list, read as "this graph has none".
+    vocabulary = {
+        "predicates": None,
+        "types": [{"uri": "https://example.org/T", "prefixed": "<https://example.org/T>"}],
+        "namespaces": {},
+        "not_read": [{"part": "the object properties", "reason": "timed out"}],
+    }
+
+    shaped = agent_view.shape_vocabulary(vocabulary, predicates=None, types=None)
+
+    assert shaped["predicates"] is None
+    assert shaped["not_read"] == vocabulary["not_read"]
+    assert "predicates_more" not in shaped
+
+
+MANY = 100
+
+
+def _vocabulary_with(**sections) -> dict:
+    return {
+        "predicates": [],
+        "types": [],
+        "namespaces": {},
+        "classes": [],
+        "links": [],
+        "attributes": [],
+        **sections,
+    }
+
+
+def test_the_links_the_attributes_and_the_classes_are_cut_and_say_how_many_were_left_out_regression():
+    # Root cause: the sections added for an endpoint were not capped; a real one gave 379 links and 58 classes,
+    # 93,000 characters in one answer, in the context of a model that was only meant to orient itself.
+    link = {"predicate": "p", "from": "A", "to": "B"}
+    shaped = agent_view.shape_vocabulary(
+        _vocabulary_with(
+            links=[link] * MANY,
+            attributes=[link] * MANY,
+            classes=[{"uri": "u", "prefixed": "c"}] * MANY,
+        ),
+        predicates=None,
+        types=None,
+    )
+
+    assert len(shaped["links"]) == agent_view.AGENT_LINKS
+    assert len(shaped["attributes"]) == agent_view.AGENT_ATTRIBUTES
+    assert len(shaped["classes"]) == agent_view.AGENT_CLASSES
+    assert shaped["links_more"] == MANY - agent_view.AGENT_LINKS
+    assert shaped["attributes_more"] == MANY - agent_view.AGENT_ATTRIBUTES
+    assert shaped["classes_more"] == MANY - agent_view.AGENT_CLASSES
+
+
+def test_the_classes_are_told_as_names_like_the_types():
+    shaped = agent_view.shape_vocabulary(
+        _vocabulary_with(classes=[{"uri": "https://x/A", "prefixed": "x:A"}]),
+        predicates=None,
+        types=None,
+    )
+
+    assert shaped["classes"] == ["x:A"]
+
+
+def test_a_section_within_its_cap_has_no_more_marker():
+    shaped = agent_view.shape_vocabulary(
+        _vocabulary_with(links=[{"predicate": "p", "from": "A", "to": "B"}]),
+        predicates=None,
+        types=None,
+    )
+
+    assert "links_more" not in shaped
+    assert len(shaped["links"]) == 1
+
+
+def test_a_section_that_could_not_be_read_stays_unknown_not_empty():
+    shaped = agent_view.shape_vocabulary(
+        _vocabulary_with(classes=None), predicates=None, types=None
+    )
+
+    assert shaped["classes"] is None
+
+
+def test_a_vocabulary_without_these_sections_is_shaped_as_before():
+    shaped = agent_view.shape_vocabulary(
+        {"predicates": [], "types": [], "namespaces": {}}, predicates=None, types=None
+    )
+
+    assert set(shaped) == {"predicates", "types", "namespaces"}

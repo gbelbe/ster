@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
@@ -135,6 +135,22 @@ def entity(taxonomy: Taxonomy, uri: str, lang: str = "en") -> dict[str, Any]:
         "children": [_ref(taxonomy, c, lang) for c in children_of(taxonomy, uri, kind)],
         "types": list(getattr(obj, "types", [])),
     }
+
+
+PROPERTY_CAP: Final = 100  # triples told about one entity
+_LINKS: Final = "links"  # the section of a vocabulary that says how the types are linked
+_ATTRIBUTES: Final = "attributes"  # the section that says what literal values the types carry
+
+
+def entity_properties(taxonomy: Taxonomy, uri: str) -> dict[str, list[str]]:
+    """Every predicate of *uri* with all its values, as the graph the queries run on holds them."""
+    answer = source_of(taxonomy).run(
+        f"SELECT ?p ?o WHERE {{ <{uri}> ?p ?o }} LIMIT {PROPERTY_CAP}", None, None
+    )
+    grouped: dict[str, list[str]] = {}
+    for predicate, value, *_ in answer.result.rows:
+        grouped.setdefault(predicate, []).append(value)
+    return grouped
 
 
 def overview(taxonomy: Taxonomy, lang: str = "en") -> dict[str, Any]:
@@ -318,24 +334,84 @@ def _remember_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
 class _Facts:
     """What a vocabulary is made of, whatever it was counted from."""
 
-    predicates: list[Any]  # most relevant first
+    predicates: list[Any] | None  # most relevant first; None when they could not be read
     types: list[Any]
     subjects: set[str]
     languages: list[str]
     prefixes: list[tuple[str, str]]  # (prefix, namespace) bindings available
     normalize: Any  # URI -> prefixed name
+    extras: dict[str, Any] = field(default_factory=dict)  # what only some kinds of source can tell
+
+
+def _is_literal_range(iri: str) -> bool:
+    """True when a property whose range is *iri* has a literal for its value (a number, a date, a text)."""
+    from rdflib.namespace import RDF, RDFS, XSD  # noqa: PLC0415
+
+    return iri.startswith(str(XSD)) or iri in (str(RDFS.Literal), str(RDF.langString))
+
+
+def _link_sections(
+    triples: list[tuple[str, str, str]], held: set[str], short: Any
+) -> dict[str, Any]:
+    """The properties with a domain and a range, as ``links`` (to a class) and ``attributes`` (to a literal).
+
+    Those whose domain is a type that holds data come first: a first answer is cut, and the properties of the
+    types an agent can query matter more than those of a vocabulary's own declarations.
+    """
+    ordered = sorted(triples, key=lambda triple: triple[1] not in held)
+
+    def rows(wanted: bool) -> list[dict[str, str]]:
+        return [
+            {"predicate": short(p), "from": short(d), "to": short(r)}
+            for p, d, r in ordered
+            if _is_literal_range(r) is wanted
+        ]
+
+    return {_LINKS: rows(False), _ATTRIBUTES: rows(True)}
+
+
+@dataclass
+class _Declared:
+    """What a file says about its own shape: where each property goes, and the first subject of each type."""
+
+    domains: dict[str, str] = field(default_factory=dict)
+    ranges: dict[str, str] = field(default_factory=dict)
+    first_of: dict[str, str] = field(default_factory=dict)
+
+    def extras(self, short: Any) -> dict[str, Any]:
+        """The ``links``, ``examples`` and ``not_read`` of a vocabulary, written the way a live endpoint's are."""
+        from .live_vocabulary import PROBED_TYPES, is_meta  # noqa: PLC0415
+
+        own = [(t, s) for t, s in self.first_of.items() if not is_meta(t)] or list(
+            self.first_of.items()
+        )
+        triples = [(p, d, self.ranges[p]) for p, d in self.domains.items() if p in self.ranges]
+        return {
+            **_link_sections(triples, {t for t, _s in own[:PROBED_TYPES]}, short),
+            "examples": {short(t): s for t, s in own[:PROBED_TYPES]},
+            "not_read": [],
+        }
 
 
 def _facts_from_graph(graph: Any) -> _Facts:
-    from rdflib.namespace import RDF  # noqa: PLC0415
+    from rdflib.namespace import RDF, RDFS  # noqa: PLC0415
 
+    declared = _Declared()
+    for prop, domain in graph.subject_objects(RDFS.domain):
+        declared.domains.setdefault(str(prop), str(domain))
+    for prop, range_ in graph.subject_objects(RDFS.range):
+        declared.ranges.setdefault(str(prop), str(range_))
+    for subject, kind in graph.subject_objects(RDF.type):
+        declared.first_of.setdefault(str(kind), str(subject))
+    short = graph.namespace_manager.normalizeUri
     return _Facts(
         predicates=_by_use(Counter(graph.predicates())),
         types=_by_use(Counter(graph.objects(None, RDF.type))),
         subjects={str(s) for s in graph.subjects()},
         languages=_languages(graph),
         prefixes=[(str(p), str(u)) for p, u in graph.namespaces()],
-        normalize=graph.namespace_manager.normalizeUri,
+        normalize=short,
+        extras=declared.extras(short),
     )
 
 
@@ -343,9 +419,10 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
     """Count what is in a pyoxigraph store: one pass over it, the way its queries see it."""
     import pyoxigraph as ox  # noqa: PLC0415
     from rdflib import Graph  # noqa: PLC0415
-    from rdflib.namespace import RDF  # noqa: PLC0415
+    from rdflib.namespace import RDF, RDFS  # noqa: PLC0415
 
     rdf_type = str(RDF.type)
+    declared = _Declared()
     predicates: Counter = Counter()
     types: Counter = Counter()
     subjects: set[str] = set()
@@ -358,6 +435,11 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
         obj = quad.object
         if predicate == rdf_type and isinstance(obj, ox.NamedNode):
             types[obj.value] += 1
+            declared.first_of.setdefault(obj.value, quad.subject.value)
+        elif isinstance(obj, ox.NamedNode) and predicate == str(RDFS.domain):
+            declared.domains.setdefault(quad.subject.value, obj.value)
+        elif isinstance(obj, ox.NamedNode) and predicate == str(RDFS.range):
+            declared.ranges.setdefault(quad.subject.value, obj.value)
         elif isinstance(obj, ox.Literal) and obj.language:
             languages.add(obj.language)
     names = Graph()  # only for its prefix handling: the default bindings plus the file's own
@@ -370,6 +452,7 @@ def _facts_from_store(store: Any, bindings: dict[str, str]) -> _Facts:
         languages=sorted(languages),
         prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
         normalize=names.namespace_manager.normalizeUri,
+        extras=declared.extras(names.namespace_manager.normalizeUri),
     )
 
 
@@ -381,13 +464,26 @@ def _facts_from_endpoint(source: Any) -> _Facts:
 
     named = facts_of(source)
     names = Graph()  # only for its prefix handling: the default bindings
+    short = names.namespace_manager.normalizeUri
+    extras: dict[str, Any] = {
+        **_link_sections(
+            [(link.predicate, link.domain, link.range) for link in named.links],
+            set(named.examples),
+            short,
+        ),
+        "examples": {short(each): subject for each, subject in named.examples.items()},
+        "classes": None if named.classes is None else _ranked(named.classes, short),
+        "label_predicates": [short(term) for term in named.label_predicates],
+        "not_read": [{"part": part, "reason": reason} for part, reason in named.not_read],
+    }
     return _Facts(
         predicates=named.predicates,
         types=named.types,
         subjects=set(),
         languages=[],  # asking for them is a scan of every literal: a query can ask when it needs one
         prefixes=[(str(p), str(u)) for p, u in names.namespaces()],
-        normalize=names.namespace_manager.normalizeUri,
+        normalize=short,
+        extras=extras,
     )
 
 
@@ -419,19 +515,22 @@ def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
 def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     """The uncached walk; see :func:`vocabulary`."""
     facts = _vocabulary_facts(taxonomy)
-    predicate_uris = {str(p) for p in facts.predicates}
+    predicate_uris = {str(p) for p in facts.predicates or []}
     type_uris = {str(t) for t in facts.types}
     used = predicate_uris | type_uris | facts.subjects
     return {
         "shape": _shape_of(type_uris),
         "namespaces": _used_namespaces(facts.prefixes, used),
-        "predicates": _ranked(facts.predicates, facts.normalize),
+        "predicates": None
+        if facts.predicates is None
+        else _ranked(facts.predicates, facts.normalize),
         "label_predicates": [facts.normalize(p) for p in _terms()["label"] if p in predicate_uris],
         "hierarchy_predicates": [
             facts.normalize(p) for p in _terms()["hierarchy"] if p in predicate_uris
         ],
         "types": _ranked(facts.types, facts.normalize),
         "languages": facts.languages,
+        **facts.extras,
     }
 
 

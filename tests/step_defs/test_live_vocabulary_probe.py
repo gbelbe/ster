@@ -19,8 +19,8 @@ from tests.unit.test_live_vocabulary import (
     OWL_NS,
     RDF_NS,
     SLOW,
-    _asked_types,
-    _typed,
+    _asked_for_an_example,
+    _zoo,
 )
 
 scenarios("../features/mcp/live_vocabulary_probe.feature")
@@ -41,7 +41,7 @@ def ctx() -> Any:
 
 
 def _serve(ctx: dict[str, Any], types: list[str], **options: Any) -> None:
-    typed = _typed(types, tracker=ctx["tracker"], **options)
+    typed = _zoo(types, tracker=ctx["tracker"], **options)
 
     def reply(query: str):
         if query.lstrip().upper().startswith("CONSTRUCT"):
@@ -71,7 +71,7 @@ def eight_slow(ctx: dict[str, Any]) -> None:
 def one_fails(ctx: dict[str, Any]) -> None:
     types = [f"{NS}T{i}" for i in range(THREE)]
     ctx["failing"] = types[1]
-    _serve(ctx, types, failing=[types[1]])
+    _serve(ctx, types, failing=[f"?s a <{types[1]}>"])
 
 
 @given("an endpoint listing twenty types of its own domain")  # noqa: V103
@@ -96,21 +96,21 @@ def warm(ctx: dict[str, Any]) -> None:
     ctx["sent_before"] = len(ctx["server"].requests)
 
 
-@then("the predicates of the two domain types were asked for")  # noqa: V103
+@then("an example of each of the two domain types was asked for")  # noqa: V103
 def domain_asked(ctx: dict[str, Any]) -> None:
-    assert sorted(_asked_types(ctx["server"])) == sorted(DOMAIN)
+    assert sorted(_asked_for_an_example(ctx["server"])) == sorted(DOMAIN)
 
 
-@then("the predicates of rdf:Property and owl:Class were not asked for")  # noqa: V103
+@then("no example of rdf:Property or owl:Class was asked for")  # noqa: V103
 def meta_not_asked(ctx: dict[str, Any]) -> None:
-    asked = _asked_types(ctx["server"])
+    asked = _asked_for_an_example(ctx["server"])
     assert f"{RDF_NS}Property" not in asked
     assert f"{OWL_NS}Class" not in asked
 
 
-@then("the predicates of those types were asked for")  # noqa: V103
+@then("an example of each of those types was asked for")  # noqa: V103
 def those_asked(ctx: dict[str, Any]) -> None:
-    assert sorted(_asked_types(ctx["server"])) == sorted(ctx["types"])
+    assert sorted(_asked_for_an_example(ctx["server"])) == sorted(ctx["types"])
 
 
 @then("the questions overlapped in time")  # noqa: V103
@@ -118,20 +118,19 @@ def overlapped(ctx: dict[str, Any]) -> None:
     assert ctx["tracker"]["peak"] > 1
 
 
-@then("the vocabulary lists the predicates of every type in the order the endpoint named the types")  # noqa: V103
+@then("the vocabulary lists the examples in the order the endpoint named the types")  # noqa: V103
 def in_order(ctx: dict[str, Any]) -> None:
-    assert ctx["facts"].predicates == [f"{each}/p" for each in ctx["types"]]
+    assert list(ctx["facts"].examples) == ctx["types"]
 
 
-@then("the predicates of the other two types are listed")  # noqa: V103
+@then("the examples of the other two types are listed")  # noqa: V103
 def others_listed(ctx: dict[str, Any]) -> None:
-    expected = [f"{each}/p" for each in ctx["types"] if each != ctx["failing"]]
-    assert ctx["facts"].predicates == expected
+    assert list(ctx["facts"].examples) == [each for each in ctx["types"] if each != ctx["failing"]]
 
 
-@then("at most eight predicate questions were sent")  # noqa: V103
+@then("at most eight example questions were sent")  # noqa: V103
 def at_most_eight(ctx: dict[str, Any]) -> None:
-    assert len(_asked_types(ctx["server"])) == EIGHT
+    assert len(_asked_for_an_example(ctx["server"])) == EIGHT
 
 
 @then("an agent's first vocabulary request sends nothing to the endpoint")  # noqa: V103

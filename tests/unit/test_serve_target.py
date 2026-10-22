@@ -43,14 +43,15 @@ def test_file_target_loads_watches_and_saves(ontology):
     assert "https://example.org/A" in taxonomy.owl_classes
 
 
-def test_endpoint_target_loads_live_and_never_saves(endpoint):
+def test_endpoint_target_attaches_the_endpoint_without_reading_it_and_never_saves(endpoint):
     target = EndpointTarget(EndpointSource(endpoint.url, live=True))
 
     taxonomy = target.load()
     target.save(taxonomy)
 
     assert live_endpoint_of(taxonomy) is not None
-    assert [r["query"] for r in endpoint.requests if r["query"].startswith("CONSTRUCT")]
+    # only the connection is checked: nothing about the graph is read before an agent asks for it
+    assert [r["query"] for r in endpoint.requests] == ["ASK { ?s ?p ?o }"]
 
 
 def test_endpoint_target_has_no_file_path_and_no_watcher(endpoint):

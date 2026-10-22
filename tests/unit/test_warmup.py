@@ -99,3 +99,19 @@ def test_a_republished_model_is_warmed_again(monkeypatch):
     api_server.push_taxonomy(tax)
 
     assert seen == [tax]
+
+
+def test_a_live_session_is_never_warmed_up_because_it_has_nothing_to_prepare_here(monkeypatch):
+    from ster.live_source import attach_live_endpoint  # noqa: PLC0415
+    from ster.sparql_endpoint import EndpointSource  # noqa: PLC0415
+
+    started: list[object] = []
+    monkeypatch.setattr(warmup.threading, "Thread", lambda *a, **k: started.append(k) or None)
+    tax = Taxonomy()
+    attach_live_endpoint(tax, EndpointSource("https://endpoint.example/sparql"))
+
+    warmup.start(tax)
+
+    assert started == []
+    assert warmup.loading_seconds(tax) is None
+    assert warmup.status(tax) == {"ready": True}

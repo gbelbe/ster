@@ -39,8 +39,13 @@ def _failed(message: str, *, timed_out: bool = False) -> Answer:
 class LiveSource:
     """Queries run on the endpoint itself, each waiting up to :data:`LIVE_TIMEOUT_S` whatever the caller's *timeout*."""
 
-    def __init__(self, source: EndpointSource) -> None:
+    def __init__(self, source: EndpointSource, wait: float | None = None) -> None:
         self._source = source
+        self._wait = LIVE_TIMEOUT_S if wait is None else wait
+
+    def bounded(self, seconds: float) -> LiveSource:
+        """The same source, for a question that must not wait longer than *seconds* (never longer than its own)."""
+        return LiveSource(self._source, min(seconds, self._wait))
 
     def __repr__(self) -> str:
         return f"LiveSource({self._source.shown})"
@@ -52,7 +57,7 @@ class LiveSource:
         window = window or Window(LIVE_ROW_CAP, 0)  # pragma: no mutate
         asked = windowed(query, window)  # None: the end of the query can't be told
         try:
-            remote = endpoint.query(self._source, query if asked is None else asked, LIVE_TIMEOUT_S)
+            remote = endpoint.query(self._source, query if asked is None else asked, self._wait)
         except endpoint.EndpointTimeout as exc:
             return _failed(str(exc), timed_out=True)
         except endpoint.EndpointError as exc:  # includes NotRdfError
