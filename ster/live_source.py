@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from . import live_breaker
 from . import sparql_endpoint as endpoint
 from .graph_source import LIVE_ENDPOINT_ATTRIBUTE, Answer
 from .query_shaping import Page, Window, query_form, slice_page, trim_page, windowed
@@ -30,10 +31,34 @@ def attach_live_endpoint(taxonomy: Taxonomy, source: EndpointSource) -> None:
     setattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, source)
 
 
-def _failed(message: str, *, timed_out: bool = False) -> Answer:
+def ask(source: EndpointSource, text: str, timeout: float) -> endpoint.RemoteAnswer:
+    """``endpoint.query`` through the endpoint's overload breaker: refused while it is being left alone.
+
+    Only a timeout of the full wait counts against the endpoint; a shorter wait (a discovery question's own)
+    says little about whether it copes, and neither does an error.
+    """
+    breaker = live_breaker.breaker_for(source)
+    breaker.admit()
+    try:
+        answer = endpoint.query(source, text, timeout)
+    except endpoint.EndpointTimeout:
+        if timeout >= LIVE_TIMEOUT_S:
+            breaker.timed_out()
+        else:
+            breaker.inconclusive()
+        raise
+    except endpoint.EndpointError:
+        breaker.inconclusive()
+        raise
+    breaker.answered()
+    return answer
+
+
+def _failed(message: str, *, timed_out: bool = False, overloaded: bool = False) -> Answer:
     from .sparql_query import QueryResult  # noqa: PLC0415  # heavy import, kept lazy
 
-    return Answer(QueryResult([], [], error=message, timed_out=timed_out), _NO_ROWS)
+    result = QueryResult([], [], error=message, timed_out=timed_out, overloaded=overloaded)
+    return Answer(result, _NO_ROWS)
 
 
 class LiveSource:
@@ -57,7 +82,9 @@ class LiveSource:
         window = window or Window(LIVE_ROW_CAP, 0)  # pragma: no mutate
         asked = windowed(query, window)  # None: the end of the query can't be told
         try:
-            remote = endpoint.query(self._source, query if asked is None else asked, self._wait)
+            remote = ask(self._source, query if asked is None else asked, self._wait)
+        except live_breaker.EndpointOverloaded as exc:
+            return _failed(str(exc), overloaded=True)
         except endpoint.EndpointTimeout as exc:
             return _failed(str(exc), timed_out=True)
         except endpoint.EndpointError as exc:  # includes NotRdfError

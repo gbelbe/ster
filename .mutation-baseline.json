@@ -1,6 +1,6 @@
 {
   "__meta__": {
-    "diff_fingerprint": "937106edd602dd6e7f9a7ea9b8de4f3ef04c60ec1de2c75a200e757fe26c3f31"
+    "diff_fingerprint": "58bf4e465ad1d80b6576c38b23423fdae485822ced9708abc7a10ff42159ae5c"
   },
   "ster/agent_view.py::_names": 100.0,
   "ster/agent_view.py::_namespaces_in_use": 100.0,
@@ -26,8 +26,11 @@
   "ster/live_source.py::LiveSource.run": 100.0,
   "ster/live_source.py::_answer": 100.0,
   "ster/live_source.py::_failed": 100.0,
+  "ster/live_source.py::ask": 100.0,
   "ster/live_source.py::attach_live_endpoint": 100.0,
-  "ster/live_vocabulary.py::_names": 90.0,
+  "ster/live_vocabulary.py::_carries_labels": 100.0,
+  "ster/live_vocabulary.py::_links": 100.0,
+  "ster/live_vocabulary.py::_names": 100.0,
   "ster/live_vocabulary.py::_own_types": 100.0,
   "ster/live_vocabulary.py::_predicates": 100.0,
   "ster/live_vocabulary.py::_predicates_of": 100.0,
@@ -41,6 +44,7 @@
   "ster/mcp_context.py::_facts_from_endpoint": 100.0,
   "ster/mcp_context.py::_facts_from_graph": 100.0,
   "ster/mcp_context.py::_facts_from_store": 100.0,
+  "ster/mcp_context.py::_failure_code": 100.0,
   "ster/mcp_context.py::_is_uri": 42.8571,
   "ster/mcp_context.py::_languages": 100.0,
   "ster/mcp_context.py::_live_vocabulary": 100.0,

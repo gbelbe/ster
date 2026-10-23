@@ -20,6 +20,7 @@ class QueryResult:
     error: str = ""
     query_type: str = "SELECT"  # SELECT | ASK | CONSTRUCT | DESCRIBE
     timed_out: bool = False  # stopped by a deadline (see _sandbox), not a bad query
+    overloaded: bool = False  # never sent: the endpoint is being left alone after timing out
 
 
 @dataclass

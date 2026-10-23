@@ -21,7 +21,8 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 
 from . import sparql_endpoint as endpoint
-from .live_source import LIVE_TIMEOUT_S
+from .live_breaker import EndpointOverloaded
+from .live_source import LIVE_TIMEOUT_S, ask
 from .sparql_endpoint import EndpointSource
 
 TERM_CAP = 200  # types asked for; an agent is shown far fewer
@@ -245,14 +246,17 @@ def _described(source: EndpointSource, types: list[str]) -> LiveFacts:
 
 def failure(exc: endpoint.EndpointError) -> dict[str, str]:
     """The answer an agent is given when the endpoint cannot be asked, or is still being read."""
-    return {
-        "error": "loading" if isinstance(exc, StillReading) else "endpoint_error",
-        "message": str(exc),
-    }
+    if isinstance(exc, StillReading):
+        code = "loading"
+    elif isinstance(exc, EndpointOverloaded):
+        code = "endpoint_overloaded"
+    else:
+        code = "endpoint_error"
+    return {"error": code, "message": str(exc)}
 
 
 def _names(source: EndpointSource, text: str) -> list[str]:
-    answer = endpoint.query(source, text, LIVE_TIMEOUT_S)
+    answer = ask(source, text, LIVE_TIMEOUT_S)
     return [row[0] for row in answer.rows if row and row[0]]
 
 
@@ -295,7 +299,7 @@ def _links(source: EndpointSource) -> tuple[list[Link], str]:
 
     text = f"SELECT ?p ?d ?r WHERE {{ ?p <{RDFS.domain}> ?d ; <{RDFS.range}> ?r }} LIMIT {LINK_CAP}"
     try:
-        answer = endpoint.query(source, text, LIVE_TIMEOUT_S)
+        answer = ask(source, text, LIVE_TIMEOUT_S)
     except endpoint.EndpointError as exc:
         return [], str(exc)
     rows = [
@@ -358,9 +362,7 @@ def _carries_labels(source: EndpointSource, term: str) -> tuple[str, bool, str]:
     A predicate nobody uses is told apart from one that could not be asked about: only the first is an answer.
     """
     try:
-        found = endpoint.query(
-            source, f"SELECT ?s WHERE {{ ?s <{term}> [] }} LIMIT 1", LABEL_PROBE_S
-        )
+        found = ask(source, f"SELECT ?s WHERE {{ ?s <{term}> [] }} LIMIT 1", LABEL_PROBE_S)
     except endpoint.EndpointError as exc:
         return term, False, str(exc)
     return term, bool(found.rows), ""

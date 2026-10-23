@@ -705,6 +705,11 @@ def _update_config(**changes: object) -> None:
         pass
 
 
+def saved_setting(name: str) -> object:
+    """What the preferences hold under *name*, unchecked; None when nothing is stored."""
+    return _read_config().get(name)
+
+
 def saved_limit() -> int:
     """The row limit last chosen in the menu, else :data:`DEFAULT_LIMIT`."""
     value = _read_config().get("limit")

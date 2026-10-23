@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from . import sparql_endpoint as endpoint
+from .live_source import ask
 from .live_vocabulary import LiveFacts, facts_of, failure, label_terms
 from .sparql_endpoint import EndpointSource
 
@@ -104,7 +105,7 @@ def _sheet(uri: str, kind: str, properties: dict[str, list[str]]) -> dict[str, A
 
 
 def _properties(source: EndpointSource, uri: str) -> dict[str, list[str]]:
-    answer = endpoint.query(
+    answer = ask(
         source, f"SELECT ?p ?o WHERE {{ <{uri}> ?p ?o }} LIMIT {PROPERTY_CAP}", ENTITY_TIMEOUT_S
     )
     grouped: dict[str, list[str]] = {}

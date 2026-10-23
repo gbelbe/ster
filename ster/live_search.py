@@ -13,6 +13,7 @@ import re
 from typing import Any, Final
 
 from . import sparql_endpoint as endpoint
+from .live_source import ask
 from .live_vocabulary import LiveFacts, facts_of
 from .search_result import SearchResult
 from .sparql_endpoint import EndpointSource
@@ -133,7 +134,7 @@ def _instances(
         return [], asked, [_missing(NO_LABEL_PREDICATE)]
     text = _label_question(facts.label_predicates[0], needle, typed, limit)
     try:
-        answer = endpoint.query(source, text, SEARCH_TIMEOUT_S)
+        answer = ask(source, text, SEARCH_TIMEOUT_S)
     except endpoint.EndpointError as exc:
         return [], asked, [_missing(str(exc))]
     rows = [
@@ -156,7 +157,7 @@ def _with_types(
     subjects = " ".join(f"<{hit['uri']}>" for hit in hits if _IRI.fullmatch(hit["uri"]))
     text = f"SELECT ?s ?t WHERE {{ VALUES ?s {{ {subjects} }} ?s a ?t }} LIMIT {TYPE_ROWS_CAP}"
     try:
-        answer = endpoint.query(source, text, TYPES_TIMEOUT_S)
+        answer = ask(source, text, TYPES_TIMEOUT_S)
     except endpoint.EndpointError as exc:
         return hits, [_missing(str(exc), TYPES_PART)]
     types: dict[str, list[str]] = {}

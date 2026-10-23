@@ -686,8 +686,15 @@ def _execute(
         )
     result = answer.result
     if result.error:
-        return Failure("timeout" if result.timed_out else "query_error", result.error, timed=True)
+        return Failure(_failure_code(result), result.error, timed=not result.overloaded)
     return answer
+
+
+def _failure_code(result: Any) -> str:
+    """What an agent can branch on when a query ended in an error: refused, out of time, or simply wrong."""
+    if result.overloaded:
+        return "endpoint_overloaded"
+    return "timeout" if result.timed_out else "query_error"
 
 
 def _answer_of(answer: Answer, trace: dict[str, Any]) -> dict[str, Any]:
