@@ -11,6 +11,8 @@ from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 from ster.tui.app import _helpers
 
+pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+
 ONTOLOGY = "https://example.org/onto#"
 BASE = 9611
 LOCAL = "http://127.0.0.1"

@@ -21,6 +21,8 @@ from ster.cli import (
     app,
 )
 
+pytestmark = pytest.mark.update_check  # noqa: V107  # pytest reads it
+
 _runner = CliRunner()
 
 

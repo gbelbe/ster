@@ -13,7 +13,7 @@ from ster.query_trace.recorder import NoOpTraceRecorder, set_recorder
 from ster.sparql_query import QueryResult
 from ster.sparql_run import Failure, SparqlRun
 
-pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.mutation, pytest.mark.real_sandbox]  # noqa: V107  # pytest reads it
 
 
 RUN = TraceRef(run_id="r", trace_id="t")

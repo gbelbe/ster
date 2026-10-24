@@ -271,6 +271,9 @@ pythonpath   = [".", "scripts"]
 markers = [
     "integration: end-to-end test that exercises real I/O (deselect with -m 'not integration')",
     "mutation: focused behavioral tests used by mutmut to kill mutants",
+    "server_own: the module's subject is the viewer/API server itself, so the root conftest leaves the real server start-up in place for it",
+    "update_check: the module's subject is the update check, so the root conftest leaves it switched on (the network is mocked there)",
+    "real_sandbox: the module's subject is the SPARQL sandbox process, so mutation-marked tests there keep the real one",
     "tui: drives the Textual app through its async pilot (mount + render + input) — ~800ms/test vs ~100ms for the rest of the suite, 78% of total test time in 9% of the tests. Deselect with -m 'not tui' for fast local iteration; CI runs this tier unconditionally on push to main and on any PR diff not provably confined to ster/assets, kai-extension, or docs (see .github/workflows/ci.yml's 'changes' job).",
 ]
 

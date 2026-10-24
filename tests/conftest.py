@@ -24,9 +24,6 @@ from tests.support.taxonomies import (  # noqa: F401  # fixtures, visible to eve
     tmp_ttl,
 )
 
-# The modules whose subject is the update check: they run it for real (the network is mocked there).
-_UPDATE_CHECK_TESTS = frozenset({"tests.test_cli", "tests.unit.test_version"})
-
 
 @pytest.fixture(autouse=True)
 def _plain_help_output(monkeypatch):
@@ -72,18 +69,6 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     monkeypatch.setattr("ster.warmup._DURATIONS_FILE", bin_cache_dir / "warmup_durations.json")
 
 
-# Modules that test server startup itself, and so must reach the real function.
-_SERVER_OWN_TESTS = frozenset(
-    {
-        "tests.unit.test_server_startup",
-        "tests.unit.test_api_server_background",
-        "tests.unit.test_own_port",
-        "tests.unit.test_tui_context_server",
-        "tests.step_defs.test_server_startup",
-    }
-)
-
-
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _no_background_api_server(request, monkeypatch):
     """Keep unit tests off the network — the TUI opens a real socket otherwise.
@@ -101,7 +86,7 @@ def _no_background_api_server(request, monkeypatch):
     marked ``integration`` are left alone, as are the modules whose subject *is*
     the server: they are the ones that mean it.
     """
-    if "integration" in request.keywords or request.module.__name__ in _SERVER_OWN_TESTS:
+    if "integration" in request.keywords or "server_own" in request.keywords:
         return
 
     from ster import api_server
@@ -116,7 +101,7 @@ def _the_update_check_is_off(request, monkeypatch):
     ``tests/__init__.py`` sets ``STER_NO_UPDATE_CHECK`` for the whole run, which avoids
     non-deterministic cache updates and network noise. The tests of the check itself turn it back on.
     """
-    if request.module.__name__ in _UPDATE_CHECK_TESTS:
+    if "update_check" in request.keywords:
         monkeypatch.delenv("STER_NO_UPDATE_CHECK")
 
 
@@ -244,19 +229,17 @@ def ontology_repo(tmp_path):
 # Mutation campaigns re-run the same tests once per mutant, and every run_sparql there started a fresh
 # sandbox process (~0.3 s). The sandbox is a deadline guard around the same oxigraph query, and
 # run_query_on_taxonomy already answers in-process when it cannot start one, so the mutation-marked tests
-# take that path. The sandbox itself keeps its real process in test_sparql_run.py and the unmarked tests.
-REAL_SANDBOX_MODULES = frozenset({"test_sparql_run"})
-
-
-def skips_the_sandbox(has_mutation_marker: bool, module_name: str) -> bool:
+# take that path. The sandbox itself keeps its real process in the modules marked real_sandbox and in the
+# unmarked tests.
+def skips_the_sandbox(has_mutation_marker: bool, about_the_sandbox: bool) -> bool:
     """Whether a test answers its queries in-process: it is mutation-marked and not about the sandbox."""
-    return has_mutation_marker and module_name.rsplit(".", 1)[-1] not in REAL_SANDBOX_MODULES
+    return has_mutation_marker and not about_the_sandbox
 
 
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _mutation_tests_run_the_query_in_process(request, monkeypatch):
     marked = request.node.get_closest_marker("mutation") is not None
-    if not skips_the_sandbox(marked, request.module.__name__):
+    if not skips_the_sandbox(marked, "real_sandbox" in request.keywords):
         return
     from ster.sparql_query import _sandbox
 
@@ -283,9 +266,7 @@ def _the_viewer_server_is_installed(request):
         def start_background(self, _taxonomy, file_path=None, **options):
             return False
 
-    about_a_server = "integration" in request.keywords or (
-        request.module.__name__ in _SERVER_OWN_TESTS
-    )
+    about_a_server = "integration" in request.keywords or "server_own" in request.keywords
     front_end.install(ApiServerViewer() if about_a_server else QuietViewer())
     yield
     front_end.install(None)

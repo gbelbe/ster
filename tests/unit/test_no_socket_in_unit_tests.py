@@ -14,7 +14,17 @@ timing-dependent failures would be worth less than nothing.
 
 from __future__ import annotations
 
+import pytest
+
 from ster import api_server
+from tests.support.marks import module_marks
+
+SERVER_OWN_MODULES = [
+    "test_server_startup.py",
+    "test_api_server_background.py",
+    "test_own_port.py",
+    "test_tui_context_server.py",
+]
 
 
 def test_the_background_server_is_stubbed_out_by_default() -> None:
@@ -27,8 +37,7 @@ def test_the_background_server_is_stubbed_out_by_default() -> None:
     assert api_server.start_background.__module__ != "ster.api_server"
 
 
-def test_the_servers_own_tests_still_get_the_real_thing() -> None:
-    """The guard must not quietly gut the tests whose subject is the server."""
-    from tests.conftest import _SERVER_OWN_TESTS
-
-    assert "tests.unit.test_server_startup" in _SERVER_OWN_TESTS
+@pytest.mark.parametrize("file_name", SERVER_OWN_MODULES)
+def test_the_servers_own_tests_still_get_the_real_thing(file_name: str) -> None:
+    """The guard must not quietly gut the tests whose subject is the server: they carry the marker."""
+    assert "server_own" in module_marks(file_name)

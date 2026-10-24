@@ -12,6 +12,8 @@ from pytest_bdd import given, scenarios, then, when
 
 from ster import server_settings
 
+pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+
 scenarios("../features/api/server_startup.feature")
 
 NS = "https://example.org/onto#"

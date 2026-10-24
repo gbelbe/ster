@@ -17,6 +17,8 @@ import ster.api_server as srv
 from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 
+pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+
 NS = "https://example.org/onto#"
 
 

@@ -11,7 +11,7 @@ import pytest
 import ster.api_server as srv
 from ster.tui.app import _context_server_notice, _start_context_server
 
-pytestmark = pytest.mark.tui
+pytestmark = [pytest.mark.tui, pytest.mark.server_own]  # noqa: V107  # pytest reads it
 
 
 @pytest.fixture(autouse=True)

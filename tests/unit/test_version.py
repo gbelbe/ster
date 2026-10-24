@@ -10,6 +10,8 @@ import pytest
 import ster._version as version_module
 from ster._version import check_update
 
+pytestmark = pytest.mark.update_check  # noqa: V107  # pytest reads it
+
 
 @pytest.fixture(autouse=True)
 def _hermetic_version_check(monkeypatch):
