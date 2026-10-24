@@ -9,6 +9,8 @@ import pytest
 
 from ster.git.manager import GitManager
 
+STER_GIT_MANAGER__SUBPROCESS = "ster.git.manager._subprocess._git"
+
 
 @pytest.fixture()
 def mgr(tmp_path: Path) -> GitManager:
@@ -24,17 +26,17 @@ def mgr(tmp_path: Path) -> GitManager:
 
 
 def test_check_and_pull_returns_none_on_keyboard_interrupt(mgr: GitManager) -> None:
-    with patch("ster.git.manager._subprocess._git", side_effect=KeyboardInterrupt):
+    with patch(STER_GIT_MANAGER__SUBPROCESS, side_effect=KeyboardInterrupt):
         result = mgr.check_and_pull()
     assert result is None
 
 
 def test_pre_edit_check_returns_none_on_keyboard_interrupt(mgr: GitManager) -> None:
-    with patch("ster.git.manager._subprocess._git", side_effect=KeyboardInterrupt):
+    with patch(STER_GIT_MANAGER__SUBPROCESS, side_effect=KeyboardInterrupt):
         result = mgr.pre_edit_check()
     assert result is None
 
 
 def test_fetch_remote_returns_none_on_keyboard_interrupt(mgr: GitManager) -> None:
-    with patch("ster.git.manager._subprocess._git", side_effect=KeyboardInterrupt):
+    with patch(STER_GIT_MANAGER__SUBPROCESS, side_effect=KeyboardInterrupt):
         mgr.fetch_remote()  # returns None implicitly — must not raise

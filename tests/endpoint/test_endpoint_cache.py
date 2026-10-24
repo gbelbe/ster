@@ -11,6 +11,8 @@ from ster import endpoint_cache as cache
 from ster import sparql_endpoint as ep
 from tests._fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
 
+CONSTRUCT_S_P_O_WHERE_S_P_O = "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}"
+
 URL = "https://a.example/sparql"
 GRAPH = "https://example.org/graphs/arch"
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
@@ -54,7 +56,7 @@ def test_the_key_is_stable():
     "other",
     [
         (URL, GRAPH, None),
-        (URL, None, "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}"),
+        (URL, None, CONSTRUCT_S_P_O_WHERE_S_P_O),
         ("https://b.example/x", None, None),
     ],
 )
@@ -159,8 +161,8 @@ def test_a_cut_short_copy_serves_only_the_same_limit():
 
 
 def test_a_copy_of_a_custom_query_has_no_limit_to_match():
-    _store(query="CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}", truncated=False, limit=None)
-    copy = cache.lookup(URL, None, "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}")
+    _store(query=CONSTRUCT_S_P_O_WHERE_S_P_O, truncated=False, limit=None)
+    copy = cache.lookup(URL, None, CONSTRUCT_S_P_O_WHERE_S_P_O)
 
     assert cache.usable(copy, None)
 

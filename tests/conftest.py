@@ -14,6 +14,7 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests._fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.endpoint import serve  # noqa: F401  # fixture, see taxonomies
 from tests.support.taxonomies import (  # noqa: F401  # fixtures, visible to every test below this folder
     BASE,
     MINIMAL_TURTLE,
@@ -238,21 +239,6 @@ def ontology_repo(tmp_path):
     from tests._ontology_repo import RepoBuilder
 
     return RepoBuilder(tmp_path / "repo")
-
-
-@pytest.fixture
-def serve():
-    """A throwaway SPARQL endpoint per call, closed at the end of the test: ``serve(reply=None)``."""
-    servers: list[FakeEndpoint] = []
-
-    def start(reply=None) -> FakeEndpoint:
-        server = FakeEndpoint(reply) if reply else FakeEndpoint()
-        servers.append(server)
-        return server
-
-    yield start
-    for server in servers:
-        server.close()
 
 
 # Mutation campaigns re-run the same tests once per mutant, and every run_sparql there started a fresh

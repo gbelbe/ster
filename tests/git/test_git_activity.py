@@ -6,6 +6,8 @@ import subprocess
 
 from ster.git.manager import file_activity
 
+UTF_8 = "utf-8"
+
 
 def _git(repo, *args):  # noqa: ANN001
     subprocess.run(["git", *args], cwd=repo, capture_output=True, check=True)
@@ -17,10 +19,10 @@ def test_file_activity_counts_commits(tmp_path) -> None:
     _git(repo, "config", "user.email", "t@example.org")
     _git(repo, "config", "user.name", "Tester")
     f = repo / "o.ttl"
-    f.write_text("v1", encoding="utf-8")
+    f.write_text("v1", encoding=UTF_8)
     _git(repo, "add", "o.ttl")
     _git(repo, "commit", "-m", "one")
-    f.write_text("v2", encoding="utf-8")
+    f.write_text("v2", encoding=UTF_8)
     _git(repo, "commit", "-am", "two")
 
     activity = file_activity(f)
@@ -32,5 +34,5 @@ def test_file_activity_counts_commits(tmp_path) -> None:
 
 def test_file_activity_none_outside_repo(tmp_path) -> None:
     f = tmp_path / "loose.ttl"
-    f.write_text("x", encoding="utf-8")
+    f.write_text("x", encoding=UTF_8)
     assert file_activity(f) is None  # not tracked in any repo
