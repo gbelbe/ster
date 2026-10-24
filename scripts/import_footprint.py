@@ -28,6 +28,7 @@ from pathlib import Path
 
 PACKAGE = "ster"
 TESTS = "tests"
+STANDS_ALONE = 100  # modules: a test file reaching no more than this can be run with its own brick
 CONFTEST = "tests.conftest"
 
 Graph = dict[str, set[str]]
@@ -154,6 +155,15 @@ def reach_in(graph: dict[str, set[str]], start: str) -> set[str]:
     return seen
 
 
+def _reach_sizes(graph: Graph, tests: list[str], in_ster: set[str], loaded: set[str]) -> list[int]:
+    """How many ster modules each test file reaches, with what *loaded* adds for every test; smallest first."""
+    return sorted(len(reach(graph, [t]) & in_ster | loaded) for t in tests)
+
+
+def _median(sizes: list[int]) -> int:
+    return int(statistics.median(sizes)) if sizes else 0
+
+
 def summarize(root: Path) -> dict:
     known = find_modules(root)
     graph = build_graph(known)
@@ -161,15 +171,18 @@ def summarize(root: Path) -> dict:
     in_ster = set(ster_modules)
     shared = reach(graph, [CONFTEST]) & in_ster if CONFTEST in graph else set()
     tests = [n for n, p in known.items() if p.name.startswith("test_") and n.startswith(TESTS)]
-    reaches = sorted(len(reach(graph, [t]) & in_ster | shared) for t in tests)
+    reaches = _reach_sizes(graph, tests, in_ster, shared)
+    own = _reach_sizes(graph, tests, in_ster, set())  # without what conftest loads
     groups = [g & in_ster for g in cycle_groups({n: graph[n] & in_ster for n in ster_modules})]
     return {
         "ster_modules": len(ster_modules),
         "largest_cycle_group": len(groups[0]) if groups else 0,
         "conftest_reach": len(shared),
         "test_files": len(tests),
-        "test_reach_median": int(statistics.median(reaches)) if reaches else 0,
+        "test_reach_median": _median(reaches),
         "test_reach_max": reaches[-1] if reaches else 0,
+        "test_own_reach_median": _median(own),
+        "tests_standing_alone": sum(1 for n in own if n <= STANDS_ALONE),
     }
 
 
@@ -182,6 +195,8 @@ def render(summary: dict) -> str:
             f"test files .................. {summary['test_files']}",
             f"reach of a test file ........ median {summary['test_reach_median']}, "
             f"max {summary['test_reach_max']}",
+            f"reach without conftest ..... median {summary['test_own_reach_median']}; "
+            f"{summary['tests_standing_alone']} test files stand alone (at most {STANDS_ALONE} modules)",
         ]
     )
 

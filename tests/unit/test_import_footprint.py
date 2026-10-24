@@ -17,6 +17,8 @@ _SPEC.loader.exec_module(footprint)
 TANGLED_PAIR = 2  # a and b import each other
 CONFTEST_REACH = 2  # ster and ster.c
 TEST_REACH = 4  # ster, ster.a, ster.b, plus what conftest loads (ster.c)
+ALONE = "tests_standing_alone"
+OWN_REACH = 3  # ster, ster.a, ster.b: what the test file loads without conftest
 
 
 @pytest.fixture
@@ -58,6 +60,27 @@ def test_a_test_file_reaches_its_own_imports_and_conftests(project) -> None:
 
     assert (summary["test_files"], summary["test_reach_median"]) == (1, TEST_REACH)
     assert summary["test_reach_max"] == TEST_REACH
+
+
+def test_a_test_file_is_also_measured_without_what_conftest_loads(project) -> None:
+    summary = footprint.summarize(project)
+
+    assert summary["test_own_reach_median"] == OWN_REACH
+    assert summary[ALONE] == 1  # three modules is well under the limit
+
+
+def test_a_test_file_that_reaches_more_than_the_limit_does_not_stand_alone(
+    project, monkeypatch
+) -> None:
+    monkeypatch.setattr(footprint, "STANDS_ALONE", OWN_REACH - 1)
+
+    assert footprint.summarize(project)[ALONE] == 0
+
+
+def test_a_test_file_at_the_limit_stands_alone(project, monkeypatch) -> None:
+    monkeypatch.setattr(footprint, "STANDS_ALONE", OWN_REACH)
+
+    assert footprint.summarize(project)[ALONE] == 1
 
 
 def test_a_relative_import_resolves_against_the_package_it_sits_in(project) -> None:

@@ -10,6 +10,7 @@ CI prints the same report on every PR (job "Static checks", step summary), so ea
 | Largest cycle group (modules that import each other) | 106 | at most 106, then falling | 2, 4, 5 |
 | Modules a test run loads through `tests/conftest.py` | 264 | far below | 3 |
 | Reach of a test file (median / max) | 264 / 301 | median under 60 | 3 |
+| Test files that reach 100 modules or fewer, without `conftest` (added 2026-10-22, on `main` at `10a7b20`: 176 of 530) | 176 | grows with every brick | 3 |
 | Test files | 491 | n/a | n/a |
 | Import contracts kept | 10 (with #388) | grows each phase | every phase |
 
