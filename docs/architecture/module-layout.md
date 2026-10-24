@@ -189,7 +189,7 @@ package split behind this same shim contract:
     (`load_graph`, `load_graph_cached`, `build_uri_index_cached`,
     `warm_graph_caches`), keyed by file path + mtime, plus `_SPARQL_LOCK`
     (rdflib's SPARQL parser is a process-wide global and not thread-safe —
-    see `tests/unit/test_sparql_thread_safety.py`).
+    see `tests/query/test_sparql_thread_safety.py`).
   - `_execute.py` — `run_query` / `run_query_on_graph`, the shared
     entry-points every caller (TUI, CLI, MCP) uses to execute a SPARQL
     string against a taxonomy, plus result-shaping helpers

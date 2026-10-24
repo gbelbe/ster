@@ -5,6 +5,8 @@ from __future__ import annotations
 from ster.model import RDFClass, Taxonomy
 from ster.sparql_query import build_qname_index
 
+WIDGET = "Widget"
+
 _NS = "https://ex.org/kai/"
 
 
@@ -22,9 +24,9 @@ def test_build_qname_index_includes_standard_prefixes():
 def test_build_qname_index_includes_local_names_from_taxonomy():
     tax = Taxonomy()
     tax.namespace_bindings["kai"] = _NS
-    tax.owl_classes[_NS + "Widget"] = RDFClass(uri=_NS + "Widget")
+    tax.owl_classes[_NS + WIDGET] = RDFClass(uri=_NS + WIDGET)
     idx = build_qname_index(tax)
-    assert "Widget" in idx["kai"]
+    assert WIDGET in idx["kai"]
 
 
 def test_build_qname_index_does_not_duplicate_taxonomy_and_standard_entries():

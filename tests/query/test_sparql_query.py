@@ -8,6 +8,8 @@ import pytest
 
 from ster import sparql_query as sq
 
+SELECT = "SELECT"
+
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 MINIMAL_TTL = """\
@@ -60,7 +62,7 @@ def test_run_query_select(ttl_file: Path) -> None:
         "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> SELECT ?c WHERE { ?c a skos:Concept }",
     )
     assert not result.error
-    assert result.query_type == "SELECT"
+    assert result.query_type == SELECT
     assert "c" in result.columns
     assert len(result.rows) == 3  # Top, Child1, Child2
 
@@ -103,7 +105,7 @@ def test_all_presets_have_required_fields() -> None:
     for p in sq.PRESET_QUERIES:
         assert p.label
         assert p.description
-        assert "SELECT" in p.sparql.upper() or "ASK" in p.sparql.upper()
+        assert SELECT in p.sparql.upper() or "ASK" in p.sparql.upper()
 
 
 def test_preset_missing_definitions(ttl_file: Path) -> None:
@@ -203,12 +205,12 @@ def test_compute_col_widths_empty() -> None:
 @pytest.mark.parametrize(
     "sparql, expected",
     [
-        ("SELECT ?s WHERE { ?s ?p ?o }", "SELECT"),
+        ("SELECT ?s WHERE { ?s ?p ?o }", SELECT),
         ("ASK { ?s ?p ?o }", "ASK"),
         ("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", "CONSTRUCT"),
         ("DESCRIBE ?s WHERE { ?s ?p ?o }", "DESCRIBE"),
-        ("select ?s where { ?s ?p ?o }", "SELECT"),  # case-insensitive
-        ("garbage text", "SELECT"),  # default
+        ("select ?s where { ?s ?p ?o }", SELECT),  # case-insensitive
+        ("garbage text", SELECT),  # default
     ],
 )
 def test_detect_query_type(sparql: str, expected: str) -> None:

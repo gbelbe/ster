@@ -18,6 +18,10 @@ from ster.sparql_query import (
 )
 from ster.sparql_query import _caching as _sq_caching
 
+TEST_TTL = "test.ttl"
+UTF_8 = "utf-8"
+QUERY = "query"
+
 _VALID_TTL = (
     "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
     "@prefix kai: <https://ex.org/kai/> .\n"
@@ -35,24 +39,24 @@ def _clear_caches():
 
 
 def test_warm_populates_graph_cache(tmp_path: Path) -> None:
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
     warm_graph_caches([ttl])
     key = _cache_key([ttl])
     assert key in _graph_cache
 
 
 def test_warm_populates_uri_index_cache(tmp_path: Path) -> None:
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
     warm_graph_caches([ttl])
     key = _cache_key([ttl])
     assert key in _uri_index_cache
 
 
 def test_warm_evicts_stale_graph_entry(tmp_path: Path) -> None:
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
     # Insert a stale entry with a fake old mtime key
     stale_key = ((str(ttl), 0.0),)
     import rdflib
@@ -65,8 +69,8 @@ def test_warm_evicts_stale_graph_entry(tmp_path: Path) -> None:
 
 
 def test_warm_evicts_stale_uri_index_entry(tmp_path: Path) -> None:
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
     stale_key = ((str(ttl), 0.0),)
     _uri_index_cache[stale_key] = {}
     warm_graph_caches([ttl])
@@ -76,8 +80,8 @@ def test_warm_evicts_stale_uri_index_entry(tmp_path: Path) -> None:
 
 
 def test_run_query_hits_cache_after_warm(tmp_path: Path) -> None:
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
     warm_graph_caches([ttl])
     with patch("ster.sparql_query.load_graph") as mock_load:
         run_query([ttl], "SELECT ?s WHERE { ?s a ?t }")
@@ -89,8 +93,8 @@ def test_run_query_hits_cache_after_warm(tmp_path: Path) -> None:
 
 def test_warm_executes_preload_query_on_cached_graph(tmp_path: Path) -> None:
     """warm_graph_caches calls g.query() with a LIMIT 0 query after populating the cache."""
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
 
     recorded: list[str] = []
     orig = rdflib.Graph.query
@@ -99,7 +103,7 @@ def test_warm_executes_preload_query_on_cached_graph(tmp_path: Path) -> None:
         recorded.append(str(sparql))
         return orig(self, sparql, *a, **kw)  # type: ignore[arg-type]
 
-    with patch.object(rdflib.Graph, "query", _track):
+    with patch.object(rdflib.Graph, QUERY, _track):
         warm_graph_caches([ttl])
 
     assert any("LIMIT 0" in q for q in recorded), (
@@ -109,10 +113,10 @@ def test_warm_executes_preload_query_on_cached_graph(tmp_path: Path) -> None:
 
 def test_warm_preload_survives_query_exception(tmp_path: Path) -> None:
     """If g.query() raises during pre-load, warm_graph_caches still completes and cache is populated."""
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
 
-    with patch.object(rdflib.Graph, "query", side_effect=Exception("plugin error")):
+    with patch.object(rdflib.Graph, QUERY, side_effect=Exception("plugin error")):
         warm_graph_caches([ttl])  # must not raise
 
     assert _cache_key([ttl]) in _graph_cache
@@ -120,8 +124,8 @@ def test_warm_preload_survives_query_exception(tmp_path: Path) -> None:
 
 def test_warm_preload_skipped_when_no_graph_in_cache(tmp_path: Path) -> None:
     """If the graph is absent from _graph_cache at pre-load time, no query is attempted."""
-    ttl = tmp_path / "test.ttl"
-    ttl.write_text(_VALID_TTL, encoding="utf-8")
+    ttl = tmp_path / TEST_TTL
+    ttl.write_text(_VALID_TTL, encoding=UTF_8)
 
     orig_build = _sq.build_uri_index_cached
 
@@ -139,7 +143,7 @@ def test_warm_preload_skipped_when_no_graph_in_cache(tmp_path: Path) -> None:
 
     with (
         patch.object(_sq_caching, "build_uri_index_cached", _build_then_clear),
-        patch.object(rdflib.Graph, "query", _track),
+        patch.object(rdflib.Graph, QUERY, _track),
     ):
         warm_graph_caches([ttl])
 

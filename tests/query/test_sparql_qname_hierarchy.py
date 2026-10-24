@@ -5,6 +5,15 @@ from __future__ import annotations
 from ster.model import RDFClass, Taxonomy
 from ster.sparql_query import build_uri_index, qname_level_candidates
 
+ROOTS = "roots"
+THING = "Thing"
+ANALOGDEVICE = "AnalogDevice"
+DIGITAL = "Digital"
+SWITCH = "Switch"
+CHILDREN = "children"
+CLASS = "class"
+MYDEVICE = "MyDevice"
+
 _NS = "https://ex.org/kai/"
 
 
@@ -18,10 +27,10 @@ def _make_hierarchy_taxonomy() -> Taxonomy:
     tax = Taxonomy()
     tax.namespace_bindings["kai"] = _NS
 
-    thing = RDFClass(uri=_NS + "Thing")
-    digital = RDFClass(uri=_NS + "Digital", sub_class_of=[_NS + "Thing"])
-    switch = RDFClass(uri=_NS + "Switch", sub_class_of=[_NS + "Digital"])
-    analog = RDFClass(uri=_NS + "AnalogDevice")
+    thing = RDFClass(uri=_NS + THING)
+    digital = RDFClass(uri=_NS + DIGITAL, sub_class_of=[_NS + THING])
+    switch = RDFClass(uri=_NS + SWITCH, sub_class_of=[_NS + DIGITAL])
+    analog = RDFClass(uri=_NS + ANALOGDEVICE)
 
     for cls in (thing, digital, switch, analog):
         tax.owl_classes[cls.uri] = cls
@@ -34,23 +43,23 @@ def _make_hierarchy_taxonomy() -> Taxonomy:
 def test_roots_contain_parentless_classes() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    roots = idx["kai"]["roots"]
-    assert "Thing" in roots
-    assert "AnalogDevice" in roots
+    roots = idx["kai"][ROOTS]
+    assert THING in roots
+    assert ANALOGDEVICE in roots
 
 
 def test_roots_exclude_classes_with_parent_in_namespace() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    roots = idx["kai"]["roots"]
-    assert "Digital" not in roots
-    assert "Switch" not in roots
+    roots = idx["kai"][ROOTS]
+    assert DIGITAL not in roots
+    assert SWITCH not in roots
 
 
 def test_roots_sorted_alphabetically() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    roots = idx["kai"]["roots"]
+    roots = idx["kai"][ROOTS]
     assert roots == sorted(roots)
 
 
@@ -60,17 +69,17 @@ def test_roots_sorted_alphabetically() -> None:
 def test_children_map_records_direct_subclasses() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    children = idx["kai"]["children"]
-    assert "Digital" in children["Thing"]
-    assert "Switch" in children["Digital"]
+    children = idx["kai"][CHILDREN]
+    assert DIGITAL in children[THING]
+    assert SWITCH in children[DIGITAL]
 
 
 def test_leaf_class_absent_from_children_keys() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    children = idx["kai"]["children"]
-    assert "AnalogDevice" not in children
-    assert "Switch" not in children
+    children = idx["kai"][CHILDREN]
+    assert ANALOGDEVICE not in children
+    assert SWITCH not in children
 
 
 def test_unbound_namespace_class_excluded_from_hierarchy():
@@ -80,8 +89,8 @@ def test_unbound_namespace_class_excluded_from_hierarchy():
     tax.owl_classes["https://other.org/Unrelated"] = RDFClass(uri="https://other.org/Unrelated")
     idx = build_uri_index(tax)
     assert "kai" in idx
-    all_roots_and_children = set(idx["kai"]["roots"])
-    for children in idx["kai"]["children"].values():
+    all_roots_and_children = set(idx["kai"][ROOTS])
+    for children in idx["kai"][CHILDREN].values():
         all_roots_and_children |= set(children)
     assert "Unrelated" not in all_roots_and_children
 
@@ -92,7 +101,7 @@ def test_class_uri_equal_to_bare_namespace_is_skipped():
     tax = _make_hierarchy_taxonomy()
     tax.owl_classes[_NS] = RDFClass(uri=_NS)
     idx = build_uri_index(tax)
-    all_roots = idx["kai"]["roots"]
+    all_roots = idx["kai"][ROOTS]
     assert "" not in all_roots
 
 
@@ -101,7 +110,7 @@ def test_unbound_namespace_individual_excluded_from_hierarchy():
 
     tax = _make_hierarchy_taxonomy()
     tax.owl_individuals["https://other.org/ghost"] = OWLIndividual(
-        uri="https://other.org/ghost", types=[_NS + "Thing"]
+        uri="https://other.org/ghost", types=[_NS + THING]
     )
     idx = build_uri_index(tax)
     # No crash, and the individual doesn't leak into the kai namespace bucket
@@ -112,7 +121,7 @@ def test_individual_uri_equal_to_bare_namespace_is_skipped():
     from ster.model import OWLIndividual
 
     tax = _make_hierarchy_taxonomy()
-    tax.owl_individuals[_NS] = OWLIndividual(uri=_NS, types=[_NS + "Thing"])
+    tax.owl_individuals[_NS] = OWLIndividual(uri=_NS, types=[_NS + THING])
     # No crash — the bare-namespace individual has no local name to index
     build_uri_index(tax)
 
@@ -120,9 +129,9 @@ def test_individual_uri_equal_to_bare_namespace_is_skipped():
 def test_children_sorted_alphabetically() -> None:
     tax = _make_hierarchy_taxonomy()
     # Add two children to Thing
-    tax.owl_classes[_NS + "Zebra"] = RDFClass(uri=_NS + "Zebra", sub_class_of=[_NS + "Thing"])
+    tax.owl_classes[_NS + "Zebra"] = RDFClass(uri=_NS + "Zebra", sub_class_of=[_NS + THING])
     idx = build_uri_index(tax)
-    children_of_thing = idx["kai"]["children"]["Thing"]
+    children_of_thing = idx["kai"][CHILDREN][THING]
     assert children_of_thing == sorted(children_of_thing)
 
 
@@ -132,76 +141,76 @@ def test_children_sorted_alphabetically() -> None:
 def test_level_candidates_root_returns_roots() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "", "", "class")
+    results = qname_level_candidates(idx, "kai", "", "", CLASS)
     names = [name for name, _ in results]
-    assert "Thing" in names
-    assert "AnalogDevice" in names
-    assert "Digital" not in names
-    assert "Switch" not in names
+    assert THING in names
+    assert ANALOGDEVICE in names
+    assert DIGITAL not in names
+    assert SWITCH not in names
 
 
 def test_level_candidates_child_level_returns_direct_children() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "Thing", "", "class")
+    results = qname_level_candidates(idx, "kai", THING, "", CLASS)
     names = [name for name, _ in results]
-    assert "Digital" in names
-    assert "Thing" not in names
-    assert "Switch" not in names
+    assert DIGITAL in names
+    assert THING not in names
+    assert SWITCH not in names
 
 
 def test_level_candidates_has_children_flag_true_for_parent() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "", "", "class")
+    results = qname_level_candidates(idx, "kai", "", "", CLASS)
     by_name = dict(results)
-    assert by_name["Thing"] is True
+    assert by_name[THING] is True
 
 
 def test_level_candidates_has_children_flag_false_for_leaf() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "", "", "class")
+    results = qname_level_candidates(idx, "kai", "", "", CLASS)
     by_name = dict(results)
-    assert by_name["AnalogDevice"] is False
+    assert by_name[ANALOGDEVICE] is False
 
 
 def test_level_candidates_filter_applied() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "", "An", "class")
+    results = qname_level_candidates(idx, "kai", "", "An", CLASS)
     names = [name for name, _ in results]
-    assert "AnalogDevice" in names
-    assert "Thing" not in names
+    assert ANALOGDEVICE in names
+    assert THING not in names
 
 
 def test_level_candidates_filter_case_insensitive() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "", "an", "class")
+    results = qname_level_candidates(idx, "kai", "", "an", CLASS)
     names = [name for name, _ in results]
-    assert "AnalogDevice" in names
+    assert ANALOGDEVICE in names
 
 
 def test_level_candidates_any_context_includes_individuals_at_root() -> None:
     from ster.model import OWLIndividual
 
     tax = _make_hierarchy_taxonomy()
-    tax.owl_individuals[_NS + "MyDevice"] = OWLIndividual(uri=_NS + "MyDevice")
+    tax.owl_individuals[_NS + MYDEVICE] = OWLIndividual(uri=_NS + MYDEVICE)
     idx = build_uri_index(tax)
     results = qname_level_candidates(idx, "kai", "", "", "any")
     names = [name for name, _ in results]
-    assert "MyDevice" in names
+    assert MYDEVICE in names
 
 
 def test_level_candidates_unknown_prefix_returns_empty() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    assert qname_level_candidates(idx, "unknown", "", "", "class") == []
+    assert qname_level_candidates(idx, "unknown", "", "", CLASS) == []
 
 
 def test_level_candidates_parent_with_no_children_returns_empty() -> None:
     tax = _make_hierarchy_taxonomy()
     idx = build_uri_index(tax)
-    results = qname_level_candidates(idx, "kai", "AnalogDevice", "", "class")
+    results = qname_level_candidates(idx, "kai", ANALOGDEVICE, "", CLASS)
     assert results == []

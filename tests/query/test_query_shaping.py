@@ -26,9 +26,24 @@ from ster.query_shaping import (
     windowed,
 )
 
+HTTPS_EXAMPLE_ORG = "https://example.org/"
+SELECT_S_WHERE_S_A_ZOO_DOG = "SELECT ?s WHERE { ?s a zoo:Dog }"
+ROW_COUNT = "row_count"
+SELECT = "SELECT"
+TRUNCATED = "truncated"
+NEXT_OFFSET = "next_offset"
+ZOO_HASTAIL = "zoo:hasTail"
+ASK_S_P_O = "ASK { ?s ?p ?o }"
+ZOO_DOG_ = "zoo:Dog"
+TRUNCATION_HINT = "truncation_hint"
+OFFSET = "offset"
+LIMIT_26 = " LIMIT 26"
+LIMIT_10 = " LIMIT 10"
+
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 NS = "https://example.org/zoo#"
-PREFIXES = {"zoo": NS, "ex": "https://example.org/"}
+ZOO_PREFIX = f"PREFIX zoo: <{NS}>"
+PREFIXES = {"zoo": NS, "ex": HTTPS_EXAMPLE_ORG}
 MAXIMUM = 1000
 LIMIT = 3
 TOTAL = 10
@@ -117,7 +132,7 @@ def test_trim_page_remembers_where_the_window_started():
 def test_a_uri_in_a_known_namespace_becomes_a_prefixed_name():
     rows, used = compress_uris([[NS + "Dog", "Dog"]], PREFIXES)
 
-    assert rows == [["zoo:Dog", "Dog"]]
+    assert rows == [[ZOO_DOG_, "Dog"]]
     assert used == {"zoo": NS}
 
 
@@ -134,11 +149,11 @@ def test_a_uri_outside_every_known_namespace_stays_whole():
 
 
 def test_the_longest_matching_namespace_wins():
-    nested = {"ex": "https://example.org/", "zoo": NS}
+    nested = {"ex": HTTPS_EXAMPLE_ORG, "zoo": NS}
 
     rows, used = compress_uris([[NS + "Dog"]], nested)
 
-    assert rows == [["zoo:Dog"]]
+    assert rows == [[ZOO_DOG_]]
     assert used == {"zoo": NS}
 
 
@@ -150,7 +165,7 @@ def test_a_local_part_that_is_not_a_plain_name_keeps_the_uri_whole(local):
 
 
 def test_text_that_is_not_a_uri_is_left_alone():
-    rows = [["zoo:Dog"], ["a literal"], ["42"]]
+    rows = [[ZOO_DOG_], ["a literal"], ["42"]]
 
     assert compress_uris(rows, PREFIXES) == (rows, {})
 
@@ -167,14 +182,14 @@ def test_compressing_does_not_change_the_input():
 
 
 def test_a_known_prefix_used_without_a_declaration_gets_one():
-    out = declare_prefixes("SELECT ?s WHERE { ?s a zoo:Dog }", PREFIXES)
+    out = declare_prefixes(SELECT_S_WHERE_S_A_ZOO_DOG, PREFIXES)
 
-    assert out.startswith(f"PREFIX zoo: <{NS}>\n")
-    assert out.endswith("SELECT ?s WHERE { ?s a zoo:Dog }")
+    assert out.startswith(f"{ZOO_PREFIX}\n")
+    assert out.endswith(SELECT_S_WHERE_S_A_ZOO_DOG)
 
 
 def test_a_prefix_the_query_already_declares_is_not_declared_twice():
-    query = f"PREFIX zoo: <{NS}>\nSELECT ?s WHERE {{ ?s a zoo:Dog }}"
+    query = f"{ZOO_PREFIX}\nSELECT ?s WHERE {{ ?s a zoo:Dog }}"
 
     assert declare_prefixes(query, PREFIXES) == query
 
@@ -240,8 +255,8 @@ def _payload(rows: list[list[str]]) -> dict:
     return {
         "columns": ["s"],
         "rows": rows,
-        "row_count": len(rows),
-        "query_type": "SELECT",
+        ROW_COUNT: len(rows),
+        "query_type": SELECT,
         "trace": TRACE,
     }
 
@@ -252,8 +267,8 @@ def test_an_answer_that_fits_carries_no_paging_keys():
     out = paged(_payload(rows), Page(rows=rows, total=2, has_more=False, offset=0))
 
     assert out["rows"] == rows
-    assert out["row_count"] == len(rows)
-    assert not {"truncated", "next_offset", "offset", "truncation_hint"} & out.keys()
+    assert out[ROW_COUNT] == len(rows)
+    assert not {TRUNCATED, NEXT_OFFSET, OFFSET, TRUNCATION_HINT} & out.keys()
 
 
 def test_a_cut_answer_says_how_many_matched_and_where_to_go_on():
@@ -262,11 +277,11 @@ def test_a_cut_answer_says_how_many_matched_and_where_to_go_on():
 
     out = paged(_payload(rows), Page(rows=rows, total=total, has_more=True, offset=0))
 
-    assert out["truncated"] is True
-    assert out["row_count"] == total
-    assert out["next_offset"] == SHOWN
-    assert f"{total} rows matched" in out["truncation_hint"]
-    assert f"offset={SHOWN}" in out["truncation_hint"]
+    assert out[TRUNCATED] is True
+    assert out[ROW_COUNT] == total
+    assert out[NEXT_OFFSET] == SHOWN
+    assert f"{total} rows matched" in out[TRUNCATION_HINT]
+    assert f"offset={SHOWN}" in out[TRUNCATION_HINT]
 
 
 def test_a_cut_answer_of_a_source_that_cannot_count_says_there_is_more():
@@ -274,10 +289,10 @@ def test_a_cut_answer_of_a_source_that_cannot_count_says_there_is_more():
 
     out = paged(_payload(rows), Page(rows=rows, total=None, has_more=True, offset=0))
 
-    assert out["truncated"] is True
-    assert "row_count" not in out
-    assert "More rows exist" in out["truncation_hint"]
-    assert f"offset={SHOWN}" in out["truncation_hint"]
+    assert out[TRUNCATED] is True
+    assert ROW_COUNT not in out
+    assert "More rows exist" in out[TRUNCATION_HINT]
+    assert f"offset={SHOWN}" in out[TRUNCATION_HINT]
 
 
 def test_a_later_page_says_where_it_starts_and_where_the_next_one_does():
@@ -285,9 +300,9 @@ def test_a_later_page_says_where_it_starts_and_where_the_next_one_does():
 
     out = paged(_payload(rows), Page(rows=rows, total=SHOWN * 3, has_more=True, offset=SHOWN))
 
-    assert out["offset"] == SHOWN
-    assert out["next_offset"] == SHOWN * 2
-    assert f"showing {SHOWN + 1}-{SHOWN * 2}" in out["truncation_hint"]
+    assert out[OFFSET] == SHOWN
+    assert out[NEXT_OFFSET] == SHOWN * 2
+    assert f"showing {SHOWN + 1}-{SHOWN * 2}" in out[TRUNCATION_HINT]
 
 
 def test_the_last_page_has_an_offset_but_no_next_one():
@@ -295,9 +310,9 @@ def test_the_last_page_has_an_offset_but_no_next_one():
 
     out = paged(_payload(rows), Page(rows=rows, total=SHOWN + 2, has_more=False, offset=SHOWN))
 
-    assert out["offset"] == SHOWN
-    assert "truncated" not in out
-    assert "next_offset" not in out
+    assert out[OFFSET] == SHOWN
+    assert TRUNCATED not in out
+    assert NEXT_OFFSET not in out
 
 
 def test_the_rest_of_the_payload_travels_and_the_original_is_not_changed():
@@ -314,18 +329,18 @@ def test_the_rest_of_the_payload_travels_and_the_original_is_not_changed():
 
 
 def test_the_longest_namespace_wins_even_when_a_shorter_one_would_also_make_a_valid_name():
-    nested = {"ex": "https://example.org/", "zoo": "https://example.org/zoo-"}
+    nested = {"ex": HTTPS_EXAMPLE_ORG, "zoo": "https://example.org/zoo-"}
 
     rows, used = compress_uris([["https://example.org/zoo-Dog"]], nested)
 
-    assert rows == [["zoo:Dog"]]
+    assert rows == [[ZOO_DOG_]]
     assert used == {"zoo": "https://example.org/zoo-"}
 
 
 def test_the_hint_for_a_counted_answer_is_exactly_this():
     page = Page(rows=[["x"]] * SHOWN, total=SHOWN + THE_REST, has_more=True, offset=0)
 
-    assert paged({}, page)["truncation_hint"] == (
+    assert paged({}, page)[TRUNCATION_HINT] == (
         f"{SHOWN + THE_REST} rows matched; showing 1-{SHOWN}. Next page: offset={SHOWN}. "
         "Or filter, or aggregate (COUNT, GROUP BY)."
     )
@@ -334,7 +349,7 @@ def test_the_hint_for_a_counted_answer_is_exactly_this():
 def test_the_hint_for_an_answer_that_could_not_be_counted_is_exactly_this():
     page = Page(rows=[["x"]] * SHOWN, total=None, has_more=True, offset=SHOWN)
 
-    assert paged({}, page)["truncation_hint"] == (
+    assert paged({}, page)[TRUNCATION_HINT] == (
         f"More rows exist; showing {SHOWN + 1}-{SHOWN * 2}. Next page: offset={SHOWN * 2}. "
         "Or filter, or aggregate (COUNT, GROUP BY)."
     )
@@ -349,7 +364,7 @@ def test_a_prefix_declared_in_capitals_is_still_a_declaration():
 def test_a_prefix_followed_by_a_name_that_is_not_ascii_is_a_use():
     out = declare_prefixes("SELECT * WHERE { zoo:Éléphant ?p ?o }", PREFIXES)
 
-    assert out.startswith(f"PREFIX zoo: <{NS}>\n")
+    assert out.startswith(f"{ZOO_PREFIX}\n")
 
 
 # ── query_terms: the names a query uses, as full IRIs ─────────────────────────
@@ -358,9 +373,9 @@ ZOO_DOG = NS + "Dog"
 
 
 def test_a_prefixed_name_is_read_with_its_full_iri():
-    terms = query_terms("SELECT ?s WHERE { ?s a zoo:Dog }", PREFIXES)
+    terms = query_terms(SELECT_S_WHERE_S_A_ZOO_DOG, PREFIXES)
 
-    assert terms == [Term("zoo:Dog", ZOO_DOG)]
+    assert terms == [Term(ZOO_DOG_, ZOO_DOG)]
 
 
 def test_an_iri_between_brackets_is_a_term():
@@ -376,7 +391,7 @@ def test_a_prefix_the_query_declares_itself_is_used_to_expand():
 
 
 def test_the_declaration_itself_is_not_a_term():
-    query = f"PREFIX zoo: <{NS}>\nSELECT ?s WHERE {{ ?s ?p ?o }}"
+    query = f"{ZOO_PREFIX}\nSELECT ?s WHERE {{ ?s ?p ?o }}"
 
     assert query_terms(query, PREFIXES) == []
 
@@ -409,15 +424,15 @@ def test_no_more_than_the_cap_of_terms_are_returned():
 
 
 def test_a_misspelt_name_gets_the_closest_known_one():
-    assert closest("zoo:hasTial", ["zoo:hasTail", "zoo:eats"]) == "zoo:hasTail"
+    assert closest("zoo:hasTial", [ZOO_HASTAIL, "zoo:eats"]) == ZOO_HASTAIL
 
 
 def test_a_name_that_resembles_nothing_gets_no_suggestion():
-    assert closest("zoo:qqqqq", ["zoo:hasTail", "zoo:eats"]) is None
+    assert closest("zoo:qqqqq", [ZOO_HASTAIL, "zoo:eats"]) is None
 
 
 def test_the_suggestion_is_the_best_of_several_close_ones():
-    assert closest("zoo:hasTai", ["zoo:hasTails", "zoo:hasTail"]) == "zoo:hasTail"
+    assert closest("zoo:hasTai", ["zoo:hasTails", ZOO_HASTAIL]) == ZOO_HASTAIL
 
 
 def test_nothing_known_gives_no_suggestion():
@@ -434,12 +449,12 @@ def test_a_name_only_two_thirds_alike_is_not_offered_as_what_was_meant():
 @pytest.mark.parametrize(
     ("query", "form"),
     [
-        ("SELECT ?s WHERE { ?s ?p ?o }", "SELECT"),
-        ("select ?s where { ?s ?p ?o }", "SELECT"),
-        ("ASK { ?s ?p ?o }", "ASK"),
+        ("SELECT ?s WHERE { ?s ?p ?o }", SELECT),
+        ("select ?s where { ?s ?p ?o }", SELECT),
+        (ASK_S_P_O, "ASK"),
         ("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", "CONSTRUCT"),
         ("DESCRIBE <https://example.org/a>", "DESCRIBE"),
-        (f"PREFIX zoo: <{NS}>\nASK {{ zoo:a ?p ?o }}", "ASK"),
+        (f"{ZOO_PREFIX}\nASK {{ zoo:a ?p ?o }}", "ASK"),
         ("# a SELECT in a comment\nASK { ?s ?p ?o }", "ASK"),
         ("", ""),
         ("INSERT DATA { <a> <b> <c> }", ""),
@@ -462,7 +477,7 @@ SMALL = Window(5, 0)
 
 
 def test_a_query_without_limit_gets_one_row_more_than_the_page_so_that_more_is_known():
-    assert windowed(LISTING, FIRST) == LISTING + " LIMIT 26"
+    assert windowed(LISTING, FIRST) == LISTING + LIMIT_26
 
 
 def test_a_later_page_gets_an_offset_too():
@@ -476,7 +491,7 @@ def test_the_order_by_is_kept_in_front_of_the_limit_so_that_pages_are_stable():
 
 
 def test_a_limit_smaller_than_the_page_is_kept():
-    assert windowed(LISTING + " LIMIT 10", FIRST) == LISTING + " LIMIT 10"
+    assert windowed(LISTING + LIMIT_10, FIRST) == LISTING + LIMIT_10
 
 
 def test_a_limit_larger_than_the_page_is_cut_to_the_page_and_a_spare_row():
@@ -503,7 +518,7 @@ def test_the_page_after_the_last_row_of_a_limited_query_asks_for_nothing_more():
 
 
 def test_a_page_wholly_beyond_the_limit_asks_for_zero_rows():
-    assert windowed(LISTING + " LIMIT 10", LATER_PAGE) == LISTING + " LIMIT 0 OFFSET 25"
+    assert windowed(LISTING + LIMIT_10, LATER_PAGE) == LISTING + " LIMIT 0 OFFSET 25"
 
 
 def test_the_word_limit_is_case_insensitive():
@@ -521,17 +536,17 @@ def test_a_limit_in_a_string_an_iri_or_a_comment_is_not_the_queries_limit():
 def test_a_limit_inside_a_subquery_is_left_alone_and_the_page_is_added_at_the_end():
     query = "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 3 } }"
 
-    assert windowed(query, FIRST) == query + " LIMIT 26"
+    assert windowed(query, FIRST) == query + LIMIT_26
 
 
 def test_a_group_by_and_having_stay_in_front_of_the_limit():
     query = "SELECT ?p (COUNT(*) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING (COUNT(*) > 1)"
 
-    assert windowed(query, FIRST) == query + " LIMIT 26"
+    assert windowed(query, FIRST) == query + LIMIT_26
 
 
 def test_an_ask_is_left_as_it_is():
-    assert windowed("ASK { ?s ?p ?o }", FIRST) == "ASK { ?s ?p ?o }"
+    assert windowed(ASK_S_P_O, FIRST) == ASK_S_P_O
 
 
 def test_a_construct_is_left_as_it_is():
@@ -547,7 +562,7 @@ def test_a_values_block_after_the_modifiers_cannot_be_windowed_safely():
 
 
 def test_a_query_with_no_group_to_end_cannot_be_windowed():
-    assert windowed("SELECT", FIRST) is None
+    assert windowed(SELECT, FIRST) is None
 
 
 def test_the_end_of_the_first_group_is_the_end_of_the_first_group():

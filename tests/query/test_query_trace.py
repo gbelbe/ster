@@ -20,31 +20,39 @@ from ster.query_trace.recorder import (
 from ster.query_trace.subgraph import trace_subgraph
 from ster.query_trace.validation import validate_events
 
+COMPLETED = "completed"
+JSONL = "*.jsonl"
+STEP_COMPLETED = "step_completed"
+STATUS = "status"
+STEP_1 = "step-1"
+RESOLVE_THE_ENTITY = "Resolve the entity"
+SELECT_WHERE = "SELECT * WHERE {}"
+
 
 def test_jsonl_recorder_writes_one_journal_with_ordered_events(tmp_path):
     recorder = JsonlTraceRecorder(tmp_path)
     ref = recorder.start_run("What is Ontology?", graph_id="kai")
     recorder.record(
         Event(
-            event="step_completed",
+            event=STEP_COMPLETED,
             run_id=ref.run_id,
             trace_id=ref.trace_id,
             sequence=2,
-            step_id="step-1",
-            payload={"objective": "Resolve the entity", "query": "SELECT * WHERE {}"},
+            step_id=STEP_1,
+            payload={"objective": RESOLVE_THE_ENTITY, "query": SELECT_WHERE},
         )
     )
     recorder.finish(ref)
 
-    path = next(tmp_path.rglob("*.jsonl"))
+    path = next(tmp_path.rglob(JSONL))
     events = list(read_events(path))
     assert [event.event for event in events] == [
         "run_started",
-        "step_completed",
+        STEP_COMPLETED,
         "run_completed",
     ]
     assert [event.sequence for event in events] == [1, 2, 3]
-    assert json.loads(path.read_text().splitlines()[-1])["payload"]["status"] == "completed"
+    assert json.loads(path.read_text().splitlines()[-1])["payload"][STATUS] == COMPLETED
     assert validate_events(events) == []
 
 
@@ -59,8 +67,8 @@ def test_trace_validation_rejects_non_contiguous_events():
 
 def test_trace_validation_reports_all_structural_errors():
     events = [
-        Event("step_completed", "run-a", "trace-a", 2, event_id="duplicate"),
-        Event("step_completed", "run-b", "trace-b", 2, event_id="duplicate"),
+        Event(STEP_COMPLETED, "run-a", "trace-a", 2, event_id="duplicate"),
+        Event(STEP_COMPLETED, "run-b", "trace-b", 2, event_id="duplicate"),
     ]
 
     errors = validate_events(events)
@@ -95,24 +103,24 @@ def test_trace_materializes_steps_queries_and_results_as_prov_dataset(tmp_path):
             ref.run_id,
             ref.trace_id,
             2,
-            step_id="step-1",
+            step_id=STEP_1,
             payload={
-                "objective": "Resolve the entity",
+                "objective": RESOLVE_THE_ENTITY,
                 "natural_language": "Find the entity labelled Ontology.",
             },
         )
     )
     recorder.record(
         Event(
-            "step_completed",
+            STEP_COMPLETED,
             ref.run_id,
             ref.trace_id,
             3,
-            step_id="step-1",
+            step_id=STEP_1,
             payload={
-                "status": "completed",
+                STATUS: COMPLETED,
                 "query_id": "query-1",
-                "query": "SELECT * WHERE {}",
+                "query": SELECT_WHERE,
                 "result_id": "result-1",
                 "row_count": 1,
             },
@@ -120,11 +128,11 @@ def test_trace_materializes_steps_queries_and_results_as_prov_dataset(tmp_path):
     )
     recorder.finish(ref)
 
-    dataset = materialize_events(read_events(next(tmp_path.rglob("*.jsonl"))))
+    dataset = materialize_events(read_events(next(tmp_path.rglob(JSONL))))
     graph = dataset.graph(f"urn:kaiq:trace:{ref.run_id}")
     assert (None, None, None) in graph
-    assert any(str(value) == "Resolve the entity" for _, _, value in graph)
-    assert any(str(value) == "SELECT * WHERE {}" for _, _, value in graph)
+    assert any(str(value) == RESOLVE_THE_ENTITY for _, _, value in graph)
+    assert any(str(value) == SELECT_WHERE for _, _, value in graph)
     assert any(str(value) == "1" for _, _, value in graph)
 
 
@@ -152,13 +160,13 @@ def test_trace_subgraph_connects_binding_to_bounded_domain_graph(tmp_path):
     ref = recorder.start_run("Find ontology")
     recorder.record(
         Event(
-            "step_completed",
+            STEP_COMPLETED,
             ref.run_id,
             ref.trace_id,
             2,
-            step_id="step-1",
+            step_id=STEP_1,
             payload={
-                "status": "completed",
+                STATUS: COMPLETED,
                 "result_id": "result-1",
                 "row_count": 1,
                 "domain_bindings": [
@@ -172,7 +180,7 @@ def test_trace_subgraph_connects_binding_to_bounded_domain_graph(tmp_path):
         )
     )
     recorder.finish(ref)
-    dataset = materialize_events(read_events(next(tmp_path.rglob("*.jsonl"))))
+    dataset = materialize_events(read_events(next(tmp_path.rglob(JSONL))))
     domain = Graph()
     ontology = URIRef("https://example.org/Ontology")
     related = URIRef("https://example.org/Related")
@@ -186,7 +194,7 @@ def test_trace_cli_inspects_a_recorded_trace(tmp_path, monkeypatch, capsys):
     recorder = JsonlTraceRecorder(tmp_path)
     ref = recorder.start_run("Inspect this trace")
     recorder.finish(ref)
-    path = next(tmp_path.rglob("*.jsonl"))
+    path = next(tmp_path.rglob(JSONL))
     monkeypatch.setattr(sys, "argv", ["ster-trace", "inspect", str(path)])
 
     runpy.run_module("ster.query_trace.cli", run_name="__main__")
@@ -200,7 +208,7 @@ def test_trace_cli_validates_a_recorded_trace(tmp_path, monkeypatch, capsys):
     recorder = JsonlTraceRecorder(tmp_path)
     ref = recorder.start_run("Validate this trace")
     recorder.finish(ref)
-    path = next(tmp_path.rglob("*.jsonl"))
+    path = next(tmp_path.rglob(JSONL))
     monkeypatch.setattr(sys, "argv", ["ster-trace", "validate", str(path)])
 
     runpy.run_module("ster.query_trace.cli", run_name="__main__")

@@ -11,6 +11,8 @@ from ster.query_trace import jsonl, retention
 from ster.query_trace.jsonl import JsonlTraceRecorder
 from ster.query_trace.retention import Policy
 
+ANSWERS = "answers"
+
 TODAY = date(2026, 10, 10)
 TEXT = "utf-8"
 MB = 1024 * 1024
@@ -70,13 +72,13 @@ def test_empty_year_and_month_folders_are_removed(tmp_path):
 
 
 def test_only_day_folders_are_touched(tmp_path):
-    (tmp_path / "answers").mkdir()
-    (tmp_path / "answers" / "a.json").write_bytes(b"x" * 50 * KB)
+    (tmp_path / ANSWERS).mkdir()
+    (tmp_path / ANSWERS / "a.json").write_bytes(b"x" * 50 * KB)
     (tmp_path / "notes").mkdir()
     (tmp_path / "2019").mkdir()  # a year folder with no month/day inside is not a day
     _day(tmp_path, TODAY)
     retention.prune(tmp_path, Policy(days=1, max_bytes=KB), TODAY)
-    assert (tmp_path / "answers" / "a.json").is_file()
+    assert (tmp_path / ANSWERS / "a.json").is_file()
     assert (tmp_path / "notes").is_dir()
 
 
