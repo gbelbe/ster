@@ -185,13 +185,13 @@ only_mutate = [
     "ster/live_schema.py",
 ]
 pytest_add_cli_args_test_selection = [
-    "tests/unit/test_context_files.py",
-    "tests/unit/test_context_load_cache.py",
+    "tests/taxonomy_store/test_context_files.py",
+    "tests/taxonomy_store/test_context_load_cache.py",
     "tests/unit/test_mcp_context.py",
     "tests/unit/test_mcp_server.py",
-    "tests/unit/test_context_schema_graph.py",
-    "tests/unit/test_load_progress_and_cache.py",
-    "tests/unit/test_promote_residue.py",
+    "tests/taxonomy_store/test_context_schema_graph.py",
+    "tests/taxonomy_store/test_load_progress_and_cache.py",
+    "tests/taxonomy_store/test_promote_residue.py",
     "tests/unit/test_mcp_tool_journal.py",
     "tests/unit/test_query_endpoint.py",
     "tests/unit/test_query_failures_recorded.py",

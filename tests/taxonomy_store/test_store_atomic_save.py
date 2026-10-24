@@ -14,6 +14,9 @@ import pytest
 
 from ster import store
 
+ONTO_TTL = "onto.ttl"
+OUT_TTL = "out.ttl"
+
 _SKOS_TTL = """\
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix t: <https://ex.org/t/> .
@@ -25,7 +28,7 @@ t:Top a skos:Concept ; skos:inScheme t:Scheme ; skos:topConceptOf t:Scheme ;
 
 
 def _load_ttl(tmp_path: Path) -> tuple[object, Path]:
-    src = tmp_path / "onto.ttl"
+    src = tmp_path / ONTO_TTL
     src.write_text(_SKOS_TTL)
     return store.load(src), src
 
@@ -35,7 +38,7 @@ def _load_ttl(tmp_path: Path) -> tuple[object, Path]:
 
 def test_save_writes_valid_ttl_roundtrip(tmp_path: Path) -> None:
     tax, _ = _load_ttl(tmp_path)
-    out = tmp_path / "out.ttl"
+    out = tmp_path / OUT_TTL
     store.save(tax, out)
     reloaded = store.load(out)
     assert "https://ex.org/t/Top" in reloaded.concepts
@@ -51,7 +54,7 @@ def test_save_creates_new_file_when_absent(tmp_path: Path) -> None:
 
 def test_save_overwrites_existing_completely(tmp_path: Path) -> None:
     tax, _ = _load_ttl(tmp_path)
-    out = tmp_path / "out.ttl"
+    out = tmp_path / OUT_TTL
     out.write_text("LEFTOVER " * 500)  # large stale content
     store.save(tax, out)
     text = out.read_text()
@@ -61,9 +64,9 @@ def test_save_overwrites_existing_completely(tmp_path: Path) -> None:
 
 def test_save_leaves_no_temp_file(tmp_path: Path) -> None:
     tax, _ = _load_ttl(tmp_path)
-    out = tmp_path / "out.ttl"
+    out = tmp_path / OUT_TTL
     store.save(tax, out)
-    leftovers = [p.name for p in tmp_path.iterdir() if p.name != "onto.ttl" and p != out]
+    leftovers = [p.name for p in tmp_path.iterdir() if p.name != ONTO_TTL and p != out]
     assert leftovers == []
 
 
@@ -73,7 +76,7 @@ def test_save_leaves_no_temp_file(tmp_path: Path) -> None:
 def test_save_leaves_original_intact_on_serialize_failure(tmp_path: Path) -> None:
     """If serialization fails, the pre-existing file is untouched."""
     tax, _ = _load_ttl(tmp_path)
-    out = tmp_path / "out.ttl"
+    out = tmp_path / OUT_TTL
     original = "ORIGINAL CONTENT — must survive a failed save"
     out.write_text(original)
 
@@ -89,7 +92,7 @@ def test_save_leaves_original_intact_on_serialize_failure(tmp_path: Path) -> Non
 def test_save_intact_and_no_temp_when_replace_fails(tmp_path: Path) -> None:
     """If the atomic rename fails, the original survives and no temp is left behind."""
     tax, _ = _load_ttl(tmp_path)
-    out = tmp_path / "out.ttl"
+    out = tmp_path / OUT_TTL
     original = "ORIGINAL — survives a failed rename"
     out.write_text(original)
 
@@ -100,5 +103,5 @@ def test_save_intact_and_no_temp_when_replace_fails(tmp_path: Path) -> None:
         store.save(tax, out)
 
     assert out.read_text() == original
-    leftovers = [p.name for p in tmp_path.iterdir() if p.name not in ("onto.ttl", "out.ttl")]
+    leftovers = [p.name for p in tmp_path.iterdir() if p.name not in (ONTO_TTL, OUT_TTL)]
     assert leftovers == []  # temp cleaned up on failure

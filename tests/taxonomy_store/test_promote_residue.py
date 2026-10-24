@@ -16,6 +16,13 @@ from rdflib import XSD, BNode, Literal, URIRef
 from ster.model import Concept, Definition, Label, OWLIndividual, RDFClass, Taxonomy
 from ster.store import _load_save as ls
 
+LABELS = "labels"
+LITERAL_VALUES = "literal_values"
+CTX_TTL = "ctx.ttl"
+MARQUE = "Marque"
+HTTPS_EXAMPLE_ORG_O = "https://example.org/o"
+A_BRAND = "A brand"
+
 pytestmark = pytest.mark.mutation
 
 LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
@@ -37,46 +44,46 @@ def test_the_label_and_comment_predicates_are_the_rdfs_ones():
 
 
 def test_a_uri_object_becomes_a_property_value_whatever_the_predicate():
-    assert ls._promoted_value(P, URIRef("https://example.org/o")) == (
+    assert ls._promoted_value(P, URIRef(HTTPS_EXAMPLE_ORG_O)) == (
         "property_values",
-        (P, "https://example.org/o"),
+        (P, HTTPS_EXAMPLE_ORG_O),
     )
 
 
 def test_a_uri_object_of_rdfs_label_is_still_a_property_value_not_a_label():
     # the URIRef check comes first: only a *literal* label is a Label
-    assert ls._promoted_value(LABEL, URIRef("https://example.org/o")) == (
+    assert ls._promoted_value(LABEL, URIRef(HTTPS_EXAMPLE_ORG_O)) == (
         "property_values",
-        (LABEL, "https://example.org/o"),
+        (LABEL, HTTPS_EXAMPLE_ORG_O),
     )
 
 
 def test_a_tagged_label_keeps_its_language():
-    assert ls._promoted_value(LABEL, Literal("Marque", lang="fr")) == (
-        "labels",
-        Label(lang="fr", value="Marque"),
+    assert ls._promoted_value(LABEL, Literal(MARQUE, lang="fr")) == (
+        LABELS,
+        Label(lang="fr", value=MARQUE),
     )
 
 
 def test_an_untagged_label_has_an_empty_language():
     attribute, value = ls._promoted_value(LABEL, Literal("Brand"))
 
-    assert attribute == "labels"
+    assert attribute == LABELS
     assert value == Label(lang="", value="Brand")
     assert value.lang == ""
 
 
 def test_a_comment_becomes_a_definition_with_its_language():
-    assert ls._promoted_value(COMMENT, Literal("A brand", lang="en")) == (
+    assert ls._promoted_value(COMMENT, Literal(A_BRAND, lang="en")) == (
         "comments",
-        Definition(lang="en", value="A brand"),
+        Definition(lang="en", value=A_BRAND),
     )
 
 
 def test_an_untagged_comment_has_an_empty_language():
-    assert ls._promoted_value(COMMENT, Literal("A brand")) == (
+    assert ls._promoted_value(COMMENT, Literal(A_BRAND)) == (
         "comments",
-        Definition(lang="", value="A brand"),
+        Definition(lang="", value=A_BRAND),
     )
 
 
@@ -86,18 +93,18 @@ def test_a_comment_with_a_language_keeps_it_in_the_definition():
 
 def test_any_other_literal_is_a_literal_value_with_its_language():
     assert ls._promoted_value(P, Literal("chez nous", lang="fr")) == (
-        "literal_values",
+        LITERAL_VALUES,
         (P, "chez nous", "fr"),
     )
 
 
 def test_an_untagged_literal_has_an_empty_language_in_the_triple():
-    assert ls._promoted_value(P, Literal("plain")) == ("literal_values", (P, "plain", ""))
+    assert ls._promoted_value(P, Literal("plain")) == (LITERAL_VALUES, (P, "plain", ""))
 
 
 def test_a_typed_literal_is_kept_as_its_lexical_text():
     assert ls._promoted_value(P, Literal(5, datatype=XSD.integer)) == (
-        "literal_values",
+        LITERAL_VALUES,
         (P, "5", ""),
     )
 
@@ -108,17 +115,17 @@ def test_a_literal_with_a_datatype_and_no_language_keeps_an_empty_language():
 
 def test_an_object_with_no_language_at_all_has_an_empty_one():
     # a blank node is neither a URI nor a Literal: it has no .language attribute to read
-    assert ls._promoted_value(P, BNode("b1")) == ("literal_values", (P, "b1", ""))
+    assert ls._promoted_value(P, BNode("b1")) == (LITERAL_VALUES, (P, "b1", ""))
 
 
 def test_a_language_never_changes_which_list_a_plain_predicate_lands_in():
     # tagging a value must not turn it into a label or a comment
-    assert ls._promoted_value(SEE_ALSO, Literal("x", lang="en"))[0] == "literal_values"
+    assert ls._promoted_value(SEE_ALSO, Literal("x", lang="en"))[0] == LITERAL_VALUES
 
 
 def test_a_predicate_that_merely_contains_label_is_not_a_label():
-    assert ls._promoted_value(LABEL + "s", Literal("x"))[0] == "literal_values"
-    assert ls._promoted_value(COMMENT + "s", Literal("x"))[0] == "literal_values"
+    assert ls._promoted_value(LABEL + "s", Literal("x"))[0] == LITERAL_VALUES
+    assert ls._promoted_value(COMMENT + "s", Literal("x"))[0] == LITERAL_VALUES
 
 
 # ── _can_hold ────────────────────────────────────────────────────────────────
@@ -126,7 +133,7 @@ def test_a_predicate_that_merely_contains_label_is_not_a_label():
 
 def test_a_concept_cannot_hold_a_promoted_rdfs_label():
     # skos labels live there: an rdfs:label filed in them is written back as another statement
-    assert ls._can_hold(Concept(uri=BRAND), "labels") is False
+    assert ls._can_hold(Concept(uri=BRAND), LABELS) is False
 
 
 def test_a_concept_can_hold_the_other_lists_it_has():
@@ -134,7 +141,7 @@ def test_a_concept_can_hold_the_other_lists_it_has():
 
 
 def test_an_individual_can_hold_labels():
-    assert ls._can_hold(OWLIndividual(uri=BRAND), "labels") is True
+    assert ls._can_hold(OWLIndividual(uri=BRAND), LABELS) is True
 
 
 def test_an_attribute_the_entity_lacks_is_not_holdable():
@@ -149,14 +156,14 @@ def test_an_attribute_that_is_not_a_list_is_not_holdable():
 
 
 def test_an_unknown_uri_has_no_holder():
-    assert ls._entity_holding(Taxonomy(), BRAND, "labels") is None
+    assert ls._entity_holding(Taxonomy(), BRAND, LABELS) is None
 
 
 def test_the_entity_registered_under_the_uri_is_found():
     taxonomy = Taxonomy()
     individual = taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
 
-    assert ls._entity_holding(taxonomy, BRAND, "labels") is individual
+    assert ls._entity_holding(taxonomy, BRAND, LABELS) is individual
 
 
 def test_a_punned_uri_keeps_the_statement_on_the_first_entity_able_to_hold_it():
@@ -164,7 +171,7 @@ def test_a_punned_uri_keeps_the_statement_on_the_first_entity_able_to_hold_it():
     cls = taxonomy.owl_classes[BRAND] = RDFClass(uri=BRAND)
     taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
 
-    assert ls._entity_holding(taxonomy, BRAND, "labels") is cls
+    assert ls._entity_holding(taxonomy, BRAND, LABELS) is cls
 
 
 def test_an_entity_that_cannot_hold_it_is_skipped_for_one_that_can():
@@ -172,7 +179,7 @@ def test_an_entity_that_cannot_hold_it_is_skipped_for_one_that_can():
     taxonomy.concepts[BRAND] = Concept(uri=BRAND)
     individual = taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
 
-    assert ls._entity_holding(taxonomy, BRAND, "labels") is individual
+    assert ls._entity_holding(taxonomy, BRAND, LABELS) is individual
 
 
 # ── _promote_one ─────────────────────────────────────────────────────────────
@@ -198,9 +205,9 @@ def test_a_promoted_label_lands_in_labels():
     taxonomy = Taxonomy()
     individual = taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
 
-    ls._promote_one(taxonomy, (URIRef(BRAND), URIRef(LABEL), Literal("Marque", lang="fr")))
+    ls._promote_one(taxonomy, (URIRef(BRAND), URIRef(LABEL), Literal(MARQUE, lang="fr")))
 
-    assert individual.labels == [Label(lang="fr", value="Marque")]
+    assert individual.labels == [Label(lang="fr", value=MARQUE)]
     assert individual.literal_values == []
 
 
@@ -243,7 +250,7 @@ def test_residue_is_split_into_what_was_promoted_and_what_remains(tmp_path):
     kept = (URIRef(BRAND), URIRef(P), Literal("x"))
     orphan = (URIRef("https://example.org/ghost"), URIRef(P), Literal("y"))
 
-    rest = ls._promote_residue(taxonomy, [kept, orphan], tmp_path / "ctx.ttl")
+    rest = ls._promote_residue(taxonomy, [kept, orphan], tmp_path / CTX_TTL)
 
     assert rest == [orphan]
 
@@ -251,8 +258,8 @@ def test_residue_is_split_into_what_was_promoted_and_what_remains(tmp_path):
 def test_a_promotion_is_recorded_against_its_file_with_the_exact_terms(tmp_path):
     taxonomy = Taxonomy()
     taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
-    path = tmp_path / "ctx.ttl"
-    tagged = Literal("Marque", lang="fr")
+    path = tmp_path / CTX_TTL
+    tagged = Literal(MARQUE, lang="fr")
     triple = (URIRef(BRAND), URIRef(LABEL), tagged, "extra-ignored")
 
     ls._promote_residue(taxonomy, [triple], path)
@@ -266,7 +273,7 @@ def test_a_promotion_is_recorded_against_its_file_with_the_exact_terms(tmp_path)
 def test_two_promotions_from_one_file_share_one_record(tmp_path):
     taxonomy = Taxonomy()
     taxonomy.owl_individuals[BRAND] = OWLIndividual(uri=BRAND)
-    path = tmp_path / "ctx.ttl"
+    path = tmp_path / CTX_TTL
 
     ls._promote_residue(
         taxonomy,
@@ -281,7 +288,7 @@ def test_residue_with_nothing_to_promote_records_nothing(tmp_path):
     taxonomy = Taxonomy()
     triple = (URIRef(BRAND), URIRef(P), Literal("x"))
 
-    rest = ls._promote_residue(taxonomy, [triple], Path(tmp_path / "ctx.ttl"))
+    rest = ls._promote_residue(taxonomy, [triple], Path(tmp_path / CTX_TTL))
 
     assert rest == [triple]
     assert taxonomy.context_statements == {}

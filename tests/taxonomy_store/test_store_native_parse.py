@@ -9,6 +9,9 @@ import rdflib
 
 from ster import store
 
+A_TTL = "a.ttl"
+TURTLE = "turtle"
+
 _TTL = (
     "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
     "@prefix gear: <https://example.org/gear#> .\n"
@@ -40,7 +43,7 @@ def _write(tmp_path: Path, name: str, text: str) -> Path:
 
 @pytest.mark.parametrize(
     ("name", "text", "fmt"),
-    [("a.ttl", _TTL, "turtle"), ("a.nt", _NT, "nt"), ("a.rdf", _XML, "xml")],
+    [(A_TTL, _TTL, TURTLE), ("a.nt", _NT, "nt"), ("a.rdf", _XML, "xml")],
 )
 def test_native_index_matches_rdflib(tmp_path: Path, name, text, fmt):
     """The native index must carry the same triples as rdflib's."""
@@ -64,9 +67,9 @@ def test_native_index_matches_rdflib(tmp_path: Path, name, text, fmt):
 
 def test_native_index_preserves_language_tags(tmp_path: Path):
     """@en / @fr must survive the Rust->Python conversion as rdflib Literals."""
-    path = _write(tmp_path, "a.ttl", _TTL)
+    path = _write(tmp_path, A_TTL, _TTL)
 
-    (index, _by_type, _refs), _ns = store._native_index("turtle", path)
+    (index, _by_type, _refs), _ns = store._native_index(TURTLE, path)
 
     labels = [
         obj for _p, obj in index["https://example.org/gear#Tent"] if isinstance(obj, rdflib.Literal)
@@ -85,13 +88,13 @@ def test_native_index_returns_none_on_parse_error(tmp_path: Path):
     """A file the Rust parser rejects falls back rather than failing the load."""
     path = _write(tmp_path, "bad.ttl", "@prefix ex: <https://example.org/> .\nex:A a ex:B\n")
 
-    assert store._native_index("turtle", path) is None
+    assert store._native_index(TURTLE, path) is None
 
 
 def test_native_turtle_captures_file_prefixes(tmp_path: Path):
-    path = _write(tmp_path, "a.ttl", _TTL)
+    path = _write(tmp_path, A_TTL, _TTL)
 
-    _parsed, ns_graph = store._native_index("turtle", path)
+    _parsed, ns_graph = store._native_index(TURTLE, path)
 
     bindings = {str(p): str(n) for p, n in ns_graph.namespace_manager.namespaces()}
     assert bindings["gear"] == "https://example.org/gear#"
@@ -120,7 +123,7 @@ def test_load_matches_rdflib_for_a_clashing_prefix(tmp_path: Path):
     taxonomy = store.load(path)
 
     graph = rdflib.Graph()
-    graph.parse(str(path), format="turtle")
+    graph.parse(str(path), format=TURTLE)
     assert taxonomy.namespace_bindings == store.graph_to_taxonomy(graph).namespace_bindings
 
 

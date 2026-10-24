@@ -17,6 +17,9 @@ from pathlib import Path
 
 from ster import analysis_cache
 
+MAX_ENTRIES = "_MAX_ENTRIES"
+UTF_8 = "utf-8"
+
 
 def _entry(ts: float) -> dict:
     return {"file_hash": "h", "timestamp": ts, "by_scheme": {}}
@@ -27,7 +30,7 @@ def _entry(ts: float) -> dict:
 
 def test_prune_drops_entries_for_deleted_files(tmp_path):
     alive = tmp_path / "alive.ttl"
-    alive.write_text("", encoding="utf-8")
+    alive.write_text("", encoding=UTF_8)
     dead = tmp_path / "gone.ttl"  # never created
 
     raw = {str(alive): _entry(2.0), str(dead): _entry(1.0)}
@@ -38,12 +41,12 @@ def test_prune_drops_entries_for_deleted_files(tmp_path):
 
 
 def test_prune_caps_to_max_entries_keeping_newest(tmp_path, monkeypatch):
-    monkeypatch.setattr(analysis_cache, "_MAX_ENTRIES", 2)
+    monkeypatch.setattr(analysis_cache, MAX_ENTRIES, 2)
     files = []
     raw: dict = {}
     for i in range(4):
         f = tmp_path / f"f{i}.ttl"
-        f.write_text("", encoding="utf-8")
+        f.write_text("", encoding=UTF_8)
         raw[str(f)] = _entry(float(i))  # timestamps 0, 1, 2, 3
         files.append(f)
 
@@ -56,7 +59,7 @@ def test_prune_caps_to_max_entries_keeping_newest(tmp_path, monkeypatch):
 
 def test_prune_keeps_all_when_under_cap_and_alive(tmp_path):
     f = tmp_path / "a.ttl"
-    f.write_text("", encoding="utf-8")
+    f.write_text("", encoding=UTF_8)
     raw = {str(f): _entry(1.0)}
     assert analysis_cache._prune(raw) == raw
 
@@ -65,21 +68,21 @@ def test_prune_keeps_all_when_under_cap_and_alive(tmp_path):
 
 
 def test_set_cached_bounds_the_cache(tmp_path, monkeypatch):
-    monkeypatch.setattr(analysis_cache, "_MAX_ENTRIES", 2)
+    monkeypatch.setattr(analysis_cache, MAX_ENTRIES, 2)
     for i in range(4):
         f = tmp_path / f"f{i}.ttl"
-        f.write_text("", encoding="utf-8")
+        f.write_text("", encoding=UTF_8)
         analysis_cache.set_cached(f, "hash", {})
 
     assert len(analysis_cache._load_raw()) == 2
 
 
 def test_set_cached_keeps_the_just_written_entry(tmp_path, monkeypatch):
-    monkeypatch.setattr(analysis_cache, "_MAX_ENTRIES", 1)
+    monkeypatch.setattr(analysis_cache, MAX_ENTRIES, 1)
     last: Path | None = None
     for i in range(3):
         last = tmp_path / f"f{i}.ttl"
-        last.write_text("", encoding="utf-8")
+        last.write_text("", encoding=UTF_8)
         analysis_cache.set_cached(last, "hash", {})
 
     raw = analysis_cache._load_raw()
@@ -101,7 +104,7 @@ def test_path_exists_treats_oserror_as_missing(monkeypatch):
 
 def test_get_cached_roundtrip_still_works(tmp_path):
     f = tmp_path / "v.ttl"
-    f.write_text("data", encoding="utf-8")
+    f.write_text("data", encoding=UTF_8)
     h = analysis_cache.get_file_hash(f)
 
     analysis_cache.set_cached(f, h, {})

@@ -15,6 +15,8 @@ import pytest
 
 from ster import store
 
+UTF_8 = "utf-8"
+
 _TTL = (
     "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
     "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
@@ -39,7 +41,7 @@ _XML = (
 def test_parse_into_returns_a_populated_graph(tmp_path: Path, fmt, suffix, text, expected):
     """Real parse, no mocks: the triples actually land in the graph."""
     path = tmp_path / f"sample{suffix}"
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding=UTF_8)
 
     graph = store._parse_into(fmt, path)
 
@@ -56,7 +58,7 @@ def test_parse_into_uses_the_default_store(tmp_path: Path):
     store that is fast at it.
     """
     path = tmp_path / "sample.ttl"
-    path.write_text(_TTL, encoding="utf-8")
+    path.write_text(_TTL, encoding=UTF_8)
 
     graph = store._parse_into("turtle", path)
 
@@ -76,7 +78,7 @@ def test_oxigraph_is_not_wired_in_as_an_rdflib_store():
     So the dependency is expected, and the store plugin is expected to be absent.
     """
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    data = tomllib.loads(pyproject.read_text(encoding=UTF_8))
 
     deps = " ".join(data["project"]["dependencies"])
 

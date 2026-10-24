@@ -12,6 +12,9 @@ from rdflib import Graph
 
 from ster import store
 
+TURTLE = "turtle"
+ANIMAL = "Animal"
+
 E = "https://ex.org/"
 
 BASE_TTL = """\
@@ -30,7 +33,7 @@ ex:Dog a owl:Class ; rdfs:subClassOf ex:Animal ; rdfs:label "Dog"@en .
 @pytest.mark.parametrize(
     ("suffix", "rdflib_format"),
     [
-        (".ttl", "turtle"),
+        (".ttl", TURTLE),
         (".owl", "xml"),  # OWL is served as RDF/XML
         (".rdf", "xml"),
         (".n3", "n3"),
@@ -40,15 +43,15 @@ ex:Dog a owl:Class ; rdfs:subClassOf ex:Animal ; rdfs:label "Dog"@en .
 )
 def test_load_each_supported_format(tmp_path, suffix, rdflib_format) -> None:
     g = Graph()
-    g.parse(data=BASE_TTL, format="turtle")
+    g.parse(data=BASE_TTL, format=TURTLE)
     src = tmp_path / f"onto{suffix}"
     src.write_text(g.serialize(format=rdflib_format), encoding="utf-8")
 
     tax = store.load(src)
 
-    assert E + "Animal" in tax.owl_classes, suffix
+    assert E + ANIMAL in tax.owl_classes, suffix
     assert E + "Dog" in tax.owl_classes, suffix
-    assert tax.owl_classes[E + "Dog"].sub_class_of == [E + "Animal"], suffix
+    assert tax.owl_classes[E + "Dog"].sub_class_of == [E + ANIMAL], suffix
     assert E + "Hiking" in tax.concepts, suffix
     assert E + "Scheme" in tax.schemes, suffix
 
@@ -57,7 +60,7 @@ def test_load_each_supported_format(tmp_path, suffix, rdflib_format) -> None:
 def test_each_format_round_trips_through_save(tmp_path, suffix) -> None:
     """Load → save → reload keeps the entities (the save format follows the extension)."""
     g = Graph()
-    g.parse(data=BASE_TTL, format="turtle")
+    g.parse(data=BASE_TTL, format=TURTLE)
     src = tmp_path / f"onto{suffix}"
     src.write_text(g.serialize(format=store._FORMAT_MAP[suffix]), encoding="utf-8")
 
@@ -65,5 +68,5 @@ def test_each_format_round_trips_through_save(tmp_path, suffix) -> None:
     store.save(tax, src)
     reloaded = store.load(src)
 
-    assert E + "Animal" in reloaded.owl_classes and E + "Dog" in reloaded.owl_classes
+    assert E + ANIMAL in reloaded.owl_classes and E + "Dog" in reloaded.owl_classes
     assert E + "Hiking" in reloaded.concepts

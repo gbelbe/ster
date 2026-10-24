@@ -59,7 +59,7 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     ~/.cache/ster/analysis_cache.json: every viewer-save test re-serialised the
     real home cache, causing both disk I/O noise and potential cross-pollination.
     Isolating it keeps the suite fast and side-effect-free.
-    See tests/unit/test_analysis_cache_isolation.py.
+    See tests/taxonomy_store/test_analysis_cache_isolation.py.
     """
     monkeypatch.setenv("STER_NO_CACHE", "1")
     cache = tmp_path_factory.mktemp("ster-analysis-cache") / "analysis_cache.json"

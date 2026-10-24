@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from ster import store
 
+ANIMAL = "Animal"
+
 E = "https://ex.org/"
 
 TRIG = """\
@@ -35,10 +37,10 @@ def test_load_trig_merges_every_named_and_default_graph(tmp_path) -> None:
     src.write_text(TRIG, encoding="utf-8")
     tax = store.load(src)
     # OWL classes from three different named graphs + the default graph
-    assert E + "Animal" in tax.owl_classes
+    assert E + ANIMAL in tax.owl_classes
     assert E + "Dog" in tax.owl_classes
     assert E + "loose" in tax.owl_classes  # the default graph, too
-    assert tax.owl_classes[E + "Dog"].sub_class_of == [E + "Animal"]  # cross-graph link kept
+    assert tax.owl_classes[E + "Dog"].sub_class_of == [E + ANIMAL]  # cross-graph link kept
     # SKOS from a named graph
     assert E + "Hiking" in tax.concepts
     assert E + "Scheme" in tax.schemes
@@ -52,6 +54,6 @@ def test_trig_round_trips_through_save_and_reload(tmp_path) -> None:
     tax = store.load(src)
     store.save(tax, src)
     reloaded = store.load(src)
-    for uri in (E + "Animal", E + "Dog", E + "loose"):
+    for uri in (E + ANIMAL, E + "Dog", E + "loose"):
         assert uri in reloaded.owl_classes
     assert E + "Hiking" in reloaded.concepts

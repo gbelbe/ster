@@ -18,6 +18,9 @@ import pytest
 
 from ster import store
 
+UTF_8 = "utf-8"
+WIDGET = "Widget"
+
 TTL = """\
 @prefix owl:    <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
@@ -45,7 +48,7 @@ ex:delta a owl:NamedIndividual, ex:Brand ; rdfs:label "Delta"@en ;
 @pytest.fixture
 def tax(tmp_path):
     src = tmp_path / "brands.ttl"
-    src.write_text(TTL, encoding="utf-8")
+    src.write_text(TTL, encoding=UTF_8)
     return store.load(src), src
 
 
@@ -76,7 +79,7 @@ def test_saving_keeps_the_vocabulary_the_author_chose(tax) -> None:
     taxonomy, src = tax
 
     store.save(taxonomy, src)
-    text = src.read_text(encoding="utf-8")
+    text = src.read_text(encoding=UTF_8)
 
     assert "schema:logo" in text or "logo" in text
     assert "acme-logo.svg" in text
@@ -143,14 +146,14 @@ ex:topic a skos:Concept ; skos:prefLabel "Topic"@en ; skos:inScheme ex:Scheme ;
 @pytest.fixture
 def rich(tmp_path):
     src = tmp_path / "rich.ttl"
-    src.write_text(CLASS_TTL, encoding="utf-8")
+    src.write_text(CLASS_TTL, encoding=UTF_8)
     return store.load(src), src
 
 
 def test_a_class_shows_a_logo_from_an_alternative_predicate(rich) -> None:
     taxonomy, _ = rich
 
-    assert taxonomy.owl_classes[NS + "Widget"].schema_images == [
+    assert taxonomy.owl_classes[NS + WIDGET].schema_images == [
         "https://img.example.org/widget-logo.svg"
     ]
 
@@ -171,7 +174,7 @@ def test_a_class_keeps_its_own_predicate_through_a_save(rich) -> None:
 
     g = rdflib.Graph()
     g.parse(src, format="turtle")
-    widget = rdflib.URIRef(NS + "Widget")
+    widget = rdflib.URIRef(NS + WIDGET)
 
     assert (widget, rdflib.URIRef("https://schema.org/logo"), None) in g
     assert (widget, rdflib.URIRef("https://schema.org/image"), None) not in g
@@ -182,7 +185,7 @@ def test_videos_and_urls_still_round_trip(rich) -> None:
     taxonomy, src = rich
     store.save(taxonomy, src)
     reloaded = store.load(src)
-    cls = reloaded.owl_classes[NS + "Widget"]
+    cls = reloaded.owl_classes[NS + WIDGET]
 
     assert cls.schema_videos == ["https://v.example.org/widget.mp4"]
     assert cls.schema_urls == ["https://example.org/widget"]

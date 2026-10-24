@@ -22,6 +22,9 @@ import rdflib
 from ster import store
 from ster.model import Concept, OntologyAnnotation
 
+O_TTL = "o.ttl"
+UTF_8 = "utf-8"
+
 NS = "https://example.org/t#"
 GEO_WKT = "http://www.opengis.net/ont/geosparql#asWKT"
 WGS_LAT = "http://www.w3.org/2003/01/geo/wgs84_pos#lat"
@@ -44,8 +47,8 @@ ex:City a skos:Concept ; skos:prefLabel "City"@en ; skos:inScheme ex:S ;
 
 @pytest.fixture
 def saved(tmp_path) -> Path:
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
     store.save(store.load(path), path)
     return path
 
@@ -96,8 +99,8 @@ def test_the_typed_literal_keeps_its_datatype(saved):
 
 
 def test_the_annotations_reach_the_model(tmp_path):
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
 
     concept = store.load(path).concepts[NS + "City"]
 
@@ -109,8 +112,8 @@ def test_the_annotations_reach_the_model(tmp_path):
 
 def test_modelled_predicates_do_not_also_become_annotations(tmp_path):
     """prefLabel has a structured home; capturing it twice would duplicate it."""
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
 
     concept = store.load(path).concepts[NS + "City"]
 
@@ -121,8 +124,8 @@ def test_in_scheme_is_not_captured(tmp_path):
     """Regression trap: inScheme is *derived* on save from topConceptOf or the
     broader chain. Capturing it as an annotation writes it a second time, and a
     concept later moved to another scheme would keep asserting the old one."""
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
 
     concept = store.load(path).concepts[NS + "City"]
 
@@ -142,8 +145,8 @@ def test_a_saved_concept_states_its_scheme_exactly_once(saved):
 
 
 def test_rdf_type_is_not_captured(tmp_path):
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
 
     concept = store.load(path).concepts[NS + "City"]
 
@@ -152,10 +155,10 @@ def test_rdf_type_is_not_captured(tmp_path):
 
 def test_a_moved_concept_does_not_resurrect_its_old_scheme(tmp_path):
     """The concrete harm the inScheme trap would cause."""
-    path = tmp_path / "o.ttl"
+    path = tmp_path / O_TTL
     path.write_text(
         TTL + '\nex:Other a skos:ConceptScheme ; skos:prefLabel "Other"@en .\n',
-        encoding="utf-8",
+        encoding=UTF_8,
     )
     tax = store.load(path)
     tax.concepts[NS + "City"].top_concept_of = NS + "Other"
@@ -191,7 +194,7 @@ def test_a_concept_with_nothing_extra_gains_no_annotations(tmp_path):
         f"@prefix ex: <{NS}> .\n"
         'ex:S a skos:ConceptScheme ; skos:prefLabel "S"@en .\n'
         'ex:C a skos:Concept ; skos:prefLabel "C"@en ; skos:inScheme ex:S .\n',
-        encoding="utf-8",
+        encoding=UTF_8,
     )
 
     assert store.load(path).concepts[NS + "C"].annotations == []
@@ -202,8 +205,8 @@ def test_a_bare_concept_defaults_to_no_annotations():
 
 
 def test_an_annotation_added_in_the_model_is_written(tmp_path):
-    path = tmp_path / "o.ttl"
-    path.write_text(TTL, encoding="utf-8")
+    path = tmp_path / O_TTL
+    path.write_text(TTL, encoding=UTF_8)
     tax = store.load(path)
     tax.concepts[NS + "City"].annotations.append(
         OntologyAnnotation(predicate=NS + "addedLater", value="yes")
@@ -236,7 +239,7 @@ def test_geometry_attached_directly_to_a_concept_survives(tmp_path):
         'ex:S a skos:ConceptScheme ; skos:prefLabel "S"@en .\n'
         'ex:C a skos:Concept ; skos:prefLabel "C"@en ; skos:inScheme ex:S ;\n'
         '    geo:asWKT "POINT(1 2)"^^geo:wktLiteral .\n',
-        encoding="utf-8",
+        encoding=UTF_8,
     )
     store.save(store.load(path), path)
 

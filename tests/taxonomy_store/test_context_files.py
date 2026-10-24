@@ -12,23 +12,37 @@ import pytest
 from ster import store
 from ster.model import Taxonomy
 
+PRIMARY_TTL = "primary.ttl"
+CONTEXT_TTL = "context.ttl"
+PLACE = "Place"
+BIVVY = "Bivvy"
+UTF_8 = "utf-8"
+EX_TENT_A_SKOS_CONCEPT_SKOS = 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en .\n'
+
 pytestmark = pytest.mark.mutation
 
 NS = "https://example.org/t#"
+SKOS_PREFIX = "@prefix skos: <http://www.w3.org/2004/02/skos/core#> ."
+EX_PREFIX = f"@prefix ex: <{NS}> ."
+BIVVY_CONTEXT = (
+    f"{SKOS_PREFIX}\n"
+    f"{EX_PREFIX}\n"
+    'ex:Bivvy a skos:Concept ; skos:prefLabel "Bivvy"@en ; skos:broader ex:Tent .\n'
+)
 
 PRIMARY = f"""\
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+{SKOS_PREFIX}
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix ex: <{NS}> .
+{EX_PREFIX}
 ex:Scheme a skos:ConceptScheme .
 ex:Tent a skos:Concept ; skos:prefLabel "Tent"@en ; skos:inScheme ex:Scheme .
 ex:Shelter a owl:Class .
 """
 
 CONTEXT = f"""\
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+{SKOS_PREFIX}
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix ex: <{NS}> .
+{EX_PREFIX}
 ex:Alps a skos:Concept ; skos:prefLabel "Alps"@en .
 ex:Place a owl:Class .
 ex:Matterhorn a owl:NamedIndividual, ex:Place .
@@ -37,10 +51,10 @@ ex:Matterhorn a owl:NamedIndividual, ex:Place .
 
 @pytest.fixture
 def files(tmp_path):
-    primary = tmp_path / "primary.ttl"
-    primary.write_text(PRIMARY, encoding="utf-8")
-    context = tmp_path / "context.ttl"
-    context.write_text(CONTEXT, encoding="utf-8")
+    primary = tmp_path / PRIMARY_TTL
+    primary.write_text(PRIMARY, encoding=UTF_8)
+    context = tmp_path / CONTEXT_TTL
+    context.write_text(CONTEXT, encoding=UTF_8)
     return primary, context
 
 
@@ -61,7 +75,7 @@ def test_context_entities_of_every_kind_are_merged(files):
 
     tax = store.load(primary, context=[context])
 
-    assert NS + "Place" in tax.owl_classes
+    assert NS + PLACE in tax.owl_classes
     assert NS + "Matterhorn" in tax.owl_individuals
 
 
@@ -71,7 +85,7 @@ def test_context_entities_are_marked_with_their_source(files):
     tax = store.load(primary, context=[context])
 
     assert tax.context_source[NS + "Alps"] == context
-    assert tax.context_source[NS + "Place"] == context
+    assert tax.context_source[NS + PLACE] == context
 
 
 def test_primary_entities_are_not_marked(files):
@@ -99,8 +113,8 @@ def test_a_uri_in_both_files_keeps_the_editable_one(files):
     """Editable wins: the copy you can change is the one you must be shown."""
     primary, context = files
     context.write_text(
-        CONTEXT + 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en .\n',
-        encoding="utf-8",
+        CONTEXT + EX_TENT_A_SKOS_CONCEPT_SKOS,
+        encoding=UTF_8,
     )
 
     tax = store.load(primary, context=[context])
@@ -137,38 +151,38 @@ def test_saving_does_not_absorb_context_entities(files):
 
     store.save(tax, primary)
 
-    written = primary.read_text(encoding="utf-8")
+    written = primary.read_text(encoding=UTF_8)
     assert "Tent" in written
-    for absorbed in ("Alps", "Place", "Matterhorn"):
+    for absorbed in ("Alps", PLACE, "Matterhorn"):
         assert absorbed not in written, f"{absorbed} came from the context file"
 
 
 def test_context_only_top_concept_reference_does_not_leak_on_save(tmp_path):
-    primary = tmp_path / "primary.ttl"
+    primary = tmp_path / PRIMARY_TTL
     primary.write_text(
         f"""\
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix ex: <{NS}> .
+{SKOS_PREFIX}
+{EX_PREFIX}
 ex:Scheme a skos:ConceptScheme .
 ex:Tent a skos:Concept ; skos:prefLabel "Tent"@en ; skos:inScheme ex:Scheme .
 """,
-        encoding="utf-8",
+        encoding=UTF_8,
     )
-    context = tmp_path / "context.ttl"
+    context = tmp_path / CONTEXT_TTL
     context.write_text(
         f"""\
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix ex: <{NS}> .
+{SKOS_PREFIX}
+{EX_PREFIX}
 ex:Alps a skos:Concept ; skos:prefLabel "Alps"@en .
 ex:Scheme skos:hasTopConcept ex:Alps .
 """,
-        encoding="utf-8",
+        encoding=UTF_8,
     )
 
     tax = store.load(primary, context=[context])
     store.save(tax, primary)
 
-    assert "Alps" not in primary.read_text(encoding="utf-8")
+    assert "Alps" not in primary.read_text(encoding=UTF_8)
 
 
 # ── saving: statements merged onto an entity the editable file defines ────────
@@ -192,13 +206,13 @@ def test_context_statements_on_a_shared_entity_do_not_leak_on_save_regression(fi
         CONTEXT
         + 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en ;\n'
         + '    skos:definition "Portable shelter."@en .\n',
-        encoding="utf-8",
+        encoding=UTF_8,
     )
     tax = store.load(primary, context=[context])
 
     store.save(tax, primary)
 
-    written = primary.read_text(encoding="utf-8")
+    written = primary.read_text(encoding=UTF_8)
     assert "Tent from context" not in written, "the context file's label leaked"
     assert "Portable shelter." not in written, "the context file's definition leaked"
     assert "Tent" in written, "the editable file lost its own label"
@@ -212,8 +226,8 @@ def test_a_leaked_label_would_make_the_editable_file_invalid_skos_regression(fil
     """
     primary, context = files
     context.write_text(
-        CONTEXT + 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en .\n',
-        encoding="utf-8",
+        CONTEXT + EX_TENT_A_SKOS_CONCEPT_SKOS,
+        encoding=UTF_8,
     )
     tax = store.load(primary, context=[context])
 
@@ -238,7 +252,7 @@ def test_context_statements_on_a_shared_entity_stay_visible_in_the_model(files):
     primary, context = files
     context.write_text(
         CONTEXT + 'ex:Tent a skos:Concept ; skos:definition "Portable shelter."@en .\n',
-        encoding="utf-8",
+        encoding=UTF_8,
     )
 
     tax = store.load(primary, context=[context])
@@ -257,13 +271,13 @@ def test_a_statement_both_files_assert_survives_the_save(files):
     primary, context = files
     context.write_text(
         CONTEXT + "ex:Tent a skos:Concept ; skos:inScheme ex:Scheme .\n",
-        encoding="utf-8",
+        encoding=UTF_8,
     )
     tax = store.load(primary, context=[context])
 
     store.save(tax, primary)
 
-    written = primary.read_text(encoding="utf-8")
+    written = primary.read_text(encoding=UTF_8)
     assert "inScheme" in written, "a statement the editable file owns was stripped"
     assert "Tent" in written
 
@@ -273,21 +287,21 @@ def test_two_context_files_both_stay_out_of_the_editable_file(files, tmp_path):
     second = tmp_path / "second.ttl"
     second.write_text(
         f"""\
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix ex: <{NS}> .
+{SKOS_PREFIX}
+{EX_PREFIX}
 ex:Tent a skos:Concept ; skos:definition "From the second file."@en .
 """,
-        encoding="utf-8",
+        encoding=UTF_8,
     )
     context.write_text(
-        CONTEXT + 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en .\n',
-        encoding="utf-8",
+        CONTEXT + EX_TENT_A_SKOS_CONCEPT_SKOS,
+        encoding=UTF_8,
     )
     tax = store.load(primary, context=[context, second])
 
     store.save(tax, primary)
 
-    written = primary.read_text(encoding="utf-8")
+    written = primary.read_text(encoding=UTF_8)
     assert "Tent from context" not in written
     assert "From the second file." not in written
 
@@ -296,14 +310,14 @@ def test_a_shared_entity_round_trips_without_growing(files):
     """Load → save → load → save must reach a fixed point, not accrete statements."""
     primary, context = files
     context.write_text(
-        CONTEXT + 'ex:Tent a skos:Concept ; skos:prefLabel "Tent from context"@en .\n',
-        encoding="utf-8",
+        CONTEXT + EX_TENT_A_SKOS_CONCEPT_SKOS,
+        encoding=UTF_8,
     )
 
     store.save(store.load(primary, context=[context]), primary)
-    once = primary.read_text(encoding="utf-8")
+    once = primary.read_text(encoding=UTF_8)
     store.save(store.load(primary, context=[context]), primary)
-    twice = primary.read_text(encoding="utf-8")
+    twice = primary.read_text(encoding=UTF_8)
 
     assert once == twice
 
@@ -361,35 +375,25 @@ def test_a_cross_file_link_is_readable_from_the_context_side(tmp_path):
     concept: saving would then write it into the user's file, referencing an
     entity that vanishes when the file is opened alone.
     """
-    primary = tmp_path / "primary.ttl"
-    primary.write_text(PRIMARY, encoding="utf-8")
-    context = tmp_path / "context.ttl"
-    context.write_text(
-        f"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
-        f"@prefix ex: <{NS}> .\n"
-        f'ex:Bivvy a skos:Concept ; skos:prefLabel "Bivvy"@en ; skos:broader ex:Tent .\n',
-        encoding="utf-8",
-    )
+    primary = tmp_path / PRIMARY_TTL
+    primary.write_text(PRIMARY, encoding=UTF_8)
+    context = tmp_path / CONTEXT_TTL
+    context.write_text(BIVVY_CONTEXT, encoding=UTF_8)
 
     tax = store.load(primary, context=[context])
 
-    assert NS + "Tent" in tax.concepts[NS + "Bivvy"].broader
-    assert NS + "Bivvy" not in tax.concepts[NS + "Tent"].narrower
+    assert NS + "Tent" in tax.concepts[NS + BIVVY].broader
+    assert NS + BIVVY not in tax.concepts[NS + "Tent"].narrower
 
 
 def test_a_cross_file_link_never_reaches_the_editable_file(tmp_path):
     """The editable file must not gain references to entities it cannot see."""
-    primary = tmp_path / "primary.ttl"
-    primary.write_text(PRIMARY, encoding="utf-8")
-    context = tmp_path / "context.ttl"
-    context.write_text(
-        f"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
-        f"@prefix ex: <{NS}> .\n"
-        f'ex:Bivvy a skos:Concept ; skos:prefLabel "Bivvy"@en ; skos:broader ex:Tent .\n',
-        encoding="utf-8",
-    )
+    primary = tmp_path / PRIMARY_TTL
+    primary.write_text(PRIMARY, encoding=UTF_8)
+    context = tmp_path / CONTEXT_TTL
+    context.write_text(BIVVY_CONTEXT, encoding=UTF_8)
     tax = store.load(primary, context=[context])
 
     store.save(tax, primary)
 
-    assert "Bivvy" not in primary.read_text(encoding="utf-8")
+    assert BIVVY not in primary.read_text(encoding=UTF_8)

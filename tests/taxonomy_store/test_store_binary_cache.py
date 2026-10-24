@@ -9,6 +9,9 @@ from unittest.mock import patch
 from ster import store
 from ster.model import Taxonomy
 
+STER_NO_CACHE = "STER_NO_CACHE"
+TEST_TTL = "test.ttl"
+
 _VALID_TTL = (
     "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
     "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
@@ -19,8 +22,8 @@ _VALID_TTL = (
 
 
 def test_load_creates_binary_cache(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "0")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "0")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
     cache_path = store._get_bin_cache_path(ttl)
 
@@ -40,8 +43,8 @@ def test_load_creates_binary_cache(tmp_path: Path, monkeypatch):
 
 
 def test_load_uses_binary_cache(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "0")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "0")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
 
     # First load to create cache
@@ -63,8 +66,8 @@ def test_load_uses_binary_cache(tmp_path: Path, monkeypatch):
 
 
 def test_load_skips_stale_cache(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "0")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "0")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
 
     # First load to create cache
@@ -80,8 +83,8 @@ def test_load_skips_stale_cache(tmp_path: Path, monkeypatch):
 
 
 def test_load_handles_corrupt_cache(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "0")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "0")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
     cache_path = store._get_bin_cache_path(ttl)
 
@@ -97,8 +100,8 @@ def test_load_handles_corrupt_cache(tmp_path: Path, monkeypatch):
 
 
 def test_load_honors_disable_flag(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "1")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "1")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
     cache_path = store._get_bin_cache_path(ttl)
 
@@ -108,8 +111,8 @@ def test_load_honors_disable_flag(tmp_path: Path, monkeypatch):
 
 
 def test_load_handles_save_cache_error(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("STER_NO_CACHE", "0")
-    ttl = tmp_path / "test.ttl"
+    monkeypatch.setenv(STER_NO_CACHE, "0")
+    ttl = tmp_path / TEST_TTL
     ttl.write_text(_VALID_TTL)
 
     with patch("pickle.dump") as mock_dump:

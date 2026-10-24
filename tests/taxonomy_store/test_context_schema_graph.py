@@ -16,6 +16,15 @@ from rdflib import OWL, RDF, RDFS, SKOS, Graph, Literal, URIRef
 from ster import store
 from ster.store import _load_save as ls
 
+EX_ANIMAL_A_OWL_CLASS = "ex:Animal a owl:Class .\n"
+EX_DOG_A_OWL_CLASS = "ex:Dog a owl:Class .\n"
+ONE_TTL = "one.ttl"
+EX_ONE_A_OWL_CLASS = "ex:One a owl:Class .\n"
+TWO_TTL = "two.ttl"
+THING = "Thing"
+ANIMAL = "Animal"
+BRAND = "Brand"
+
 pytestmark = pytest.mark.mutation
 
 EX = "https://example.org/"
@@ -68,11 +77,11 @@ class RecordingProgress:
 def test_each_schema_type_of_the_editable_file_is_kept(tmp_path, declaration):
     taxonomy = taxonomy_of(tmp_path, f"ex:Thing {declaration} .\n")
     declared = set(ls._to_graph.taxonomy_to_graph(taxonomy))
-    declared_types = {o for s, p, o in declared if s == ref("Thing") and p == RDF.type}
+    declared_types = {o for s, p, o in declared if s == ref(THING) and p == RDF.type}
 
     schema = ls._context_schema_graph(taxonomy, [])
 
-    kept = set(schema.objects(ref("Thing"), RDF.type))
+    kept = set(schema.objects(ref(THING), RDF.type))
     assert kept
     assert kept <= declared_types
 
@@ -110,8 +119,8 @@ ex:owns a owl:ObjectProperty ; rdfs:domain ex:Animal ; rdfs:range ex:Dog .
 
     schema = ls._context_schema_graph(taxonomy, [])
 
-    assert (ref("Dog"), RDFS.subClassOf, ref("Animal")) in schema
-    assert (ref("owns"), RDFS.domain, ref("Animal")) in schema
+    assert (ref("Dog"), RDFS.subClassOf, ref(ANIMAL)) in schema
+    assert (ref("owns"), RDFS.domain, ref(ANIMAL)) in schema
     assert (ref("owns"), RDFS.range, ref("Dog")) in schema
 
 
@@ -123,23 +132,23 @@ def test_other_statements_of_the_editable_file_are_not_copied(tmp_path):
 
     schema = ls._context_schema_graph(taxonomy, [])
 
-    assert (ref("Animal"), RDFS.label, Literal("Animal", lang="en")) not in schema
+    assert (ref(ANIMAL), RDFS.label, Literal(ANIMAL, lang="en")) not in schema
     assert not list(schema.triples((None, RDFS.comment, None)))
 
 
 def test_no_context_means_only_the_editable_files_schema(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Animal a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_ANIMAL_A_OWL_CLASS)
 
     schema = ls._context_schema_graph(taxonomy, [])
 
-    assert (ref("Animal"), RDF.type, OWL.Class) in schema
+    assert (ref(ANIMAL), RDF.type, OWL.Class) in schema
 
 
 # ── what a context file adds ─────────────────────────────────────────────────
 
 
 def test_every_statement_about_a_context_schema_subject_is_copied(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Animal a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_ANIMAL_A_OWL_CLASS)
     context = context_file(
         tmp_path,
         "vocab.ttl",
@@ -148,9 +157,9 @@ def test_every_statement_about_a_context_schema_subject_is_copied(tmp_path):
 
     schema = ls._context_schema_graph(taxonomy, [context])
 
-    assert (ref("Brand"), RDF.type, OWL.Class) in schema
-    assert (ref("Brand"), RDFS.label, Literal("Brand", lang="en")) in schema
-    assert (ref("Brand"), RDFS.comment, Literal("a brand")) in schema
+    assert (ref(BRAND), RDF.type, OWL.Class) in schema
+    assert (ref(BRAND), RDFS.label, Literal(BRAND, lang="en")) in schema
+    assert (ref(BRAND), RDFS.comment, Literal("a brand")) in schema
 
 
 @pytest.mark.parametrize(
@@ -165,16 +174,16 @@ def test_every_statement_about_a_context_schema_subject_is_copied(tmp_path):
     ],
 )
 def test_each_schema_type_of_a_context_file_is_recognised(tmp_path, kind):
-    taxonomy = taxonomy_of(tmp_path, "ex:Animal a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_ANIMAL_A_OWL_CLASS)
     context = context_file(tmp_path, "vocab.ttl", f'ex:Thing a {kind} ; rdfs:label "t" .\n')
 
     schema = ls._context_schema_graph(taxonomy, [context])
 
-    assert (ref("Thing"), RDFS.label, Literal("t")) in schema
+    assert (ref(THING), RDFS.label, Literal("t")) in schema
 
 
 def test_a_context_instance_is_not_schema_and_its_other_statements_stay_out(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     context = context_file(
         tmp_path,
         "data.ttl",
@@ -188,7 +197,7 @@ def test_a_context_instance_is_not_schema_and_its_other_statements_stay_out(tmp_
 
 def test_an_instance_beside_a_class_in_the_same_context_file_is_still_not_schema(tmp_path):
     # the file declares a schema subject, which must not make every other subject of it schema
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     context = context_file(
         tmp_path,
         "mixed.ttl",
@@ -197,13 +206,13 @@ def test_an_instance_beside_a_class_in_the_same_context_file_is_still_not_schema
 
     schema = ls._context_schema_graph(taxonomy, [context])
 
-    assert (ref("Brand"), RDFS.label, Literal("Brand")) in schema
+    assert (ref(BRAND), RDFS.label, Literal(BRAND)) in schema
     assert not list(schema.triples((ref("Rex"), None, None)))
 
 
 def test_an_instance_that_merely_points_at_a_schema_type_is_not_schema(tmp_path):
     # it is the subject's own rdf:type that counts, not what any of its statements point at
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     context = context_file(
         tmp_path, "points.ttl", 'ex:Rex a ex:Dog ; ex:kind owl:Class ; rdfs:label "Rex" .\n'
     )
@@ -217,20 +226,20 @@ def test_the_schema_type_of_a_subject_is_its_rdf_type_not_its_first_statement(
     tmp_path, monkeypatch
 ):
     # a graph whose first statement about the subject is a label: the type must still be what is kept
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     source = Graph()
-    source.add((ref("Thing"), RDFS.label, Literal("a thing")))
-    source.add((ref("Thing"), RDF.type, OWL.Class))
+    source.add((ref(THING), RDFS.label, Literal("a thing")))
+    source.add((ref(THING), RDF.type, OWL.Class))
     monkeypatch.setattr(ls._to_graph, "taxonomy_to_graph", lambda _taxonomy: source)
 
     schema = ls._context_schema_graph(taxonomy, [])
 
-    assert list(schema.objects(ref("Thing"), RDF.type)) == [OWL.Class]
-    assert (ref("Thing"), RDF.type, Literal("a thing")) not in schema
+    assert list(schema.objects(ref(THING), RDF.type)) == [OWL.Class]
+    assert (ref(THING), RDF.type, Literal("a thing")) not in schema
 
 
 def test_domain_range_and_subclass_statements_of_any_context_subject_are_copied(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     # none of these subjects is declared in the context file: the predicate alone qualifies
     context = context_file(
         tmp_path,
@@ -251,20 +260,20 @@ ex:Rex ex:friend ex:Fido .
 
 
 def test_a_subject_with_a_schema_type_among_several_is_schema(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
     context = context_file(
         tmp_path, "mixed.ttl", 'ex:Brand a ex:Dog , owl:Class ; rdfs:label "Brand" .\n'
     )
 
     schema = ls._context_schema_graph(taxonomy, [context])
 
-    assert (ref("Brand"), RDFS.label, Literal("Brand")) in schema
+    assert (ref(BRAND), RDFS.label, Literal(BRAND)) in schema
 
 
 def test_every_context_file_contributes(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    first = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
-    second = context_file(tmp_path, "two.ttl", "ex:Two a owl:ObjectProperty .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    first = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
+    second = context_file(tmp_path, TWO_TTL, "ex:Two a owl:ObjectProperty .\n")
 
     schema = ls._context_schema_graph(taxonomy, [first, second])
 
@@ -276,9 +285,9 @@ def test_every_context_file_contributes(tmp_path):
 
 
 def test_each_file_read_is_kept_for_the_merge_that_follows(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    first = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
-    second = context_file(tmp_path, "two.ttl", "ex:Two a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    first = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
+    second = context_file(tmp_path, TWO_TTL, "ex:Two a owl:Class .\n")
     parsed: dict[Path, Graph] = {}
 
     ls._context_schema_graph(taxonomy, [first, second], parsed)
@@ -290,8 +299,8 @@ def test_each_file_read_is_kept_for_the_merge_that_follows(tmp_path):
 
 
 def test_a_path_given_as_text_is_keyed_as_a_path(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    context = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    context = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
     parsed: dict[Path, Graph] = {}
 
     ls._context_schema_graph(taxonomy, [str(context)], parsed)  # type: ignore[list-item]
@@ -300,8 +309,8 @@ def test_a_path_given_as_text_is_keyed_as_a_path(tmp_path):
 
 
 def test_without_a_parsed_map_the_files_are_still_read(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    context = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    context = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
 
     schema = ls._context_schema_graph(taxonomy, [context], None)
 
@@ -309,9 +318,9 @@ def test_without_a_parsed_map_the_files_are_still_read(tmp_path):
 
 
 def test_progress_is_reported_before_each_file_is_read(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    first = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
-    second = context_file(tmp_path, "two.ttl", "ex:Two a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    first = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
+    second = context_file(tmp_path, TWO_TTL, "ex:Two a owl:Class .\n")
     progress = RecordingProgress()
 
     ls._context_schema_graph(taxonomy, [first, second], None, progress)  # type: ignore[arg-type]
@@ -323,7 +332,7 @@ def test_progress_is_reported_before_each_file_is_read(tmp_path):
 
 
 def test_no_progress_object_is_needed(tmp_path):
-    taxonomy = taxonomy_of(tmp_path, "ex:Dog a owl:Class .\n")
-    context = context_file(tmp_path, "one.ttl", "ex:One a owl:Class .\n")
+    taxonomy = taxonomy_of(tmp_path, EX_DOG_A_OWL_CLASS)
+    context = context_file(tmp_path, ONE_TTL, EX_ONE_A_OWL_CLASS)
 
     assert ls._context_schema_graph(taxonomy, [context], None, None) is not None

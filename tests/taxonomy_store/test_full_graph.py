@@ -19,6 +19,8 @@ from ster import store
 from ster.model import Taxonomy
 from ster.store import full_graph_rdflib, taxonomy_to_graph
 
+UTF_8 = "utf-8"
+
 E = "https://example.org/#"
 
 MAIN = """
@@ -50,8 +52,8 @@ GHOST = (
 @pytest.fixture
 def loaded(tmp_path):
     main, ctx = tmp_path / "main.ttl", tmp_path / "ctx.ttl"
-    main.write_text(MAIN, encoding="utf-8")
-    ctx.write_text(CTX, encoding="utf-8")
+    main.write_text(MAIN, encoding=UTF_8)
+    ctx.write_text(CTX, encoding=UTF_8)
     return store.load(main, context=[ctx])
 
 
@@ -95,7 +97,7 @@ def test_a_model_that_refuses_attributes_still_answers(tmp_path):
             super().__setattr__(name, value)
 
     path = tmp_path / "m.ttl"
-    path.write_text(MAIN, encoding="utf-8")
+    path.write_text(MAIN, encoding=UTF_8)
     loaded = store.load(path)
     stubborn = Unwritable()
     stubborn.__dict__.update(

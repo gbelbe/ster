@@ -22,6 +22,14 @@ from ster.model import (
     Taxonomy,
 )
 
+ONTO_TTL = "onto.ttl"
+HTTPS_EX_ORG_SCHEME = "https://ex.org/scheme"
+MY_SCHEME = "My Scheme"
+ALICE = "Alice"
+TITLE = "title"
+LICENSE = "license"
+CREATOR = "creator"
+
 SKOS_SCOPE_NOTE = "http://www.w3.org/2004/02/skos/core#scopeNote"
 
 ONT = "https://example.org/onto"
@@ -35,13 +43,13 @@ def _tax() -> Taxonomy:
 
 
 def _roundtrip(tax: Taxonomy, tmp_path: Path) -> Taxonomy:
-    p = tmp_path / "onto.ttl"
+    p = tmp_path / ONTO_TTL
     store.save(tax, p)
     return store.load(p)
 
 
 def _saved_graph(tax: Taxonomy, tmp_path: Path) -> Graph:
-    p = tmp_path / "onto.ttl"
+    p = tmp_path / ONTO_TTL
     store.save(tax, p)
     g = Graph()
     g.parse(p, format="turtle")
@@ -74,7 +82,7 @@ def test_taxonomy_to_graph_serializes_optional_scheme_and_individual_fields(tmp_
                 comments=[Definition("en", "Comment")],
                 types=["https://example.org/Type"],
                 property_values=[("https://example.org/related", "https://example.org/target")],
-                literal_values=[("https://example.org/name", "Alice", "@en")],
+                literal_values=[("https://example.org/name", ALICE, "@en")],
                 note="A note",
             )
         },
@@ -113,10 +121,10 @@ def test_unknown_predicate_is_preserved(tmp_path: Path) -> None:
 def test_iri_valued_predicate_roundtrips_as_iri(tmp_path: Path) -> None:
     lic = "https://creativecommons.org/licenses/by/4.0/"
     t = _tax()
-    t.ontology_annotations.append(OntologyAnnotation(DCT + "license", lic, is_iri=True))
+    t.ontology_annotations.append(OntologyAnnotation(DCT + LICENSE, lic, is_iri=True))
     out = _roundtrip(t, tmp_path)
-    assert _values(out, DCT + "license") == [lic]
-    assert next(a for a in out.ontology_annotations if a.predicate == DCT + "license").is_iri
+    assert _values(out, DCT + LICENSE) == [lic]
+    assert next(a for a in out.ontology_annotations if a.predicate == DCT + LICENSE).is_iri
     g = _saved_graph(t, tmp_path)
     assert isinstance(next(g.objects(URIRef(ONT), DCTERMS.license)), URIRef)
 
@@ -145,9 +153,9 @@ def test_typed_literal_roundtrips_with_datatype(tmp_path: Path) -> None:
 
 def test_multiple_values_for_one_predicate_roundtrip(tmp_path: Path) -> None:
     t = _tax()
-    t.ontology_annotations.append(OntologyAnnotation(DCT + "creator", "Alice"))
-    t.ontology_annotations.append(OntologyAnnotation(DCT + "creator", "Bob"))
-    assert set(_values(_roundtrip(t, tmp_path), DCT + "creator")) == {"Alice", "Bob"}
+    t.ontology_annotations.append(OntologyAnnotation(DCT + CREATOR, ALICE))
+    t.ontology_annotations.append(OntologyAnnotation(DCT + CREATOR, "Bob"))
+    assert set(_values(_roundtrip(t, tmp_path), DCT + CREATOR)) == {ALICE, "Bob"}
 
 
 # ── typed accessors over the generic store ──────────────────────────────────────
@@ -169,7 +177,7 @@ def test_typed_accessors_roundtrip(tmp_path: Path) -> None:
 def test_typed_accessor_writes_into_annotation_store() -> None:
     t = _tax()
     t.ontology_title = "X"
-    assert _values(t, DCT + "title") == ["X"]
+    assert _values(t, DCT + TITLE) == ["X"]
 
 
 def test_version_iri_is_stored_as_iri(tmp_path: Path) -> None:
@@ -183,7 +191,7 @@ def test_setting_typed_accessor_replaces_not_appends() -> None:
     t = _tax()
     t.ontology_title = "First"
     t.ontology_title = "Second"
-    assert _values(t, DCT + "title") == ["Second"]
+    assert _values(t, DCT + TITLE) == ["Second"]
 
 
 # ── defaults / pre-fill / backward compatibility ────────────────────────────────
@@ -202,7 +210,7 @@ def test_label_only_prefills_title_and_description(tmp_path: Path) -> None:
         "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
         '<https://ex.org/onto> a owl:Ontology ; rdfs:label "Kai" .\n'
     )
-    p = tmp_path / "onto.ttl"
+    p = tmp_path / ONTO_TTL
     p.write_text(ttl)
     out = store.load(p)
     assert out.ontology_label == "Kai"
@@ -213,8 +221,8 @@ def test_label_only_prefills_title_and_description(tmp_path: Path) -> None:
 def test_load_save_load_is_idempotent(tmp_path: Path) -> None:
     t = _tax()
     t.ontology_title = "T"
-    t.ontology_annotations.append(OntologyAnnotation(DCT + "creator", "Alice"))
-    t.ontology_annotations.append(OntologyAnnotation(DCT + "license", "https://x/lic", is_iri=True))
+    t.ontology_annotations.append(OntologyAnnotation(DCT + CREATOR, ALICE))
+    t.ontology_annotations.append(OntologyAnnotation(DCT + LICENSE, "https://x/lic", is_iri=True))
     once = _roundtrip(t, tmp_path)
     twice = _roundtrip(once, tmp_path)
     assert sorted((a.predicate, a.value) for a in twice.ontology_annotations) == sorted(
@@ -227,14 +235,14 @@ def test_load_save_load_is_idempotent(tmp_path: Path) -> None:
 
 def test_scheme_generic_annotations_roundtrip(tmp_path: Path) -> None:
     t = Taxonomy()
-    s = ConceptScheme(uri="https://ex.org/scheme")
-    s.labels.append(Label(lang="en", value="My Scheme"))
+    s = ConceptScheme(uri=HTTPS_EX_ORG_SCHEME)
+    s.labels.append(Label(lang="en", value=MY_SCHEME))
     s.annotations.append(OntologyAnnotation(SKOS_SCOPE_NOTE, "Use with care", lang="en"))
     s.annotations.append(OntologyAnnotation(DCT + "subject", "https://ex.org/topic", is_iri=True))
     t.schemes[s.uri] = s
 
     out = _roundtrip(t, tmp_path)
-    os = out.schemes["https://ex.org/scheme"]
+    os = out.schemes[HTTPS_EX_ORG_SCHEME]
     preds = {a.predicate for a in os.annotations}
     assert SKOS_SCOPE_NOTE in preds
     assert DCT + "subject" in preds
@@ -242,11 +250,11 @@ def test_scheme_generic_annotations_roundtrip(tmp_path: Path) -> None:
 
 def test_scheme_structured_title_not_duplicated_into_annotations(tmp_path: Path) -> None:
     t = Taxonomy()
-    s = ConceptScheme(uri="https://ex.org/scheme")
-    s.labels.append(Label(lang="en", value="My Scheme"))  # dcterms:title (structured)
+    s = ConceptScheme(uri=HTTPS_EX_ORG_SCHEME)
+    s.labels.append(Label(lang="en", value=MY_SCHEME))  # dcterms:title (structured)
     t.schemes[s.uri] = s
 
     out = _roundtrip(t, tmp_path)
-    os = out.schemes["https://ex.org/scheme"]
-    assert os.title("en") == "My Scheme"
-    assert DCT + "title" not in {a.predicate for a in os.annotations}
+    os = out.schemes[HTTPS_EX_ORG_SCHEME]
+    assert os.title("en") == MY_SCHEME
+    assert DCT + TITLE not in {a.predicate for a in os.annotations}
