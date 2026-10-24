@@ -110,3 +110,32 @@ def test_a_project_without_tests_has_no_reach(tmp_path) -> None:
     summary = footprint.summarize(tmp_path)
 
     assert (summary["test_files"], summary["test_reach_median"]) == (0, 0)
+
+
+def _add(project: Path, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        target = project / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+
+def test_a_brick_with_a_conftest_of_its_own_does_not_take_the_root_one(project) -> None:
+    _add(
+        project,
+        {
+            "tests/brick/__init__.py": "",
+            "tests/brick/conftest.py": "",
+            "tests/brick/test_y.py": "from ster import c\n",
+        },
+    )
+    graph = footprint.build_graph(footprint.find_modules(project))
+
+    assert footprint.conftest_of("tests.brick.test_y", graph) == "tests.brick.conftest"
+    assert footprint.conftest_of("tests.test_x", graph) == "tests.conftest"
+    assert footprint._reach_sizes(graph, ["tests.brick.test_y"], {"ster", "ster.c"}, True) == [2]
+
+
+def test_a_test_with_no_conftest_above_it_has_none(project) -> None:
+    graph = footprint.build_graph(footprint.find_modules(project))
+
+    assert footprint.conftest_of("other.test_z", graph) is None

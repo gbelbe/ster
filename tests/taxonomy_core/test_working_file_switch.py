@@ -15,6 +15,9 @@ import pytest
 
 from ster.working_file import MissingWorkingFile, UnknownWorkingFile, switch
 
+APPLY = "apply"
+PLACES = "places"
+
 
 class _Recorder:
     """Records the order of flush / load / apply, with the arguments each saw."""
@@ -34,7 +37,7 @@ class _Recorder:
         return self.taxonomy
 
     def apply(self, taxonomy: object, editable: Path, context: list[Path]) -> None:
-        self.calls.append("apply")
+        self.calls.append(APPLY)
         self.applied_with = (taxonomy, editable, context)
 
 
@@ -45,14 +48,14 @@ def files(tmp_path: Path) -> dict[str, Path]:
     meta = tmp_path / "meta.ttl"
     for path in (gear, places, meta):
         path.write_text("", encoding="utf-8")
-    return {"gear": gear, "places": places, "meta": meta}
+    return {"gear": gear, PLACES: places, "meta": meta}
 
 
 def _switch(chosen: Path, files: dict[str, Path], rec: _Recorder, current: str = "gear"):
     return switch(
         chosen,
         current=files[current],
-        loaded=[files["gear"], files["places"], files["meta"]],
+        loaded=[files["gear"], files[PLACES], files["meta"]],
         flush=rec.flush,
         load=rec.load,
         apply=rec.apply,
@@ -64,27 +67,27 @@ def _switch(chosen: Path, files: dict[str, Path], rec: _Recorder, current: str =
 
 def test_switch_reloads_with_roles_swapped(files):
     rec = _Recorder()
-    outcome = _switch(files["places"], files, rec)
+    outcome = _switch(files[PLACES], files, rec)
 
-    assert outcome.editable == files["places"]
+    assert outcome.editable == files[PLACES]
     assert outcome.context == [files["gear"], files["meta"]]
     assert outcome.reloaded is True
 
 
 def test_switch_loads_the_chosen_file_against_the_others(files):
     rec = _Recorder()
-    _switch(files["places"], files, rec)
+    _switch(files[PLACES], files, rec)
 
-    assert rec.loaded_with == (files["places"], [files["gear"], files["meta"]])
+    assert rec.loaded_with == (files[PLACES], [files["gear"], files["meta"]])
 
 
 def test_switch_applies_the_freshly_loaded_model(files):
     rec = _Recorder()
-    _switch(files["places"], files, rec)
+    _switch(files[PLACES], files, rec)
 
     assert rec.applied_with == (
         "reloaded-model",
-        files["places"],
+        files[PLACES],
         [files["gear"], files["meta"]],
     )
 
@@ -98,9 +101,9 @@ def test_switch_flushes_before_loading_regression(files):
     pairs the old model with the new path — one ontology written into another
     ontology's file."""
     rec = _Recorder()
-    _switch(files["places"], files, rec)
+    _switch(files[PLACES], files, rec)
 
-    assert rec.calls == ["flush", "load", "apply"]
+    assert rec.calls == ["flush", "load", APPLY]
 
 
 def test_switch_applies_only_after_a_successful_load(files):
@@ -114,7 +117,7 @@ def test_switch_applies_only_after_a_successful_load(files):
 
     with pytest.raises(OSError, match="unparseable"):
         switch(
-            files["places"],
+            files[PLACES],
             current=files["gear"],
             loaded=list(files.values()),
             flush=rec.flush,
@@ -122,7 +125,7 @@ def test_switch_applies_only_after_a_successful_load(files):
             apply=rec.apply,
         )
 
-    assert "apply" not in rec.calls
+    assert APPLY not in rec.calls
 
 
 # ── the no-op ─────────────────────────────────────────────────────────────────
@@ -155,19 +158,19 @@ def test_switch_to_unknown_file_raises(files, tmp_path):
 
 def test_switch_to_deleted_file_raises_naming_it(files):
     rec = _Recorder()
-    files["places"].unlink()
+    files[PLACES].unlink()
 
     with pytest.raises(MissingWorkingFile, match="places.ttl"):
-        _switch(files["places"], files, rec)
+        _switch(files[PLACES], files, rec)
 
 
 def test_a_refused_switch_changes_nothing(files):
     """Nothing may be flushed or parsed on behalf of a switch that is not going
     to happen — a refusal must leave the session exactly as it was."""
     rec = _Recorder()
-    files["places"].unlink()
+    files[PLACES].unlink()
 
     with pytest.raises(MissingWorkingFile):
-        _switch(files["places"], files, rec)
+        _switch(files[PLACES], files, rec)
 
     assert rec.calls == []

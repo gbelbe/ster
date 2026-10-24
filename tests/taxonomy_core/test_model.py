@@ -15,7 +15,18 @@ from ster.model import (
     is_builtin_uri,
 )
 
-BASE = "https://example.org/test/"
+CHIEN = "Chien"
+FIDOU = "Fidou"
+MYSCHEME = "MyScheme"
+A_NOM = "a nom"
+HASNAME = "hasName"
+NS_URI = "https://ex.org/ns/"
+ONTO_HASH_URI = "https://ex.org/onto#"
+ONTO_URI = "https://ex.org/onto"
+ONTO_SLASH_URI = "https://ex.org/onto/"
+TEST_BASE_URI = "https://example.org/test/"
+
+BASE = TEST_BASE_URI
 
 
 def test_concept_pref_label_by_lang():
@@ -113,8 +124,8 @@ def test_taxonomy_uri_to_handle():
 
 
 def test_concept_scheme_title_fallback():
-    s = ConceptScheme(uri=BASE + "MyScheme")
-    assert s.title() == "MyScheme"
+    s = ConceptScheme(uri=BASE + MYSCHEME)
+    assert s.title() == MYSCHEME
 
 
 def test_concept_scheme_title_by_lang():
@@ -145,15 +156,15 @@ def test_rdf_class_local_name_path():
 def test_rdf_class_label_by_lang():
     c = RDFClass(
         uri=BASE + "Dog",
-        labels=[Label(lang="en", value="Dog"), Label(lang="fr", value="Chien")],
+        labels=[Label(lang="en", value="Dog"), Label(lang="fr", value=CHIEN)],
     )
     assert c.label("en") == "Dog"
-    assert c.label("fr") == "Chien"
+    assert c.label("fr") == CHIEN
 
 
 def test_rdf_class_label_fallback_to_first():
-    c = RDFClass(uri=BASE + "Dog", labels=[Label(lang="fr", value="Chien")])
-    assert c.label("en") == "Chien"
+    c = RDFClass(uri=BASE + "Dog", labels=[Label(lang="fr", value=CHIEN)])
+    assert c.label("en") == CHIEN
 
 
 def test_rdf_class_label_fallback_to_local_name():
@@ -208,8 +219,8 @@ def test_node_type_individual():
 
 
 def test_node_type_property():
-    t = Taxonomy(owl_properties={BASE + "hasName": OWLProperty(uri=BASE + "hasName")})
-    assert t.node_type(BASE + "hasName") == "property"
+    t = Taxonomy(owl_properties={BASE + HASNAME: OWLProperty(uri=BASE + HASNAME)})
+    assert t.node_type(BASE + HASNAME) == "property"
 
 
 # ── Concept.local_name edge case ──────────────────────────────────────────────
@@ -243,12 +254,12 @@ def test_concept_definition_empty():
 
 def test_owl_property_local_name_hash():
     p = OWLProperty(uri="https://example.org/onto#hasName")
-    assert p.local_name == "hasName"
+    assert p.local_name == HASNAME
 
 
 def test_owl_property_local_name_slash():
     p = OWLProperty(uri="https://example.org/onto/hasName")
-    assert p.local_name == "hasName"
+    assert p.local_name == HASNAME
 
 
 def test_owl_property_local_name_no_separator():
@@ -257,23 +268,23 @@ def test_owl_property_local_name_no_separator():
 
 
 def test_owl_property_label_by_lang():
-    p = OWLProperty(uri=BASE + "p", labels=[Label("en", "has name"), Label("fr", "a nom")])
+    p = OWLProperty(uri=BASE + "p", labels=[Label("en", "has name"), Label("fr", A_NOM)])
     assert p.label("en") == "has name"
-    assert p.label("fr") == "a nom"
+    assert p.label("fr") == A_NOM
 
 
 def test_owl_property_label_fallback_to_first():
-    p = OWLProperty(uri=BASE + "p", labels=[Label("fr", "a nom")])
-    assert p.label("en") == "a nom"
+    p = OWLProperty(uri=BASE + "p", labels=[Label("fr", A_NOM)])
+    assert p.label("en") == A_NOM
 
 
 def test_owl_property_label_fallback_to_local():
-    p = OWLProperty(uri=BASE + "hasName")
-    assert p.label("en") == "hasName"
+    p = OWLProperty(uri=BASE + HASNAME)
+    assert p.label("en") == HASNAME
 
 
 def test_owl_property_is_functional_default_false():
-    p = OWLProperty(uri=BASE + "hasName")
+    p = OWLProperty(uri=BASE + HASNAME)
     assert p.is_functional is False
 
 
@@ -296,13 +307,13 @@ def test_owl_individual_local_name_no_separator():
 
 
 def test_owl_individual_label_by_lang():
-    ind = OWLIndividual(uri=BASE + "Fido", labels=[Label("en", "Fido"), Label("fr", "Fidou")])
+    ind = OWLIndividual(uri=BASE + "Fido", labels=[Label("en", "Fido"), Label("fr", FIDOU)])
     assert ind.label("en") == "Fido"
 
 
 def test_owl_individual_label_fallback_to_first():
-    ind = OWLIndividual(uri=BASE + "Fido", labels=[Label("fr", "Fidou")])
-    assert ind.label("en") == "Fidou"
+    ind = OWLIndividual(uri=BASE + "Fido", labels=[Label("fr", FIDOU)])
+    assert ind.label("en") == FIDOU
 
 
 def test_owl_individual_label_fallback_to_local():
@@ -323,12 +334,12 @@ def test_rdf_class_local_name_no_separator():
 
 def test_concept_scheme_local_name_hash():
     s = ConceptScheme(uri="https://example.org/onto#MyScheme")
-    assert s.local_name == "MyScheme"
+    assert s.local_name == MYSCHEME
 
 
 def test_concept_scheme_local_name_slash_trailing():
     s = ConceptScheme(uri="https://example.org/onto/MyScheme/")
-    assert s.local_name == "MyScheme"
+    assert s.local_name == MYSCHEME
 
 
 def test_concept_scheme_local_name_no_separator():
@@ -363,12 +374,12 @@ def test_taxonomy_primary_scheme_returns_first():
 
 
 def test_taxonomy_base_uri_from_scheme_base_uri():
-    s = ConceptScheme(uri=BASE + "S", base_uri="https://example.org/test/")
+    s = ConceptScheme(uri=BASE + "S", base_uri=TEST_BASE_URI)
     t = Taxonomy(
         schemes={s.uri: s},
         concepts={BASE + "A": Concept(uri=BASE + "A")},
     )
-    assert t.base_uri() == "https://example.org/test/"
+    assert t.base_uri() == TEST_BASE_URI
 
 
 def test_taxonomy_base_uri_derived_from_concepts():
@@ -398,66 +409,66 @@ def test_taxonomy_base_uri_empty_fallback():
 
 def test_base_uri_from_ontology_uri_hash_separator():
     t = Taxonomy(
-        ontology_uri="https://ex.org/onto",
+        ontology_uri=ONTO_URI,
         owl_classes={"https://ex.org/onto#Person": RDFClass(uri="https://ex.org/onto#Person")},
     )
-    assert t.base_uri() == "https://ex.org/onto#"
+    assert t.base_uri() == ONTO_HASH_URI
 
 
 def test_base_uri_from_ontology_uri_slash_separator():
     t = Taxonomy(
-        ontology_uri="https://ex.org/onto",
+        ontology_uri=ONTO_URI,
         owl_classes={"https://ex.org/onto/Person": RDFClass(uri="https://ex.org/onto/Person")},
     )
-    assert t.base_uri() == "https://ex.org/onto/"
+    assert t.base_uri() == ONTO_SLASH_URI
 
 
 def test_base_uri_from_ontology_uri_already_ends_hash():
-    t = Taxonomy(ontology_uri="https://ex.org/onto#")
-    assert t.base_uri() == "https://ex.org/onto#"
+    t = Taxonomy(ontology_uri=ONTO_HASH_URI)
+    assert t.base_uri() == ONTO_HASH_URI
 
 
 def test_base_uri_from_ontology_uri_already_ends_slash():
-    t = Taxonomy(ontology_uri="https://ex.org/onto/")
-    assert t.base_uri() == "https://ex.org/onto/"
+    t = Taxonomy(ontology_uri=ONTO_SLASH_URI)
+    assert t.base_uri() == ONTO_SLASH_URI
 
 
 def test_base_uri_from_ontology_uri_no_entities_defaults_hash():
-    t = Taxonomy(ontology_uri="https://ex.org/onto")
-    assert t.base_uri() == "https://ex.org/onto#"
+    t = Taxonomy(ontology_uri=ONTO_URI)
+    assert t.base_uri() == ONTO_HASH_URI
 
 
 def test_base_uri_from_ontology_uri_properties_as_hint():
     t = Taxonomy(
-        ontology_uri="https://ex.org/onto",
+        ontology_uri=ONTO_URI,
         owl_properties={
             "https://ex.org/onto/hasProp": OWLProperty(uri="https://ex.org/onto/hasProp")
         },
     )
-    assert t.base_uri() == "https://ex.org/onto/"
+    assert t.base_uri() == ONTO_SLASH_URI
 
 
 def test_base_uri_scheme_explicit_beats_ontology_uri():
-    s = ConceptScheme(uri="https://ex.org/scheme", base_uri="https://ex.org/ns/")
+    s = ConceptScheme(uri="https://ex.org/scheme", base_uri=NS_URI)
     t = Taxonomy(
         schemes={s.uri: s},
-        ontology_uri="https://ex.org/onto",
+        ontology_uri=ONTO_URI,
     )
-    assert t.base_uri() == "https://ex.org/ns/"
+    assert t.base_uri() == NS_URI
 
 
 def test_base_uri_ontology_uri_beats_concept_derivation():
     t = Taxonomy(
-        ontology_uri="https://ex.org/onto",
+        ontology_uri=ONTO_URI,
         concepts={"https://other.org/A": Concept(uri="https://other.org/A")},
     )
-    assert t.base_uri() == "https://ex.org/onto#"
+    assert t.base_uri() == ONTO_HASH_URI
 
 
 def test_base_uri_ontology_uri_beats_scheme_uri_derivation():
     s = ConceptScheme(uri="https://ex.org/scheme/MyScheme")
-    t = Taxonomy(schemes={s.uri: s}, ontology_uri="https://ex.org/onto")
-    assert t.base_uri() == "https://ex.org/onto#"
+    t = Taxonomy(schemes={s.uri: s}, ontology_uri=ONTO_URI)
+    assert t.base_uri() == ONTO_HASH_URI
 
 
 def test_base_uri_file_scheme_ontology_uri_is_skipped():
@@ -473,7 +484,7 @@ def test_base_uri_file_scheme_ontology_uri_falls_through_to_concepts():
             "https://ex.org/ns/B": Concept(uri="https://ex.org/ns/B"),
         },
     )
-    assert t.base_uri() == "https://ex.org/ns/"
+    assert t.base_uri() == NS_URI
 
 
 def test_base_uri_concepts_with_no_common_prefix_falls_through():

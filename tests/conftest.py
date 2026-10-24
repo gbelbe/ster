@@ -9,13 +9,19 @@ from pathlib import Path
 import pytest
 
 import tests
-from ster import knowledge, live_vocabulary, store
+from ster import knowledge, live_vocabulary
 from ster.live_source import attach_live_endpoint
-from ster.model import Concept, ConceptScheme, Definition, Label, Taxonomy
+from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests._fake_endpoint import FakeEndpoint, paged_reply
-
-BASE = "https://example.org/test/"
+from tests.support.taxonomies import (  # noqa: F401  # fixtures, visible to every test below this folder
+    BASE,
+    MINIMAL_TURTLE,
+    minimal_turtle,
+    simple_taxonomy,
+    taxonomy,
+    tmp_ttl,
+)
 
 # The modules whose subject is the update check: they run it for real (the network is mocked there).
 _UPDATE_CHECK_TESTS = frozenset({"tests.test_cli", "tests.unit.test_version"})
@@ -183,105 +189,6 @@ def _fresh_user_files(monkeypatch):
         monkeypatch.setattr(graph_origin, "_current", None)
 
 
-MINIMAL_TURTLE = """\
-@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
-@prefix dcterms: <http://purl.org/dc/terms/> .
-@prefix t:       <https://example.org/test/> .
-
-t:Scheme a skos:ConceptScheme ;
-    dcterms:title "Test Taxonomy"@en , "Taxonomie de Test"@fr ;
-    skos:hasTopConcept t:Top .
-
-t:Top a skos:Concept ;
-    skos:inScheme t:Scheme ;
-    skos:topConceptOf t:Scheme ;
-    skos:prefLabel "Top Concept"@en , "Concept Principal"@fr ;
-    skos:definition "The root concept."@en ;
-    skos:narrower t:Child1 , t:Child2 .
-
-t:Child1 a skos:Concept ;
-    skos:inScheme t:Scheme ;
-    skos:prefLabel "Child One"@en , "Enfant Un"@fr ;
-    skos:broader t:Top ;
-    skos:narrower t:Grandchild .
-
-t:Child2 a skos:Concept ;
-    skos:inScheme t:Scheme ;
-    skos:prefLabel "Child Two"@en , "Enfant Deux"@fr ;
-    skos:altLabel "Second child"@en ;
-    skos:broader t:Top .
-
-t:Grandchild a skos:Concept ;
-    skos:inScheme t:Scheme ;
-    skos:prefLabel "Grandchild"@en ;
-    skos:broader t:Child1 .
-"""
-
-
-@pytest.fixture
-def minimal_turtle() -> str:
-    return MINIMAL_TURTLE
-
-
-@pytest.fixture
-def tmp_ttl(tmp_path: Path, minimal_turtle: str) -> Path:
-    """Write minimal turtle to a temp file and return the path."""
-    p = tmp_path / "test.ttl"
-    p.write_text(minimal_turtle, encoding="utf-8")
-    return p
-
-
-@pytest.fixture
-def taxonomy(tmp_ttl: Path) -> Taxonomy:
-    """Load the minimal taxonomy from disk."""
-    return store.load(tmp_ttl)
-
-
-@pytest.fixture
-def simple_taxonomy() -> Taxonomy:
-    """Build a minimal Taxonomy in memory (no disk I/O)."""
-    t = Taxonomy()
-    scheme = ConceptScheme(
-        uri=BASE + "Scheme",
-        labels=[Label(lang="en", value="Test Taxonomy")],
-        top_concepts=[BASE + "Top"],
-        base_uri=BASE,
-    )
-    top = Concept(
-        uri=BASE + "Top",
-        labels=[
-            Label(lang="en", value="Top Concept"),
-            Label(lang="fr", value="Concept Principal"),
-        ],
-        definitions=[Definition(lang="en", value="The root.")],
-        narrower=[BASE + "Child1", BASE + "Child2"],
-        top_concept_of=BASE + "Scheme",
-    )
-    child1 = Concept(
-        uri=BASE + "Child1",
-        labels=[Label(lang="en", value="Child One")],
-        broader=[BASE + "Top"],
-        narrower=[BASE + "Grandchild"],
-    )
-    child2 = Concept(
-        uri=BASE + "Child2",
-        labels=[Label(lang="en", value="Child Two")],
-        broader=[BASE + "Top"],
-    )
-    grandchild = Concept(
-        uri=BASE + "Grandchild",
-        labels=[Label(lang="en", value="Grandchild")],
-        broader=[BASE + "Child1"],
-    )
-    t.schemes[scheme.uri] = scheme
-    for c in (top, child1, child2, grandchild):
-        t.concepts[c.uri] = c
-    from ster.handles import assign_handles
-
-    assign_handles(t)
-    return t
-
-
 @pytest.fixture
 def settle():
     """Wait for a Textual condition on a wall clock, not a turn count.
@@ -367,7 +274,7 @@ def _mutation_tests_run_the_query_in_process(request, monkeypatch):
         return
     from ster.sparql_query import _sandbox
 
-    def no_sandbox(store, text, timeout):
+    def no_sandbox(_store, text, timeout):
         raise OSError("the sandbox is not started for mutation-marked tests")
 
     monkeypatch.setattr(_sandbox, "run_with_timeout", no_sandbox)
@@ -387,7 +294,7 @@ def _the_viewer_server_is_installed(request):
     from ster.viewer_server import ApiServerViewer
 
     class QuietViewer(ApiServerViewer):
-        def start_background(self, taxonomy, file_path=None, **options):
+        def start_background(self, _taxonomy, file_path=None, **options):
             return False
 
     about_a_server = "integration" in request.keywords or (
@@ -409,9 +316,9 @@ def live_endpoint():
 
     def start(reply):
         servers.append(FakeEndpoint(reply, threaded=True))
-        taxonomy = Taxonomy()
-        attach_live_endpoint(taxonomy, EndpointSource(servers[-1].url))
-        return servers[-1], taxonomy
+        live = Taxonomy()
+        attach_live_endpoint(live, EndpointSource(servers[-1].url))
+        return servers[-1], live
 
     yield start
     live_vocabulary.forget_all()
@@ -457,7 +364,7 @@ def live_knowledge(live_endpoint):
     """``start(reply) -> (server, knowledge)``: the same, asked through the knowledge interface."""
 
     def start(reply):
-        server, taxonomy = live_endpoint(reply)
-        return server, knowledge.knowledge_of(taxonomy)
+        server, live = live_endpoint(reply)
+        return server, knowledge.knowledge_of(live)
 
     return start

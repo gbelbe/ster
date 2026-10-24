@@ -8,6 +8,13 @@ from rich.console import Console
 
 from ster.display import render_concept_detail, render_handle_list, render_tree
 
+CHILD_ONE = "Child One"
+CHILD1 = "Child1"
+GHOST = "Ghost"
+GRANDCHILD = "Grandchild"
+ORPHAN = "Orphan"
+TOP_CONCEPT = "Top Concept"
+
 BASE = "https://example.org/test/"
 
 
@@ -30,18 +37,18 @@ def test_render_tree_contains_all_handles(simple_taxonomy):
 
 def test_render_tree_contains_labels(simple_taxonomy):
     output = _render_to_str(render_tree(simple_taxonomy))
-    assert "Top Concept" in output
-    assert "Child One" in output
+    assert TOP_CONCEPT in output
+    assert CHILD_ONE in output
     assert "Child Two" in output
-    assert "Grandchild" in output
+    assert GRANDCHILD in output
 
 
 def test_render_subtree_excludes_siblings(simple_taxonomy):
-    child1_uri = BASE + "Child1"
+    child1_uri = BASE + CHILD1
     child1_handle = simple_taxonomy.uri_to_handle(child1_uri)
     output = _render_to_str(render_tree(simple_taxonomy, root_handle=child1_handle))
-    assert "Child One" in output
-    assert "Grandchild" in output
+    assert CHILD_ONE in output
+    assert GRANDCHILD in output
     # Child2 is a sibling, should NOT appear
     assert "Child Two" not in output
 
@@ -63,7 +70,7 @@ def test_render_detail_contains_uri(simple_taxonomy):
 def test_render_detail_contains_all_labels(simple_taxonomy):
     uri = BASE + "Top"
     output = _render_to_str(render_concept_detail(simple_taxonomy, uri))
-    assert "Top Concept" in output
+    assert TOP_CONCEPT in output
     assert "Concept Principal" in output
 
 
@@ -76,14 +83,14 @@ def test_render_detail_contains_definition(simple_taxonomy):
 def test_render_detail_contains_narrower_handles(simple_taxonomy):
     uri = BASE + "Top"
     output = _render_to_str(render_concept_detail(simple_taxonomy, uri))
-    child1_handle = simple_taxonomy.uri_to_handle(BASE + "Child1")
+    child1_handle = simple_taxonomy.uri_to_handle(BASE + CHILD1)
     child2_handle = simple_taxonomy.uri_to_handle(BASE + "Child2")
     assert f"[{child1_handle}]" in output
     assert f"[{child2_handle}]" in output
 
 
 def test_render_detail_missing_concept(simple_taxonomy):
-    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + "Ghost"))
+    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + GHOST))
     assert "not found" in output.lower()
 
 
@@ -99,8 +106,8 @@ def test_render_handle_list_row_count(simple_taxonomy):
 
 def test_render_handle_list_contains_labels(simple_taxonomy):
     output = _render_to_str(render_handle_list(simple_taxonomy))
-    assert "Top Concept" in output
-    assert "Child One" in output
+    assert TOP_CONCEPT in output
+    assert CHILD_ONE in output
 
 
 def test_render_handle_list_scheme_label(simple_taxonomy):
@@ -111,7 +118,7 @@ def test_render_handle_list_scheme_label(simple_taxonomy):
 
 def test_render_handle_list_unknown_uri(simple_taxonomy):
     # Inject a handle that points to a URI not in concepts or schemes
-    simple_taxonomy.handle_index["ZZZ"] = BASE + "Ghost"
+    simple_taxonomy.handle_index["ZZZ"] = BASE + GHOST
     output = _render_to_str(render_handle_list(simple_taxonomy))
     assert "ZZZ" in output  # handle still shown, empty label
 
@@ -123,9 +130,9 @@ def test_render_tree_orphan_concepts(simple_taxonomy):
     """Concepts with no top_concept entry appear under (orphans) node."""
     from ster.model import Concept, Label
 
-    orphan = Concept(uri=BASE + "Orphan", labels=[Label(lang="en", value="Orphan Node")])
-    simple_taxonomy.concepts[BASE + "Orphan"] = orphan
-    simple_taxonomy.handle_index["ORP"] = BASE + "Orphan"
+    orphan = Concept(uri=BASE + ORPHAN, labels=[Label(lang="en", value="Orphan Node")])
+    simple_taxonomy.concepts[BASE + ORPHAN] = orphan
+    simple_taxonomy.handle_index["ORP"] = BASE + ORPHAN
     output = _render_to_str(render_tree(simple_taxonomy))
     assert "Orphan Node" in output
 
@@ -142,14 +149,14 @@ def test_render_tree_root_handle_not_a_concept(simple_taxonomy):
 def test_render_tree_circular_reference(simple_taxonomy):
     """Circular narrower reference renders ↺ marker instead of looping."""
     # Make Child1 narrower of Grandchild (creating cycle)
-    simple_taxonomy.concepts[BASE + "Grandchild"].narrower.append(BASE + "Child1")
+    simple_taxonomy.concepts[BASE + GRANDCHILD].narrower.append(BASE + CHILD1)
     output = _render_to_str(render_tree(simple_taxonomy))
     assert "↺" in output
 
 
 def test_render_tree_missing_narrower_uri(simple_taxonomy):
     """A narrower URI that doesn't exist in concepts shows [missing:...] marker."""
-    simple_taxonomy.concepts[BASE + "Top"].narrower.append(BASE + "Ghost")
+    simple_taxonomy.concepts[BASE + "Top"].narrower.append(BASE + GHOST)
     output = _render_to_str(render_tree(simple_taxonomy))
     assert "missing" in output.lower()
 
@@ -171,12 +178,12 @@ def test_render_detail_alt_labels(simple_taxonomy):
 
 def test_render_detail_broader(simple_taxonomy):
     """Broader section appears for concepts with broader links."""
-    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + "Child1"))
+    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + CHILD1))
     assert "Broader" in output
 
 
 def test_render_detail_related(simple_taxonomy):
     """Related section appears when concept has related links."""
-    simple_taxonomy.concepts[BASE + "Child1"].related.append(BASE + "Child2")
-    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + "Child1"))
+    simple_taxonomy.concepts[BASE + CHILD1].related.append(BASE + "Child2")
+    output = _render_to_str(render_concept_detail(simple_taxonomy, BASE + CHILD1))
     assert "Related" in output

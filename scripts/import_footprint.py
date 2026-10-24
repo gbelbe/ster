@@ -9,7 +9,7 @@ Two numbers say how much a change can touch.
   affect all the others, so none of them can be tested, or left untested, on its own. Imports made
   inside functions count (they run), and so does importing a package's ``__init__``.
 * **The reach of a test file**: every ster module it can load, through its own imports and through
-  ``tests/conftest.py``, which every test runs. A test that reaches all of ster can be affected by
+  ``tests/conftest.py``, which every test runs unless its folder has a conftest of its own. A test that reaches all of ster can be affected by
   any change in it.
 
 Static analysis only: an import found in the source counts, whether or not a run takes that branch.
@@ -155,9 +155,30 @@ def reach_in(graph: dict[str, set[str]], start: str) -> set[str]:
     return seen
 
 
-def _reach_sizes(graph: Graph, tests: list[str], in_ster: set[str], loaded: set[str]) -> list[int]:
-    """How many ster modules each test file reaches, with what *loaded* adds for every test; smallest first."""
-    return sorted(len(reach(graph, [t]) & in_ster | loaded) for t in tests)
+def conftest_of(test: str, graph: Graph) -> str | None:
+    """The conftest a test runs under: the nearest one above it.
+
+    A brick's folder with a conftest of its own is run alone (``--confcutdir`` at the folder), so it
+    does not take the root ``tests/conftest.py`` with it.
+    """
+    package = test.rpartition(".")[0]
+    while package:
+        if f"{package}.conftest" in graph:
+            return f"{package}.conftest"
+        package = package.rpartition(".")[0]
+    return None
+
+
+def _reach_sizes(
+    graph: Graph, tests: list[str], in_ster: set[str], with_conftest: bool
+) -> list[int]:
+    """How many ster modules each test file reaches, with what its conftest loads if asked; smallest first."""
+    sizes = []
+    for test in tests:
+        conftest = conftest_of(test, graph) if with_conftest else None
+        starts = [test] + ([conftest] if conftest else [])
+        sizes.append(len(reach(graph, starts) & in_ster))
+    return sorted(sizes)
 
 
 def _median(sizes: list[int]) -> int:
@@ -171,8 +192,8 @@ def summarize(root: Path) -> dict:
     in_ster = set(ster_modules)
     shared = reach(graph, [CONFTEST]) & in_ster if CONFTEST in graph else set()
     tests = [n for n, p in known.items() if p.name.startswith("test_") and n.startswith(TESTS)]
-    reaches = _reach_sizes(graph, tests, in_ster, shared)
-    own = _reach_sizes(graph, tests, in_ster, set())  # without what conftest loads
+    reaches = _reach_sizes(graph, tests, in_ster, with_conftest=True)
+    own = _reach_sizes(graph, tests, in_ster, with_conftest=False)  # without what conftest loads
     groups = [g & in_ster for g in cycle_groups({n: graph[n] & in_ster for n in ster_modules})]
     return {
         "ster_modules": len(ster_modules),

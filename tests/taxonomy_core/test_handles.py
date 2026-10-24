@@ -3,6 +3,9 @@
 from ster.handles import assign_handles, derive_candidate, extract_local_name, handle_for_uri
 from ster.model import Concept, ConceptScheme, Taxonomy
 
+BOATCHAR = "BoatChar"
+BOATCHARACTERISTIC = "BoatCharacteristic"
+
 BASE = "https://example.org/test/"
 
 
@@ -10,26 +13,26 @@ BASE = "https://example.org/test/"
 
 
 def test_extract_local_name_fragment():
-    assert extract_local_name("https://example.org/ns#BoatChar") == "BoatChar"
+    assert extract_local_name("https://example.org/ns#BoatChar") == BOATCHAR
 
 
 def test_extract_local_name_path():
-    assert extract_local_name("https://example.org/ns/BoatChar") == "BoatChar"
+    assert extract_local_name("https://example.org/ns/BoatChar") == BOATCHAR
 
 
 def test_extract_local_name_trailing_slash():
-    assert extract_local_name("https://example.org/ns/BoatChar/") == "BoatChar"
+    assert extract_local_name("https://example.org/ns/BoatChar/") == BOATCHAR
 
 
 def test_extract_local_name_bare():
-    assert extract_local_name("BoatChar") == "BoatChar"
+    assert extract_local_name(BOATCHAR) == BOATCHAR
 
 
 # ── derive_candidate ─────────────────────────────────────────────────────────
 
 
 def test_derive_candidate_pascal_case():
-    assert derive_candidate("BoatCharacteristic") == "BC"
+    assert derive_candidate(BOATCHARACTERISTIC) == "BC"
 
 
 def test_derive_candidate_three_words():
@@ -56,19 +59,19 @@ def test_derive_candidate_all_caps():
 
 def test_handle_for_uri_unique():
     used: set[str] = set()
-    h = handle_for_uri(BASE + "BoatCharacteristic", used, {})
+    h = handle_for_uri(BASE + BOATCHARACTERISTIC, used, {})
     assert h == "BC"
 
 
 def test_handle_for_uri_collision():
     used = {"BC"}
-    h = handle_for_uri(BASE + "BoatCharacteristic", used, {})
+    h = handle_for_uri(BASE + BOATCHARACTERISTIC, used, {})
     assert h == "BC2"
 
 
 def test_handle_for_uri_multiple_collisions():
     used = {"BC", "BC2", "BC3"}
-    h = handle_for_uri(BASE + "BoatCharacteristic", used, {})
+    h = handle_for_uri(BASE + BOATCHARACTERISTIC, used, {})
     assert h == "BC4"
 
 
@@ -79,7 +82,7 @@ def test_assign_handles_unique():
     t = Taxonomy(
         schemes={BASE + "Scheme": ConceptScheme(uri=BASE + "Scheme")},
         concepts={
-            BASE + "BoatCharacteristic": Concept(uri=BASE + "BoatCharacteristic"),
+            BASE + BOATCHARACTERISTIC: Concept(uri=BASE + BOATCHARACTERISTIC),
             BASE + "BackstayPresence": Concept(uri=BASE + "BackstayPresence"),
         },
     )

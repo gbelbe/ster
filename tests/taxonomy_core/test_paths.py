@@ -6,6 +6,8 @@ from pathlib import Path
 
 from ster import paths
 
+CONFIG_DIR = ".config"
+
 OVERRIDE_PARENT = "elsewhere"
 
 
@@ -26,7 +28,7 @@ def test_without_the_environment_the_folders_are_under_the_home(tmp_path, monkey
     monkeypatch.delenv(paths.CACHE_HOME_ENV)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
 
-    assert paths.config_dir() == tmp_path / ".config" / "ster"
+    assert paths.config_dir() == tmp_path / CONFIG_DIR / "ster"
     assert paths.cache_dir() == tmp_path / ".cache" / "ster"
 
 
@@ -34,11 +36,11 @@ def test_an_empty_environment_variable_is_no_override(tmp_path, monkeypatch) -> 
     monkeypatch.setenv(paths.CONFIG_HOME_ENV, "")
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
 
-    assert paths.config_dir() == tmp_path / ".config" / "ster"
+    assert paths.config_dir() == tmp_path / CONFIG_DIR / "ster"
 
 
 def test_the_test_run_is_sandboxed_away_from_the_real_home() -> None:
-    real = Path.home() / ".config" / "ster"
+    real = Path.home() / CONFIG_DIR / "ster"
 
     assert paths.config_dir() != real
     assert real not in paths.config_dir().parents
