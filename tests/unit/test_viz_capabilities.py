@@ -11,9 +11,8 @@ from ster import server_settings
 from ster.api import SSEBroadcaster, create_app
 from ster.viz_discovery import build_registry, installed_tools
 from ster.viz_registry import VizRegistry, VizRegistryError
+from tests.support.fake_viz import FakeTool
 from tests.support.places_and_dates import load_places_and_dates
-
-from ._fake_viz import FakeTool
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -89,7 +88,7 @@ def test_no_tool_is_installed_by_default():
 
 
 def test_an_installed_tool_is_loaded_from_its_entry_point(tmp_path, monkeypatch):
-    entry_point(tmp_path, monkeypatch, "fake", "tests.unit._fake_viz:FakeTool")
+    entry_point(tmp_path, monkeypatch, "fake", "tests.support.fake_viz:FakeTool")
     assert [t.descriptor.name for t in installed_tools()] == ["fake"]
 
 

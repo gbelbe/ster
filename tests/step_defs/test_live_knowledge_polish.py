@@ -11,12 +11,12 @@ from pytest_bdd import given, scenarios, then, when
 
 from ster import live_search
 from ster.store import load
+from tests.support.knowledge_contract import TTL
+from tests.support.live_entity import LION, TRIPLES
+from tests.support.live_entity import _world as entity_world
+from tests.support.live_search import _world as search_world
+from tests.support.live_vocabulary import ANIMAL, KEEPER, KEPT_BY, RDFS_NS, _zoo
 from tests.support.mcp_calls import call_tool
-from tests.unit.test_knowledge_contract import TTL
-from tests.unit.test_live_entity import LION, TRIPLES
-from tests.unit.test_live_entity import _world as entity_world
-from tests.unit.test_live_search import _world as search_world
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, KEPT_BY, RDFS_NS, _zoo
 
 scenarios("../features/mcp/live_knowledge_polish.feature")
 

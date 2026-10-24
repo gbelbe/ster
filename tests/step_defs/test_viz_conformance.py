@@ -6,9 +6,9 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster.viz_kit.testing import VizToolConformance
-from tests.unit import _broken_viz as broken
-from tests.unit._fake_viz import EscapingTool
-from tests.unit.test_viz_conformance import CHECKS
+from tests.support import broken_viz as broken
+from tests.support.fake_viz import EscapingTool
+from tests.support.viz_conformance import CHECKS
 
 scenarios("../features/viz/conformance_suite.feature")
 

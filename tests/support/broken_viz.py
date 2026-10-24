@@ -15,8 +15,7 @@ from ster.viz_tool import (
     ViewOffer,
     ViewRequest,
 )
-
-from ._fake_viz import EscapingTool, FakeTool
+from tests.support.fake_viz import EscapingTool, FakeTool
 
 ROWS = (("a",),)
 HOSTILE = '<script>alert("x")</script>'

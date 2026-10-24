@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.live_session import _endpoint_answering
 from tests.support.serve_harness import TOKEN, Served, serve_cli
-from tests.unit.test_live_session import _endpoint_answering
 
 UNAUTHORIZED, OK = 401, 200  # HTTP status codes
 TTL = "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<https://example.org/A> a owl:Class .\n"

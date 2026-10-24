@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 
@@ -12,113 +11,44 @@ from ster import live_source
 from ster import live_vocabulary as lv
 from ster.sparql_endpoint import EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
+from tests.support.live_vocabulary import (
+    ANIMAL,
+    CONCEPT,
+    DOMAIN,
+    EATS,
+    KEEPER,
+    KEPT_BY,
+    LABEL,
+    LINKS,
+    LIVES,
+    META_TYPES,
+    NS,
+    ONTOLOGY,
+    OWL_NS,
+    RDFS_LABEL,
+    SCHEME,
+    SKOS,
+    SLOW,
+    XSD_NS,
+    _asked_for_an_example,
+    _sent,
+    _zoo,
+)
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
-NS = "https://example.org/zoo#"
-SKOS = "http://www.w3.org/2004/02/skos/core#"
-CONCEPT = f"{SKOS}Concept"
-SCHEME = f"{SKOS}ConceptScheme"
-EATS, LIVES, LABEL = f"{NS}eats", f"{NS}lives", f"{SKOS}prefLabel"
 PREDICATES_OF = {CONCEPT: [LABEL, EATS], SCHEME: [LABEL, LIVES]}
 FIRST_MOMENT = 1000.0
 MANY_TYPES = 12
 REQUESTS_FOR_TWO_TYPES = 3  # the types, then the predicates of each
 
 
-DOMAIN = "http://www.w3.org/2000/01/rdf-schema#domain"
-RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-RDFS_NS = "http://www.w3.org/2000/01/rdf-schema#"
-OWL_NS = "http://www.w3.org/2002/07/owl#"
-XSD_NS = "http://www.w3.org/2001/XMLSchema#"
-ANIMAL, KEEPER = f"{NS}Animal", f"{NS}Keeper"
-META_TYPES = [f"{RDF_NS}Property", f"{OWL_NS}Class", f"{RDFS_NS}Datatype", f"{XSD_NS}string"]
-KEPT_BY = f"{NS}keptBy"
-LINKS = [(KEPT_BY, ANIMAL, KEEPER), (EATS, ANIMAL, f"{NS}Food")]
-SLOW = 0.15
 OWN_TYPE_COUNT = 12
 
 
-def _table(columns: list[str], rows: list[list[str]]) -> tuple[int, str, bytes]:
-    body = {
-        "head": {"vars": columns},
-        "results": {
-            "bindings": [
-                {c: {"type": "uri", "value": v} for c, v in zip(columns, row, strict=True)}
-                for row in rows
-            ]
-        },
-    }
-    return 200, "application/sparql-results+json", json.dumps(body).encode()
-
-
-def _bindings(column: str, values: list[str]) -> tuple[int, str, bytes]:
-    return _table([column], [[value] for value in values])
-
-
-ONTOLOGY = "https://example.org/zoo"
 KINDS_OF_CLASS = 2  # owl:Class and rdfs:Class
 HEADER_AND_SCHEMES = 2
 SUBJECT_WRITTEN_TWICE = 2  # ?s in the select and in the pattern, nothing else
-RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
-
-
-def _zoo(types=(CONCEPT, SCHEME), links=LINKS, classes=(), **options):
-    """An endpoint with *types*, whose object properties are *links*, classes *classes* and schemes *schemes*; a
-    question naming one of *failing* answers 500."""
-    lock = threading.Lock()
-    schemes = options.get("schemes", ())
-    labelled_by = options.get("labelled_by", (RDFS_LABEL,))
-    slow, failing, tracker = (
-        options.get("slow", 0.0),
-        options.get("failing", ()),
-        options.get("tracker"),
-    )
-
-    def reply(query: str):
-        if tracker is not None:
-            with lock:
-                tracker["inflight"] += 1
-                tracker["peak"] = max(tracker["peak"], tracker["inflight"])
-        try:
-            time.sleep(slow)
-            if any(f in query for f in failing):
-                return 500, "text/plain", b"cannot unfold"
-            if "?s a ?t" in query:
-                return _bindings("t", list(types))
-            if "?s ?o" not in query and "LIMIT 1" in query and "?s <" in query:
-                predicate = query.split("?s <")[1].split(">")[0]
-                return _bindings("s", [f"{NS}x"] if predicate in labelled_by else [])
-            if query.startswith(
-                "SELECT ?p ?o WHERE"
-            ):  # the triples of one entity: this endpoint holds none
-                return _table(["p", "o"], [])
-            if f"?o a <{OWL_NS}Ontology>" in query:
-                return _bindings("o", [ONTOLOGY])
-            if f"?scheme a <{SKOS}ConceptScheme>" in query:
-                return _bindings("scheme", list(schemes))
-            if f"?c a <{OWL_NS}Class>" in query:
-                return _bindings("c", list(classes))
-            if f"?c a <{RDFS_NS}Class>" in query:
-                return _bindings("c", [])
-            if "rdfs:domain" in query or DOMAIN in query:
-                return _table(["p", "d", "r"], [list(link) for link in links])
-            owner = next((each for each in types if f"?s a <{each}>" in query), "")
-            return _bindings("s", [f"{owner}/instance"])
-        finally:
-            if tracker is not None:
-                with lock:
-                    tracker["inflight"] -= 1
-
-    return reply
-
-
-def _sent(server) -> list[str]:
-    return [r["query"] for r in server.requests]
-
-
-def _asked_for_an_example(server) -> list[str]:
-    return [q.split("?s a <")[1].split(">")[0] for q in _sent(server) if "?s a <" in q]
 
 
 @pytest.fixture
@@ -717,7 +647,7 @@ def test_the_unread_object_properties_of_a_live_session_are_told_not_listed_as_n
 def test_the_vocabulary_of_a_warmed_live_session_is_known_without_asking(endpoint):
     from ster import mcp_context, warmup  # noqa: PLC0415
     from ster import sparql_endpoint as ep  # noqa: PLC0415
-    from tests.unit.test_live_session import SCHEMA_TTL  # noqa: PLC0415
+    from tests.support.live_session import SCHEMA_TTL  # noqa: PLC0415
 
     typed = _zoo(types=[ANIMAL, KEEPER])
 

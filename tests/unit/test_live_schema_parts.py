@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 import time
 
 import pytest
@@ -12,42 +11,10 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_live_session import SCHEMA_TTL
+from tests.support.live_schema_parts import BRIEF_BUDGET, _serve
+from tests.support.live_session import SCHEMA_TTL
 
-SLOW = 0.8
-BRIEF_BUDGET = 0.4
 BLANK_NODES_KEPT_APART = 2  # one per document merged
-
-
-def _kind_of(query: str) -> str:
-    for term in (RDF.Property, OWL.Class, OWL.ObjectProperty):
-        if f"<{term}>" in query:
-            return str(term)
-    return ""
-
-
-def _serve(reply=None, *, slow_for=(), refuse_for=(), tracker=None) -> FakeEndpoint:
-    """An endpoint answering every part with the schema, but slow or refusing for the kinds named."""
-    lock = threading.Lock()
-
-    def answer(query: str):
-        kind = _kind_of(query)
-        if tracker is not None:
-            with lock:
-                tracker["inflight"] += 1
-                tracker["peak"] = max(tracker["peak"], tracker["inflight"])
-        try:
-            if kind in slow_for:
-                time.sleep(SLOW)
-            if kind in refuse_for:
-                return 401, "text/plain", b"no"
-            return 200, "text/turtle", SCHEMA_TTL
-        finally:
-            if tracker is not None:
-                with lock:
-                    tracker["inflight"] -= 1
-
-    return FakeEndpoint(reply or answer, threaded=True)
 
 
 @pytest.fixture

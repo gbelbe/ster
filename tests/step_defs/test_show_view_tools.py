@@ -12,7 +12,7 @@ from ster import mcp_server as ms
 from ster.mcp_views import HttpViewOpener
 from ster.model import Concept, Label, LabelType, Taxonomy
 from ster.viz_registry import VizRegistry
-from tests.unit._fake_viz import FakeTool
+from tests.support.fake_viz import FakeTool
 
 scenarios("../features/mcp/show_view_tools.feature")
 

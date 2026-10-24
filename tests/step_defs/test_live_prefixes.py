@@ -14,9 +14,9 @@ from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.store import load
 from tests.support.fake_endpoint import FakeEndpoint
+from tests.support.live_prefixes import NAMESPACES_BODY
+from tests.support.live_vocabulary import ANIMAL, KEEPER, KEPT_BY, NS, _zoo
 from tests.support.mcp_calls import call_tool
-from tests.unit.test_live_prefixes import NAMESPACES_BODY, NS
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, KEPT_BY, _zoo
 
 scenarios("../features/mcp/live_prefixes.feature")
 

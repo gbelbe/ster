@@ -15,19 +15,12 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, _zoo
+from tests.support.knowledge_contract import TTL
+from tests.support.live_vocabulary import ANIMAL, KEEPER, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 ENVELOPE = {"mode", "complete", "not_read"}
-TTL = (
-    "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
-    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
-    "@prefix z: <https://example.org/zoo#> .\n"
-    'z:Animal a owl:Class ; rdfs:label "Animal"@en .\n'
-    'z:Keeper a owl:Class ; rdfs:label "Keeper"@en .\n'
-    "z:keptBy a owl:ObjectProperty ; rdfs:domain z:Animal ; rdfs:range z:Keeper .\n"
-)
 
 
 @pytest.fixture(params=["file", "live"])

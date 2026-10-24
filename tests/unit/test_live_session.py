@@ -14,37 +14,16 @@ from ster.live_source import LiveSource
 from ster.query_shaping import Window
 from ster.sparql_endpoint import EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
+from tests.support.live_session import INDIVIDUALS, NS, SCHEMA_TTL, _endpoint_answering
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
-NS = "https://example.org/zoo#"
 GB = 1024**3
-SCHEMA_TTL = (
-    f"@prefix owl: <{OWL}> .\n@prefix rdfs: <{RDFS}> .\n@prefix skos: <{SKOS}> .\n"
-    "@prefix ex: <https://example.org/zoo#> .\n"
-    'ex:Animal a owl:Class ; rdfs:label "Animal"@en .\n'
-    'ex:Cat a owl:Class ; rdfs:subClassOf ex:Animal ; rdfs:label "Cat"@en .\n'
-    'ex:eats a owl:ObjectProperty ; rdfs:domain ex:Animal ; rdfs:label "eats"@en .\n'
-).encode()
 SMALL_CAP = 3
 CHOSEN_LIMIT = 123
 SHORT_WAIT_S = 0.3
 SLOW_S = 1.5
 PAGE = 25
-INDIVIDUALS = [[f"{NS}felix{i}"] for i in range(60)]
-
-
-def _endpoint_answering(rows=INDIVIDUALS) -> FakeEndpoint:
-    """Turtle for the schema CONSTRUCT, paged rows for everything else."""
-
-    def reply(query: str):
-        if query.lstrip().upper().startswith("CONSTRUCT"):
-            return 200, "text/turtle", SCHEMA_TTL
-        from tests.support.fake_endpoint import paged_reply  # noqa: PLC0415
-
-        return paged_reply(["s"], rows)(query)
-
-    return FakeEndpoint(reply)
 
 
 @pytest.fixture

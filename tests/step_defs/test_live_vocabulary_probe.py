@@ -13,8 +13,8 @@ from ster import mcp_context, warmup
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_live_session import SCHEMA_TTL
-from tests.unit.test_live_vocabulary import (
+from tests.support.live_session import SCHEMA_TTL
+from tests.support.live_vocabulary import (
     META_TYPES,
     OWL_NS,
     RDF_NS,

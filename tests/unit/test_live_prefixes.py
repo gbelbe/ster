@@ -6,25 +6,13 @@ gets ``ster_`` and its initials; the queries an agent writes with it run, with t
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
+from tests.support.live_prefixes import NAMESPACES_BODY
+from tests.support.live_vocabulary import ANIMAL, KEEPER, KEPT_BY, NS, _zoo
 from tests.support.mcp_calls import call_tool
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, KEPT_BY, NS, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
-
-NAMESPACES_BODY = json.dumps(
-    {
-        "head": {"vars": ["prefix", "namespace"]},
-        "results": {
-            "bindings": [
-                {"prefix": {"value": "zoo"}, "namespace": {"value": NS}},
-            ]
-        },
-    }
-).encode()
 
 
 @pytest.fixture

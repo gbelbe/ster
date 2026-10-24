@@ -18,12 +18,12 @@ from ster.model import Taxonomy
 from ster.serve_target import EndpointTarget
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_knowledge_contract import TTL
-from tests.unit.test_live_entity import LION as LION_ENTITY
-from tests.unit.test_live_entity import _world as entity_world
-from tests.unit.test_live_search import LION
-from tests.unit.test_live_search import _world as search_world
-from tests.unit.test_live_vocabulary import (
+from tests.support.knowledge_contract import TTL
+from tests.support.live_entity import LION as LION_ENTITY
+from tests.support.live_entity import _world as entity_world
+from tests.support.live_search import LION
+from tests.support.live_search import _world as search_world
+from tests.support.live_vocabulary import (
     ANIMAL,
     DOMAIN,
     KEEPER,

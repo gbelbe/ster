@@ -6,8 +6,7 @@ import pytest
 
 from ster.result_profile import profile_of
 from ster.viz_tool import CONTRACT_VERSION, ViewDescriptor, ViewOffer, ViewRequest, VizTool
-
-from ._fake_viz import FakeTool, RecordingHost
+from tests.support.fake_viz import FakeTool, RecordingHost
 
 REQUEST = ViewRequest(sparql="SELECT 1", base_url="https://ster.example.org")
 

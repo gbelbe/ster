@@ -8,8 +8,7 @@ from ster import viz_offers
 from ster.mcp_views import INLINE_HINT, HttpViewOpener
 from ster.mcp_viz import SHOW_PREFIX, show, show_declaration, show_name
 from ster.viz_tool import ViewDescriptor
-
-from ._fake_viz import FakeTool
+from tests.support.fake_viz import FakeTool
 
 SERVER = ("http://127.0.0.1", 8765)
 

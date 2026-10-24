@@ -12,7 +12,7 @@ from ster import knowledge, live_vocabulary
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, NS, ONTOLOGY, OWL_NS, _zoo
+from tests.support.live_vocabulary import ANIMAL, KEEPER, NS, ONTOLOGY, OWL_NS, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

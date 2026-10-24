@@ -8,30 +8,15 @@ import time
 import pytest
 
 from ster.viz_kit.testing import _EXTERNAL, VizToolConformance, schema_problems
-
-from . import _broken_viz as broken
-from ._broken_viz_model import LoadsTheModel
-from ._fake_viz import EscapingTool
+from tests.support import broken_viz as broken
+from tests.support.broken_viz_model import LoadsTheModel
+from tests.support.fake_viz import EscapingTool
+from tests.support.viz_conformance import CHECKS, DISCOVERY, MOUNT, OFFER, UNTRUSTED
 
 SCAN_BUDGET_S = 2.0
 OBJECT = "object"
 PROPERTIES = "properties"
 STRING = "string"
-DISCOVERY = "test_discovery"
-MOUNT = "test_mount"
-OFFER = "test_offer"
-UNTRUSTED = "test_untrusted_data"
-
-CHECKS = (
-    DISCOVERY,
-    "test_isolation",
-    OFFER,
-    MOUNT,
-    "test_pages",
-    UNTRUSTED,
-    "test_projections",
-    "test_clean_start",
-)
 
 
 def suite_for(tool_class, name="fake"):
@@ -146,7 +131,7 @@ def test_a_tool_is_loaded_from_its_entry_point(tmp_path, monkeypatch):
     info.mkdir()
     (info / "METADATA").write_text("Metadata-Version: 2.1\nName: ster-fake-viz\nVersion: 1.0\n")
     (info / "entry_points.txt").write_text(
-        "[ster.viz_tools]\nfake = tests.unit._fake_viz:FakeTool\n"
+        "[ster.viz_tools]\nfake = tests.support.fake_viz:FakeTool\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     importlib.invalidate_caches()

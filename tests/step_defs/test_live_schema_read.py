@@ -12,7 +12,7 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_live_schema_parts import BRIEF_BUDGET, _serve
+from tests.support.live_schema_parts import BRIEF_BUDGET, _serve
 
 scenarios("../features/mcp/live_schema_read.feature")
 

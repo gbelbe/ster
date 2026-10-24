@@ -10,8 +10,7 @@ from ster import mcp_context as mc
 from ster import mcp_server as ms
 from ster.model import Concept, Label, LabelType, Taxonomy
 from ster.viz_registry import VizRegistry
-
-from ._fake_viz import FakeTool
+from tests.support.fake_viz import FakeTool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 

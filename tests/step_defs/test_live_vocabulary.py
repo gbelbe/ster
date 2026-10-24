@@ -16,7 +16,7 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.unit.test_live_vocabulary import _zoo
+from tests.support.live_vocabulary import _zoo
 
 scenarios("../features/mcp/live_vocabulary.feature")
 

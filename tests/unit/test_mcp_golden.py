@@ -18,8 +18,7 @@ from ster import mcp_server as ms
 from ster._version import __version__
 from ster.model import Concept, Label, LabelType, Taxonomy
 from ster.viz_registry import VizRegistry
-
-from ._fake_viz import FakeTool
+from tests.support.fake_viz import FakeTool
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "mcp"
 BASE = "https://ster.test"

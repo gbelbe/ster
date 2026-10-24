@@ -13,9 +13,9 @@ import pytest
 
 from ster import type_vocabulary
 from ster.store import load
+from tests.support.knowledge_contract import TTL
+from tests.support.live_vocabulary import ANIMAL, KEEPER, _zoo
 from tests.support.mcp_calls import call_tool
-from tests.unit.test_knowledge_contract import TTL
-from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

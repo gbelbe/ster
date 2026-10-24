@@ -6,7 +6,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster.viz_registry import VizRegistry, VizRegistryError
-from tests.unit._fake_viz import FakeTool
+from tests.support.fake_viz import FakeTool
 
 scenarios("../features/viz/tool_registry.feature")
 

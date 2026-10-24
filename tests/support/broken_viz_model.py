@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from ster import model  # noqa: F401
-
-from ._fake_viz import EscapingTool
+from tests.support.fake_viz import EscapingTool
 
 
 class LoadsTheModel(EscapingTool):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ster import mcp_context
-from tests.unit.test_live_session import SCHEMA_TTL
+from tests.support.live_session import SCHEMA_TTL
 
 
 def test_local_overview_is_unchanged(tmp_path):
