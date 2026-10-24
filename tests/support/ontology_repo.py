@@ -9,6 +9,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+UTF_8 = "utf-8"
+
 ONTOLOGY = "onto.ttl"
 
 PREFIXES = """
@@ -47,11 +49,11 @@ class RepoBuilder:
     ) -> str:
         """Write the ontology (and any extra files), commit, return the sha."""
         if ttl is not None:
-            (self.path / ONTOLOGY).write_text(PREFIXES + ttl, encoding="utf-8")
+            (self.path / ONTOLOGY).write_text(PREFIXES + ttl, encoding=UTF_8)
         if raw is not None:
-            (self.path / ONTOLOGY).write_text(raw, encoding="utf-8")
+            (self.path / ONTOLOGY).write_text(raw, encoding=UTF_8)
         for name, body in (files or {}).items():
-            (self.path / name).write_text(body, encoding="utf-8")
+            (self.path / name).write_text(body, encoding=UTF_8)
         self._git("add", "-A")
         self._git("commit", "-m", message)
         return self._git("rev-parse", "HEAD").stdout.strip()

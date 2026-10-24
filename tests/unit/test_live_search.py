@@ -12,7 +12,7 @@ import pytest
 
 from ster import live_search
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import layered
+from tests.support.fake_endpoint import layered
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, NS, RDFS_LABEL, _table, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it

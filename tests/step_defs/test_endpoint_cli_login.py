@@ -14,7 +14,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ster import endpoint_credentials as credentials
 from ster import sparql_endpoint as ep
 from ster.cli import _endpoint, _login
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 scenarios("../features/cli/endpoint_cli_login.feature")
 

@@ -24,7 +24,7 @@ from ster.endpoint_probe import (
     probe,
 )
 from ster.sparql_endpoint import EndpointError, EndpointSource
-from tests._fake_endpoint import DEAD_ENDPOINT, FakeEndpoint
+from tests.support.fake_endpoint import DEAD_ENDPOINT, FakeEndpoint
 
 GB = 1024**3
 JSON = "application/sparql-results+json"

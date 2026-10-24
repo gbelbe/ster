@@ -14,8 +14,8 @@ from ster import live_breaker, live_source
 from ster import sparql_endpoint as ep
 from ster.live_breaker import EndpointOverloaded, OverloadBreaker
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
-from tests._mcp_calls import call_tool
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

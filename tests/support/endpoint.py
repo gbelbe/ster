@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 
 @pytest.fixture

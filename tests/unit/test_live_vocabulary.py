@@ -11,7 +11,7 @@ import pytest
 from ster import live_source
 from ster import live_vocabulary as lv
 from ster.sparql_endpoint import EndpointError, EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from ster import endpoint_history as hist
 from ster import sparql_endpoint as ep
 from ster.cli import app
-from tests._fake_endpoint import DEAD_ENDPOINT, FakeEndpoint
+from tests.support.fake_endpoint import DEAD_ENDPOINT, FakeEndpoint
 
 scenarios("../features/cli/endpoint_history.feature")
 

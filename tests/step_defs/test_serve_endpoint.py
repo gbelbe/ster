@@ -10,8 +10,8 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from ster.graph_source import live_endpoint_of
-from tests._fake_endpoint import FakeEndpoint
-from tests._serve_harness import TOKEN, Served, serve_cli
+from tests.support.fake_endpoint import FakeEndpoint
+from tests.support.serve_harness import TOKEN, Served, serve_cli
 from tests.unit.test_live_session import _endpoint_answering
 
 scenarios("../features/cli/serve_endpoint.feature")

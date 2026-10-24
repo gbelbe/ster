@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests._mcp_calls import call_tool
+from tests.support.mcp_calls import call_tool
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, NS, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it

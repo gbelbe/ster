@@ -14,7 +14,7 @@ record of what went wrong.
 
 from __future__ import annotations
 
-from tests._rendered_page import inline_scripts, main_inline_script
+from tests.support.rendered_page import inline_scripts, main_inline_script
 
 
 def test_an_upper_case_script_tag_is_still_found():

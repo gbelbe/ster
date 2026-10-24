@@ -13,7 +13,7 @@ from ster.graph_source import LocalSource, live_endpoint_of, source_of
 from ster.live_source import LiveSource
 from ster.query_shaping import Window
 from ster.sparql_endpoint import EndpointError, EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -40,7 +40,7 @@ def _endpoint_answering(rows=INDIVIDUALS) -> FakeEndpoint:
     def reply(query: str):
         if query.lstrip().upper().startswith("CONSTRUCT"):
             return 200, "text/turtle", SCHEMA_TTL
-        from tests._fake_endpoint import paged_reply  # noqa: PLC0415
+        from tests.support.fake_endpoint import paged_reply  # noqa: PLC0415
 
         return paged_reply(["s"], rows)(query)
 
@@ -341,7 +341,7 @@ def _construct_fails(status: int, message: bytes) -> FakeEndpoint:
     def reply(query: str):
         if query.lstrip().upper().startswith("CONSTRUCT"):
             return status, "text/plain", message
-        from tests._fake_endpoint import paged_reply  # noqa: PLC0415
+        from tests.support.fake_endpoint import paged_reply  # noqa: PLC0415
 
         return paged_reply(["s"], INDIVIDUALS)(query)
 

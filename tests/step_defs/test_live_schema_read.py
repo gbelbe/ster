@@ -11,7 +11,7 @@ from rdflib.namespace import OWL, RDF
 from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 from tests.unit.test_live_schema_parts import BRIEF_BUDGET, _serve
 
 scenarios("../features/mcp/live_schema_read.feature")

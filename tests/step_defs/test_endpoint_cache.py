@@ -15,7 +15,7 @@ from ster import graph_origin
 from ster import sparql_endpoint as ep
 from ster.cli import _endpoint_plan as plan
 from ster.cli import app
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 scenarios("../features/cli/endpoint_cache.feature")
 

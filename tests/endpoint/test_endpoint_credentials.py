@@ -12,7 +12,7 @@ import pytest
 
 from ster import endpoint_credentials as creds
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import DEAD_ENDPOINT
+from tests.support.fake_endpoint import DEAD_ENDPOINT
 
 ENDPOINT_CREDENTIALS_JSON = "endpoint_credentials.json"
 BASIC = "Basic "

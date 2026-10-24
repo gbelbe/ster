@@ -17,7 +17,7 @@ from ster.live_source import LiveSource, attach_live_endpoint
 from ster.model import Taxonomy
 from ster.serve_target import EndpointTarget
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 from tests.unit.test_knowledge_contract import TTL
 from tests.unit.test_live_entity import LION as LION_ENTITY
 from tests.unit.test_live_entity import _world as entity_world

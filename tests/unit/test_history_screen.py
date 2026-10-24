@@ -15,7 +15,7 @@ from rich.console import Console
 
 from ster.plugins.semanticdiff.history import open_history
 from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _changes, _diff_text, _heading
-from tests._ontology_repo import ONTOLOGY, RepoBuilder
+from tests.support.ontology_repo import ONTOLOGY, RepoBuilder
 
 pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 

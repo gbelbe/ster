@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
-from tests._places_and_dates import (
+from tests.support.places_and_dates import (
     CONSTRUCT,
     DATED,
     NOTHING_PLACED,

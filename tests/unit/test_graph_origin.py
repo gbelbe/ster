@@ -14,7 +14,7 @@ from ster.plugins.query_trace import sessions as trace_sessions
 from ster.plugins.query_trace.sessions import sessions_for_project
 from ster.project import session_home
 from ster.query_trace import JsonlTraceRecorder
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 URL = "https://a.example/sparql"
 FETCHED = datetime(2026, 10, 11, 9, 0, tzinfo=UTC)

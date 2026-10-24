@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from ster.mcp_server import TOOLS
 from ster.view_payload import payload_with_view
-from tests._places_and_dates import CONSTRUCT, DATED, NOTHING_PLACED, PLACES
-from tests._places_and_dates import load_places_and_dates as _load
+from tests.support.places_and_dates import CONSTRUCT, DATED, NOTHING_PLACED, PLACES
+from tests.support.places_and_dates import load_places_and_dates as _load
 
 BASE = "http://127.0.0.1:9123"
 

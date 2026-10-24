@@ -12,7 +12,7 @@ import pytest
 
 from ster import knowledge, live_entity
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import layered
+from tests.support.fake_endpoint import layered
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, NS, RDFS_LABEL, _table, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -168,7 +168,7 @@ def test_a_file_tells_the_properties_of_an_entity_too(tmp_path):
 
 
 def test_a_live_sheet_is_written_with_short_names_whatever_was_asked_first(live_endpoint):
-    from tests._mcp_calls import call_tool  # noqa: PLC0415
+    from tests.support.mcp_calls import call_tool  # noqa: PLC0415
 
     _server, taxonomy = live_endpoint(_world())
 
@@ -183,7 +183,7 @@ def test_a_live_sheet_is_written_with_short_names_whatever_was_asked_first(live_
 def test_the_short_name_a_search_gave_asks_for_the_entity_regression(live_endpoint):
     # Root cause: a search answers a class as "ster_zoo:Animal", and the entity tool only knew whole addresses, so
     # the name an agent had just been given was an unknown address.
-    from tests._mcp_calls import call_tool  # noqa: PLC0415
+    from tests.support.mcp_calls import call_tool  # noqa: PLC0415
 
     _server, taxonomy = live_endpoint(_world())
 
@@ -195,7 +195,7 @@ def test_the_short_name_a_search_gave_asks_for_the_entity_regression(live_endpoi
 
 def test_a_file_sheet_is_not_rewritten(tmp_path):
     from ster.store import load  # noqa: PLC0415
-    from tests._mcp_calls import call_tool  # noqa: PLC0415
+    from tests.support.mcp_calls import call_tool  # noqa: PLC0415
 
     path = tmp_path / "zoo.ttl"
     path.write_text(

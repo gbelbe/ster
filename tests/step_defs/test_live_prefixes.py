@@ -13,8 +13,8 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.store import load
-from tests._fake_endpoint import FakeEndpoint
-from tests._mcp_calls import call_tool
+from tests.support.fake_endpoint import FakeEndpoint
+from tests.support.mcp_calls import call_tool
 from tests.unit.test_live_prefixes import NAMESPACES_BODY, NS
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, KEPT_BY, _zoo
 

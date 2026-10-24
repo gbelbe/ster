@@ -9,7 +9,7 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from ster.cli import _endpoint as menu
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 scenarios("../features/cli/endpoint_connection_check.feature")
 

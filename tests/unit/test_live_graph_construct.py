@@ -16,7 +16,7 @@ from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import run_query_on_taxonomy
 from ster.viz_vowl import graph_from_query
-from tests._mcp_calls import call_tool
+from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

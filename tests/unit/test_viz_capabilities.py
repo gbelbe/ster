@@ -11,7 +11,7 @@ from ster import server_settings
 from ster.api import SSEBroadcaster, create_app
 from ster.viz_discovery import build_registry, installed_tools
 from ster.viz_registry import VizRegistry, VizRegistryError
-from tests._places_and_dates import load_places_and_dates
+from tests.support.places_and_dates import load_places_and_dates
 
 from ._fake_viz import FakeTool
 

@@ -15,7 +15,7 @@ from ster.model import Taxonomy
 from ster.query_shaping import Window, trim_page
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import QueryResult
-from tests._fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

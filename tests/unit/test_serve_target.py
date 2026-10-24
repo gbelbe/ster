@@ -9,7 +9,7 @@ import pytest
 from ster.graph_source import live_endpoint_of
 from ster.serve_target import EndpointTarget, FileTarget
 from ster.sparql_endpoint import EndpointSource
-from tests._serve_harness import serve_cli
+from tests.support.serve_harness import serve_cli
 from tests.unit.test_live_session import _endpoint_answering
 
 TTL = """@prefix owl: <http://www.w3.org/2002/07/owl#> .

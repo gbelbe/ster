@@ -11,7 +11,7 @@ from ster.live_source import LIVE_ENDPOINT_ATTRIBUTE, LiveSource, attach_live_en
 from ster.model import Taxonomy
 from ster.query_shaping import Window
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 

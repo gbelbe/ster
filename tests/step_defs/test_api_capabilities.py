@@ -11,7 +11,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ster import server_settings
 from ster.api import SSEBroadcaster, create_app
 from ster.viz_discovery import build_registry
-from tests._places_and_dates import load_places_and_dates
+from tests.support.places_and_dates import load_places_and_dates
 from tests.unit._fake_viz import FakeTool
 
 scenarios("../features/api/capabilities.feature")

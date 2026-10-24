@@ -12,6 +12,10 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 
+QUERY = "query"
+CONTENT_LENGTH = "Content-Length"
+HEADERS = "headers"
+
 TTL = (
     b"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
     b"@prefix ex: <https://example.org/e#> .\n"
@@ -38,25 +42,23 @@ class FakeEndpoint:
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):  # noqa: V105
-                length = int(self.headers.get("Content-Length", 0))
+                length = int(self.headers.get(CONTENT_LENGTH, 0))
                 form = urllib.parse.parse_qs(self.rfile.read(length).decode())
-                fake.requests.append(
-                    {"headers": dict(self.headers), "query": form.get("query", [""])[0]}
-                )
-                query = fake.requests[-1]["query"]
+                fake.requests.append({HEADERS: dict(self.headers), QUERY: form.get(QUERY, [""])[0]})
+                query = fake.requests[-1][QUERY]
                 status, ctype, body = fake.reply(query) if callable(fake.reply) else fake.reply
                 self.send_response(status)
                 self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header(CONTENT_LENGTH, str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
 
             def do_GET(self):  # noqa: V105
-                fake.gets.append({"path": self.path, "headers": dict(self.headers)})
+                fake.gets.append({"path": self.path, HEADERS: dict(self.headers)})
                 status, ctype, body = fake.get_reply
                 self.send_response(status)
                 self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header(CONTENT_LENGTH, str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -97,8 +99,8 @@ class MisbehavingEndpoint:
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):  # noqa: V105
-                self.rfile.read(int(self.headers.get("Content-Length", 0)))
-                fake.requests.append({"path": self.path, "headers": dict(self.headers)})
+                self.rfile.read(int(self.headers.get(CONTENT_LENGTH, 0)))
+                fake.requests.append({"path": self.path, HEADERS: dict(self.headers)})
                 try:
                     behave(self)
                 except OSError:  # the client gave up first, which is the point

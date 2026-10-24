@@ -14,8 +14,8 @@ from ster import sparql_endpoint as ep
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
-from tests._mcp_calls import call_tool
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.mcp_calls import call_tool
 
 scenarios("../features/mcp/live_overload.feature")
 

@@ -13,7 +13,7 @@ import pytest
 
 from ster import type_vocabulary
 from ster.store import load
-from tests._mcp_calls import call_tool
+from tests.support.mcp_calls import call_tool
 from tests.unit.test_knowledge_contract import TTL
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, _zoo
 

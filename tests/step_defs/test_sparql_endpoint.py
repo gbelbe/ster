@@ -15,7 +15,7 @@ from ster.cli import _endpoint as cli_endpoint
 from ster.cli import app
 from ster.cli._exit import ExitCode
 from ster.tui.app import OntologyApp
-from tests._fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
+from tests.support.fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
 
 scenarios("../features/cli/sparql_endpoint.feature")
 

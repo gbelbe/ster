@@ -15,7 +15,7 @@ from ster.cli import _endpoint_plan as plan
 from ster.graph_source import source_of
 from ster.live_source import LiveSource
 from ster.sparql_endpoint import EndpointAuthError, EndpointError, EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 from tests.unit.test_live_session import INDIVIDUALS, _endpoint_answering
 
 scenarios("../features/mcp/live_session.feature")

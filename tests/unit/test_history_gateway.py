@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ster.plugins.semanticdiff.history import open_history
-from tests._ontology_repo import ONTOLOGY, RepoBuilder
+from tests.support.ontology_repo import ONTOLOGY, RepoBuilder
 
 CLASS_A = "ex:A a owl:Class ."
 CLASS_AB = "ex:A a owl:Class . ex:B a owl:Class ."

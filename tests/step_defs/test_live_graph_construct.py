@@ -15,7 +15,7 @@ from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import run_query_on_taxonomy
 from ster.viz_vowl import graph_from_query
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 
 scenarios("../features/viz/live_graph_construct.feature")
 

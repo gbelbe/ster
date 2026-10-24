@@ -387,7 +387,7 @@ def test_a_header_with_a_line_break_is_a_usage_error(launched):
 def test_inspect_says_what_the_endpoint_holds_and_reads_none_of_it(launched):
     import json
 
-    from tests._fake_endpoint import FakeEndpoint
+    from tests.support.fake_endpoint import FakeEndpoint
 
     def reply(query: str):
         rows = [{"n": {"value": "1234"}}]
@@ -412,7 +412,7 @@ def test_inspect_says_what_the_endpoint_holds_and_reads_none_of_it(launched):
 
 
 def test_inspect_on_an_unreachable_endpoint_exits_with_the_file_code():
-    from tests._fake_endpoint import DEAD_ENDPOINT
+    from tests.support.fake_endpoint import DEAD_ENDPOINT
 
     result = _runner.invoke(app, ["inspect", DEAD_ENDPOINT])
     assert result.exit_code == ExitCode.FILE

@@ -20,7 +20,7 @@ from ster import store
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Label, LabelType, RDFClass, Taxonomy
 from ster.timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html
-from tests._rendered_page import main_inline_script
+from tests.support.rendered_page import main_inline_script
 
 NS = "https://example.org/onto#"
 TOKEN = "test-token"

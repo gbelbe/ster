@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster.api import SSEBroadcaster, create_app
-from tests._places_and_dates import (
+from tests.support.places_and_dates import (
     CONSTRUCT,
     DATED,
     NOTHING_PLACED,

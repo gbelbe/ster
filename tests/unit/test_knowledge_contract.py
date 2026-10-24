@@ -14,7 +14,7 @@ from ster import knowledge, live_vocabulary
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 from tests.unit.test_live_vocabulary import ANIMAL, KEEPER, _zoo
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it

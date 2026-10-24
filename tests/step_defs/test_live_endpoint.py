@@ -17,7 +17,7 @@ from ster.api import SSEBroadcaster, create_app
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 
 scenarios("../features/mcp/live_endpoint.feature")
 

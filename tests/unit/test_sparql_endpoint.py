@@ -13,8 +13,8 @@ import pytest
 
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointError, EndpointSource, NotRdfError
-from tests._fake_endpoint import DEAD_ENDPOINT, TTL, MisbehavingEndpoint
-from tests._fake_endpoint import FakeEndpoint as _Fake
+from tests.support.fake_endpoint import DEAD_ENDPOINT, TTL, MisbehavingEndpoint
+from tests.support.fake_endpoint import FakeEndpoint as _Fake
 
 
 @pytest.fixture

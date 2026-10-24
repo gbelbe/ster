@@ -8,7 +8,7 @@ import pytest
 
 from ster import endpoint_history as hist
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import DEAD_ENDPOINT
+from tests.support.fake_endpoint import DEAD_ENDPOINT
 
 URL_A = "https://a.example/sparql"
 URL_B = "https://b.example/sparql"

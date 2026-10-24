@@ -12,7 +12,7 @@ from ster import live_vocabulary as lv
 from ster import mcp_context, warmup
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests.support.fake_endpoint import FakeEndpoint
 from tests.unit.test_live_session import SCHEMA_TTL
 from tests.unit.test_live_vocabulary import (
     META_TYPES,

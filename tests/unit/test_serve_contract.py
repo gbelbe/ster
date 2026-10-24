@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._serve_harness import TOKEN, Served, serve_cli
+from tests.support.serve_harness import TOKEN, Served, serve_cli
 from tests.unit.test_live_session import _endpoint_answering
 
 UNAUTHORIZED, OK = 401, 200  # HTTP status codes

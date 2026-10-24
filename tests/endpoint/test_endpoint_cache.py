@@ -9,7 +9,7 @@ import pytest
 
 from ster import endpoint_cache as cache
 from ster import sparql_endpoint as ep
-from tests._fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
+from tests.support.fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
 
 CONSTRUCT_S_P_O_WHERE_S_P_O = "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}"
 

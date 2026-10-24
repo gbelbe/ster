@@ -13,8 +13,8 @@ from ster import knowledge, live_vocabulary
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint, paged_reply
 from tests.support.endpoint import serve  # noqa: F401  # fixture, see taxonomies
+from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 from tests.support.taxonomies import (  # noqa: F401  # fixtures, visible to every test below this folder
     BASE,
     MINIMAL_TURTLE,
@@ -236,7 +236,7 @@ def settle():
 @pytest.fixture
 def ontology_repo(tmp_path):
     """A throw-away git repository with a tracked ontology file (semanticdiff)."""
-    from tests._ontology_repo import RepoBuilder
+    from tests.support.ontology_repo import RepoBuilder
 
     return RepoBuilder(tmp_path / "repo")
 

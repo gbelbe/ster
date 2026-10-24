@@ -12,7 +12,7 @@ from rich.console import Console
 from ster.cli import _constants, _workspace_ui
 from ster.plugins.semanticdiff.history import open_history
 from ster.tui.plugins.semanticdiff_ui.screen import HistoryScreen, _changes, _heading
-from tests._ontology_repo import ONTOLOGY, RepoBuilder
+from tests.support.ontology_repo import ONTOLOGY, RepoBuilder
 
 scenarios("../features/tui/semantic_history.feature")
 
