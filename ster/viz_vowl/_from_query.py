@@ -128,23 +128,31 @@ def graph_from_triples(
     return {_LIT_NODES: nodes, _LIT_EDGES: edges, _LIT_LAYOUT: "fcose"}
 
 
-def graph_from_query(taxonomy: Any, sparql: str) -> dict:
-    """Run *sparql* against the session's graph and shape the result for the page.
-
-    Goes through the same executor the SPARQL endpoint uses, so the engine
-    choice — oxigraph by default, rdflib when it is absent — is made in one
-    place and this never has to know which answered.
-    """
-    from ..sparql_query import run_query_on_taxonomy  # noqa: PLC0415
-
-    result = run_query_on_taxonomy(taxonomy, sparql)
-    if result.error:
-        return {_LIT_NODES: [], _LIT_EDGES: [], _LIT_LAYOUT: "fcose", "error": result.error}
-    triples = [_split(row[0]) for row in result.rows if row and row[0]]
+def graph_from_rows(rows: list[list[str]], taxonomy: Any) -> dict:
+    """The page's payload for the triples in *rows* (one CONSTRUCT triple a row), named from *taxonomy* where it can."""
+    triples = [_split(row[0]) for row in rows if row and row[0]]
     context = {str(u) for u in getattr(taxonomy, "context_source", {})}
     graph = graph_from_triples([t for t in triples if t], context)
     _name_from_model(graph, taxonomy)
     return graph
+
+
+def no_graph(message: str, code: str) -> dict:
+    """The payload of a query that drew nothing: empty, with the reason and its code, so the page can say why."""
+    return {_LIT_NODES: [], _LIT_EDGES: [], _LIT_LAYOUT: "fcose", "error": message, "code": code}
+
+
+def graph_from_query(taxonomy: Any, sparql: str) -> dict:
+    """Run the CONSTRUCT or DESCRIBE *sparql* on the session's graph and shape the triples for the page.
+
+    The running is the query side's (:func:`ster.query_graph.graph_of_query`), which asks the session's own source:
+    this file's model on a file, the endpoint on a live session. The visualisations hold only the drawing.
+    """
+    from ..query_graph import (
+        graph_of_query,  # noqa: PLC0415  # the query side lives outside the visualisations
+    )
+
+    return graph_of_query(taxonomy, sparql)
 
 
 def _name_from_model(graph: dict, taxonomy: Any) -> None:

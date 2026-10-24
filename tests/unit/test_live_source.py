@@ -118,14 +118,18 @@ def test_a_select_says_it_is_one(endpoint):
 
 
 @pytest.mark.parametrize(
-    "query", ["CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", "DESCRIBE <https://example.org/a>"]
+    "query",
+    [
+        "INSERT DATA { <https://example.org/a> a <https://example.org/B> }",
+        "LOAD <https://example.org/a>",
+    ],
 )
-def test_a_query_that_does_not_return_rows_is_refused_without_asking_the_endpoint(endpoint, query):
+def test_a_query_that_is_not_a_read_is_refused_without_asking_the_endpoint(endpoint, query):
     server = endpoint()
 
     answer = _live(server).run(query, Window(PAGE, 0), None)
 
-    assert "SELECT and ASK" in answer.result.error
+    assert "SELECT, ASK, CONSTRUCT and DESCRIBE" in answer.result.error
     assert server.requests == []
     assert answer.page.rows == []
 
@@ -245,9 +249,14 @@ def test_an_ask_the_endpoint_denies_answers_false(endpoint):
 
 
 def test_a_refusal_says_what_is_answered(endpoint):
-    answer = _live(endpoint()).run("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", None, None)
+    answer = _live(endpoint()).run(
+        "INSERT DATA { <https://example.org/a> a <https://example.org/B> }", None, None
+    )
 
-    assert answer.result.error == "A live endpoint answers SELECT and ASK queries only."
+    assert (
+        answer.result.error
+        == "A live endpoint answers SELECT, ASK, CONSTRUCT and DESCRIBE queries only."
+    )
     assert answer.result.columns == []
     assert answer.result.rows == []
     assert answer.result.timed_out is False

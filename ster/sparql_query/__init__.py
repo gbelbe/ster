@@ -60,6 +60,7 @@ from ._execute import (
     run_query,
     run_query_on_graph,
     run_query_on_taxonomy,
+    triple_rows,
 )
 from ._presets import _PREFIXES, PRESET_QUERIES, SPARQL_KEYWORDS
 from ._types import PresetQuery, QueryResult, UriIndex
@@ -135,5 +136,6 @@ __all__ = [
     "run_query",
     "run_query_on_graph",
     "run_query_on_taxonomy",
+    "triple_rows",
     "warm_graph_caches",
 ]

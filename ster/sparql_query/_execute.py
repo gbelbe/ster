@@ -102,6 +102,31 @@ def _oxigraph_result(raw: Any, qtype: str) -> QueryResult:
     return QueryResult(columns=cols, rows=rows, query_type=_LIT_SELECT)
 
 
+def triple_rows(data: bytes) -> list[list[str]]:
+    """The triples of the Turtle in *data*, as the rows a local CONSTRUCT gives: one cell each, written alike.
+
+    What an endpoint answers to a CONSTRUCT is read here and nowhere else, so a graph asked of an endpoint and
+    one computed from a file reach the caller in one form. Raises ``ValueError`` when *data* is not RDF.
+    """
+    try:
+        import pyoxigraph as ox  # noqa: PLC0415
+    except ImportError:  # the same triples, written the way rdflib writes them
+        return _triple_rows_rdflib(data)
+    try:
+        return [[str(quad)] for quad in ox.parse(data, format=ox.RdfFormat.TURTLE)]
+    except (SyntaxError, ValueError) as exc:
+        raise ValueError(str(exc)) from None
+
+
+def _triple_rows_rdflib(data: bytes) -> list[list[str]]:
+    graph = rdflib.Graph()
+    try:
+        graph.parse(data=data, format="turtle")
+    except Exception as exc:  # noqa: BLE001  # any parser's complaint means "not RDF"
+        raise ValueError(str(exc)) from None
+    return [[f"{s.n3()} {p.n3()} {o.n3()}"] for s, p, o in graph]
+
+
 def _fmt_oxigraph_term(term: object) -> str:
     """A cell as a plain string, matching what the rdflib path produces."""
     if term is None:

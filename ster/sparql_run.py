@@ -10,9 +10,9 @@ from __future__ import annotations
 import time
 import traceback
 from collections.abc import Mapping
-from dataclasses import dataclass, field
 from typing import Any, Final
 
+from .query_fault import Failure, payload_of
 from .query_trace import Event, TraceRef, get_recorder
 from .query_trace.recorder import QueryTraceRecorder
 
@@ -33,19 +33,6 @@ _WHO_ASKED: Final = (
     "agent_session_question",
     "agent",
 )
-
-
-@dataclass(frozen=True)
-class Failure:
-    """Why a run ended badly: the code an agent can branch on, the message, and whatever else is known.
-
-    *timed* says the run had started executing, so its duration is worth recording.
-    """
-
-    code: str
-    message: str
-    details: dict[str, Any] = field(default_factory=dict)
-    timed: bool = False
 
 
 def exception_details(exc: BaseException) -> dict[str, str]:
@@ -141,12 +128,7 @@ class SparqlRun:
             error_message=failure.message,
             **failure.details,
         )
-        return {
-            "error": failure.code,
-            "message": failure.message,
-            **failure.details,
-            "trace": self.trace_payload(),
-        }
+        return {**payload_of(failure), "trace": self.trace_payload()}
 
     def trace_payload(self) -> dict[str, Any]:
         """Stable trace IDs, without exposing where the trace is stored."""

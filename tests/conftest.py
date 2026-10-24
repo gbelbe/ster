@@ -13,7 +13,7 @@ from ster import knowledge, live_vocabulary, store
 from ster.live_source import attach_live_endpoint
 from ster.model import Concept, ConceptScheme, Definition, Label, Taxonomy
 from ster.sparql_endpoint import EndpointSource
-from tests._fake_endpoint import FakeEndpoint
+from tests._fake_endpoint import FakeEndpoint, paged_reply
 
 BASE = "https://example.org/test/"
 
@@ -416,6 +416,39 @@ def live_endpoint():
     yield start
     live_vocabulary.forget_all()
     for server in servers:
+        server.close()
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def fresh_live_state(monkeypatch, tmp_path):
+    """No settings file and no memory of an endpoint's timeouts or server errors, before and after each test.
+
+    Each test meets its endpoint new, and none can read or write the real ``endpoint.json`` by accident.
+    """
+    from ster import live_breaker, live_engine_errors, sparql_endpoint
+
+    monkeypatch.setattr(sparql_endpoint, "_CONFIG_FILE", tmp_path / "endpoint.json")
+    live_breaker.reset_breakers()
+    live_engine_errors.reset_counts()
+    yield
+    live_engine_errors.reset_counts()
+    live_breaker.reset_breakers()
+
+
+@pytest.fixture
+def servers():
+    """Starts endpoints on free local ports: ``start(reply) -> FakeEndpoint``; every one is closed afterwards.
+
+    The default reply is one row of a SELECT, so a test that only needs an endpoint that answers asks for none.
+    """
+    started: list[FakeEndpoint] = []
+
+    def start(reply=paged_reply(["s"], [["https://example.org/zoo#A"]])) -> FakeEndpoint:
+        started.append(FakeEndpoint(reply, threaded=True))
+        return started[-1]
+
+    yield start
+    for server in started:
         server.close()
 
 

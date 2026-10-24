@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import Any, Final
 
 from . import sparql_endpoint as endpoint
+from .query_fault import ENDPOINT_OVERLOADED
 from .sparql_endpoint import EndpointSource
 
 DEFAULT_AFTER: Final = 2
@@ -34,6 +35,8 @@ def _now() -> float:
 
 class EndpointOverloaded(endpoint.EndpointError):
     """The endpoint is being left alone after timing out; nothing was sent to it."""
+
+    code = ENDPOINT_OVERLOADED
 
 
 class OverloadBreaker:

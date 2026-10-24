@@ -13,9 +13,7 @@ import pytest
 from ster import live_breaker, live_source
 from ster import sparql_endpoint as ep
 from ster.live_breaker import EndpointOverloaded, OverloadBreaker
-from ster.mcp_context import _failure_code
 from ster.sparql_endpoint import EndpointSource
-from ster.sparql_query import QueryResult
 from tests._fake_endpoint import FakeEndpoint, paged_reply
 from tests._mcp_calls import call_tool
 
@@ -75,19 +73,6 @@ def isolated(monkeypatch, tmp_path):
 def short_wait(monkeypatch):
     """A full wait short enough to time out in a test; the others keep the real one, so load cannot trip them."""
     monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
-
-
-@pytest.fixture
-def servers():
-    started: list[FakeEndpoint] = []
-
-    def start(reply=ANSWER) -> FakeEndpoint:
-        started.append(FakeEndpoint(reply, threaded=True))
-        return started[-1]
-
-    yield start
-    for server in started:
-        server.close()
 
 
 def _silent(_query):
@@ -426,21 +411,3 @@ def test_a_refused_query_comes_back_at_once_with_its_own_code(sick_session):
     assert "duration_ms" not in str(
         answer["trace"]
     )  # it never started executing, so nothing was timed
-
-
-# ── the code an agent can branch on ───────────────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("timed_out", "overloaded", "code"),
-    [
-        (False, False, "query_error"),
-        (True, False, "timeout"),
-        (False, True, "endpoint_overloaded"),
-        (True, True, "endpoint_overloaded"),  # a refusal is never reported as a timeout
-    ],
-)
-def test_the_failure_code_tells_refused_from_out_of_time_from_wrong(timed_out, overloaded, code):
-    result = QueryResult([], [], error="x", timed_out=timed_out, overloaded=overloaded)
-
-    assert _failure_code(result) == code

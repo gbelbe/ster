@@ -1,6 +1,6 @@
 {
   "__meta__": {
-    "diff_fingerprint": "58bf4e465ad1d80b6576c38b23423fdae485822ced9708abc7a10ff42159ae5c"
+    "diff_fingerprint": "63c3f97ed0579518c3f84924513ab2ed876867ba4d0033e6e747bd32a583f3a9"
   },
   "ster/agent_view.py::_names": 100.0,
   "ster/agent_view.py::_namespaces_in_use": 100.0,
@@ -16,6 +16,8 @@
   "ster/graph_source.py::live_endpoint_of": 100.0,
   "ster/graph_source.py::live_schema_of": 60.0,
   "ster/graph_source.py::source_of": 100.0,
+  "ster/live_guard.py::fault_of": 100.0,
+  "ster/live_guard.py::guarded": 100.0,
   "ster/live_schema.py::SchemaStatus.note": 80.0,
   "ster/live_schema.py::_ask": 69.5652,
   "ster/live_schema.py::merge_turtle": 73.3333,
@@ -23,11 +25,13 @@
   "ster/live_schema.py::schema_parts": 75.4386,
   "ster/live_schema.py::schema_query": 100.0,
   "ster/live_source.py::LiveSource.__init__": 100.0,
+  "ster/live_source.py::LiveSource._triples": 91.8919,
   "ster/live_source.py::LiveSource.run": 100.0,
   "ster/live_source.py::_answer": 100.0,
   "ster/live_source.py::_failed": 100.0,
   "ster/live_source.py::ask": 100.0,
   "ster/live_source.py::attach_live_endpoint": 100.0,
+  "ster/live_source.py::construct": 100.0,
   "ster/live_vocabulary.py::_carries_labels": 100.0,
   "ster/live_vocabulary.py::_links": 100.0,
   "ster/live_vocabulary.py::_names": 100.0,
@@ -120,6 +124,11 @@
   "ster/mcp_server.py::handle_message": 100.0,
   "ster/mcp_server.py::negotiate_version": 100.0,
   "ster/mcp_server.py::origin_allowed": 83.3333,
+  "ster/query_fault.py::code_of": 100.0,
+  "ster/query_fault.py::failure": 100.0,
+  "ster/query_fault.py::fault_of_result": 100.0,
+  "ster/query_fault.py::payload_of": 100.0,
+  "ster/query_graph.py::graph_of_query": 100.0,
   "ster/query_shaping.py::Window.of": 100.0,
   "ster/query_shaping.py::_end_of_group": 100.0,
   "ster/query_shaping.py::_masked": 100.0,

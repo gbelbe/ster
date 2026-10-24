@@ -20,9 +20,10 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 
+from . import live_guard
 from . import sparql_endpoint as endpoint
-from .live_breaker import EndpointOverloaded
 from .live_source import LIVE_TIMEOUT_S, ask
+from .query_fault import payload_of
 from .sparql_endpoint import EndpointSource
 
 TERM_CAP = 200  # types asked for; an agent is shown far fewer
@@ -132,11 +133,16 @@ _FLIGHTS_LOCK = threading.Lock()
 _READERS = ThreadPoolExecutor(max_workers=PROBE_WORKERS, thread_name_prefix="ster-live-names")
 
 
+_TOOL_ERROR = "endpoint_error"  # what a tool calls an endpoint error that has no code of its own
+
+
 class StillReading(endpoint.EndpointError):
     """The endpoint is still being read for the first time, and the wait given to this call ran out.
 
     Not a failure of the endpoint: the reading goes on, and a later call has its result.
     """
+
+    code = "loading"
 
 
 def forget_all() -> None:
@@ -246,13 +252,7 @@ def _described(source: EndpointSource, types: list[str]) -> LiveFacts:
 
 def failure(exc: endpoint.EndpointError) -> dict[str, str]:
     """The answer an agent is given when the endpoint cannot be asked, or is still being read."""
-    if isinstance(exc, StillReading):
-        code = "loading"
-    elif isinstance(exc, EndpointOverloaded):
-        code = "endpoint_overloaded"
-    else:
-        code = "endpoint_error"
-    return {"error": code, "message": str(exc)}
+    return payload_of(live_guard.fault_of(exc, generic=_TOOL_ERROR))
 
 
 def _names(source: EndpointSource, text: str) -> list[str]:

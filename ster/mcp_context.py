@@ -19,10 +19,11 @@ from typing import Any, Final, TypedDict, Unpack
 
 from .graph_source import Answer, GraphSource, live_endpoint_of, source_of
 from .model import Taxonomy, is_builtin_uri
+from .query_fault import Failure, fault_of_result
 from .query_shaping import Window, paged
 from .query_trace.layout import trace_root
 from .single_flight import single_flight
-from .sparql_run import Failure, SparqlRun, exception_details
+from .sparql_run import SparqlRun, exception_details
 from .viz_offers import links_for
 from .viz_registry import VizRegistry
 
@@ -684,17 +685,7 @@ def _execute(
         return Failure(
             "query_failed", f"{type(exc).__name__}: {exc}", exception_details(exc), timed=True
         )
-    result = answer.result
-    if result.error:
-        return Failure(_failure_code(result), result.error, timed=not result.overloaded)
-    return answer
-
-
-def _failure_code(result: Any) -> str:
-    """What an agent can branch on when a query ended in an error: refused, out of time, or simply wrong."""
-    if result.overloaded:
-        return "endpoint_overloaded"
-    return "timeout" if result.timed_out else "query_error"
+    return fault_of_result(answer.result) or answer
 
 
 def _answer_of(answer: Answer, trace: dict[str, Any]) -> dict[str, Any]:

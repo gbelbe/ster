@@ -34,6 +34,7 @@ from . import endpoint_history as _history_rules
 from ._version import __version__
 from .dependencies import Dependency
 from .model import Taxonomy
+from .query_fault import TIMEOUT
 
 if TYPE_CHECKING:
     from . import live_schema
@@ -53,6 +54,7 @@ _ERROR_BODY_BYTES: Final = 400
 _ERROR_BODY_CHARS: Final = 200
 _REDIRECT_CODES: Final = range(300, 400)
 _AUTH_CODES: Final = (401, 403)
+_SERVER_ERROR_CODES: Final = range(500, 600)
 _FIRST_PRINTABLE = 32  # below it: ASCII control characters
 _DELETE = 127
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
@@ -70,11 +72,27 @@ SourceLoader = Callable[[Progress | None], tuple[Taxonomy, str | None]]
 
 
 class EndpointError(Exception):
-    """The endpoint could not give us a graph; the message says why, in plain words."""
+    """The endpoint could not give us a graph; the message says why, in plain words.
+
+    *code* is the failure code a kind of error stands for (see :mod:`ster.query_fault`); None leaves the name to the
+    asker, who knows what it was asking.
+    """
+
+    code: str | None = None
 
 
 class EndpointTimeout(EndpointError):
     """The endpoint did not answer in time: slow or busy, which is not the same as unreachable."""
+
+    code = TIMEOUT
+
+
+class EndpointServerError(EndpointError):
+    """The endpoint's own engine answered with a server error (HTTP 5xx); *status* says which."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class EndpointAuthError(EndpointError):
@@ -334,8 +352,12 @@ def _endpoint_error(
 
     *timeout* is the wait that was applied when it is not the source's own."""
     if isinstance(exc, urllib.error.HTTPError):
-        kind = EndpointAuthError if exc.code in _AUTH_CODES else EndpointError
-        return kind(_http_message(source, exc))
+        message = _http_message(source, exc)
+        if exc.code in _AUTH_CODES:
+            return EndpointAuthError(message)
+        if exc.code in _SERVER_ERROR_CODES:
+            return EndpointServerError(message, exc.code)
+        return EndpointError(message)
     if isinstance(exc, http.client.HTTPException):
         return EndpointError(
             f"{source.shown} closed the connection before the answer was complete "
