@@ -13,6 +13,11 @@ import rdflib
 
 from ster import geo_shapes
 
+PERCEIVED_TEMPERATURE = "Perceived temperature"
+WMSLAYERS = "wmsLayers"
+WMSFORMAT = "wmsFormat"
+WMSTRANSPARENT = "wmsTransparent"
+
 STER = "https://ster.dev/ns/map#"
 NS = "https://example.org/l#"
 
@@ -46,10 +51,10 @@ def _by_label(graph):
 
 
 def test_naming_wms_layers_makes_it_a_wms_layer(graph):
-    felt = _by_label(graph)["Perceived temperature"]
+    felt = _by_label(graph)[PERCEIVED_TEMPERATURE]
 
     assert felt["kind"] == "wms"
-    assert felt["wmsLayers"] == "dwd:GefuehlteTemp"
+    assert felt[WMSLAYERS] == "dwd:GefuehlteTemp"
 
 
 def test_a_layer_without_wms_names_stays_a_tile_layer(graph):
@@ -58,38 +63,38 @@ def test_a_layer_without_wms_names_stays_a_tile_layer(graph):
 
 def test_wms_defaults_suit_an_overlay(graph):
     """Transparent, or it hides the basemap and everything drawn under it."""
-    felt = _by_label(graph)["Perceived temperature"]
+    felt = _by_label(graph)[PERCEIVED_TEMPERATURE]
 
-    assert felt["wmsFormat"] == "image/png"
-    assert felt["wmsTransparent"] is True
+    assert felt[WMSFORMAT] == "image/png"
+    assert felt[WMSTRANSPARENT] is True
 
 
 def test_format_and_transparency_can_be_stated(graph):
     graph.add(
         (
             rdflib.URIRef(NS + "felt"),
-            rdflib.URIRef(STER + "wmsFormat"),
+            rdflib.URIRef(STER + WMSFORMAT),
             rdflib.Literal("image/jpeg"),
         )
     )
     graph.add(
         (
             rdflib.URIRef(NS + "felt"),
-            rdflib.URIRef(STER + "wmsTransparent"),
+            rdflib.URIRef(STER + WMSTRANSPARENT),
             rdflib.Literal("false"),
         )
     )
 
-    felt = _by_label(graph)["Perceived temperature"]
+    felt = _by_label(graph)[PERCEIVED_TEMPERATURE]
 
-    assert felt["wmsFormat"] == "image/jpeg"
-    assert felt["wmsTransparent"] is False
+    assert felt[WMSFORMAT] == "image/jpeg"
+    assert felt[WMSTRANSPARENT] is False
 
 
 def test_a_wms_url_needs_no_tile_placeholders(graph):
     """The point: a WMS endpoint is a plain URL, and requiring {z}/{x}/{y} would
     have excluded every service that publishes this way."""
-    felt = _by_label(graph)["Perceived temperature"]
+    felt = _by_label(graph)[PERCEIVED_TEMPERATURE]
 
     assert "{z}" not in str(felt["url"])
     assert str(felt["url"]).startswith("https://")
@@ -104,7 +109,7 @@ def test_a_wms_url_is_vetted_like_any_other(graph):
             rdflib.Literal("javascript:alert(1)"),
         )
     )
-    graph.add((rdflib.URIRef(NS + "evil"), rdflib.URIRef(STER + "wmsLayers"), rdflib.Literal("x")))
+    graph.add((rdflib.URIRef(NS + "evil"), rdflib.URIRef(STER + WMSLAYERS), rdflib.Literal("x")))
 
     assert not any(str(x["url"]).startswith("javascript:") for x in geo_shapes.map_layers(graph))
 
@@ -120,9 +125,7 @@ def test_a_wms_endpoint_can_take_its_key_from_the_environment(graph, monkeypatch
             rdflib.Literal("https://geo.example.org/wms?key={env:DEMO_WMS_KEY}"),
         )
     )
-    graph.add(
-        (rdflib.URIRef(NS + "paid"), rdflib.URIRef(STER + "wmsLayers"), rdflib.Literal("temp"))
-    )
+    graph.add((rdflib.URIRef(NS + "paid"), rdflib.URIRef(STER + WMSLAYERS), rdflib.Literal("temp")))
 
     urls = [str(x["url"]) for x in geo_shapes.map_layers(graph)]
 

@@ -13,10 +13,18 @@ import rdflib
 
 from ster import geo_shapes
 
+RING_AND_HOLE = 2
+
+POLYGON = "Polygon"
+POINT = "Point"
+COORDINATES = "coordinates"
+
 NS = "https://example.org/geo#"
 
 # A square, in the order WKT wants it: longitude first.
 SQUARE_WKT = "POLYGON((-4.8 47.3, -1.0 47.3, -1.0 48.9, -4.8 48.9, -4.8 47.3))"
+R_WKT = 'ex:R geo:asWKT "'
+WKT_END = '"^^geo:wktLiteral'
 
 
 def _graph(turtle: str) -> rdflib.Graph:
@@ -38,12 +46,12 @@ def _node(local: str) -> rdflib.URIRef:
 
 
 def test_a_wkt_polygon_on_the_standard_predicate_is_found():
-    graph = _graph(f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .')
+    graph = _graph(f"{R_WKT}{SQUARE_WKT}{WKT_END} .")
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Polygon"
+    assert geometry.kind == POLYGON
 
 
 def test_a_geometry_under_an_unknown_predicate_is_still_found():
@@ -52,12 +60,12 @@ def test_a_geometry_under_an_unknown_predicate_is_still_found():
     locn:geometry, georss, and a hundred in-house properties all carry the same
     self-describing literal, so a registry of predicates would be endless.
     """
-    graph = _graph(f'ex:R ex:somePropertyNobodyHasSeen "{SQUARE_WKT}"^^geo:wktLiteral .')
+    graph = _graph(f'ex:R ex:somePropertyNobodyHasSeen "{SQUARE_WKT}{WKT_END} .')
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Polygon"
+    assert geometry.kind == POLYGON
 
 
 def test_a_geojson_literal_is_found():
@@ -76,13 +84,13 @@ def test_a_geometry_behind_an_intermediate_node_is_found():
     """GeoSPARQL's normal shape: Feature -> hasGeometry -> Geometry -> asWKT."""
     graph = _graph(
         "ex:R a geo:Feature ; geo:hasGeometry ex:RShape .\n"
-        f'ex:RShape a geo:Geometry ; geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .'
+        f'ex:RShape a geo:Geometry ; geo:asWKT "{SQUARE_WKT}{WKT_END} .'
     )
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Polygon"
+    assert geometry.kind == POLYGON
 
 
 def test_a_plain_literal_is_not_mistaken_for_a_geometry():
@@ -102,9 +110,9 @@ def test_an_entity_with_nothing_geographic_resolves_to_nothing():
 
 def test_every_geometry_type_we_claim_to_support_parses():
     cases = {
-        "POINT(-1.5 47.2)": "Point",
+        "POINT(-1.5 47.2)": POINT,
         "LINESTRING(0 0, 1 1)": "LineString",
-        SQUARE_WKT: "Polygon",
+        SQUARE_WKT: POLYGON,
         "MULTIPOINT((0 0), (1 1))": "MultiPoint",
         "MULTILINESTRING((0 0, 1 1), (2 2, 3 3))": "MultiLineString",
         "MULTIPOLYGON(((0 0, 1 0, 1 1, 0 0)))": "MultiPolygon",
@@ -122,7 +130,7 @@ def test_a_polygon_keeps_longitude_first():
     parsed = geo_shapes.wkt_to_geojson(SQUARE_WKT)
 
     assert parsed is not None
-    assert parsed["coordinates"][0][0] == [-4.8, 47.3]
+    assert parsed[COORDINATES][0][0] == [-4.8, 47.3]
 
 
 def test_a_polygon_with_a_hole_keeps_both_rings():
@@ -131,7 +139,7 @@ def test_a_polygon_with_a_hole_keeps_both_rings():
     parsed = geo_shapes.wkt_to_geojson(outer_and_hole)
 
     assert parsed is not None
-    assert len(parsed["coordinates"]) == 2, "outer ring plus one hole"
+    assert len(parsed[COORDINATES]) == RING_AND_HOLE, "outer ring plus one hole"
 
 
 def test_a_crs84_prefix_is_accepted_and_stripped():
@@ -141,7 +149,7 @@ def test_a_crs84_prefix_is_accepted_and_stripped():
     parsed = geo_shapes.wkt_to_geojson(wkt)
 
     assert parsed is not None
-    assert parsed["coordinates"][0][0] == [-4.8, 47.3]
+    assert parsed[COORDINATES][0][0] == [-4.8, 47.3]
 
 
 def test_an_epsg_4326_prefix_flips_the_axis_order():
@@ -151,7 +159,7 @@ def test_an_epsg_4326_prefix_flips_the_axis_order():
     parsed = geo_shapes.wkt_to_geojson(wkt)
 
     assert parsed is not None
-    assert parsed["coordinates"] == [-1.5, 47.2], "stored lat-lon, emitted lon-lat"
+    assert parsed[COORDINATES] == [-1.5, 47.2], "stored lat-lon, emitted lon-lat"
 
 
 def test_a_projected_crs_is_refused_rather_than_misplaced():
@@ -165,7 +173,7 @@ def test_z_ordinates_are_dropped_not_fatal():
     parsed = geo_shapes.wkt_to_geojson("POINT Z (-1.5 47.2 30)")
 
     assert parsed is not None
-    assert parsed["coordinates"] == [-1.5, 47.2]
+    assert parsed[COORDINATES] == [-1.5, 47.2]
 
 
 def test_an_empty_geometry_yields_nothing():
@@ -184,14 +192,14 @@ def test_malformed_wkt_returns_none_rather_than_raising():
 def test_the_default_geometry_wins_over_the_others():
     graph = _graph(
         "ex:R geo:hasDefaultGeometry ex:Centre ; geo:hasGeometry ex:Centre, ex:Bounds .\n"
-        'ex:Centre geo:asWKT "POINT(-1.55 47.22)"^^geo:wktLiteral .\n'
-        f'ex:Bounds geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .'
+        f'ex:Centre geo:asWKT "POINT(-1.55 47.22){WKT_END} .\n'
+        f'ex:Bounds geo:asWKT "{SQUARE_WKT}{WKT_END} .'
     )
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Point"
+    assert geometry.kind == POINT
 
 
 def test_wgs84_coordinates_are_used_when_there_is_no_geometry():
@@ -201,20 +209,18 @@ def test_wgs84_coordinates_are_used_when_there_is_no_geometry():
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Point"
-    assert geometry.geojson["coordinates"] == [-2.21, 47.28]
+    assert geometry.kind == POINT
+    assert geometry.geojson[COORDINATES] == [-2.21, 47.28]
 
 
 def test_a_geometry_is_preferred_over_bare_coordinates():
     """A boundary says more than the point someone also recorded."""
-    graph = _graph(
-        f'ex:R wgs:lat "47.28" ; wgs:long "-2.21" ; geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .'
-    )
+    graph = _graph(f'ex:R wgs:lat "47.28" ; wgs:long "-2.21" ; geo:asWKT "{SQUARE_WKT}{WKT_END} .')
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Polygon"
+    assert geometry.kind == POLYGON
 
 
 # ── centroids keep shapes in the clustering feature ───────────────────────────
@@ -226,7 +232,7 @@ def test_a_polygon_reports_a_centroid():
     Asserted exactly, not just "inside the box": a looser check let a closing-
     vertex bug through, which put the centroid on a corner instead of the middle.
     """
-    graph = _graph(f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .')
+    graph = _graph(f"{R_WKT}{SQUARE_WKT}{WKT_END} .")
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
@@ -252,8 +258,8 @@ def test_a_closed_ring_does_not_weight_its_first_corner_twice():
 def test_an_asserted_centroid_is_preferred_over_a_computed_one():
     """geo:hasCentroid is the author's answer; do not second-guess it."""
     graph = _graph(
-        f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral ; geo:hasCentroid ex:C .\n'
-        'ex:C geo:asWKT "POINT(-3.0 48.0)"^^geo:wktLiteral .'
+        f"{R_WKT}{SQUARE_WKT}{WKT_END} ; geo:hasCentroid ex:C .\n"
+        f'ex:C geo:asWKT "POINT(-3.0 48.0){WKT_END} .'
     )
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
@@ -263,7 +269,7 @@ def test_an_asserted_centroid_is_preferred_over_a_computed_one():
 
 
 def test_a_point_is_its_own_centroid():
-    graph = _graph('ex:R geo:asWKT "POINT(-1.5 47.2)"^^geo:wktLiteral .')
+    graph = _graph(f"{R_WKT}POINT(-1.5 47.2){WKT_END} .")
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
@@ -286,14 +292,13 @@ def test_a_located_shape_carries_its_geojson_to_the_map():
     from ster.geo_results import locate
 
     graph = _graph(
-        f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral ; '
-        '<http://www.w3.org/2000/01/rdf-schema#label> "Bretagne" .'
+        f'{R_WKT}{SQUARE_WKT}{WKT_END} ; <http://www.w3.org/2000/01/rdf-schema#label> "Bretagne" .'
     )
 
     [point] = locate(graph, _Result(["region"], [[NS + "R"]]))
 
     assert point.shape is not None
-    assert point.shape["type"] == "Polygon"
+    assert point.shape["type"] == POLYGON
     assert point.label == "Bretagne"
 
 
@@ -301,7 +306,7 @@ def test_a_located_shape_still_has_a_point_for_clustering():
     """lat/long are the centroid, so the cluster control needs no special case."""
     from ster.geo_results import locate
 
-    graph = _graph(f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .')
+    graph = _graph(f"{R_WKT}{SQUARE_WKT}{WKT_END} .")
 
     [point] = locate(graph, _Result(["region"], [[NS + "R"]]))
 
@@ -325,8 +330,7 @@ def test_a_result_mixing_points_and_shapes_locates_both():
     from ster.geo_results import locate
 
     graph = _graph(
-        'ex:P wgs:lat "47.28" ; wgs:long "-2.21" .\n'
-        f'ex:S geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .'
+        f'ex:P wgs:lat "47.28" ; wgs:long "-2.21" .\nex:S geo:asWKT "{SQUARE_WKT}{WKT_END} .'
     )
 
     points = locate(graph, _Result(["x"], [[NS + "P"], [NS + "S"]]))
@@ -419,11 +423,11 @@ def test_a_lat_first_collection_flips_each_member():
     )
 
     assert parsed is not None
-    assert parsed["geometries"][0]["coordinates"] == [-1.5, 47.2]
+    assert parsed["geometries"][0][COORDINATES] == [-1.5, 47.2]
 
 
 def test_a_collection_reports_a_centroid_over_its_members():
-    graph = _graph('ex:R geo:asWKT "GEOMETRYCOLLECTION(POINT(0 0), POINT(2 4))"^^geo:wktLiteral .')
+    graph = _graph(f"{R_WKT}GEOMETRYCOLLECTION(POINT(0 0), POINT(2 4)){WKT_END} .")
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
@@ -456,20 +460,19 @@ def test_an_unusable_geometry_node_falls_through_to_the_next():
     """A broken hasGeometry must not shadow a good one."""
     graph = _graph(
         "ex:R geo:hasGeometry ex:Broken, ex:Good .\n"
-        'ex:Broken geo:asWKT "POLYGON((0 0, oops"^^geo:wktLiteral .\n'
-        f'ex:Good geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral .'
+        f'ex:Broken geo:asWKT "POLYGON((0 0, oops{WKT_END} .\n'
+        f'ex:Good geo:asWKT "{SQUARE_WKT}{WKT_END} .'
     )
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert geometry.kind == "Polygon"
+    assert geometry.kind == POLYGON
 
 
 def test_an_unusable_asserted_centroid_falls_back_to_the_computed_one():
     graph = _graph(
-        f'ex:R geo:asWKT "{SQUARE_WKT}"^^geo:wktLiteral ; geo:hasCentroid ex:C .\n'
-        'ex:C geo:asWKT "GARBAGE"^^geo:wktLiteral .'
+        f'{R_WKT}{SQUARE_WKT}{WKT_END} ; geo:hasCentroid ex:C .\nex:C geo:asWKT "GARBAGE{WKT_END} .'
     )
 
     geometry = geo_shapes.geometry_of(graph, _node("R"))

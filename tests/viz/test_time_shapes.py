@@ -14,6 +14,22 @@ import rdflib
 
 from ster import time_shapes
 
+TARGETS_PER_PREDICATE = 2
+
+INSTANT = "instant"
+CHECKOUT = "Checkout"
+CLASS = "class"
+WHEN_YEAR = "when:year"
+WHEN_QUARTER = "when:quarter"
+WHEN_MONTH = "when:month"
+_2026_08_18 = "2026-08-18"
+PREDICATE = "predicate"
+_2025_01_01 = "2025-01-01"
+SWIMLANELABEL = "swimlaneLabel"
+STORY = "Story"
+TARGETS = "targets"
+GROUPLABEL = "groupLabel"
+
 NS = "https://example.org/time#"
 
 _PREFIXES = (
@@ -42,8 +58,8 @@ def _node(local: str) -> rdflib.URIRef:
 def test_a_date_on_any_predicate_is_a_moment() -> None:
     graph = _graph('ex:a ex:whenever "2026-08-18"^^xsd:date .')
     moments = time_shapes.moments_of(graph, _node("a"))
-    assert [m.start for m in moments] == ["2026-08-18"]
-    assert moments[0].kind == "instant"
+    assert [m.start for m in moments] == [_2026_08_18]
+    assert moments[0].kind == INSTANT
 
 
 def test_a_bare_year_is_placeable() -> None:
@@ -74,7 +90,7 @@ def test_two_unrelated_dates_stay_two_instants() -> None:
     )
     moments = time_shapes.moments_of(graph, _node("plu"))
     assert len(moments) == 2
-    assert all(m.kind == "instant" for m in moments)
+    assert all(m.kind == INSTANT for m in moments)
 
 
 def test_a_declared_pair_makes_one_interval() -> None:
@@ -85,7 +101,7 @@ def test_a_declared_pair_makes_one_interval() -> None:
     )
     moments = time_shapes.moments_of(graph, _node("d"))
     assert len(moments) == 1
-    assert (moments[0].start, moments[0].end) == ("2026-08-18", "2026-09-18")
+    assert (moments[0].start, moments[0].end) == (_2026_08_18, "2026-09-18")
     assert moments[0].kind == "interval"
 
 
@@ -105,7 +121,7 @@ def test_a_pair_pointing_at_itself_is_refused() -> None:
         'ex:t a ex:Task ; ex:due "2026-09-16"^^xsd:date .'
     )
     assert time_shapes.declared_pairs(graph) == frozenset()
-    assert [m.kind for m in time_shapes.moments_of(graph, _node("t"))] == ["instant"]
+    assert [m.kind for m in time_shapes.moments_of(graph, _node("t"))] == [INSTANT]
 
 
 def test_a_half_stated_span_stays_an_instant() -> None:
@@ -113,7 +129,7 @@ def test_a_half_stated_span_stays_an_instant() -> None:
         "ex:Delay st:interval [ st:from ex:startsOn ; st:to ex:endsOn ] .\n"
         'ex:d a ex:Delay ; ex:startsOn "2026-08-18"^^xsd:date .'
     )
-    assert [m.kind for m in time_shapes.moments_of(graph, _node("d"))] == ["instant"]
+    assert [m.kind for m in time_shapes.moments_of(graph, _node("d"))] == [INSTANT]
 
 
 # ── reach: a thing's dates include those of what points at it ─────────────────
@@ -164,7 +180,7 @@ def test_provenance_and_annotation_moments_are_marked_auxiliary() -> None:
         '       prov:generatedAtTime "2026-09-16"^^xsd:date .'
     )
     items = time_shapes.timeline_items(graph, [NS + "doc"])
-    by_predicate = {item["predicate"]: item["auxiliary"] for item in items}
+    by_predicate = {item[PREDICATE]: item["auxiliary"] for item in items}
     assert by_predicate[NS + "published"] is False
     assert by_predicate[NS + "annotated"] is True
     assert by_predicate["http://www.w3.org/ns/prov#generatedAtTime"] is True
@@ -179,7 +195,7 @@ def test_only_prov_moments_are_marked_provenance() -> None:
         '       prov:generatedAtTime "2026-09-16"^^xsd:date .'
     )
     items = time_shapes.timeline_items(graph, [NS + "doc"])
-    by_predicate = {item["predicate"]: item["provenance"] for item in items}
+    by_predicate = {item[PREDICATE]: item["provenance"] for item in items}
     assert by_predicate[NS + "published"] is False
     assert by_predicate[NS + "annotated"] is False
     assert by_predicate["http://www.w3.org/ns/prov#generatedAtTime"] is True
@@ -188,8 +204,8 @@ def test_only_prov_moments_are_marked_provenance() -> None:
 def test_items_are_ordered_and_span_covers_them() -> None:
     graph = _graph('ex:a ex:on "2026-08-18"^^xsd:date .\nex:b ex:on "1977"^^xsd:gYear .')
     items = time_shapes.timeline_items(graph, [NS + "a", NS + "b"])
-    assert [item["start"] for item in items] == ["1977", "2026-08-18"]
-    assert time_shapes.span_of(items) == ("1977-01-01", "2026-08-18")
+    assert [item["start"] for item in items] == ["1977", _2026_08_18]
+    assert time_shapes.span_of(items) == ("1977-01-01", _2026_08_18)
 
 
 def test_an_unknown_uri_is_skipped_not_invented() -> None:
@@ -202,7 +218,7 @@ def test_an_unknown_uri_is_skipped_not_invented() -> None:
 
 def test_after_drops_an_earlier_moment_and_keeps_a_later_one() -> None:
     graph = _graph('ex:old ex:on "1977-09-07"^^xsd:date .\nex:new ex:on "2026-08-18"^^xsd:date .')
-    items = time_shapes.timeline_items(graph, [NS + "old", NS + "new"], after="2025-01-01")
+    items = time_shapes.timeline_items(graph, [NS + "old", NS + "new"], after=_2025_01_01)
     assert [item["uri"] for item in items] == [NS + "new"]
 
 
@@ -219,7 +235,7 @@ def test_between_keeps_only_what_falls_inside_both_bounds() -> None:
         'ex:late ex:on "2027-01-01"^^xsd:date .'
     )
     items = time_shapes.timeline_items(
-        graph, [NS + "early", NS + "mid", NS + "late"], after="2025-01-01", before="2026-01-01"
+        graph, [NS + "early", NS + "mid", NS + "late"], after=_2025_01_01, before="2026-01-01"
     )
     assert [item["uri"] for item in items] == [NS + "mid"]
 
@@ -231,8 +247,8 @@ def test_an_entity_dated_twice_can_lose_only_its_earlier_moment() -> None:
     graph = _graph(
         'ex:doc ex:approved "2022-02-01"^^xsd:date ;\n       ex:read "2026-09-15"^^xsd:date .'
     )
-    items = time_shapes.timeline_items(graph, [NS + "doc"], after="2025-01-01")
-    assert [item["predicate"] for item in items] == [NS + "read"]
+    items = time_shapes.timeline_items(graph, [NS + "doc"], after=_2025_01_01)
+    assert [item[PREDICATE] for item in items] == [NS + "read"]
 
 
 def test_an_interval_overlapping_the_bound_is_kept_whole() -> None:
@@ -243,7 +259,7 @@ def test_an_interval_overlapping_the_bound_is_kept_whole() -> None:
         'ex:d a ex:Delay ; ex:startsOn "2024-12-01"^^xsd:date ;\n'
         '     ex:endsOn "2025-01-15"^^xsd:date .'
     )
-    items = time_shapes.timeline_items(graph, [NS + "d"], after="2025-01-01")
+    items = time_shapes.timeline_items(graph, [NS + "d"], after=_2025_01_01)
     assert len(items) == 1
     assert (items[0]["start"], items[0]["end"]) == ("2024-12-01", "2025-01-15")
 
@@ -254,7 +270,7 @@ def test_an_interval_entirely_before_the_bound_is_dropped() -> None:
         'ex:d a ex:Delay ; ex:startsOn "2020-01-01"^^xsd:date ;\n'
         '     ex:endsOn "2020-02-01"^^xsd:date .'
     )
-    assert time_shapes.timeline_items(graph, [NS + "d"], after="2025-01-01") == []
+    assert time_shapes.timeline_items(graph, [NS + "d"], after=_2025_01_01) == []
 
 
 def test_a_bound_of_a_bare_year_compares_against_full_dates_by_meaning() -> None:
@@ -281,14 +297,14 @@ _BY_PRODUCT = "link:" + NS + "product"
 def test_items_carry_no_swimlane_unless_asked() -> None:
     items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES)
 
-    assert {(i["swimlane"], i["swimlaneLabel"]) for i in items} == {("", "")}
+    assert {(i["swimlane"], i[SWIMLANELABEL]) for i in items} == {("", "")}
 
 
 def test_grouping_by_a_link_puts_each_story_in_its_products_swimlane() -> None:
     items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
 
-    lane = {i["uri"]: i["swimlaneLabel"] for i in items}
-    assert lane[NS + "s1"] == lane[NS + "s2"] == "Checkout"
+    lane = {i["uri"]: i[SWIMLANELABEL] for i in items}
+    assert lane[NS + "s1"] == lane[NS + "s2"] == CHECKOUT
     assert lane[NS + "s3"] == "Search"
 
 
@@ -296,14 +312,14 @@ def test_a_story_with_no_product_is_not_lost_it_gets_a_lane_that_says_so() -> No
     items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
 
     orphan = next(i for i in items if i["uri"] == NS + "s4")
-    assert orphan["swimlaneLabel"] == time_shapes.NO_SWIMLANE
+    assert orphan[SWIMLANELABEL] == time_shapes.NO_SWIMLANE
     assert orphan["swimlane"] == ""
 
 
 def test_the_class_lane_is_still_there_inside_a_swimlane() -> None:
     items = time_shapes.timeline_items(_graph(_ROADMAP), _STORIES, group_by=_BY_PRODUCT)
 
-    assert {i["groupLabel"] for i in items} == {"Story"}
+    assert {i[GROUPLABEL] for i in items} == {STORY}
 
 
 def test_a_link_can_be_followed_backwards() -> None:
@@ -318,9 +334,9 @@ def test_a_link_can_be_followed_backwards() -> None:
         graph, [NS + "s1", NS + "s2", NS + "s3"], group_by="inverse:" + NS + "hasStory"
     )
 
-    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
-        NS + "s1": "Checkout",
-        NS + "s2": "Checkout",
+    assert {i["uri"]: i[SWIMLANELABEL] for i in items} == {
+        NS + "s1": CHECKOUT,
+        NS + "s2": CHECKOUT,
         NS + "s3": "Search",
     }
 
@@ -333,7 +349,7 @@ def test_a_story_in_two_products_appears_in_both_with_distinct_ids() -> None:
 
     items = time_shapes.timeline_items(graph, [NS + "s"], group_by=_BY_PRODUCT)
 
-    assert sorted(i["swimlaneLabel"] for i in items) == ["A", "B"]
+    assert sorted(i[SWIMLANELABEL] for i in items) == ["A", "B"]
     assert len({i["id"] for i in items}) == 2  # a click must still name one of them
 
 
@@ -341,7 +357,7 @@ def test_the_offered_groupings_are_the_links_that_make_a_usable_lane_set() -> No
     found = time_shapes.groupings(_graph(_ROADMAP), _STORIES)
 
     product = next(g for g in found if g["by"] == _BY_PRODUCT)
-    assert (product["kind"], product["label"], product["targets"], product["covers"]) == (
+    assert (product["kind"], product["label"], product[TARGETS], product["covers"]) == (
         "link",
         "product",
         2,
@@ -399,11 +415,11 @@ _MIXED_URIS = [NS + "a", NS + "b", NS + "c"]
 @pytest.mark.parametrize(
     "by",
     [
-        "class",
+        CLASS,
         "none",
-        "when:year",
-        "when:quarter",
-        "when:month",
+        WHEN_YEAR,
+        WHEN_QUARTER,
+        WHEN_MONTH,
         "link:https://example.org/p",
         "inverse:urn:x:p",
         "value:http://example.org/p",
@@ -430,11 +446,11 @@ def test_anything_else_is_not_a_dimension(by: str) -> None:
 
 
 def test_swimlanes_by_class() -> None:
-    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="class")
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by=CLASS)
 
-    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
-        NS + "a": "Story",
-        NS + "b": "Story",
+    assert {i["uri"]: i[SWIMLANELABEL] for i in items} == {
+        NS + "a": STORY,
+        NS + "b": STORY,
         NS + "c": "Bug",
     }
 
@@ -442,7 +458,7 @@ def test_swimlanes_by_class() -> None:
 def test_swimlanes_by_a_literal_value() -> None:
     items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by=_STATUS)
 
-    assert {i["uri"]: i["swimlaneLabel"] for i in items} == {
+    assert {i["uri"]: i[SWIMLANELABEL] for i in items} == {
         NS + "a": "open",
         NS + "b": "done",
         NS + "c": "open",
@@ -452,7 +468,7 @@ def test_swimlanes_by_a_literal_value() -> None:
 def test_a_date_is_never_taken_for_a_category_value() -> None:
     items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="value:" + NS + "due")
 
-    assert {i["swimlaneLabel"] for i in items} == {time_shapes.NO_SWIMLANE}
+    assert {i[SWIMLANELABEL] for i in items} == {time_shapes.NO_SWIMLANE}
 
 
 @pytest.mark.parametrize(
@@ -466,35 +482,31 @@ def test_a_date_is_never_taken_for_a_category_value() -> None:
 def test_swimlanes_by_the_time_of_the_moment(unit: str, labels: list[str]) -> None:
     items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by="when:" + unit)
 
-    assert [i["swimlaneLabel"] for i in items] == labels  # items come back in date order
+    assert [i[SWIMLANELABEL] for i in items] == labels  # items come back in date order
 
 
 def test_a_bare_year_stays_in_its_year_rather_than_gaining_a_month() -> None:
     graph = _graph('ex:y ex:due "2026"^^xsd:gYear .')
 
-    items = time_shapes.timeline_items(graph, [NS + "y"], group_by="when:quarter")
+    items = time_shapes.timeline_items(graph, [NS + "y"], group_by=WHEN_QUARTER)
 
-    assert items[0]["swimlaneLabel"] == "2026"
+    assert items[0][SWIMLANELABEL] == "2026"
 
 
 def test_the_lane_inside_a_swimlane_can_be_another_dimension() -> None:
-    items = time_shapes.timeline_items(
-        _graph(_MIXED), _MIXED_URIS, group_by="class", lane_by=_STATUS
-    )
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by=CLASS, lane_by=_STATUS)
 
-    assert {(i["swimlaneLabel"], i["groupLabel"]) for i in items} == {
-        ("Story", "open"),
-        ("Story", "done"),
+    assert {(i[SWIMLANELABEL], i[GROUPLABEL]) for i in items} == {
+        (STORY, "open"),
+        (STORY, "done"),
         ("Bug", "open"),
     }
 
 
 def test_the_lane_can_be_left_out() -> None:
-    items = time_shapes.timeline_items(
-        _graph(_MIXED), _MIXED_URIS, group_by="class", lane_by="none"
-    )
+    items = time_shapes.timeline_items(_graph(_MIXED), _MIXED_URIS, group_by=CLASS, lane_by="none")
 
-    assert {i["groupLabel"] for i in items} == {""}
+    assert {i[GROUPLABEL] for i in items} == {""}
 
 
 def test_two_dimensions_of_two_values_each_still_give_unique_ids() -> None:
@@ -514,9 +526,9 @@ def test_every_kind_of_dimension_is_discovered_from_the_data() -> None:
 
     found = {g["by"]: g for g in time_shapes.groupings(_graph(_MIXED), _MIXED_URIS, items)}
 
-    assert {"class", _STATUS, "when:year", "when:quarter", "when:month"} <= set(found)
-    assert found["class"]["targets"] == 2
-    assert found[_STATUS]["targets"] == 2
+    assert {CLASS, _STATUS, WHEN_YEAR, WHEN_QUARTER, WHEN_MONTH} <= set(found)
+    assert found[CLASS][TARGETS] == TARGETS_PER_PREDICATE
+    assert found[_STATUS][TARGETS] == TARGETS_PER_PREDICATE
 
 
 def test_a_time_grain_is_offered_only_when_the_dates_span_it() -> None:
@@ -525,7 +537,7 @@ def test_a_time_grain_is_offered_only_when_the_dates_span_it() -> None:
 
     offered = {g["by"] for g in time_shapes.groupings(graph, [NS + "a", NS + "b"], items)}
 
-    assert not {"when:year", "when:quarter", "when:month"} & offered  # one bucket is no grouping
+    assert not {WHEN_YEAR, WHEN_QUARTER, WHEN_MONTH} & offered  # one bucket is no grouping
 
 
 def test_prose_properties_are_not_offered_as_categories() -> None:

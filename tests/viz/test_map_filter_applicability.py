@@ -23,6 +23,16 @@ import pytest
 
 from ster import geo_map_html
 
+S_BOUYGUES = "s_bouygues"
+SUPPORT = "Support"
+S_UNKNOWN = "s_unknown"
+Z_BOUYGUES_LIMITED = "z_bouygues_limited"
+PARCEL = "parcel"
+TOWN_O = "town_o"
+BOUYGUES = "bouygues"
+ORANGE = "orange"
+LIMITED = "limited"
+
 _BEGIN = "@filters-begin"
 _END = "/* @filters-end */"
 
@@ -60,13 +70,13 @@ def _place(uri: str, kind: str, facets: dict[str, list[str]], ancestors: list[st
 # Antennas carry an operator and a generation; coverage zones carry an operator and
 # a level; the parcel carries none of them.
 _WORLD = [
-    _place("s_bouygues", "Support", {"Op": ["bouygues"], "Gen": ["4g"]}),
-    _place("s_orange", "Support", {"Op": ["orange"], "Gen": ["4g"]}),
-    _place("s_unknown", "Support", {"Gen": ["4g"]}),
-    _place("z_bouygues_limited", "Zone", {"Op": ["bouygues"], "Niv": ["limited"]}),
-    _place("z_bouygues_good", "Zone", {"Op": ["bouygues"], "Niv": ["good"]}),
-    _place("z_orange_limited", "Zone", {"Op": ["orange"], "Niv": ["limited"]}),
-    _place("parcel", "Parcel", {}),
+    _place(S_BOUYGUES, SUPPORT, {"Op": [BOUYGUES], "Gen": ["4g"]}),
+    _place("s_orange", SUPPORT, {"Op": [ORANGE], "Gen": ["4g"]}),
+    _place(S_UNKNOWN, SUPPORT, {"Gen": ["4g"]}),
+    _place(Z_BOUYGUES_LIMITED, "Zone", {"Op": [BOUYGUES], "Niv": [LIMITED]}),
+    _place("z_bouygues_good", "Zone", {"Op": [BOUYGUES], "Niv": ["good"]}),
+    _place("z_orange_limited", "Zone", {"Op": [ORANGE], "Niv": [LIMITED]}),
+    _place(PARCEL, "Parcel", {}),
 ]
 
 
@@ -76,32 +86,32 @@ def test_nothing_chosen_shows_everything() -> None:
 
 def test_a_row_for_zones_leaves_antennas_alone() -> None:
     """The reported case: choosing a coverage level must not hide the antennas."""
-    shown = _passing(_WORLD, {"Niv": ["limited"]})
+    shown = _passing(_WORLD, {"Niv": [LIMITED]})
 
-    assert {"s_bouygues", "s_orange", "s_unknown", "parcel"} <= shown
-    assert {"z_bouygues_limited", "z_orange_limited"} <= shown
+    assert {S_BOUYGUES, "s_orange", S_UNKNOWN, PARCEL} <= shown
+    assert {Z_BOUYGUES_LIMITED, "z_orange_limited"} <= shown
     assert "z_bouygues_good" not in shown
 
 
 def test_operator_and_level_together_show_antennas_and_the_matching_zone() -> None:
-    shown = _passing(_WORLD, {"Op": ["bouygues"], "Niv": ["limited"]})
+    shown = _passing(_WORLD, {"Op": [BOUYGUES], "Niv": [LIMITED]})
 
-    assert shown == {"s_bouygues", "z_bouygues_limited", "parcel"}
+    assert shown == {S_BOUYGUES, Z_BOUYGUES_LIMITED, PARCEL}
 
 
 def test_a_missing_value_is_unknown_not_a_match() -> None:
     """The antenna with no operator is of a kind that carries operators."""
-    assert "s_unknown" not in _passing(_WORLD, {"Op": ["orange"]})
+    assert S_UNKNOWN not in _passing(_WORLD, {"Op": [ORANGE]})
 
 
 def test_a_container_is_judged_on_what_lies_beneath_it() -> None:
     world = [
         _place("town_b", "Commune", {}),
-        _place("town_o", "Commune", {}),
-        _place("a1", "Support", {"Op": ["bouygues"]}, ["town_b"]),
-        _place("a2", "Support", {"Op": ["orange"]}, ["town_o"]),
+        _place(TOWN_O, "Commune", {}),
+        _place("a1", SUPPORT, {"Op": [BOUYGUES]}, ["town_b"]),
+        _place("a2", SUPPORT, {"Op": [ORANGE]}, [TOWN_O]),
     ]
 
-    shown = _passing(world, {"Op": ["orange"]})
+    shown = _passing(world, {"Op": [ORANGE]})
 
-    assert shown == {"town_o", "a2"}
+    assert shown == {TOWN_O, "a2"}

@@ -17,6 +17,8 @@ import rdflib
 
 from ster.geo_shapes import anything_located, located_from
 
+SHOP_1 = "shop-1"
+
 NS = "https://ex.org/geo#"
 
 
@@ -77,7 +79,7 @@ ex:shop-2 a ex:Store ; wgs:lat 47.90 ; wgs:long -2.10 .
 """)
 
     assert sorted(located_from(graph, rdflib.URIRef(NS + "Store"))) == [
-        NS + "shop-1",
+        NS + SHOP_1,
         NS + "shop-2",
     ]
 
@@ -93,7 +95,7 @@ ex:shop-2     ex:operatedBy ex:bu-fr ; wgs:lat 47.90 ; wgs:long -2.10 .
 """)
 
     assert sorted(located_from(graph, rdflib.URIRef(NS + "Castorama"))) == [
-        NS + "shop-1",
+        NS + SHOP_1,
         NS + "shop-2",
     ]
 
@@ -162,7 +164,7 @@ ex:shop-1 ex:locatedIn ex:Region ; wgs:lat 48.11 ; wgs:long -1.68 .
 
     assert located_from(graph, rdflib.URIRef(NS + "Region")) == [
         NS + "Region",
-        NS + "shop-1",
+        NS + SHOP_1,
     ]
 
 

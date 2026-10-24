@@ -13,6 +13,9 @@ import rdflib
 
 from ster import geo_shapes
 
+DEMO_MAP_KEY = "DEMO_MAP_KEY"
+S3CRET = "s3cret"
+
 STER = "https://ster.dev/ns/map#"
 NS = "https://example.org/l#"
 
@@ -39,7 +42,7 @@ def graph() -> rdflib.Graph:
 
 
 def test_the_key_is_substituted_from_the_environment(graph, monkeypatch):
-    monkeypatch.setenv("DEMO_MAP_KEY", "s3cret")
+    monkeypatch.setenv(DEMO_MAP_KEY, S3CRET)
 
     rain = next(x for x in geo_shapes.map_layers(graph) if x["label"] == "Rain")
 
@@ -48,7 +51,7 @@ def test_the_key_is_substituted_from_the_environment(graph, monkeypatch):
 
 def test_a_layer_whose_key_is_unset_is_not_offered(graph, monkeypatch):
     """Better absent than in the menu returning 401 on every tile."""
-    monkeypatch.delenv("DEMO_MAP_KEY", raising=False)
+    monkeypatch.delenv(DEMO_MAP_KEY, raising=False)
 
     labels = {x["label"] for x in geo_shapes.map_layers(graph)}
 
@@ -58,15 +61,15 @@ def test_a_layer_whose_key_is_unset_is_not_offered(graph, monkeypatch):
 
 def test_the_ontology_never_holds_the_secret(graph, monkeypatch):
     """The file names the variable; the value is nowhere in it."""
-    monkeypatch.setenv("DEMO_MAP_KEY", "s3cret")
+    monkeypatch.setenv(DEMO_MAP_KEY, S3CRET)
 
-    assert "s3cret" not in TTL
+    assert S3CRET not in TTL
     assert "env:DEMO_MAP_KEY" in TTL
 
 
 def test_only_the_named_variable_is_read(graph, monkeypatch):
     """A placeholder must not be able to reach any other part of the environment."""
-    monkeypatch.setenv("DEMO_MAP_KEY", "s3cret")
+    monkeypatch.setenv(DEMO_MAP_KEY, S3CRET)
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "must-not-appear")
 
     urls = " ".join(str(x["url"]) for x in geo_shapes.map_layers(graph))

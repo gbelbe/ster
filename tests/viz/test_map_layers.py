@@ -13,6 +13,11 @@ import rdflib
 
 from ster import geo_shapes
 
+UNLABELLED = "unlabelled"
+TERRAIN = "Terrain"
+LABEL = "label"
+MAPLAYER = "MapLayer"
+
 STER = "https://ster.dev/ns/map#"
 NS = "https://example.org/l#"
 
@@ -43,21 +48,21 @@ def graph() -> rdflib.Graph:
 def test_a_declared_layer_is_offered(graph):
     layers = geo_shapes.map_layers(graph)
 
-    assert [layer["label"] for layer in layers] == ["Railways", "Terrain"]
+    assert [layer[LABEL] for layer in layers] == ["Railways", TERRAIN]
 
 
 def test_a_layer_carries_what_leaflet_needs(graph):
-    terrain = next(layer for layer in geo_shapes.map_layers(graph) if layer["label"] == "Terrain")
+    terrain = next(layer for layer in geo_shapes.map_layers(graph) if layer[LABEL] == TERRAIN)
 
     assert terrain["url"] == "https://tile.opentopomap.org/{z}/{x}/{y}.png"
     assert terrain["attribution"] == "© OpenTopoMap"
 
 
 def test_opacity_is_optional_and_defaults_to_opaque(graph):
-    by = {layer["label"]: layer for layer in geo_shapes.map_layers(graph)}
+    by = {layer[LABEL]: layer for layer in geo_shapes.map_layers(graph)}
 
     assert by["Railways"]["opacity"] == 0.6
-    assert by["Terrain"]["opacity"] == 1.0
+    assert by[TERRAIN]["opacity"] == 1.0
 
 
 def test_a_file_declaring_none_offers_none():
@@ -69,15 +74,15 @@ def test_a_file_declaring_none_offers_none():
 
 def test_a_layer_without_a_tile_url_is_skipped(graph):
     """A declaration ster cannot draw is not offered rather than half-offered."""
-    graph.add((rdflib.URIRef(NS + "broken"), rdflib.RDF.type, rdflib.URIRef(STER + "MapLayer")))
+    graph.add((rdflib.URIRef(NS + "broken"), rdflib.RDF.type, rdflib.URIRef(STER + MAPLAYER)))
 
-    assert "broken" not in {layer["label"] for layer in geo_shapes.map_layers(graph)}
+    assert "broken" not in {layer[LABEL] for layer in geo_shapes.map_layers(graph)}
 
 
 def test_a_layer_url_must_be_http(graph):
     """These come from the loaded file: a javascript: URL must never reach a tile
     request, and a file:// one must not read the user's disk."""
-    graph.add((rdflib.URIRef(NS + "evil"), rdflib.RDF.type, rdflib.URIRef(STER + "MapLayer")))
+    graph.add((rdflib.URIRef(NS + "evil"), rdflib.RDF.type, rdflib.URIRef(STER + MAPLAYER)))
     graph.add(
         (
             rdflib.URIRef(NS + "evil"),
@@ -92,13 +97,13 @@ def test_a_layer_url_must_be_http(graph):
 
 
 def test_a_layer_falls_back_to_its_local_name(graph):
-    graph.add((rdflib.URIRef(NS + "unlabelled"), rdflib.RDF.type, rdflib.URIRef(STER + "MapLayer")))
+    graph.add((rdflib.URIRef(NS + UNLABELLED), rdflib.RDF.type, rdflib.URIRef(STER + MAPLAYER)))
     graph.add(
         (
-            rdflib.URIRef(NS + "unlabelled"),
+            rdflib.URIRef(NS + UNLABELLED),
             rdflib.URIRef(STER + "tileUrl"),
             rdflib.Literal("https://example.org/{z}/{x}/{y}.png"),
         )
     )
 
-    assert "unlabelled" in {layer["label"] for layer in geo_shapes.map_layers(graph)}
+    assert UNLABELLED in {layer[LABEL] for layer in geo_shapes.map_layers(graph)}

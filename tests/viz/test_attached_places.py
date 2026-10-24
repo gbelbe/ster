@@ -21,6 +21,11 @@ import rdflib
 
 from ster import geo_shapes
 
+SUPPLIES = "supplies"
+OPERATESIN = "operatesIn"
+BUSINESSUNIT = "BusinessUnit"
+UNIT1 = "unit1"
+
 NS = "https://example.org/a#"
 
 ATTACHED = f"""\
@@ -90,15 +95,15 @@ def test_a_property_between_two_non_places_is_not_attachment(graph) -> None:
     """Only a property *into* the hierarchy attaches; others are facets."""
     graph.add(
         (
-            rdflib.URIRef(NS + "supplies"),
+            rdflib.URIRef(NS + SUPPLIES),
             rdflib.RDF.type,
             rdflib.URIRef("http://www.w3.org/2002/07/owl#ObjectProperty"),
         )
     )
-    graph.add((rdflib.URIRef(NS + "supplies"), rdflib.RDFS.domain, rdflib.URIRef(NS + "Warehouse")))
-    graph.add((rdflib.URIRef(NS + "supplies"), rdflib.RDFS.range, rdflib.URIRef(NS + "Store")))
+    graph.add((rdflib.URIRef(NS + SUPPLIES), rdflib.RDFS.domain, rdflib.URIRef(NS + "Warehouse")))
+    graph.add((rdflib.URIRef(NS + SUPPLIES), rdflib.RDFS.range, rdflib.URIRef(NS + "Store")))
 
-    assert NS + "supplies" not in geo_shapes.attachment_predicates(graph)
+    assert NS + SUPPLIES not in geo_shapes.attachment_predicates(graph)
 
 
 def test_the_subclass_shape_still_works() -> None:
@@ -125,23 +130,23 @@ def test_a_relation_to_a_place_is_not_a_location(graph) -> None:
     """
     OWL = "http://www.w3.org/2002/07/owl#"
     for triple in (
-        (NS + "BusinessUnit", str(rdflib.RDF.type), OWL + "Class"),
-        (NS + "operatesIn", str(rdflib.RDF.type), OWL + "ObjectProperty"),
+        (NS + BUSINESSUNIT, str(rdflib.RDF.type), OWL + "Class"),
+        (NS + OPERATESIN, str(rdflib.RDF.type), OWL + "ObjectProperty"),
     ):
         graph.add(tuple(rdflib.URIRef(t) for t in triple))
     graph.add(
-        (rdflib.URIRef(NS + "operatesIn"), rdflib.RDFS.domain, rdflib.URIRef(NS + "BusinessUnit"))
+        (rdflib.URIRef(NS + OPERATESIN), rdflib.RDFS.domain, rdflib.URIRef(NS + BUSINESSUNIT))
     )
-    graph.add((rdflib.URIRef(NS + "operatesIn"), rdflib.RDFS.range, rdflib.URIRef(NS + "Country")))
-    graph.add((rdflib.URIRef(NS + "unit1"), rdflib.RDF.type, rdflib.URIRef(NS + "BusinessUnit")))
+    graph.add((rdflib.URIRef(NS + OPERATESIN), rdflib.RDFS.range, rdflib.URIRef(NS + "Country")))
+    graph.add((rdflib.URIRef(NS + UNIT1), rdflib.RDF.type, rdflib.URIRef(NS + BUSINESSUNIT)))
     graph.add(
         (
-            rdflib.URIRef(NS + "unit1"),
-            rdflib.URIRef(NS + "operatesIn"),
+            rdflib.URIRef(NS + UNIT1),
+            rdflib.URIRef(NS + OPERATESIN),
             rdflib.URIRef(NS + "france"),
         )
     )
     graph.__dict__.pop("_ster_attachment", None)  # the cache predates these triples
 
-    assert NS + "operatesIn" not in geo_shapes.attachment_predicates(graph)
-    assert geo_shapes.place_parent(graph, rdflib.URIRef(NS + "unit1")) is None
+    assert NS + OPERATESIN not in geo_shapes.attachment_predicates(graph)
+    assert geo_shapes.place_parent(graph, rdflib.URIRef(NS + UNIT1)) is None

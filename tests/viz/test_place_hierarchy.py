@@ -14,6 +14,16 @@ import rdflib
 
 from ster import geo_shapes
 
+LOIRE_LEVEL = 2
+LUTETIA_LEVEL = 3
+FORUM_LEVEL = 4
+
+LUTETIA = "Lutetia"
+FORUM = "Forum"
+LOIRE = "Loire"
+LABEL = "label"
+WITHIN = "within"
+
 NS = "https://example.org/p#"
 BOX = "POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))"
 
@@ -68,21 +78,20 @@ def test_the_level_is_the_depth_of_the_containment_chain(graph):
     """Not the class tree: the level classes are siblings, so subclass depth is
     the same for all of them and would put every place on one level."""
     depths = {
-        name: geo_shapes.place_level(graph, _n(name))
-        for name in ("Euro", "Gaul", "Lutetia", "Forum")
+        name: geo_shapes.place_level(graph, _n(name)) for name in ("Euro", "Gaul", LUTETIA, FORUM)
     }
 
-    assert depths == {"Euro": 0, "Gaul": 1, "Lutetia": 2, "Forum": 3}
+    assert depths == {"Euro": 0, "Gaul": 1, LUTETIA: 2, FORUM: 3}
 
 
 def test_the_level_is_named_by_the_entity_class(graph):
     assert geo_shapes.place_type(graph, _n("Gaul")) == "Country"
-    assert geo_shapes.place_type(graph, _n("Forum")) == "Shop"
+    assert geo_shapes.place_type(graph, _n(FORUM)) == "Shop"
 
 
 def test_ancestors_come_back_nearest_first(graph):
-    assert geo_shapes.place_ancestors(graph, _n("Forum")) == [
-        NS + "Lutetia",
+    assert geo_shapes.place_ancestors(graph, _n(FORUM)) == [
+        NS + LUTETIA,
         NS + "Gaul",
         NS + "Euro",
     ]
@@ -94,9 +103,9 @@ def test_the_top_of_the_chain_has_no_ancestors(graph):
 
 def test_a_containment_cycle_does_not_hang(graph):
     """Arbitrary RDF can say A is in B and B is in A."""
-    graph.add((_n("Euro"), rdflib.URIRef(NS + "within"), _n("Forum")))
+    graph.add((_n("Euro"), rdflib.URIRef(NS + WITHIN), _n(FORUM)))
 
-    chain = geo_shapes.place_ancestors(graph, _n("Forum"))
+    chain = geo_shapes.place_ancestors(graph, _n(FORUM))
 
     # Stopping on the revisit, not grinding to the 32 cap: a repeated place in
     # the chain would mean the walk went round before something cut it off.
@@ -124,23 +133,23 @@ ex:Loire a owl:NamedIndividual, ex:Region ; rdfs:label "Loire"@en ; ex:within ex
         format="turtle",
     )
     # the city moves into the new level rather than straight into the country
-    graph.remove((_n("Lutetia"), rdflib.URIRef(NS + "within"), _n("Gaul")))
-    graph.add((_n("Lutetia"), rdflib.URIRef(NS + "within"), _n("Loire")))
+    graph.remove((_n(LUTETIA), rdflib.URIRef(NS + WITHIN), _n("Gaul")))
+    graph.add((_n(LUTETIA), rdflib.URIRef(NS + WITHIN), _n(LOIRE)))
 
-    assert geo_shapes.place_level(graph, _n("Loire")) == 2
-    assert geo_shapes.place_type(graph, _n("Loire")) == "Region"
-    assert geo_shapes.place_level(graph, _n("Lutetia")) == 3
-    assert geo_shapes.place_level(graph, _n("Forum")) == 4
-    assert NS + "Loire" in geo_shapes.place_ancestors(graph, _n("Forum"))
+    assert geo_shapes.place_level(graph, _n(LOIRE)) == LOIRE_LEVEL
+    assert geo_shapes.place_type(graph, _n(LOIRE)) == "Region"
+    assert geo_shapes.place_level(graph, _n(LUTETIA)) == LUTETIA_LEVEL
+    assert geo_shapes.place_level(graph, _n(FORUM)) == FORUM_LEVEL
+    assert NS + LOIRE in geo_shapes.place_ancestors(graph, _n(FORUM))
 
 
 # ── figures ───────────────────────────────────────────────────────────────────
 
 
 def test_a_declared_number_is_a_figure(graph):
-    figures = geo_shapes.numeric_literals(graph, _n("Forum"))
+    figures = geo_shapes.numeric_literals(graph, _n(FORUM))
 
-    assert [(f["label"], f["value"]) for f in figures] == [("turnover", 1000.0)]
+    assert [(f[LABEL], f["value"]) for f in figures] == [("turnover", 1000.0)]
 
 
 def test_a_year_stored_as_a_string_is_not_a_figure(graph):
@@ -149,42 +158,42 @@ def test_a_year_stored_as_a_string_is_not_a_figure(graph):
     A postcode or a product code would have been too. A figure has to be declared
     numeric, so the ontology decides what is a quantity.
     """
-    labels = [f["label"] for f in geo_shapes.numeric_literals(graph, _n("Forum"))]
+    labels = [f[LABEL] for f in geo_shapes.numeric_literals(graph, _n(FORUM))]
 
     assert "founded" not in labels
 
 
 def test_coordinates_are_never_figures(graph):
     """They are already on the map, and a summed longitude means nothing."""
-    labels = [f["label"].lower() for f in geo_shapes.numeric_literals(graph, _n("Lutetia"))]
+    labels = [f[LABEL].lower() for f in geo_shapes.numeric_literals(graph, _n(LUTETIA))]
 
     assert not {"lat", "long", "latitude", "longitude"} & set(labels)
 
 
 def test_a_geometry_literal_is_never_a_figure(graph):
-    labels = [f["label"] for f in geo_shapes.numeric_literals(graph, _n("Euro"))]
+    labels = [f[LABEL] for f in geo_shapes.numeric_literals(graph, _n("Euro"))]
 
     assert labels == []
 
 
 def test_a_figure_is_labelled_from_the_ontology(graph):
     """The property's rdfs:label, not the last segment of its URI."""
-    figures = geo_shapes.numeric_literals(graph, _n("Forum"))
+    figures = geo_shapes.numeric_literals(graph, _n(FORUM))
 
-    assert figures[0]["label"] == "turnover"
+    assert figures[0][LABEL] == "turnover"
 
 
 def test_a_figure_falls_back_to_the_local_name(graph):
     """An undeclared property still shows something readable."""
     graph.add(
         (
-            _n("Forum"),
+            _n(FORUM),
             rdflib.URIRef(NS + "shelfMetres"),
             rdflib.Literal(42, datatype=rdflib.URIRef("http://www.w3.org/2001/XMLSchema#integer")),
         )
     )
 
-    labels = [f["label"] for f in geo_shapes.numeric_literals(graph, _n("Forum"))]
+    labels = [f[LABEL] for f in geo_shapes.numeric_literals(graph, _n(FORUM))]
 
     assert "shelfMetres" in labels
 
@@ -196,4 +205,4 @@ def test_the_containment_property_is_inferred_not_hard_coded(graph):
     looks like when an ontology declares its own, so it is found rather than
     listed. The first version of this module named the demo's predicate outright.
     """
-    assert NS + "within" in geo_shapes._declared_containment(graph)
+    assert NS + WITHIN in geo_shapes._declared_containment(graph)

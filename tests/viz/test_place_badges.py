@@ -17,6 +17,9 @@ import rdflib
 
 from ster import geo_shapes
 
+SPAIN = "spain"
+FRANCE = "france"
+
 NS = "https://example.org/b#"
 
 TTL = f"""\
@@ -59,13 +62,13 @@ def _badges(graph, local):
 
 
 def test_entities_pointing_at_a_place_become_its_badges(graph) -> None:
-    got = {b["uri"] for b in _badges(graph, "france")}
+    got = {b["uri"] for b in _badges(graph, FRANCE)}
 
     assert got == {NS + "unitA", NS + "unitB"}
 
 
 def test_a_badge_carries_what_the_map_needs_to_draw_it(graph) -> None:
-    badge = next(b for b in _badges(graph, "france") if b["uri"] == NS + "unitA")
+    badge = next(b for b in _badges(graph, FRANCE) if b["uri"] == NS + "unitA")
 
     assert badge["label"] == "Unit A"
     assert badge["image"] == "https://img.example.org/a.svg"
@@ -73,34 +76,32 @@ def test_a_badge_carries_what_the_map_needs_to_draw_it(graph) -> None:
 
 def test_an_entity_without_an_image_is_not_a_badge(graph) -> None:
     """There is nothing to draw for it, and a name alone would clutter the shape."""
-    assert NS + "unitC" not in {b["uri"] for b in _badges(graph, "france")}
+    assert NS + "unitC" not in {b["uri"] for b in _badges(graph, FRANCE)}
 
 
 def test_a_place_is_never_a_badge_on_another_place(graph) -> None:
     """Countries already appear through the drill-down."""
-    graph.add(
-        (rdflib.URIRef(NS + "spain"), rdflib.URIRef(NS + "within"), rdflib.URIRef(NS + "france"))
-    )
+    graph.add((rdflib.URIRef(NS + SPAIN), rdflib.URIRef(NS + "within"), rdflib.URIRef(NS + FRANCE)))
     graph.add(
         (
-            rdflib.URIRef(NS + "spain"),
+            rdflib.URIRef(NS + SPAIN),
             rdflib.URIRef("https://schema.org/image"),
             rdflib.URIRef("https://img.example.org/es.svg"),
         )
     )
 
-    assert NS + "spain" not in {b["uri"] for b in _badges(graph, "france")}
+    assert NS + SPAIN not in {b["uri"] for b in _badges(graph, FRANCE)}
 
 
 def test_badges_are_stable_in_order(graph) -> None:
     """The map lays them out side by side; a shifting order would jitter."""
-    assert [b["uri"] for b in _badges(graph, "france")] == sorted(
-        b["uri"] for b in _badges(graph, "france")
+    assert [b["uri"] for b in _badges(graph, FRANCE)] == sorted(
+        b["uri"] for b in _badges(graph, FRANCE)
     )
 
 
 def test_a_place_nothing_points_at_has_none(graph) -> None:
-    assert _badges(graph, "spain") == []
+    assert _badges(graph, SPAIN) == []
 
 
 def test_the_map_spreads_them_rather_than_stacking(graph) -> None:

@@ -14,6 +14,8 @@ import pytest
 from ster import graph_layout
 from ster.model import Label, OWLIndividual, RDFClass, Taxonomy
 
+UTF_8 = "utf-8"
+
 NS = "https://example.org/g#"
 VIEW = graph_layout.ONTOLOGY_VIEW
 
@@ -27,7 +29,7 @@ def project(tmp_path, monkeypatch):
     """A project folder (not a git repo) holding one ontology file."""
     monkeypatch.setattr("ster.graph_layout._git_root", lambda cwd: None)
     source = tmp_path / "gear.ttl"
-    source.write_text("", encoding="utf-8")
+    source.write_text("", encoding=UTF_8)
     return source
 
 
@@ -130,7 +132,7 @@ def test_forgetting_a_view_clears_it(project) -> None:
 
 def test_a_broken_file_reads_as_empty_and_is_rewritten(project) -> None:
     _layout_file(project).parent.mkdir()
-    _layout_file(project).write_text("{ not json <<<<<<< HEAD", encoding="utf-8")
+    _layout_file(project).write_text("{ not json <<<<<<< HEAD", encoding=UTF_8)
     tax = _taxonomy("A")
     assert graph_layout.load_positions(project, VIEW, tax) == {}
     graph_layout.save_positions(project, VIEW, {_uri("A"): (1, 1)}, tax)
@@ -140,7 +142,7 @@ def test_a_broken_file_reads_as_empty_and_is_rewritten(project) -> None:
 def test_entries_that_are_not_two_numbers_are_skipped(project) -> None:
     _layout_file(project).parent.mkdir()
     bad = {VIEW: {_uri("A"): [1, 2], _uri("B"): "oops", _uri("C"): [1]}}
-    _layout_file(project).write_text(json.dumps(bad), encoding="utf-8")
+    _layout_file(project).write_text(json.dumps(bad), encoding=UTF_8)
     assert graph_layout.load_positions(project, VIEW, _taxonomy("A", "B", "C")) == {
         _uri("A"): (1, 2)
     }

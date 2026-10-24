@@ -13,6 +13,8 @@ import rdflib
 
 from ster import geo_shapes
 
+LEGENDSCALE = "legendScale"
+
 STER = "https://ster.dev/ns/map#"
 NS = "https://example.org/l#"
 
@@ -34,14 +36,14 @@ ex:l a ster:MapLayer ; rdfs:label "L"@en ;
 
 
 def test_a_stated_ramp_becomes_ordered_value_colour_stops():
-    scale = _layers('ster:legendScale "-30:#7a0177, 0:#c7e9b4, 40:#b10026"')[0]["legendScale"]
+    scale = _layers('ster:legendScale "-30:#7a0177, 0:#c7e9b4, 40:#b10026"')[0][LEGENDSCALE]
 
     assert [x["value"] for x in scale] == [-30.0, 0.0, 40.0]
     assert [x["color"] for x in scale] == ["#7a0177", "#c7e9b4", "#b10026"]
 
 
 def test_stops_are_sorted_so_the_gradient_runs_one_way():
-    scale = _layers('ster:legendScale "40:#b10026, -30:#7a0177, 0:#c7e9b4"')[0]["legendScale"]
+    scale = _layers('ster:legendScale "40:#b10026, -30:#7a0177, 0:#c7e9b4"')[0][LEGENDSCALE]
 
     assert [x["value"] for x in scale] == [-30.0, 0.0, 40.0]
 
@@ -63,16 +65,16 @@ def test_a_malformed_ramp_is_dropped_rather_than_half_drawn(bad):
     """It becomes a CSS gradient, so nothing unvetted may reach the style sheet."""
     layer = _layers(f"ster:legendScale {bad}")[0]
 
-    assert layer["legendScale"] == []
+    assert layer[LEGENDSCALE] == []
 
 
 def test_a_single_stop_is_not_a_gradient():
     """Two points are the minimum that can describe a ramp."""
-    assert _layers('ster:legendScale "0:#c7e9b4"')[0]["legendScale"] == []
+    assert _layers('ster:legendScale "0:#c7e9b4"')[0][LEGENDSCALE] == []
 
 
 def test_a_layer_without_a_ramp_still_gets_its_image_legend():
     layer = _layers('ster:attribution "x"')[0]
 
-    assert layer["legendScale"] == []
+    assert layer[LEGENDSCALE] == []
     assert "GetLegendGraphic" in layer["legendUrl"]

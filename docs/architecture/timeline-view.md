@@ -294,7 +294,7 @@ the page rebuilds the timeline on every filter.
 
 ## Tests
 
-`tests/unit/test_time_shapes.py` (14) pins the rule, including the two traps it
+`tests/viz/test_time_shapes.py` (14) pins the rule, including the two traps it
 exists to avoid: two unrelated dates staying two instants, and a self-referring
 pair being refused. `test_time_results.py` (9) covers stated date columns, both
 languages' column names, and dating a row through its entity when the query

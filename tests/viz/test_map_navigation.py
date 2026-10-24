@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from ster.geo_map_html import render_map_html
 
+FUNCTION_OPENINGLEVEL = "function openingLevel("
+
 
 def _page() -> str:
     return render_map_html("SELECT * WHERE {?s ?p ?o}", "tok")
@@ -115,14 +117,14 @@ def test_it_opens_where_there_is_something_to_compare():
     """
     page = _page()
 
-    assert "function openingLevel(" in page
+    assert FUNCTION_OPENINGLEVEL in page
     assert ">= 2) return lvl" in page
 
 
 def test_the_opening_level_counts_only_what_can_be_drawn():
     """A level of three cities with no coordinates draws a blank map."""
     page = _page()
-    body = page[page.index("function openingLevel(") :]
+    body = page[page.index(FUNCTION_OPENINGLEVEL) :]
 
     assert "p.lat !== null && p.long !== null" in body[: body.index("\n}")]
 
@@ -138,7 +140,7 @@ def test_one_shape_still_beats_none():
     guarantee — it sat at its hardcoded default view instead.
     """
     page = _page()
-    body = page[page.index("function openingLevel(") :]
+    body = page[page.index(FUNCTION_OPENINGLEVEL) :]
 
     assert "return levelsOf(drawable)[0] ?? levelsOf(pts)[0] ?? 0;" in body[: body.index("\n}") + 2]
 

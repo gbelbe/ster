@@ -13,6 +13,9 @@ import rdflib
 
 from ster import time_results
 
+_2026_09_18 = "2026-09-18"
+_2026_08_18 = "2026-08-18"
+
 NS = "https://example.org/time#"
 
 
@@ -39,22 +42,20 @@ def _graph(turtle: str) -> rdflib.Graph:
 
 
 def test_a_stated_date_column_is_believed() -> None:
-    result = _Result(columns=["name", "date"], rows=[["Dépôt", "2026-08-18"]])
+    result = _Result(columns=["name", "date"], rows=[["Dépôt", _2026_08_18]])
     points = time_results.timeline(rdflib.Graph(), result)
-    assert [(p.start, p.label) for p in points] == [("2026-08-18", "Dépôt")]
+    assert [(p.start, p.label) for p in points] == [(_2026_08_18, "Dépôt")]
 
 
 def test_a_start_and_end_column_make_a_span() -> None:
-    result = _Result(
-        columns=["label", "start", "end"], rows=[["Délai", "2026-08-18", "2026-09-18"]]
-    )
+    result = _Result(columns=["label", "start", "end"], rows=[["Délai", _2026_08_18, _2026_09_18]])
     point = time_results.timeline(rdflib.Graph(), result)[0]
-    assert (point.start, point.end) == ("2026-08-18", "2026-09-18")
+    assert (point.start, point.end) == (_2026_08_18, _2026_09_18)
 
 
 def test_french_column_names_work_too() -> None:
-    result = _Result(columns=["nom", "debut", "fin"], rows=[["Délai", "2026-08-18", "2026-09-18"]])
-    assert time_results.timeline(rdflib.Graph(), result)[0].end == "2026-09-18"
+    result = _Result(columns=["nom", "debut", "fin"], rows=[["Délai", _2026_08_18, _2026_09_18]])
+    assert time_results.timeline(rdflib.Graph(), result)[0].end == _2026_09_18
 
 
 def test_a_row_with_no_date_column_is_dated_through_its_entity() -> None:
@@ -75,7 +76,7 @@ def test_a_row_whose_entity_has_no_date_is_dropped() -> None:
 
 
 def test_an_errored_result_places_nothing() -> None:
-    result = _Result(columns=["date"], rows=[["2026-08-18"]], error="boom")
+    result = _Result(columns=["date"], rows=[[_2026_08_18]], error="boom")
     assert time_results.timeline(rdflib.Graph(), result) == []
 
 

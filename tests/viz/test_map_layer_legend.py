@@ -13,6 +13,8 @@ import rdflib
 
 from ster import geo_shapes
 
+LEGENDURL = "legendUrl"
+
 STER = "https://ster.dev/ns/map#"
 NS = "https://example.org/l#"
 
@@ -50,7 +52,7 @@ def _by_label(graph):
 
 def test_a_wms_layer_gets_a_legend_without_being_asked(graph):
     """GetLegendGraphic is part of WMS, so the URL can be derived."""
-    legend = str(_by_label(graph)["Temperature"]["legendUrl"])
+    legend = str(_by_label(graph)["Temperature"][LEGENDURL])
 
     assert "GetLegendGraphic" in legend
     assert "layer=x%3AT2M" in legend or "layer=x:T2M" in legend
@@ -58,24 +60,24 @@ def test_a_wms_layer_gets_a_legend_without_being_asked(graph):
 
 def test_a_stated_legend_wins(graph):
     """If the file names one, that is the author's answer."""
-    assert _by_label(graph)["Stated"]["legendUrl"] == "https://example.org/my-legend.png"
+    assert _by_label(graph)["Stated"][LEGENDURL] == "https://example.org/my-legend.png"
 
 
 def test_a_plain_tile_layer_has_no_legend(graph):
     """There is no standard way to ask a tile service for one."""
-    assert _by_label(graph)["Terrain"]["legendUrl"] == ""
+    assert _by_label(graph)["Terrain"][LEGENDURL] == ""
 
 
 def test_a_stated_legend_must_be_http(graph):
     graph.add(
         (
             rdflib.URIRef(NS + "stated"),
-            rdflib.URIRef(STER + "legendUrl"),
+            rdflib.URIRef(STER + LEGENDURL),
             rdflib.Literal("javascript:alert(1)"),
         )
     )
 
-    legends = [str(x["legendUrl"]) for x in geo_shapes.map_layers(graph)]
+    legends = [str(x[LEGENDURL]) for x in geo_shapes.map_layers(graph)]
 
     assert not any(x.startswith("javascript:") for x in legends)
 
@@ -92,7 +94,7 @@ def test_the_page_shows_a_legend_when_a_layer_is_switched_on():
 
     assert "overlayadd" in page
     assert "overlayremove" in page
-    assert "legendUrl" in page
+    assert LEGENDURL in page
 
 
 def test_the_legend_url_is_vetted_like_every_other_url():

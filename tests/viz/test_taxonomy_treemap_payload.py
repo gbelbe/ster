@@ -10,6 +10,19 @@ from ster.taxonomy_treemap import (
     is_skos_only,
 )
 
+GRANDCHILD_DEPTH = 2
+ROOT_DESCENDANTS = 3
+
+SCHEME = "Scheme"
+SCHEMES = "schemes"
+NODES = "nodes"
+DEPTH = "depth"
+PARENT = "parent"
+CHILDREN = "children"
+SCHEMEURI = "schemeUri"
+DESCENDANTCOUNT = "descendantCount"
+ROOTS = "roots"
+
 BASE = "https://example.org/test/"
 
 
@@ -60,7 +73,7 @@ def test_is_skos_only_false_for_pure_owl():
 
 def test_empty_taxonomy_yields_empty_payload():
     payload = build_taxonomy_treemap(Taxonomy())
-    assert payload == {"schemes": [], "nodes": {}}
+    assert payload == {SCHEMES: [], NODES: {}}
 
 
 def test_single_scheme_roots_and_depth():
@@ -71,19 +84,19 @@ def test_single_scheme_roots_and_depth():
     t.concepts[grandchild] = _concept(grandchild, "Grandchild")
     _link(t, root, child)
     _link(t, child, grandchild)
-    scheme_uri = BASE + "Scheme"
+    scheme_uri = BASE + SCHEME
     t.schemes[scheme_uri] = ConceptScheme(uri=scheme_uri, top_concepts=[root])
 
     payload = build_taxonomy_treemap(t)
 
-    assert payload["schemes"] == [{"uri": scheme_uri, "title": "Scheme", "roots": [root]}]
-    assert payload["nodes"][root]["depth"] == 0
-    assert payload["nodes"][child]["depth"] == 1
-    assert payload["nodes"][grandchild]["depth"] == 2
-    assert payload["nodes"][root]["parent"] is None
-    assert payload["nodes"][child]["parent"] == root
-    assert payload["nodes"][root]["children"] == [child]
-    assert payload["nodes"][root]["schemeUri"] == scheme_uri
+    assert payload[SCHEMES] == [{"uri": scheme_uri, "title": SCHEME, ROOTS: [root]}]
+    assert payload[NODES][root][DEPTH] == 0
+    assert payload[NODES][child][DEPTH] == 1
+    assert payload[NODES][grandchild][DEPTH] == GRANDCHILD_DEPTH
+    assert payload[NODES][root][PARENT] is None
+    assert payload[NODES][child][PARENT] == root
+    assert payload[NODES][root][CHILDREN] == [child]
+    assert payload[NODES][root][SCHEMEURI] == scheme_uri
 
 
 def test_descendant_counts_bottom_up():
@@ -94,15 +107,15 @@ def test_descendant_counts_bottom_up():
     _link(t, root, a)
     _link(t, root, b)
     _link(t, a, aa)
-    scheme_uri = BASE + "Scheme"
+    scheme_uri = BASE + SCHEME
     t.schemes[scheme_uri] = ConceptScheme(uri=scheme_uri, top_concepts=[root])
 
     payload = build_taxonomy_treemap(t)
 
-    assert payload["nodes"][aa]["descendantCount"] == 0
-    assert payload["nodes"][a]["descendantCount"] == 1
-    assert payload["nodes"][b]["descendantCount"] == 0
-    assert payload["nodes"][root]["descendantCount"] == 3
+    assert payload[NODES][aa][DESCENDANTCOUNT] == 0
+    assert payload[NODES][a][DESCENDANTCOUNT] == 1
+    assert payload[NODES][b][DESCENDANTCOUNT] == 0
+    assert payload[NODES][root][DESCENDANTCOUNT] == ROOT_DESCENDANTS
 
 
 def test_multiple_schemes():
@@ -116,9 +129,9 @@ def test_multiple_schemes():
 
     payload = build_taxonomy_treemap(t)
 
-    assert {s["uri"] for s in payload["schemes"]} == {s1, s2}
-    assert payload["nodes"][r1]["schemeUri"] == s1
-    assert payload["nodes"][r2]["schemeUri"] == s2
+    assert {s["uri"] for s in payload[SCHEMES]} == {s1, s2}
+    assert payload[NODES][r1][SCHEMEURI] == s1
+    assert payload[NODES][r2][SCHEMEURI] == s2
 
 
 # ── multi-parent: first-parent-wins ───────────────────────────────────────────
@@ -133,18 +146,18 @@ def test_multi_parent_first_parent_wins_no_double_count():
     _link(t, root, b)
     _link(t, a, shared)
     _link(t, b, shared)  # second parent — must be ignored
-    scheme_uri = BASE + "Scheme"
+    scheme_uri = BASE + SCHEME
     t.schemes[scheme_uri] = ConceptScheme(uri=scheme_uri, top_concepts=[root])
 
     payload = build_taxonomy_treemap(t)
 
     # 'a' is dequeued before 'b' (BFS, top_concepts/narrower list order), so
     # 'shared' keeps 'a' as its only parent.
-    assert payload["nodes"][shared]["parent"] == a
-    assert payload["nodes"][a]["children"] == [shared]
-    assert payload["nodes"][b]["children"] == []
+    assert payload[NODES][shared][PARENT] == a
+    assert payload[NODES][a][CHILDREN] == [shared]
+    assert payload[NODES][b][CHILDREN] == []
     # total distinct concepts under root: a, b, shared = 3 (not 4 — no double count)
-    assert payload["nodes"][root]["descendantCount"] == 3
+    assert payload[NODES][root][DESCENDANTCOUNT] == ROOT_DESCENDANTS
 
 
 # ── orphan concepts ────────────────────────────────────────────────────────────
@@ -155,27 +168,27 @@ def test_orphan_concepts_grouped_under_synthetic_scheme():
     in_scheme, orphan = BASE + "In", BASE + "Orphan"
     t.concepts[in_scheme] = _concept(in_scheme, "In")
     t.concepts[orphan] = _concept(orphan, "Orphan")
-    scheme_uri = BASE + "Scheme"
+    scheme_uri = BASE + SCHEME
     t.schemes[scheme_uri] = ConceptScheme(uri=scheme_uri, top_concepts=[in_scheme])
 
     payload = build_taxonomy_treemap(t)
 
-    no_scheme = next(s for s in payload["schemes"] if s["uri"] == NO_SCHEME_URI)
-    assert no_scheme["roots"] == [orphan]
-    assert payload["nodes"][orphan]["schemeUri"] == NO_SCHEME_URI
-    assert payload["nodes"][orphan]["depth"] == 0
+    no_scheme = next(s for s in payload[SCHEMES] if s["uri"] == NO_SCHEME_URI)
+    assert no_scheme[ROOTS] == [orphan]
+    assert payload[NODES][orphan][SCHEMEURI] == NO_SCHEME_URI
+    assert payload[NODES][orphan][DEPTH] == 0
 
 
 def test_no_synthetic_scheme_when_no_orphans():
     t = Taxonomy()
     root = BASE + "R"
     t.concepts[root] = _concept(root, "R")
-    scheme_uri = BASE + "Scheme"
+    scheme_uri = BASE + SCHEME
     t.schemes[scheme_uri] = ConceptScheme(uri=scheme_uri, top_concepts=[root])
 
     payload = build_taxonomy_treemap(t)
 
-    assert all(s["uri"] != NO_SCHEME_URI for s in payload["schemes"])
+    assert all(s["uri"] != NO_SCHEME_URI for s in payload[SCHEMES])
 
 
 def test_orphan_cycle_does_not_hang_and_keeps_all_concepts():
@@ -188,6 +201,6 @@ def test_orphan_cycle_does_not_hang_and_keeps_all_concepts():
 
     payload = build_taxonomy_treemap(t)
 
-    assert set(payload["nodes"]) == {a, b}
-    no_scheme = next(s for s in payload["schemes"] if s["uri"] == NO_SCHEME_URI)
-    assert set(no_scheme["roots"]) == {a, b}
+    assert set(payload[NODES]) == {a, b}
+    no_scheme = next(s for s in payload[SCHEMES] if s["uri"] == NO_SCHEME_URI)
+    assert set(no_scheme[ROOTS]) == {a, b}

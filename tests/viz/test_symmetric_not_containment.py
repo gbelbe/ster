@@ -22,6 +22,9 @@ import rdflib
 
 from ster import geo_shapes
 
+TURTLE = "turtle"
+WITHINAREA = "withinArea"
+
 HEAD = """
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -37,7 +40,7 @@ ex:withinArea a owl:ObjectProperty ; rdfs:domain ex:Place ; rdfs:range ex:Place 
 
 def _graph(body: str) -> rdflib.Graph:
     graph = rdflib.Graph()
-    graph.parse(data=HEAD + body, format="turtle")
+    graph.parse(data=HEAD + body, format=TURTLE)
     return graph
 
 
@@ -51,7 +54,7 @@ ex:competesWith a owl:ObjectProperty, owl:SymmetricProperty ;
     rdfs:domain ex:Unit ; rdfs:range ex:Unit .
 """)
 
-    assert _containment(graph) == ["withinArea"]
+    assert _containment(graph) == [WITHINAREA]
 
 
 def test_containment_still_works_beside_it() -> None:
@@ -62,7 +65,7 @@ ex:competesWith a owl:ObjectProperty, owl:SymmetricProperty ;
 ex:partOf a owl:ObjectProperty ; rdfs:domain ex:Unit ; rdfs:range ex:Unit .
 """)
 
-    assert set(_containment(graph)) == {"withinArea", "partOf"}
+    assert set(_containment(graph)) == {WITHINAREA, "partOf"}
 
 
 def test_a_symmetric_place_property_is_still_excluded() -> None:
@@ -72,7 +75,7 @@ ex:twinnedWith a owl:ObjectProperty, owl:SymmetricProperty ;
     rdfs:domain ex:Place ; rdfs:range ex:Place .
 """)
 
-    assert _containment(graph) == ["withinArea"]
+    assert _containment(graph) == [WITHINAREA]
 
 
 def test_a_rival_does_not_become_a_parent() -> None:
@@ -114,7 +117,7 @@ ex:s1 a owl:NamedIndividual, ex:Store ; wgs:lat "48.86" ; wgs:long "2.34" ;
 
 def _groups_on(uri: str) -> list[str]:
     graph = rdflib.Graph()
-    graph.parse(data=RIVALS, format="turtle")
+    graph.parse(data=RIVALS, format=TURTLE)
     facets = geo_shapes.facets_of(graph, rdflib.URIRef(uri))
     return [v.rsplit("#", 1)[-1] for v in facets.get("https://example.org/#Group", [])]
 
@@ -130,7 +133,7 @@ def test_the_relation_itself_is_untouched() -> None:
     """Excluded from the walk, not removed from the graph — the data is still
     there to query, and to draw."""
     graph = rdflib.Graph()
-    graph.parse(data=RIVALS, format="turtle")
+    graph.parse(data=RIVALS, format=TURTLE)
     rivals = list(
         graph.objects(
             rdflib.URIRef("https://example.org/#mine"),

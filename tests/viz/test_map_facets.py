@@ -17,6 +17,16 @@ import rdflib
 
 from ster import geo_shapes
 
+SHOP1 = "shop1"
+CHAIN = "Chain"
+TURTLE = "turtle"
+CHAINA = "chainA"
+GROUP = "Group"
+FORMAT = "Format"
+BRANDA = "BrandA"
+PREMIUM = "Premium"
+VALUES = "values"
+
 NS = "https://example.org/f#"
 
 TTL = f"""\
@@ -55,7 +65,7 @@ ex:shop1 a owl:NamedIndividual, ex:Shop ; rdfs:label "Shop 1"@en ;
 @pytest.fixture
 def graph() -> rdflib.Graph:
     g = rdflib.Graph()
-    g.parse(data=TTL, format="turtle")
+    g.parse(data=TTL, format=TURTLE)
     return g
 
 
@@ -64,20 +74,20 @@ def _facets(graph, local):
 
 
 def test_a_direct_relation_becomes_a_facet(graph) -> None:
-    assert NS + "chainA" in _facets(graph, "shop1").get(NS + "Chain", [])
+    assert NS + CHAINA in _facets(graph, SHOP1).get(NS + CHAIN, [])
 
 
 def test_it_follows_further_than_one_hop(graph) -> None:
     """Shop → Chain → Group → Format. Stopping at one hop finds only the chain."""
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
-    assert NS + "acme" in found.get(NS + "Group", [])
-    assert NS + "big" in found.get(NS + "Format", [])
+    assert NS + "acme" in found.get(NS + GROUP, [])
+    assert NS + "big" in found.get(NS + FORMAT, [])
 
 
 def test_a_place_is_never_a_facet(graph) -> None:
     """ex:france is reachable via tradesIn, but the map already draws it."""
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
     assert NS + "Country" not in found
     assert not any(NS + "france" in v for v in found.values())
@@ -85,13 +95,13 @@ def test_a_place_is_never_a_facet(graph) -> None:
 
 def test_containment_is_not_a_facet(graph) -> None:
     """`within` is the drill-down; it must not also appear as a filter."""
-    assert NS + "Place" not in _facets(graph, "shop1")
+    assert NS + "Place" not in _facets(graph, SHOP1)
 
 
 def test_values_are_grouped_by_their_own_class(graph) -> None:
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
-    assert set(found) == {NS + "Chain", NS + "Group", NS + "Format"}
+    assert set(found) == {NS + CHAIN, NS + GROUP, NS + FORMAT}
 
 
 def test_an_entity_classified_on_two_axes_appears_in_both_menus(graph) -> None:
@@ -101,26 +111,26 @@ def test_an_entity_classified_on_two_axes_appears_in_both_menus(graph) -> None:
     ChainA — neither subsumes the other. Keeping only the deeper of the two
     would make the "Chain" filter vanish the moment brands became classes.
     """
-    chain_a = rdflib.URIRef(NS + "chainA")
-    graph.add((rdflib.URIRef(NS + "BrandA"), rdflib.RDFS.subClassOf, rdflib.URIRef(NS + "Format")))
-    graph.add((chain_a, rdflib.RDF.type, rdflib.URIRef(NS + "BrandA")))
+    chain_a = rdflib.URIRef(NS + CHAINA)
+    graph.add((rdflib.URIRef(NS + BRANDA), rdflib.RDFS.subClassOf, rdflib.URIRef(NS + FORMAT)))
+    graph.add((chain_a, rdflib.RDF.type, rdflib.URIRef(NS + BRANDA)))
 
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
-    assert str(chain_a) in found[NS + "Chain"]
-    assert str(chain_a) in found[NS + "BrandA"]
+    assert str(chain_a) in found[NS + CHAIN]
+    assert str(chain_a) in found[NS + BRANDA]
 
 
 def test_a_class_another_one_already_implies_is_not_offered_twice(graph) -> None:
     """Chain is dropped when the entity is also a subclass of it — that filter
     says strictly less than the deeper one."""
-    graph.add((rdflib.URIRef(NS + "Premium"), rdflib.RDFS.subClassOf, rdflib.URIRef(NS + "Chain")))
-    graph.add((rdflib.URIRef(NS + "chainA"), rdflib.RDF.type, rdflib.URIRef(NS + "Premium")))
+    graph.add((rdflib.URIRef(NS + PREMIUM), rdflib.RDFS.subClassOf, rdflib.URIRef(NS + CHAIN)))
+    graph.add((rdflib.URIRef(NS + CHAINA), rdflib.RDF.type, rdflib.URIRef(NS + PREMIUM)))
 
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
-    assert NS + "Chain" not in found
-    assert str(rdflib.URIRef(NS + "chainA")) in found[NS + "Premium"]
+    assert NS + CHAIN not in found
+    assert str(rdflib.URIRef(NS + CHAINA)) in found[NS + PREMIUM]
 
 
 def test_a_cycle_does_not_hang_it(graph) -> None:
@@ -128,7 +138,7 @@ def test_a_cycle_does_not_hang_it(graph) -> None:
         (rdflib.URIRef(NS + "big"), rdflib.URIRef(NS + "ownedBy"), rdflib.URIRef(NS + "acme"))
     )
 
-    assert _facets(graph, "shop1")
+    assert _facets(graph, SHOP1)
 
 
 def test_a_place_with_no_relations_has_no_facets(graph) -> None:
@@ -139,18 +149,18 @@ def test_a_place_with_no_relations_has_no_facets(graph) -> None:
 
 
 def test_the_catalogue_gives_each_value_a_label(graph) -> None:
-    cat = geo_shapes.facet_catalogue(graph, [NS + "shop1"])
+    cat = geo_shapes.facet_catalogue(graph, [NS + SHOP1])
 
-    assert cat[NS + "Chain"]["label"] == "Chain"
-    assert cat[NS + "Chain"]["values"][NS + "chainA"]["label"] == "Chain A"
+    assert cat[NS + CHAIN]["label"] == CHAIN
+    assert cat[NS + CHAIN][VALUES][NS + CHAINA]["label"] == "Chain A"
 
 
 def test_the_catalogue_carries_a_logo_when_the_ontology_has_one(graph) -> None:
     """Menu buttons show the mark beside the name — where there is one."""
-    cat = geo_shapes.facet_catalogue(graph, [NS + "shop1"])
+    cat = geo_shapes.facet_catalogue(graph, [NS + SHOP1])
 
-    assert cat[NS + "Group"]["values"][NS + "acme"]["image"] == "https://img.example.org/acme.svg"
-    assert cat[NS + "Chain"]["values"][NS + "chainA"]["image"] == ""
+    assert cat[NS + GROUP][VALUES][NS + "acme"]["image"] == "https://img.example.org/acme.svg"
+    assert cat[NS + CHAIN][VALUES][NS + CHAINA]["image"] == ""
 
 
 def test_provenance_is_not_offered_as_a_filter(graph) -> None:
@@ -165,7 +175,7 @@ def test_provenance_is_not_offered_as_a_filter(graph) -> None:
     PROV = "http://www.w3.org/ns/prov#"
     graph.add(
         (
-            rdflib.URIRef(NS + "shop1"),
+            rdflib.URIRef(NS + SHOP1),
             rdflib.URIRef(PROV + "wasDerivedFrom"),
             rdflib.URIRef(NS + "src1"),
         )
@@ -173,7 +183,7 @@ def test_provenance_is_not_offered_as_a_filter(graph) -> None:
     graph.add((rdflib.URIRef(NS + "src1"), rdflib.RDF.type, rdflib.URIRef(PROV + "Entity")))
     graph.add((rdflib.URIRef(NS + "src1"), rdflib.RDFS.label, rdflib.Literal("A sitemap")))
 
-    found = _facets(graph, "shop1")
+    found = _facets(graph, SHOP1)
 
     assert PROV + "Entity" not in found
     assert not any(NS + "src1" in v for v in found.values())
@@ -216,7 +226,7 @@ ex:haieNord a owl:NamedIndividual, ex:Zone ; rdfs:label "Haie nord"@en ;
     wgs:lat "48.1" ; wgs:long "-3.2" ; ex:typeDeZone ex:haie .
 """
     g = rdflib.Graph()
-    g.parse(data=ttl, format="turtle")
+    g.parse(data=ttl, format=TURTLE)
 
     found = geo_shapes.facets_of(g, rdflib.URIRef(NS + "haieNord"))
     values = {v for vs in found.values() for v in vs}
@@ -253,7 +263,7 @@ ex:two a owl:NamedIndividual, ex:Zone ; wgs:lat "48.2" ; wgs:long "-3.3" ;
     ex:typeDeZone ex:ebc .
 """
     g = rdflib.Graph()
-    g.parse(data=ttl, format="turtle")
+    g.parse(data=ttl, format=TURTLE)
 
     def values(local):
         found = geo_shapes.facets_of(g, rdflib.URIRef(NS + local))
