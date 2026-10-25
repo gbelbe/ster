@@ -193,6 +193,11 @@ needs more than one brick goes in `tests/tangled/` (`unit/`, `step_defs/`), whic
 stand alone and shrinks as the import tangle is cut (see `docs/architecture/implementation-plan.md`,
 Phase 3). Fixtures and fakes used by several bricks are modules under `tests/support/`.
 
+Four import contracts (`pyproject.toml`, checked by `lint-imports`) keep this true: a brick's tests import
+no other brick's tests, no test under `tests/tangled/`, and no adapter (`ster.api`, `ster.tui`, `ster.cli`,
+`ster.plugins`, ...); `tests/support` imports no brick. Share a helper by moving it to `tests/support/`,
+not by importing it from another brick.
+
 Never add a file to `tests/unit/`, `tests/step_defs/`, `tests/characterization/` or the top of `tests/`:
 those places were emptied, and `tests/layout` fails when a test file appears in one (a branch cut
 before the move can bring one back without a merge conflict).

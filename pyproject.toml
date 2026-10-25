@@ -370,7 +370,7 @@ pretty                = true
 # Run locally with: uv run lint-imports
 
 [tool.importlinter]
-root_packages = ["ster"]
+root_packages = ["ster", "tests"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -502,6 +502,48 @@ source_modules = [
 ]
 forbidden_modules = ["ster.tui", "ster.nav"]
 allow_indirect_imports = true
+
+# Tests by brick (phase 3, step 3.2). A brick's tests import their own code, tests/support and nothing else
+# of the tests, so a change selects a brick's tests from the import graph and the brick runs alone
+# (pytest tests/<brick> --confcutdir=tests/<brick>). tests/tangled holds what cannot stand alone yet.
+[[tool.importlinter.contracts]]
+name = "a brick's tests import no other brick's tests"
+type = "independence"
+modules = [
+    "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
+    "tests.git", "tests.live", "tests.layout",
+]
+
+[[tool.importlinter.contracts]]
+name = "no brick's tests import the tangled ones"
+type = "forbidden"
+source_modules = [
+    "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
+    "tests.git", "tests.live", "tests.layout", "tests.support",
+]
+forbidden_modules = ["tests.tangled", "tests.conftest"]
+
+[[tool.importlinter.contracts]]
+name = "the shared test helpers import no brick's tests"
+type = "forbidden"
+source_modules = ["tests.support"]
+forbidden_modules = [
+    "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
+    "tests.git", "tests.live", "tests.layout",
+]
+
+# What a brick's tests may load of ster: no adapter, so a change in the web server, the terminal editor, the
+# CLI or the plugins selects none of them.
+[[tool.importlinter.contracts]]
+name = "a brick's tests load no adapter"
+type = "forbidden"
+source_modules = [
+    "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
+    "tests.git", "tests.live",
+]
+forbidden_modules = [
+    "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server",
+]
 
 [tool.craft-gate.patch-coverage]
 source = "ster"
