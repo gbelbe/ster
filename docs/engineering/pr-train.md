@@ -9,14 +9,16 @@ something does the updating.
 
 ```bash
 python scripts/pr_train.py status          # the order, and what stands in the way of each PR
-python scripts/pr_train.py sync --dry-run  # what would be rebased
-python scripts/pr_train.py sync            # rebase and push, parents first
+python scripts/pr_train.py sync --only 413,414 --dry-run  # what would be rebased
+python scripts/pr_train.py sync --only 413,414            # rebase and push those PRs, parents first
+python scripts/pr_train.py sync --all                     # every recent PR of the author (see below)
 ```
 
 * The order is: a parent before its children, then by number. A PR declares its parent with its base
   branch or with `Stacked-On: #N` in its body (`sync` writes that line, so the PR still knows its parent
   after GitHub retargets it to `main`).
-* `sync` rebases each recently touched PR onto what it now stands on. For a child whose parent was
+* `sync` pushes to the branches it rebases, so it must be told which: `--only` names the PRs, `--all` takes every recent PR of the author. Other sessions' PRs of the same author are in that set, so `--all` is rarely what you want; plain `sync` is refused.
+* `sync` rebases each PR it is told about onto what it now stands on. For a child whose parent was
   squash-merged, the parent's last head commit marks where the child's own commits begin, so none of the
   parent's commits come back as conflicts.
 * The one conflict that is always mechanical, `.mutation-baseline.json`, is settled by keeping every

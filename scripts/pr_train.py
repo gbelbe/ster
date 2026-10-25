@@ -2,7 +2,8 @@
 """The open pull requests as one merge train: what order to merge them in, and keeping them mergeable.
 
     python scripts/pr_train.py status            # the order, and what stands in the way of each
-    python scripts/pr_train.py sync [--dry-run]  # rebase each recent PR onto what it now stands on, push
+    python scripts/pr_train.py sync --only 413,414 [--dry-run]  # rebase those PRs onto what they stand on, push
+    python scripts/pr_train.py sync --all [--dry-run]           # every recent PR of the author (see below)
 
 ``main`` requires a branch to be up to date and history to be linear, so every merge makes each other
 open PR out of date, and a squash merge of a parent leaves its children carrying commits that are no
@@ -12,6 +13,9 @@ in between.
 
 A PR declares what it stands on with ``Stacked-On: #N`` in its body, or by having that PR's branch as
 its base. The merged parent's last head commit marks where the child's own commits begin.
+
+``sync`` pushes to the branches it rebases, so it names them: ``--only`` for the PRs you mean, ``--all`` for every
+recent PR of the author, other sessions' included. Plain ``sync`` is refused.
 
 Needs ``git`` (with the repository's ``origin``) and an authenticated ``gh``. Nothing is pushed in
 ``--dry-run``; a conflict that is not a known, mechanical one is reported and left alone.
@@ -320,7 +324,23 @@ def is_recent(pr: Pr, days: int) -> bool:
     return datetime.fromisoformat(pr.standing.updated.replace("Z", "+00:00")) >= cutoff
 
 
-def sync(author: str, dry_run: bool, days: int) -> int:
+def parse_only(text: str) -> frozenset[int]:
+    """The PR numbers of ``--only 413,414``; anything but numbers is refused, not guessed at."""
+    try:
+        numbers = frozenset(int(part) for part in text.replace(" ", "").split(",") if part)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"--only takes PR numbers: {text!r}") from error
+    if not numbers:
+        raise argparse.ArgumentTypeError("--only needs at least one PR number")
+    return numbers
+
+
+def is_selected(pr: Pr, only: frozenset[int] | None) -> bool:
+    """Whether *pr* is one to push to: every PR with ``--all`` (only is None), else the ones named."""
+    return only is None or pr.number in only
+
+
+def sync(author: str, dry_run: bool, days: int, only: frozenset[int] | None = None) -> int:
     if git("status", "--porcelain"):
         print("working tree is not clean", file=sys.stderr)
         return 2
@@ -328,6 +348,9 @@ def sync(author: str, dry_run: bool, days: int) -> int:
     prs = open_prs(author)
     stuck = 0
     for pr in merge_order(prs):
+        if not is_selected(pr, only):
+            print(f"#{pr.number:<4} not named by --only: left alone")
+            continue
         if not is_recent(pr, days):
             print(f"#{pr.number:<4} left alone: untouched for {days} days")
             continue
@@ -350,13 +373,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--days", type=int, default=14, help="sync only PRs touched this recently (0: all)"
     )
+    who = parser.add_mutually_exclusive_group()
+    who.add_argument("--only", type=parse_only, help="sync: these PR numbers, comma separated")
+    who.add_argument("--all", action="store_true", help="sync: every recent PR of the author")
     args = parser.parse_args(argv)
+    if args.command == "sync" and args.only is None and not args.all:
+        parser.error("sync pushes to branches: name the PRs with --only, or say --all")
     author = args.author or current_user()
     if args.command == "status":
         git("fetch", "--prune", "origin")
         print(status_table(open_prs(author)))
         return 0
-    return sync(author, args.dry_run, args.days)
+    return sync(author, args.dry_run, args.days, args.only)
 
 
 if __name__ == "__main__":

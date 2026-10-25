@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -29,6 +30,10 @@ FINGERPRINT = "diff_fingerprint"
 KEY_A, KEY_B, KEY_C = "a.py::g", "b.py::f", "c.py::h"
 PARENT_BRANCH = "branch-1"
 DECLARED_PARENT = 41
+
+
+FUTURE = "2999-01-01T00:00:00Z"
+USAGE_ERROR = 2  # argparse exits with 2 on a command line it refuses
 
 
 def pr(number, base="main", head=None, body="", **rest):
@@ -127,7 +132,7 @@ def test_the_script_is_a_command():
 
 
 def test_a_pr_nobody_touched_for_a_while_is_left_alone():
-    fresh = pr(1, updated="2999-01-01T00:00:00Z")
+    fresh = pr(1, updated=FUTURE)
     stale = pr(2, updated="2000-01-01T00:00:00Z")
     assert pr_train.is_recent(fresh, 14)
     assert not pr_train.is_recent(stale, 14)
@@ -167,3 +172,52 @@ def test_a_child_knows_the_parent_that_was_squashed_away(tmp_path, monkeypatch):
     assert pr_train.left_behind_parent("child", heads) == parent_head
     assert pr_train.left_behind_parent("child", ["0" * 40]) is None
     assert pr_train.left_behind_parent("child", []) is None
+
+
+def test_only_takes_pr_numbers_with_or_without_spaces():
+    assert pr_train.parse_only("413,414") == frozenset({413, 414})
+    assert pr_train.parse_only(" 7 , 8 ,") == frozenset({7, 8})
+
+
+@pytest.mark.parametrize("text", ["", ",", "abc", "1,x", "#4"])
+def test_only_refuses_what_is_not_a_pr_number(text):
+    with pytest.raises(argparse.ArgumentTypeError):
+        pr_train.parse_only(text)
+
+
+def test_a_named_pr_is_selected_and_the_others_are_not():
+    only = frozenset({2})
+
+    assert pr_train.is_selected(pr(2), only)
+    assert not pr_train.is_selected(pr(3), only)
+
+
+def test_with_all_every_pr_is_selected():
+    assert pr_train.is_selected(pr(3), None)
+
+
+def test_sync_refuses_to_run_without_saying_which_prs(capsys):
+    with pytest.raises(SystemExit) as stopped:
+        pr_train.main(["sync", "--author", "someone"])
+
+    assert stopped.value.code == USAGE_ERROR
+    assert "--only" in capsys.readouterr().err
+
+
+def test_only_and_all_cannot_be_given_together():
+    with pytest.raises(SystemExit):
+        pr_train.main(["sync", "--only", "1", "--all"])
+
+
+def test_sync_leaves_a_pr_it_was_not_told_about_untouched(monkeypatch, capsys):
+    mine, theirs = pr(1, updated=FUTURE), pr(2, updated=FUTURE)
+    touched = []
+    monkeypatch.setattr(pr_train, "git", lambda *args, **kwargs: "")
+    monkeypatch.setattr(pr_train, "open_prs", lambda _author: [mine, theirs])
+    monkeypatch.setattr(pr_train, "sync_pr", lambda one, *_a: touched.append(one.number) or "done")
+
+    code = pr_train.sync("someone", False, 14, frozenset({1}))
+
+    assert code == 0
+    assert touched == [1]
+    assert "#2    not named by --only" in capsys.readouterr().out
