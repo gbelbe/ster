@@ -20,25 +20,37 @@ def ctx(tmp_path: Path) -> dict:
     return {"project": tmp_path, "closers": []}
 
 
-def _free_pair() -> int:
-    """The first of two neighbouring free ports."""
+def _held_pair() -> tuple[socket.socket, socket.socket]:
+    """Two sockets bound to neighbouring ports, kept bound so that nobody else can take either.
+
+    Probing for free ports and closing the probes leaves a gap in which a parallel test can bind one.
+    """
     while True:
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            first = probe.getsockname()[1]
-        with socket.socket() as neighbour:
-            try:
-                neighbour.bind(("127.0.0.1", first + 1))
-            except OSError:
-                continue
-        return first
+        second = socket.socket()
+        second.bind(("127.0.0.1", 0))
+        first = socket.socket()
+        try:
+            first.bind(("127.0.0.1", second.getsockname()[1] - 1))
+        except OSError:
+            first.close()
+            second.close()
+            continue
+        return first, second
+
+
+def test_the_two_ports_of_a_pair_are_neighbours_and_stay_taken() -> None:
+    first, second = _held_pair()
+    with first, second:
+        port = first.getsockname()[1]
+        assert second.getsockname()[1] == port + 1
+        with socket.socket() as stranger, pytest.raises(OSError):
+            stranger.bind(("127.0.0.1", port))
 
 
 @given("a program on the first port that answers with something that is not HTTP")  # noqa: V103
 def given_garbage(ctx):
-    ctx["first"] = _free_pair()
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", ctx["first"]))
+    listener, ctx["next"] = _held_pair()
+    ctx["first"] = listener.getsockname()[1]
     listener.listen()
     ctx["closers"].append(listener.close)
 
@@ -66,7 +78,10 @@ def given_page(ctx):
             self.end_headers()
             self.wfile.write(body)
 
-    server = ThreadingHTTPServer(("127.0.0.1", ctx["first"] + 1), Page)
+    server = ThreadingHTTPServer(("127.0.0.1", ctx["first"] + 1), Page, bind_and_activate=False)
+    server.socket.close()
+    server.socket = ctx["next"]  # already bound, so no one took the port since the pair was made
+    server.server_activate()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     ctx["closers"].append(server.shutdown)
     ctx["closers"].append(server.server_close)
