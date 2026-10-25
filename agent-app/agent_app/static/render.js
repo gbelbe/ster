@@ -89,7 +89,7 @@
     const code = f.code ? ` <code>${esc(f.code)}</code>` : "";
     const kind = f.kind ? `<div class="kv">${esc(labels.kind)} <code>${esc(f.kind)}</code></div>` : "";
     const where = f.traceback ? `<details><summary>${esc(labels.where)}</summary><pre>${esc(f.traceback)}</pre></details>` : "";
-    return `<div class="failure"><div class="label">${esc(labels.failed)}${code}</div><div class="err"><span>✕</span><div><b>${esc(f.message)}</b>${kind}${where}</div></div></div>`;
+    return `<div class="failure"><div class="label">${esc(labels.failed)}${code}</div><div class="err"><span>✕</span><div><b>${esc(f.message || labels.silent)}</b>${kind}${where}</div></div></div>`;
   }
 
   /* ================= a lost connection to ster ================= */

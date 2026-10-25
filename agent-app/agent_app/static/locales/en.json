@@ -177,6 +177,7 @@
  "tool.failed": "Failed",
  "tool.error_type": "Kind of fault",
  "tool.traceback": "Where it broke",
+ "tool.no_message": "The call ended without any message. The agent most likely stopped waiting for ster; the trace, if one was recorded, says more.",
  "dlg.title": "Agent check",
  "dlg.rerun": "Run again",
  "dlg.close": "Close",

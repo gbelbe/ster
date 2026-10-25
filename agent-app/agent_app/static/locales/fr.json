@@ -177,6 +177,7 @@
  "tool.failed": "Échec",
  "tool.error_type": "Type d'erreur",
  "tool.traceback": "Où ça a cassé",
+ "tool.no_message": "L'appel s'est terminé sans message. L'agent a sans doute cessé d'attendre ster ; la trace, si elle existe, en dit plus.",
  "dlg.title": "Vérification de l'agent",
  "dlg.rerun": "Relancer",
  "dlg.close": "Fermer",

@@ -187,7 +187,7 @@ test("nothing is claimed when either side does not know", () => {
 
 // ---------------------------------------------------------------- a call that failed
 const { toolFailure, failureHtml } = require("../agent_app/static/render.js");
-const WORDS = { failed: "Failed", kind: "Kind of fault", where: "Where it broke" };
+const WORDS = { failed: "Failed", kind: "Kind of fault", where: "Where it broke", silent: "The agent got no message back." };
 
 test("a call whose trace has a failed step says why, with the code, the kind of fault and where it broke", () => {
   const step = { status: "failed", error_code: "query_failed", error_message: "ValueError: bad value(s) in fds_to_keep", error_type: "ValueError", traceback: "Traceback…\nValueError" };
@@ -230,6 +230,19 @@ test("a failure with only a message draws no kind and no traceback", () => {
   const html = failureHtml({ code: "", message: "boom", kind: "", traceback: "" }, WORDS);
   assert.ok(html.includes("boom"));
   assert.ok(!html.includes("Kind of fault") && !html.includes("<details>") && !html.includes("<code>"));
+});
+
+// Regression: the agent's client can end a call with an empty error (it gave up waiting), and the page drew a bare
+// ✕ with no words; the failure now says it came back without a message.
+test("a failure that came back with no message says so instead of drawing nothing", () => {
+  const f = toolFailure({ result: { is_error: true, text: "" } });
+  assert.equal(f.message, "");
+  const html = failureHtml(f, WORDS);
+  assert.ok(html.includes("The agent got no message back."));
+});
+
+test("a failure that has a message does not add the no-message words", () => {
+  assert.ok(!failureHtml({ code: "", message: "boom", kind: "", traceback: "" }, WORDS).includes("no message"));
 });
 
 // ---------------------------------------------------------------- a question waiting for the graph to load

@@ -782,7 +782,7 @@ function renderTool(t, M) {
       <div class="rows"><table><thead><tr>${st.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${(st.rows || []).slice(0, 30).map(r => `<tr>${r.map(c => `<td title="${esc(c)}">${esc(short(c))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
       ${st.row_count > 30 ? `<div class="kv" style="margin-top:4px">${tx("tool.first_n", { total: full(st.row_count) })}</div>` : ""}</div>`;
   }
-  if (failure) h += Render.failureHtml(failure, { failed: tx("tool.failed"), kind: tx("tool.error_type"), where: tx("tool.traceback") });
+  if (failure) h += Render.failureHtml(failure, { failed: tx("tool.failed"), kind: tx("tool.error_type"), where: tx("tool.traceback"), silent: tx("tool.no_message") });
   if (tr) h += `<div class="kv"><span>${tx("tool.trace")} <button class="cp" style="border:0;background:none;color:var(--accent);padding:0" data-copy="${esc(tr.file)}" title="${tx("tool.copy_path")}">${esc(tr.run_id.slice(0, 16))}…</button></span></div>`;
   else if (t.result && !failure) h += `<div><div class="label">${tx("tool.raw")}${t.result.truncated ? ` <span style="text-transform:none;letter-spacing:0">${tx("tool.raw_trunc", { n: full(t.result.length) })}</span>` : ""}</div><pre class="code">${esc(t.result.text)}</pre></div>`;
   return h + `</div></div>`;
