@@ -2,6 +2,7 @@
 """How isolated the tests can be: the import tangle of ster, and how far each test file reaches.
 
     python scripts/import_footprint.py [--json]
+    python scripts/import_footprint.py select --base <ref> [--json]
 
 Two numbers say how much a change can touch.
 
@@ -15,6 +16,11 @@ Two numbers say how much a change can touch.
 
 Static analysis only: an import found in the source counts, whether or not a run takes that branch.
 That makes the numbers an upper bound, the safe side for deciding what a change may skip.
+
+``select`` turns the same graph into an answer to "which tests can this change break?": the test files
+that can load a changed module, the tests a changed test or conftest is, a feature file's step
+definitions. A change it cannot place (a dependency pin, a script, an asset, a deleted module) selects
+every test: ``ALL``. It never selects fewer tests than a change can affect, only more.
 """
 
 from __future__ import annotations
@@ -23,14 +29,24 @@ import argparse
 import ast
 import json
 import statistics
+import subprocess
 import sys
 from collections import defaultdict
-from pathlib import Path
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
 
 PACKAGE = "ster"
 TESTS = "tests"
+TEST_PREFIX = "test_"  # a test file's name starts with it
 CONFTEST = ".conftest"
 STANDS_ALONE = 100  # modules: a test file reaching no more than this can be run with its own brick
+LAYOUT = "tests.layout"  # the guard on where test files may be: it runs whenever a test file comes or goes
+INERT_PREFIXES = (
+    "docs/",
+    ".github/",
+    ".claude/",
+)  # no code: a test is selected only if it names the file
+ALL = None  # a selection that cannot be narrowed: every test
 
 Graph = dict[str, set[str]]
 
@@ -156,6 +172,11 @@ def reach_in(graph: dict[str, set[str]], start: str) -> set[str]:
     return seen
 
 
+def test_modules(known: dict[str, Path]) -> list[str]:
+    """The test files under tests/."""
+    return [n for n, p in known.items() if p.name.startswith(TEST_PREFIX) and n.startswith(TESTS)]
+
+
 def _conftests(graph: Graph) -> list[str]:
     """Every conftest module under tests/."""
     return [name for name in graph if name.startswith(f"{TESTS}.") and name.endswith(CONFTEST)]
@@ -197,7 +218,7 @@ def summarize(root: Path) -> dict:
     ster_modules = [name for name in known if name.split(".")[0] == PACKAGE]
     in_ster = set(ster_modules)
     conftest_reach = max((len(reach(graph, [c]) & in_ster) for c in _conftests(graph)), default=0)
-    tests = [n for n, p in known.items() if p.name.startswith("test_") and n.startswith(TESTS)]
+    tests = test_modules(known)
     reaches = _reach_sizes(graph, tests, in_ster, with_conftest=True)
     own = _reach_sizes(graph, tests, in_ster, with_conftest=False)  # without what conftest loads
     groups = [g & in_ster for g in cycle_groups({n: graph[n] & in_ster for n in ster_modules})]
@@ -231,7 +252,126 @@ def render(summary: dict) -> str:
     )
 
 
-def main(argv: list[str] | None = None) -> int:
+Change = tuple[str, str]  # (A, M or D, path); a rename is a D and an A
+
+
+def parse_changes(name_status: str, untracked: str) -> list[Change]:
+    """The changes in ``git diff --name-status -M`` and the untracked files, a rename as a D and an A."""
+    changes: list[Change] = []
+    for line in name_status.splitlines():
+        status, *paths = line.split("\t")
+        if status[0] == "R":
+            changes += [("D", paths[0]), ("A", paths[1])]
+        else:
+            changes.append(("A" if status[0] == "C" else status[0], paths[-1]))
+    return changes + [("A", path) for path in untracked.splitlines()]
+
+
+def conftests_above(test: str, graph: Graph) -> list[str]:
+    """Every conftest pytest loads for *test* when run from the repository root: all those above it."""
+    found, package = [], test.rpartition(".")[0]
+    while package:
+        if f"{package}{CONFTEST}" in graph:
+            found.append(f"{package}{CONFTEST}")
+        package = package.rpartition(".")[0]
+    return found
+
+
+def feature_needles(path: str) -> set[str]:
+    """What a step file writes to bind a feature: its file name, or its folder under ``features/``."""
+    posix = PurePosixPath(path)
+    return {posix.name, f"{posix.parent.name}/{posix.name}", f"features/{posix.parent.name}"}
+
+
+@dataclass
+class Tree:
+    """The tests of a checkout: what each can load, and what each one's source says."""
+
+    root: Path
+    known: dict[str, Path]
+    reaches: dict[str, set[str]]  # test module -> every module it can load, its conftests included
+    sources: dict[str, str]  # test module -> its source
+
+    @classmethod
+    def load(cls, root: Path) -> Tree:
+        known = find_modules(root)
+        graph = build_graph(known)
+        tests = test_modules(known)
+        reaches = {t: reach(graph, [t, *conftests_above(t, graph)]) for t in tests}
+        return cls(root, known, reaches, {t: known[t].read_text(encoding="utf-8") for t in tests})
+
+    def reaching(self, module: str) -> set[str]:
+        return {test for test, loaded in self.reaches.items() if module in loaded}
+
+    def under(self, package: str) -> set[str]:
+        return {test for test in self.reaches if test.startswith(f"{package}.")}
+
+    def mentioning(self, needles: set[str]) -> set[str]:
+        return {t for t, text in self.sources.items() if any(needle in text for needle in needles)}
+
+
+def _test_code_changed(status: str, path: str, tree: Tree) -> set[str] | None:
+    """A ``.py`` file under tests/: itself if it is a test, what it configures or what imports it."""
+    name = module_name(Path(path))
+    picked = tree.under(LAYOUT) if status != "M" else set()
+    if path.endswith("conftest.py"):
+        return picked | tree.under(name.rpartition(".")[0])
+    if Path(path).name.startswith(TEST_PREFIX):
+        return picked | ({name} & set(tree.reaches))
+    return ALL if status == "D" else picked | tree.reaching(name)
+
+
+def tests_for(change: Change, tree: Tree) -> set[str] | None:
+    """The test modules one change can affect; ``ALL`` when it cannot be placed."""
+    status, path = change
+    if path.endswith(".py") and path.startswith(f"{TESTS}/"):
+        return _test_code_changed(status, path, tree)
+    if path.endswith(".py") and path.startswith(f"{PACKAGE}/"):
+        return ALL if status == "D" else tree.reaching(module_name(Path(path)))
+    if path.endswith(".feature"):
+        return tree.mentioning(feature_needles(path)) or ALL
+    if path.startswith(INERT_PREFIXES) or path.endswith(".md"):
+        return tree.mentioning({path, PurePosixPath(path).name})
+    return ALL
+
+
+def select(changes: list[Change], tree: Tree) -> list[str] | None:
+    """The test files these changes can affect, sorted; ``ALL`` as soon as one change cannot be placed."""
+    picked: set[str] = set()
+    for change in changes:
+        placed = tests_for(change, tree)
+        if placed is ALL:
+            return ALL
+        picked |= placed
+    return sorted(tree.known[test].relative_to(tree.root).as_posix() for test in picked)
+
+
+def _git(root: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-c", "core.quotepath=false", *args], cwd=root, capture_output=True, text=True
+    )
+    if proc.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)} failed:\n{proc.stderr}")
+    return proc.stdout
+
+
+def select_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="import_footprint.py select", description=select.__doc__)
+    parser.add_argument("--base", required=True, help="the ref this branch diverged from")
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--json", action="store_true", help='print {"all": bool, "tests": [...]}')
+    args = parser.parse_args(argv)
+    diff = _git(args.root, "diff", "--name-status", "-M", "--no-color", args.base)
+    untracked = _git(args.root, "ls-files", "--others", "--exclude-standard")
+    tests = select(parse_changes(diff, untracked), Tree.load(args.root))
+    if args.json:
+        print(json.dumps({"all": tests is ALL, "tests": tests or []}))
+    elif tests is ALL or tests:
+        print("ALL" if tests is ALL else "\n".join(tests))
+    return 0
+
+
+def footprint_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--json", action="store_true", help="print the numbers as JSON")
@@ -239,6 +379,11 @@ def main(argv: list[str] | None = None) -> int:
     summary = summarize(args.root)
     print(json.dumps(summary) if args.json else render(summary))
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    return select_main(args[1:]) if args[:1] == ["select"] else footprint_main(args)
 
 
 if __name__ == "__main__":

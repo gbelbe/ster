@@ -187,7 +187,7 @@ with legacy code."
 ## Where a test goes
 
 Tests live in bricks: `tests/<brick>/` (`taxonomy_core`, `taxonomy_store`, `viz`, `query`, `endpoint`,
-`git`, `layout`, `live`), each with a `conftest.py` of its own, so that it runs alone with
+`git`, `layout`, `live`, `tooling`), each with a `conftest.py` of its own, so that it runs alone with
 `pytest tests/<brick> --confcutdir=tests/<brick>`. Put a new test in the brick it tests. A test that
 needs more than one brick goes in `tests/tangled/` (`unit/`, `step_defs/`), which holds what cannot yet
 stand alone and shrinks as the import tangle is cut (see `docs/architecture/implementation-plan.md`,
@@ -197,6 +197,12 @@ Four import contracts (`pyproject.toml`, checked by `lint-imports`) keep this tr
 no other brick's tests, no test under `tests/tangled/`, and no adapter (`ster.api`, `ster.tui`, `ster.cli`,
 `ster.plugins`, ...); `tests/support` imports no brick. Share a helper by moving it to `tests/support/`,
 not by importing it from another brick.
+
+`python3 scripts/import_footprint.py select --base origin/main` lists the test files a change can affect,
+from the import graph: the tests that can load a changed module, a changed test or conftest, the step files
+that bind a changed `.feature`. A change it cannot place (a dependency pin, a script, an asset, a deleted
+module) prints `ALL`. It errs towards running too much, never too little, and is only as narrow as the
+import tangle allows: see its numbers with `python3 scripts/import_footprint.py`.
 
 Never add a file to `tests/unit/`, `tests/step_defs/`, `tests/characterization/` or the top of `tests/`:
 those places were emptied, and `tests/layout` fails when a test file appears in one (a branch cut

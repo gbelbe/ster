@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "import_footprint.py"
-_SPEC = importlib.util.spec_from_file_location("import_footprint", SCRIPT)
-assert _SPEC and _SPEC.loader
-footprint = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(footprint)
+from tests.support.scripts import load_script
+
+footprint = load_script("import_footprint")
 
 TANGLED_PAIR = 2  # a and b import each other
 CONFTEST_REACH = 2  # ster and ster.c
