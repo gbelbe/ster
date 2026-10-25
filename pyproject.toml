@@ -394,6 +394,15 @@ source_modules = ["ster"]
 forbidden_modules = ["fastapi"]
 ignore_imports = ["ster.api -> fastapi"]
 
+# graph-api, the application core of the query side (docs/architecture/target-architecture.md), holds no web
+# framework and reaches no adapter. The routes in ster.api call it, never the other way round. Indirect
+# imports count: a helper it imports must not pull FastAPI in either.
+[[tool.importlinter.contracts]]
+name = "graph-api imports no web framework and no adapter"
+type = "forbidden"
+source_modules = ["ster.graph_api"]
+forbidden_modules = ["fastapi", "starlette", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server"]
+
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
 # See docs/architecture/module-layout.md.

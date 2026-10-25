@@ -84,7 +84,7 @@ def test_the_number_of_entities_looked_at_is_bounded():
 
 @pytest.fixture
 def client(monkeypatch, graph):
-    monkeypatch.setattr("ster.api._graph_for_locate", lambda _tax: graph, raising=False)
+    monkeypatch.setattr("ster.api.graph_for_locate", lambda _tax: graph, raising=False)
     return TestClient(create_app(Taxonomy(), TOKEN, SSEBroadcaster(), lambda t: None))
 
 

@@ -46,7 +46,7 @@ def client(monkeypatch):
     graph = rdflib.Graph()
     graph.parse(data=TTL, format="turtle")
     # The route reads the live graph; give it this one.
-    monkeypatch.setattr("ster.api._graph_for_locate", lambda _tax: graph, raising=False)
+    monkeypatch.setattr("ster.api.graph_for_locate", lambda _tax: graph, raising=False)
     app = create_app(taxonomy, TOKEN, SSEBroadcaster(), lambda t: None)
     return TestClient(app)
 
@@ -146,29 +146,29 @@ def test_the_source_file_is_parsed_not_the_model_rebuilt(tmp_path):
     from rdflib.namespace import GEO
 
     from ster import store
-    from ster.api import _graph_for_locate
+    from ster.graph_api.places import graph_for_locate
 
     path = _write(tmp_path)
     taxonomy = store.load(path)
 
-    graph = _graph_for_locate(taxonomy)
+    graph = graph_for_locate(taxonomy)
 
     assert list(graph.triples((None, GEO.asWKT, None))), "geometry must reach the map"
 
 
 def test_an_unsaved_taxonomy_still_resolves(tmp_path):
     """No file to read — fall back to the model rather than fail the request."""
-    from ster.api import _graph_for_locate
+    from ster.graph_api.places import graph_for_locate
 
     taxonomy = Taxonomy()  # file_path is None
 
-    assert _graph_for_locate(taxonomy) is not None
+    assert graph_for_locate(taxonomy) is not None
 
 
 def test_an_unreadable_file_falls_back_rather_than_failing(tmp_path, monkeypatch):
     """A vanished or permission-denied file is not a reason to 500 the map."""
     from ster import store
-    from ster.api import _graph_for_locate
+    from ster.graph_api.places import graph_for_locate
 
     path = _write(tmp_path)
     taxonomy = store.load(path)
@@ -178,7 +178,7 @@ def test_an_unreadable_file_falls_back_rather_than_failing(tmp_path, monkeypatch
 
     monkeypatch.setattr("ster.sparql_query.load_graph", denied)
 
-    assert _graph_for_locate(taxonomy) is not None
+    assert graph_for_locate(taxonomy) is not None
 
 
 def test_the_route_uses_the_real_graph_end_to_end(tmp_path):

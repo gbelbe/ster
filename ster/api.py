@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 
-import rdflib
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -25,6 +24,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from . import warmup
+from .graph_api.focus import focused_map_query, focused_timeline_query
+from .graph_api.lanes import lanes_of, swimlanes_of
+from .graph_api.places import graph_for_locate, place_record, places_wanted
 from .handles import assign_handles
 from .model import Label, LabelType, OWLIndividual, Taxonomy
 from .viz_registry import VizRegistry
@@ -275,76 +277,6 @@ def _refuse_while_loading(taxonomy: Any) -> None:
         )
 
 
-def _labelled_things_query(things: Any) -> str:
-    """SELECT each of *things* with its label, or "" when there is none to ask about.
-
-    Shared by the focused map and timeline queries: they differ only in which
-    IRIs *focus* reaches, never in how those IRIs are asked for.
-    """
-    if not things:
-        return ""
-    values = " ".join(f"<{uri}>" for uri in things)
-    return (
-        "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n\n"
-        "SELECT DISTINCT ?thing ?name\n"
-        "WHERE {\n"
-        f"  VALUES ?thing {{ {values} }}\n"
-        "  OPTIONAL { ?thing rdfs:label ?name }\n"
-        "}"
-    )
-
-
-# Starter query for GET /map when none is supplied: anything with WGS84
-# coordinates, in any vocabulary.
-# Used when the map is opened without a query of its own — the TUI's "open map"
-# action does exactly that. Two things matter here and both are easy to undo by
-# accident:
-#
-#   It selects the *entity*, never lat/long columns. geo_map_html places rows
-#   straight from a lat/long column pair and never asks the server to resolve
-#   them, so selecting those columns silently turns off the geometry ladder and
-#   with it every level, parent and ancestor the drill-down needs.
-#
-#   Shapes are found by literal datatype rather than by predicate, as everywhere
-#   else in ster: a registry of predicate names would never be finished, and the
-#   previous default matched wgs:lat alone, so no polygon was ever on this map.
-#
-#   The limit is high on purpose. At 200 it was invisible on the 34-place demo
-#   and quietly ruinous on a real file: an ontology of 1,267 places kept whichever
-#   arbitrary 200 the graph yielded first, and the map read "France 2, Spain 164"
-#   when the truth was France 588, Spain 266. A map that is confidently wrong is
-#   worse than one that is slow, and the map draws a single level at a time
-#   anyway, so a large result costs little to hold.
-def _focused_map_query(taxonomy: Any, focus: str) -> str:
-    """A map query over exactly what *focus* can put on a map, or "" for nothing.
-
-    Built here rather than passed through the URL: a brand reaches every one of
-    its stores, and 145 IRIs in a query string is a link nobody can send. The
-    page carries it instead, where it also shows under "Show query" — so the
-    reader can see what was asked and edit it, rather than facing a map that
-    filtered itself for reasons it will not explain.
-    """
-    from .geo_shapes import located_from  # noqa: PLC0415
-
-    graph = _graph_for_locate(taxonomy)
-    reachable = located_from(graph, rdflib.URIRef(focus))
-    return _labelled_things_query(reachable)
-
-
-def _focused_timeline_query(taxonomy: Any, focus: str) -> str:
-    """A timeline query over exactly what *focus* can put on an axis, or "".
-
-    The mirror of :func:`_focused_map_query`, and built server-side for the same
-    reason: a procedure reaches its events, its deadlines and its provenance, and
-    those IRIs belong in the page rather than in a link nobody can send.
-    """
-    from .time_shapes import dated_from  # noqa: PLC0415
-
-    graph = _graph_for_locate(taxonomy)
-    reachable = dated_from(graph, rdflib.URIRef(focus))
-    return _labelled_things_query(reachable)
-
-
 # The shapes /timeline's after/before may take — a year, a year-month, a date,
 # or a full date-time, matching exactly what time_shapes.TEMPORAL_DATATYPES
 # recognises (xsd:gYear/gYearMonth/date/dateTime). Date-time suffixes are
@@ -425,6 +357,27 @@ def _validated_fold(value: str) -> str | None:
     )
 
 
+# Starter query for GET /map when none is supplied: anything with WGS84
+# coordinates, in any vocabulary.
+# Used when the map is opened without a query of its own — the TUI's "open map"
+# action does exactly that. Two things matter here and both are easy to undo by
+# accident:
+#
+#   It selects the *entity*, never lat/long columns. geo_map_html places rows
+#   straight from a lat/long column pair and never asks the server to resolve
+#   them, so selecting those columns silently turns off the geometry ladder and
+#   with it every level, parent and ancestor the drill-down needs.
+#
+#   Shapes are found by literal datatype rather than by predicate, as everywhere
+#   else in ster: a registry of predicate names would never be finished, and the
+#   previous default matched wgs:lat alone, so no polygon was ever on this map.
+#
+#   The limit is high on purpose. At 200 it was invisible on the 34-place demo
+#   and quietly ruinous on a real file: an ontology of 1,267 places kept whichever
+#   arbitrary 200 the graph yielded first, and the map read "France 2, Spain 164"
+#   when the truth was France 588, Spain 266. A map that is confidently wrong is
+#   worse than one that is slow, and the map draws a single level at a time
+#   anyway, so a large result costs little to hold.
 _DEFAULT_MAP_QUERY = """\
 PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -587,7 +540,9 @@ def _map_response(
 ) -> HTMLResponse:
     from .geo_map_html import render_map_html  # noqa: PLC0415
 
-    query = sparql or (_focused_map_query(_st[_LIT_TAXONOMY], focus) if focus else "")
+    query = sparql or (
+        focused_map_query(graph_for_locate(_st[_LIT_TAXONOMY]), focus) if focus else ""
+    )
     return HTMLResponse(
         render_map_html(query or _DEFAULT_MAP_QUERY, token, show_all=show == "all", embed=embed)
     )
@@ -612,7 +567,7 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
     from .timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html  # noqa: PLC0415
 
     query = ask.sparql or (
-        _focused_timeline_query(_st[_LIT_TAXONOMY], ask.focus) if ask.focus else ""
+        focused_timeline_query(graph_for_locate(_st[_LIT_TAXONOMY]), ask.focus) if ask.focus else ""
     )
     # The validator restricts these to date characters. Escape them anyway
     # at this HTML boundary: it documents the sink contract to CodeQL and
@@ -954,8 +909,6 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         return build_search_results(_tax(), q, types=type_set)  # type: ignore[return-value]
 
 
-_LIT_LANE_LABEL: Final = "label"
-_LIT_LANE_COUNT: Final = "count"
 _LIT_TAXONOMY: Final = "taxonomy"
 _LIT_VERSION: Final = "version"
 _LIT_FILE_PATH: Final = "file_path"
@@ -1350,89 +1303,6 @@ def _register_mutation_routes(
         return _apply(service, workspace, path, command, body)
 
 
-def _places_wanted(graph: rdflib.Graph, uris: list[str]) -> list[tuple[str, bool]]:
-    """The requested URIs, plus every place containing one, flagged as context.
-
-    The result decides the hierarchy. Rows come back as results; the places
-    containing them come back as context, so a query for stores groups under
-    exactly the cities and countries that hold one — and a city with no store
-    never appears. A query for cities gets every city for the same reason.
-    """
-    from .geo_shapes import place_ancestors  # noqa: PLC0415
-
-    wanted: list[tuple[str, bool]] = [(uri, True) for uri in uris]
-    seen = set(uris)
-    for uri in uris:
-        for ancestor in place_ancestors(graph, rdflib.URIRef(uri)):
-            if ancestor not in seen:
-                seen.add(ancestor)
-                wanted.append((ancestor, False))
-    return wanted
-
-
-def _place_record(graph: rdflib.Graph, uri: str, is_result: bool) -> dict[str, Any] | None:
-    """One place as the map wants it, positioned or not.
-
-    A place with no geometry is kept rather than dropped. An ontology may hold
-    entities it deliberately will not plot — a store outside the mapped area, a
-    grouping tier with no shape of its own — and dropping them took them out of
-    the *totals* as well as the map, so a country's count silently excluded the
-    ones it could not draw. That makes the figure wrong rather than partial.
-
-    None is returned only for a URI that is not in the graph at all.
-    """
-    from .geo_results import label_of  # noqa: PLC0415
-    from .geo_shapes import (  # noqa: PLC0415
-        badges_of,
-        facets_of,
-        geometry_of,
-        image_of,
-        numeric_literals,
-        place_ancestors,
-        place_level,
-        place_parent,
-        place_type,
-    )
-
-    node = rdflib.URIRef(uri)
-    if (node, None, None) not in graph:
-        return None
-    geometry = geometry_of(graph, node)
-    latitude, longitude = geometry.centroid if geometry else (None, None)
-    return {
-        "uri": uri,
-        # False when the place is real but has nowhere to be drawn. The client
-        # counts it and skips it when plotting.
-        "mapped": geometry is not None,
-        "label": label_of(graph, node),
-        "lat": latitude,
-        "long": longitude,
-        # A bare point is already carried by lat/long.
-        "shape": None if (geometry is None or geometry.kind == "Point") else geometry.geojson,
-        # Depth in the class hierarchy, and the containing place: together these
-        # let the map draw one level at a time and descend, without knowing what
-        # the levels are called.
-        "level": place_level(graph, node),
-        "parent": place_parent(graph, node),
-        "kind": place_type(graph, node),
-        "ancestors": place_ancestors(graph, node),
-        # False for a place pulled in only to group the results.
-        "result": is_result,
-        # Numeric properties, so the panel can total a branch.
-        "figures": numeric_literals(graph, node),
-        # What this place *is*, as opposed to where: the filter menu reads these,
-        # and which exist is a property of the ontology rather than of ster.
-        "facets": facets_of(graph, node),
-        # Who operates here: entities pointing at this place that carry a logo.
-        # Drawn on the shape, so only a place with geometry can use them.
-        "badges": badges_of(graph, uri) if geometry is not None else [],
-        # A picture of this place itself. When the ontology gives one, the map
-        # draws it instead of a dot — what a thing looks like is the ontology's
-        # to say, not ster's.
-        "icon": image_of(graph, node),
-    }
-
-
 _LAYOUT_ROUTE: Final = "/api/layout"
 
 
@@ -1506,10 +1376,10 @@ def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         from .geo_shapes import facet_catalogue, map_layers  # noqa: PLC0415
         from .named_rows import placed_named  # noqa: PLC0415
 
-        graph = _graph_for_locate(_tax())
+        graph = graph_for_locate(_tax())
         records = (
-            _place_record(graph, uri, is_result)
-            for uri, is_result in _places_wanted(graph, body.uris)
+            place_record(graph, uri, is_result)
+            for uri, is_result in places_wanted(graph, body.uris)
         )
         # Layers and the facet catalogue travel with the places, so neither the
         # layer menu nor the filter menu needs a second request.
@@ -1521,37 +1391,6 @@ def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
             # Entities that rows name by label alone and that could be drawn: the page offers a map for them.
             "named": placed_named(graph, body.labels),
         }
-
-
-def _lanes_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The lanes the items occupy, with their counts, for the filter row.
-
-    Computed from the items rather than from the ontology's class list: a lane
-    nothing falls into is a checkbox that does nothing, and the reader has no
-    way of telling it from one whose items are hidden.
-    """
-    counts: dict[str, dict[str, Any]] = {}
-    for item in items:
-        lane = counts.setdefault(
-            str(item["group"]),
-            {"uri": item["group"], _LIT_LANE_LABEL: item["groupLabel"], _LIT_LANE_COUNT: 0},
-        )
-        lane[_LIT_LANE_COUNT] = int(lane[_LIT_LANE_COUNT]) + 1
-    return sorted(counts.values(), key=lambda lane: str(lane[_LIT_LANE_LABEL]))
-
-
-def _swimlanes_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The swimlanes the items fall in, with their counts; empty when the page asked for none."""
-    counts: dict[str, dict[str, Any]] = {}
-    for item in items:
-        if not item.get("swimlaneLabel"):
-            return []
-        lane = counts.setdefault(
-            str(item["swimlane"]),
-            {"uri": item["swimlane"], _LIT_LANE_LABEL: item["swimlaneLabel"], _LIT_LANE_COUNT: 0},
-        )
-        lane[_LIT_LANE_COUNT] = int(lane[_LIT_LANE_COUNT]) + 1
-    return sorted(counts.values(), key=lambda lane: str(lane[_LIT_LANE_LABEL]).lower())
 
 
 def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
@@ -1572,14 +1411,14 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         from .named_rows import dated_named  # noqa: PLC0415
         from .time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
 
-        graph = _graph_for_locate(_tax())
+        graph = graph_for_locate(_tax())
         group_by = _validated_dimension(body.group_by, "group_by", 422)
         lane_by = _validated_dimension(body.lane_by, "lane_by", 422) or "class"
         items = timeline_items(graph, body.uris, body.after, body.before, group_by, lane_by)
         return {
             "items": items,
-            "lanes": _lanes_of(items),
-            "swimlanes": _swimlanes_of(items),
+            "lanes": lanes_of(items),
+            "swimlanes": swimlanes_of(items),
             # What the entities could be grouped by, so the page offers only groupings that exist.
             "groupings": groupings(graph, body.uris, items),
             "span": span_of(items),
@@ -1935,26 +1774,6 @@ def _derive_slug(file_path: Path | None) -> str:
         return "onto"
     slug = re.sub(r"[^a-z0-9]+", "-", file_path.stem.lower()).strip("-")
     return slug or "onto"
-
-
-def _graph_for_locate(taxonomy: Taxonomy) -> Any:
-    """The whole session as one graph, for geometry lookups.
-
-    This used to re-parse the source files, because a rebuilt model dropped
-    wgs:lat/long and every GeoSPARQL triple and a map fed from it found nothing
-    to place. Residue and literal_values fixed that: the model now carries the
-    arbitrary predicates it once lost, and ``full_graph_rdflib`` reproduces 22,543 of
-    the retail ontology's 22,546 triples — the three it does not are a second
-    file's ``owl:Ontology`` header, which no map draws.
-
-    Reading the model rather than the disk means the map shows the session the
-    user is in, not the last thing written, and it sees the statements a context
-    file makes about entities the editable file defines. Those are merged into
-    the model and are not recoverable by parsing either file alone.
-    """
-    from .store import full_graph_rdflib  # noqa: PLC0415
-
-    return full_graph_rdflib(taxonomy)
 
 
 def _serve_turtle(taxonomy: Taxonomy) -> Response:

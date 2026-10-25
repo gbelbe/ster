@@ -15,7 +15,7 @@ import rdflib
 from textual.app import App
 from textual.widgets import TextArea
 
-from ster.api import _focused_timeline_query
+from ster.graph_api.focus import focused_timeline_query
 from ster.model import Label, RDFClass, Taxonomy
 from ster.timeline_html import DEFAULT_TIMELINE_QUERY
 from ster.tui import query
@@ -37,15 +37,8 @@ ex:colour    rdfs:label "colour" .
 
 def _query_for(uri: str, turtle: str = TURTLE) -> str:
     """The query the server would prime the page with, for a focus of *uri*."""
-    import ster.api as api
-
     graph = rdflib.Graph().parse(data=turtle, format="turtle")
-    original = api._graph_for_locate
-    api._graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
-    try:
-        return _focused_timeline_query(None, uri)
-    finally:
-        api._graph_for_locate = original  # type: ignore[assignment]
+    return focused_timeline_query(graph, uri)
 
 
 # ── the query the focus becomes ───────────────────────────────────────────────

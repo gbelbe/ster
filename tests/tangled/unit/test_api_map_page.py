@@ -129,12 +129,12 @@ ex:shop  ex:partOf ex:Brand ; wgs:lat 48.11 ; wgs:long -1.68 .
 """,
         format="turtle",
     )
-    original = api._graph_for_locate
-    api._graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
+    original = api.graph_for_locate
+    api.graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
     try:
         response = _client().get("/map", params={"focus": NS + "Brand"})
     finally:
-        api._graph_for_locate = original  # type: ignore[assignment]
+        api.graph_for_locate = original  # type: ignore[assignment]
 
     assert response.status_code == HTTPStatus.OK
     assert "VALUES ?thing" in response.text

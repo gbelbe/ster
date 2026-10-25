@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import rdflib
 
-from ster.api import _DEFAULT_MAP_QUERY, _focused_map_query
+from ster.api import _DEFAULT_MAP_QUERY
+from ster.graph_api.focus import focused_map_query
 
 NS = "https://ex.org/geo#"
 
@@ -33,15 +34,8 @@ ex:colour    rdfs:label "colour" .
 
 def _query_for(uri: str, turtle: str = TURTLE) -> str:
     """The query the server would prime the page with, for a focus of *uri*."""
-    import ster.api as api
-
     graph = rdflib.Graph().parse(data=turtle, format="turtle")
-    original = api._graph_for_locate
-    api._graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
-    try:
-        return _focused_map_query(None, uri)
-    finally:
-        api._graph_for_locate = original  # type: ignore[assignment]
+    return focused_map_query(graph, uri)
 
 
 # ── the query the focus becomes ───────────────────────────────────────────────

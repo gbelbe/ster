@@ -2,7 +2,7 @@
 
 The map draws one containment level at a time. That answers "what is inside
 here" and never "show me all of them", and no query can stand in for it: the
-server adds every containing place back as context (``_places_wanted``) so the
+server adds every containing place back as context (``places_wanted``) so the
 drill-down has a hierarchy to walk, which means a stores-only query still
 arrives with its countries and its continent attached, and the map opens on
 them.

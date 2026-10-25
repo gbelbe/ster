@@ -66,11 +66,11 @@ def test_it_still_knows_where_it_belongs(graph) -> None:
 
 def test_the_api_keeps_it_rather_than_dropping_it() -> None:
     """The behaviour change: a record comes back, with no position."""
-    from ster.api import _place_record
+    from ster.graph_api.places import place_record
 
     g = rdflib.Graph()
     g.parse(data=TTL, format="turtle")
-    rec = _place_record(g, NS + "laspalmas", True)
+    rec = place_record(g, NS + "laspalmas", True)
 
     assert rec is not None, "an unmapped place must still reach the client"
     assert rec["lat"] is None and rec["long"] is None
@@ -79,11 +79,11 @@ def test_the_api_keeps_it_rather_than_dropping_it() -> None:
 
 
 def test_a_mapped_place_is_unchanged() -> None:
-    from ster.api import _place_record
+    from ster.graph_api.places import place_record
 
     g = rdflib.Graph()
     g.parse(data=TTL, format="turtle")
-    rec = _place_record(g, NS + "madrid", True)
+    rec = place_record(g, NS + "madrid", True)
 
     assert rec["mapped"] is True
     assert rec["lat"] == pytest.approx(40.41, abs=0.01)

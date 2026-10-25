@@ -71,14 +71,9 @@ def resolves_to_stores(ctx: dict) -> None:
 
 @then("the page is primed with a query over them")
 def query_over_them(ctx: dict) -> None:
-    import ster.api as api
+    from ster.graph_api.focus import focused_map_query
 
-    original = api._graph_for_locate
-    api._graph_for_locate = lambda _tax: ctx["graph"]
-    try:
-        query = api._focused_map_query(None, NS + "Castorama")
-    finally:
-        api._graph_for_locate = original
+    query = focused_map_query(ctx["graph"], NS + "Castorama")
     assert "VALUES ?thing" in query
     assert f"<{NS}shop-1>" in query
 
@@ -90,11 +85,6 @@ def unrelated_resolves_to_nothing(ctx: dict) -> None:
 
 @then("no query is built for it")
 def no_query_built(ctx: dict) -> None:
-    import ster.api as api
+    from ster.graph_api.focus import focused_map_query
 
-    original = api._graph_for_locate
-    api._graph_for_locate = lambda _tax: ctx["graph"]
-    try:
-        assert api._focused_map_query(None, NS + "colour") == ""
-    finally:
-        api._graph_for_locate = original
+    assert focused_map_query(ctx["graph"], NS + "colour") == ""
