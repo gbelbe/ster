@@ -5,10 +5,13 @@ Tests cover: schema introspection, individual CRUD, auth, slugify helpers.
 
 from __future__ import annotations
 
+from http import HTTPStatus
+
 import pytest
 from fastapi.testclient import TestClient
 
-from ster.api import SSEBroadcaster, _slugify, _unique_uri, create_app
+from ster.api import SSEBroadcaster, create_app
+from ster.graph_api.naming import slugify, unique_uri
 from ster.model import Label, LabelType, OWLIndividual, OWLProperty, RDFClass, Taxonomy
 
 NS = "https://example.org/onto#"
@@ -57,7 +60,7 @@ def client(app):
 
 
 def test_get_classes_returns_200(client):
-    assert client.get("/api/classes", headers=AUTH).status_code == 200
+    assert client.get("/api/classes", headers=AUTH).status_code == HTTPStatus.OK
 
 
 def test_get_classes_contains_expected_uris(client):
@@ -84,7 +87,7 @@ def test_get_classes_hierarchy_child_classes(client):
 
 def test_get_class_detail_single_result(client):
     r = client.get("/api/classes", headers=AUTH, params={"uri": uri("Dog")})
-    assert r.status_code == 200
+    assert r.status_code == HTTPStatus.OK
     classes = r.json()["classes"]
     assert len(classes) == 1
     assert classes[0]["uri"] == uri("Dog")
@@ -106,16 +109,16 @@ def test_get_class_detail_property_range(client):
 
 def test_get_class_detail_unknown_uri_404(client):
     r = client.get("/api/classes", headers=AUTH, params={"uri": uri("Ghost")})
-    assert r.status_code == 404
+    assert r.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_get_classes_no_auth_401(client):
-    assert client.get("/api/classes").status_code == 401
+    assert client.get("/api/classes").status_code == HTTPStatus.UNAUTHORIZED
 
 
 def test_get_classes_wrong_token_401(client):
     r = client.get("/api/classes", headers={"Authorization": "Bearer bad-token"})
-    assert r.status_code == 401
+    assert r.status_code == HTTPStatus.UNAUTHORIZED
 
 
 # ── Individuals: POST /api/individuals ───────────────────────────────────────
@@ -123,7 +126,9 @@ def test_get_classes_wrong_token_401(client):
 
 def test_create_individual_returns_201(client):
     body = {"class_uri": uri("Dog"), "labels": [{"lang": "en", "value": "Fido"}]}
-    assert client.post("/api/individuals", json=body, headers=AUTH).status_code == 201
+    assert (
+        client.post("/api/individuals", json=body, headers=AUTH).status_code == HTTPStatus.CREATED
+    )
 
 
 def test_create_individual_response_has_uri(client):
@@ -153,7 +158,7 @@ def test_create_individual_uri_collision_appends_suffix(app):
     body = {"class_uri": uri("Dog"), "local_name": "Buddy"}
     client.post("/api/individuals", json=body, headers=AUTH)
     r = client.post("/api/individuals", json=body, headers=AUTH)
-    assert r.status_code == 201
+    assert r.status_code == HTTPStatus.CREATED
     assert r.json()["uri"].endswith("Buddy_1")
 
 
@@ -163,7 +168,7 @@ def test_create_individual_missing_class_uri_422(client):
         json={"labels": [{"lang": "en", "value": "X"}]},
         headers=AUTH,
     )
-    assert r.status_code == 422
+    assert r.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_create_individual_unknown_class_uri_422(client):
@@ -172,7 +177,7 @@ def test_create_individual_unknown_class_uri_422(client):
         json={"class_uri": uri("Ghost"), "labels": [{"lang": "en", "value": "X"}]},
         headers=AUTH,
     )
-    assert r.status_code == 422
+    assert r.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_create_individual_with_property_values(app):
@@ -192,7 +197,7 @@ def test_create_individual_with_property_values(app):
         },
         headers=AUTH,
     )
-    assert r2.status_code == 201
+    assert r2.status_code == HTTPStatus.CREATED
     pv = r2.json()["property_values"]
     assert len(pv) == 1
     assert pv[0]["property_uri"] == uri("uses")
@@ -201,7 +206,7 @@ def test_create_individual_with_property_values(app):
 
 def test_create_individual_no_auth_401(client):
     body = {"class_uri": uri("Dog"), "labels": [{"lang": "en", "value": "X"}]}
-    assert client.post("/api/individuals", json=body).status_code == 401
+    assert client.post("/api/individuals", json=body).status_code == HTTPStatus.UNAUTHORIZED
 
 
 # ── Individuals: GET /api/individuals ────────────────────────────────────────
@@ -209,7 +214,7 @@ def test_create_individual_no_auth_401(client):
 
 def test_get_individuals_returns_list(client):
     r = client.get("/api/individuals", headers=AUTH)
-    assert r.status_code == 200
+    assert r.status_code == HTTPStatus.OK
     assert "individuals" in r.json()
 
 
@@ -241,7 +246,7 @@ def test_get_individuals_filtered_by_type(app):
 
 
 def test_get_graph_returns_200(client):
-    assert client.get("/api/graph", headers=AUTH).status_code == 200
+    assert client.get("/api/graph", headers=AUTH).status_code == HTTPStatus.OK
 
 
 def test_get_graph_has_nodes_and_edges(client):
@@ -253,7 +258,7 @@ def test_get_graph_has_nodes_and_edges(client):
 def test_get_graph_full_true_is_accepted(client):
     """?full=true opts back into the unscoped graph (see build_default_vowl_graph)."""
     r = client.get("/api/graph", params={"full": "true"}, headers=AUTH)
-    assert r.status_code == 200
+    assert r.status_code == HTTPStatus.OK
     assert "nodes" in r.json()
 
 
@@ -261,7 +266,7 @@ def test_get_graph_full_true_is_accepted(client):
 
 
 def test_get_search_returns_200(client):
-    assert client.get("/api/search", params={"q": "Dog"}, headers=AUTH).status_code == 200
+    assert client.get("/api/search", params={"q": "Dog"}, headers=AUTH).status_code == HTTPStatus.OK
 
 
 def test_get_search_matches_by_label(client):
@@ -288,7 +293,10 @@ def test_get_search_no_query_param_returns_no_results(client):
 
 
 def test_get_search_requires_auth(client):
-    assert client.get("/api/search", params={"q": "Dog"}).status_code in (401, 403)
+    assert client.get("/api/search", params={"q": "Dog"}).status_code in (
+        HTTPStatus.UNAUTHORIZED,
+        HTTPStatus.FORBIDDEN,
+    )
 
 
 def test_get_search_finds_entities_regardless_of_the_rendered_graph(client):
@@ -326,50 +334,50 @@ def test_sse_endpoint_returns_event_stream(app):
 
     with patch.object(SSEBroadcaster, "subscribe", return_value=_one_shot()):
         r = TestClient(app).get(f"/api/events?token={TOKEN}")
-    assert r.status_code == 200
+    assert r.status_code == HTTPStatus.OK
     assert "text/event-stream" in r.headers["content-type"]
 
 
 def test_sse_wrong_token_401(client):
     r = client.get("/api/events?token=bad")
-    assert r.status_code == 401
+    assert r.status_code == HTTPStatus.UNAUTHORIZED
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
 def test_slugify_plain():
-    assert _slugify("Hello World") == "Hello_World"
+    assert slugify("Hello World") == "Hello_World"
 
 
 def test_slugify_accented_chars():
-    assert _slugify("Château") == "Chateau"
+    assert slugify("Château") == "Chateau"
 
 
 def test_slugify_special_chars():
-    assert _slugify("foo!bar?baz") == "foo_bar_baz"
+    assert slugify("foo!bar?baz") == "foo_bar_baz"
 
 
 def test_slugify_empty_returns_individual():
-    assert _slugify("") == "individual"
+    assert slugify("") == "individual"
 
 
 def test_unique_uri_no_collision():
     tax = Taxonomy()
-    assert _unique_uri(tax, NS, "Fido") == NS + "Fido"
+    assert unique_uri(tax, NS, "Fido") == NS + "Fido"
 
 
 def test_unique_uri_first_collision():
     tax = Taxonomy()
     tax.owl_individuals[NS + "Fido"] = OWLIndividual(uri=NS + "Fido", types=[])
-    assert _unique_uri(tax, NS, "Fido") == NS + "Fido_1"
+    assert unique_uri(tax, NS, "Fido") == NS + "Fido_1"
 
 
 def test_unique_uri_multiple_collisions():
     tax = Taxonomy()
     tax.owl_individuals[NS + "Fido"] = OWLIndividual(uri=NS + "Fido", types=[])
     tax.owl_individuals[NS + "Fido_1"] = OWLIndividual(uri=NS + "Fido_1", types=[])
-    assert _unique_uri(tax, NS, "Fido") == NS + "Fido_2"
+    assert unique_uri(tax, NS, "Fido") == NS + "Fido_2"
 
 
 # ── POST side-effects: save callback and SSE broadcast ───────────────────────
@@ -442,7 +450,7 @@ def test_root_graph_page_is_not_cached():
     )
     client = TestClient(app)
     r = client.get("/")
-    assert r.status_code == 200
+    assert r.status_code == HTTPStatus.OK
     assert "no-store" in r.headers.get("cache-control", "")
 
 
@@ -450,4 +458,4 @@ def test_root_without_html_fn_returns_501():
     """GET / must return 501 when no HTML renderer is configured."""
     app = create_app(make_taxonomy(), TOKEN, SSEBroadcaster(), lambda _: None, html_fn=None)
     r = TestClient(app).get("/")
-    assert r.status_code == 501
+    assert r.status_code == HTTPStatus.NOT_IMPLEMENTED

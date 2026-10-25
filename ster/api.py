@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import html
 import re
-import unicodedata
 import urllib.parse
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
@@ -24,8 +23,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from . import warmup
+from .graph_api.entities import class_out, individual_out, individuals_out
 from .graph_api.focus import focused_map_query, focused_timeline_query
 from .graph_api.lanes import lanes_of, swimlanes_of
+from .graph_api.models import (
+    IndividualOut,
+    LabelIn,
+    SchemaOut,
+)
+from .graph_api.naming import INDIVIDUAL, namespace, slugify, unique_uri
 from .graph_api.places import graph_for_locate, place_record, places_wanted
 from .handles import assign_handles
 from .model import Label, LabelType, OWLIndividual, Taxonomy
@@ -39,11 +45,6 @@ class LayoutIn(BaseModel):
     """Node positions from the graph page: URI → [x, y]."""
 
     positions: dict[str, tuple[float, float]]
-
-
-class LabelIn(BaseModel):
-    lang: str
-    value: str
 
 
 class CommentIn(BaseModel):
@@ -60,7 +61,7 @@ class IndividualIn(BaseModel):
     class_uri: str
     local_name: str | None = None
     labels: list[LabelIn] = []
-    comments: list[CommentIn] = []
+    comments: list[CommentIn] = []  # noqa: V107  # serialised by pydantic, read by API clients
     property_values: list[PropertyAssertionIn] = []
     schema_urls: list[str] = []
     schema_images: list[str] = []
@@ -150,27 +151,6 @@ class ClassParentRemoveIn(_VersionedIn):
     parent_uri: str
 
 
-class PropertyAssertionOut(BaseModel):
-    property_uri: str
-    target_uri: str
-
-
-class PropertySummary(BaseModel):
-    uri: str
-    label: str
-    range_uri: str | None = None
-    range_label: str | None = None
-
-
-class ClassOut(BaseModel):
-    uri: str
-    labels: dict[str, str]
-    comment: dict[str, str]
-    sub_class_of: list[str]
-    child_classes: list[str]  # noqa: V107  # serialised by pydantic, read by API clients
-    applicable_properties: list[PropertySummary]  # noqa: V107  # serialised by pydantic, read by API clients
-
-
 class LocateIn(BaseModel):
     """The row URIs a map wants placed, and the labels of rows that gave a name where an IRI belonged."""
 
@@ -192,17 +172,6 @@ class TimelineIn(BaseModel):
     lane_by: str = Field(default="class", max_length=2000)
 
 
-class SchemaOut(BaseModel):
-    classes: list[ClassOut]
-
-
-class IndividualOut(BaseModel):
-    uri: str
-    class_uri: str | None = None
-    labels: list[LabelIn]
-    property_values: list[PropertyAssertionOut] = []
-
-
 # ── SSE broadcaster ───────────────────────────────────────────────────────────
 
 
@@ -216,7 +185,9 @@ class SSEBroadcaster:
     def __init__(self) -> None:
         self._queues: list[asyncio.Queue[str]] = []
 
-    def notify(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
+    def notify(  # noqa: V105  # api_server calls it
+        self, loop: asyncio.AbstractEventLoop | None = None
+    ) -> None:
         """Schedule an 'updated' event to all connected listeners.
 
         A no-op when there is no loop to schedule on — including a *closed* one.
@@ -472,7 +443,7 @@ def create_app(
     )
 
     # Expose mutable state so api_server can update the taxonomy reference
-    app.state._ster = _st  # type: ignore[attr-defined]
+    app.state._ster = _st  # type: ignore[attr-defined]  # noqa: V101  # api_server reads it back
 
     # ── Endpoints ─────────────────────────────────────────────────────────────
 
@@ -595,14 +566,14 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
 def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     """HTML landing pages and the raw-ontology endpoint (no auth: read-only views)."""
 
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # FastAPI calls it
     def root(
         root_uri: str | None = Query(default=None, alias="root"),
         full: bool = False,
     ) -> HTMLResponse:
         return _graph_html_response(_st, root_uri, full)
 
-    @app.get("/viz", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/viz", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # FastAPI calls it
     def viz(
         root_uri: str | None = Query(default=None, alias="root"),
         full: bool = False,
@@ -618,7 +589,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         """
         return _graph_html_response(_st, root_uri, full, sparql, embed)
 
-    @app.get("/map", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/map", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # called by the framework
     def map_page(  # noqa: V103  # FastAPI calls it for GET /map
         sparql: str = Query(default="", alias="q"),
         show: str = Query(default="", alias="show"),
@@ -636,7 +607,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         """
         return _map_response(_st, token, sparql, show, focus, embed)
 
-    @app.get("/timeline", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/timeline", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # called by the framework
     def timeline_page(  # noqa: PLR0913  # FastAPI binds each query parameter by name
         sparql: str = Query(default="", alias="q"),
         focus: str = Query(default="", alias="focus"),
@@ -671,7 +642,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
             _st, token, _TimelinePage(sparql, focus, after, before, embed, group, lane, fold)
         )
 
-    @app.get("/onto", response_class=Response, include_in_schema=False)
+    @app.get("/onto", response_class=Response, include_in_schema=False)  # noqa: V103  # called by the framework
     def serve_ontology() -> Response:
         return _serve_turtle(_st[_LIT_TAXONOMY])
 
@@ -686,7 +657,7 @@ def _register_schema_routes(
 ) -> None:
     """Class / individual introspection and individual creation."""
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/classes",
         response_model=SchemaOut,
         summary="List all classes or fetch one by URI",
@@ -700,10 +671,10 @@ def _register_schema_routes(
         if uri is not None:
             if uri not in tax.owl_classes:
                 raise HTTPException(status_code=404, detail="Class not found")
-            return SchemaOut(classes=[_class_out(tax, uri)])
-        return SchemaOut(classes=[_class_out(tax, u) for u in tax.owl_classes])
+            return SchemaOut(classes=[class_out(tax, uri)])
+        return SchemaOut(classes=[class_out(tax, u) for u in tax.owl_classes])
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/individuals",
         summary="List individuals, optionally filtered by class",
         tags=["Individuals"],
@@ -712,9 +683,9 @@ def _register_schema_routes(
         type: str | None = Query(default=None, description="Filter by rdf:type class URI"),
         _: None = Depends(_check_auth),
     ) -> dict[str, list[IndividualOut]]:
-        return {"individuals": _individuals_out(_tax(), type)}
+        return {"individuals": individuals_out(_tax(), type)}
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/individuals",
         status_code=201,
         response_model=IndividualOut,
@@ -730,18 +701,16 @@ def _register_schema_routes(
         assign_handles(tax)
         save_fn(tax)
         broadcaster._broadcast()
-        return _individual_out(new_uri, tax.owl_individuals[new_uri])
+        return individual_out(new_uri, tax.owl_individuals[new_uri])
 
 
-# A node type the graph page sends, and the fallback slug for an unnamed individual.
-_INDIVIDUAL: Final = "individual"
 _TAG_VIZ = "Visualisation"
 
 
 def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
     """VOWL graph payloads and relation lookups."""
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/graph",
         summary="Return the default (root-level) VOWL graph payload",
         tags=[_TAG_VIZ],
@@ -792,7 +761,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
             strip_detail(graph), limits["individualCollapse"]
         )
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/node-detail",
         summary="Return the side-panel detail for a single node",
         tags=[_TAG_VIZ],
@@ -805,7 +774,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 
         return node_detail(_tax(), uri)  # type: ignore[return-value]
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/class-individuals",
         summary="Return the individuals of one class, for expanding it in the graph",
         tags=[_TAG_VIZ],
@@ -821,7 +790,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
             _tax(), uri, load_graph_viz_config()["classExpand"]
         )
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/individual-relations",
         summary="Return the object-property relations subgraph for an individual",
         tags=[_TAG_VIZ],
@@ -834,7 +803,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 
         return build_individual_relations_graph(_tax(), uri)  # type: ignore[return-value]
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/concept-relations",
         summary="Return the broader/narrower subgraph for a SKOS concept",
         tags=[_TAG_VIZ],
@@ -847,7 +816,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 
         return build_concept_relations_graph(_tax(), uri)  # type: ignore[return-value]
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/class-links",
         summary="Return the linked-classes subgraph for a class",
         tags=[_TAG_VIZ],
@@ -863,7 +832,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 
         return build_class_links_graph(_tax(), uri, subclass_only=subclass_only)  # type: ignore[return-value]
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/has-relations",
         summary="Whether exploring this node's relations would show anything",
         tags=[_TAG_VIZ],
@@ -886,14 +855,14 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 
         builders: dict[str, Callable[..., dict[str, Any]]] = {
             "class": build_class_links_graph,
-            _INDIVIDUAL: build_individual_relations_graph,
+            INDIVIDUAL: build_individual_relations_graph,
             "concept": build_concept_relations_graph,
             "topconcept": build_concept_relations_graph,
         }
         graph = builders[kind](_tax(), uri)
         return {"relations": bool(graph.get("edges"))}
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/search",
         summary="Search the whole ontology, not just what is currently rendered",
         tags=[_TAG_VIZ],
@@ -1078,7 +1047,7 @@ def _register_mutation_routes(
     # vocabulary actually in use. Two projections of one model, for two
     # audiences, which is why both stay.
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/overview",
         summary="What this ontology is and how much of each thing it holds",
         tags=[_TAG_VIZ],
@@ -1092,7 +1061,7 @@ def _register_mutation_routes(
         _refuse_while_loading(_st[_LIT_TAXONOMY])
         return knowledge_of(_st[_LIT_TAXONOMY]).overview(lang)
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/warmup",
         summary="Whether the graph is ready to query, and how far loading has got",
         tags=[_TAG_VIZ],
@@ -1102,7 +1071,7 @@ def _register_mutation_routes(
         it, and show the user how long, instead of retrying blind."""
         return warmup.status(_st[_LIT_TAXONOMY])
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/vocabulary",
         summary="The predicates, types and prefixes this ontology actually uses",
         tags=[_TAG_VIZ],
@@ -1115,7 +1084,7 @@ def _register_mutation_routes(
         _refuse_while_loading(_st[_LIT_TAXONOMY])
         return knowledge_of(_st[_LIT_TAXONOMY]).vocabulary()
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/sparql_query",
         summary="Run a read-only SPARQL query against the loaded ontology",
         tags=[_TAG_VIZ],
@@ -1157,7 +1126,7 @@ def _register_mutation_routes(
             offset=body.offset,
         )
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/version",
         summary="The current version of the loaded ontology, for optimistic concurrency",
         tags=[_TAG_MUTATE],
@@ -1181,7 +1150,7 @@ def _register_mutation_routes(
         service, _workspace, path = backend
         return {_LIT_VERSION: service.version(path), "editable": True, "ster": __version__}
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/entity-label",
         summary="Set an entity's label (rdfs:label for OWL, skos:prefLabel for SKOS)",
         tags=[_TAG_MUTATE],
@@ -1195,7 +1164,7 @@ def _register_mutation_routes(
 
         return _run_field_edit(_st, broadcaster, body, OwlSetLabel, SkosSetLabel, kind="pref")
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/entity-description",
         summary=("Set an entity's description (rdfs:comment for OWL, skos:definition for SKOS)"),
         tags=[_TAG_MUTATE],
@@ -1233,7 +1202,7 @@ def _register_mutation_routes(
             service.execute(command, base_version=body.base_version),
         )
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/relation",
         summary="Create or replace an object-property relation between two individuals",
         tags=[_TAG_MUTATE],
@@ -1251,7 +1220,7 @@ def _register_mutation_routes(
         )
         return _apply(service, workspace, path, command, body)
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/relation/remove",
         summary="Remove an object-property relation between two individuals",
         tags=[_TAG_MUTATE],
@@ -1267,7 +1236,7 @@ def _register_mutation_routes(
         command = OwlRemoveIndividualValue(path, body.ind_uri, body.prop_uri, body.target_uri)
         return _apply(service, workspace, path, command, body)
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/class-parent",
         summary="Add a superclass link (rdfs:subClassOf) between two classes",
         tags=[_TAG_MUTATE],
@@ -1286,7 +1255,7 @@ def _register_mutation_routes(
         command = OwlMoveClass(path, body.child_uri, body.parent_uri, replace=False)
         return _apply(service, workspace, path, command, body)
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/class-parent/remove",
         summary="Remove a superclass link (rdfs:subClassOf) between two classes",
         tags=[_TAG_MUTATE],
@@ -1316,7 +1285,7 @@ def _register_layout(app: FastAPI, _st: dict[str, Any], _tax: Any, _check_auth: 
     def _layout_source() -> Path | None:
         return _st[_LIT_FILE_PATH]  # type: ignore[no-any-return]
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         _LAYOUT_ROUTE,
         summary="Where the graph's nodes were left, as remembered in the project",
         tags=[_TAG_VIZ],
@@ -1330,7 +1299,7 @@ def _register_layout(app: FastAPI, _st: dict[str, Any], _tax: Any, _check_auth: 
         stored = graph_layout.load_positions(source, graph_layout.ONTOLOGY_VIEW, _tax())
         return {"positions": {uri: [x, y] for uri, (x, y) in stored.items()}}
 
-    @app.put(
+    @app.put(  # noqa: V103  # FastAPI calls it
         _LAYOUT_ROUTE,
         summary="Remember node positions; merged with what is stored",
         tags=[_TAG_VIZ],
@@ -1344,7 +1313,7 @@ def _register_layout(app: FastAPI, _st: dict[str, Any], _tax: Any, _check_auth: 
         graph_layout.save_positions(source, graph_layout.ONTOLOGY_VIEW, body.positions, _tax())
         return {"saved": len(body.positions)}
 
-    @app.delete(
+    @app.delete(  # noqa: V103  # FastAPI calls it
         _LAYOUT_ROUTE,
         summary="Forget the remembered positions (Reset layout)",
         tags=[_TAG_VIZ],
@@ -1361,7 +1330,7 @@ def _register_layout(app: FastAPI, _st: dict[str, Any], _tax: Any, _check_auth: 
 def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
     """Place result rows on the earth — the map's half of geo_shapes."""
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/locate",
         summary="Resolve entity URIs to points and geometries",
         tags=[_TAG_VIZ],
@@ -1396,7 +1365,7 @@ def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
     """Moments for a set of URIs — the timeline's counterpart to /api/locate."""
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/api/timeline",
         summary="Resolve entity URIs to instants and intervals",
         tags=[_TAG_VIZ],
@@ -1488,7 +1457,7 @@ def _register_trace_answers(app: FastAPI, _check_auth: Any) -> None:
 def _register_events(app: FastAPI, token: str, broadcaster: SSEBroadcaster) -> None:
     """The SSE stream that drives live graph refresh."""
 
-    @app.get(
+    @app.get(  # noqa: V103  # FastAPI calls it
         "/api/events",
         summary="SSE stream — fires 'updated' whenever the ontology changes",
         tags=[_TAG_VIZ],
@@ -1574,7 +1543,7 @@ def _register_mcp(
 ) -> None:
     """The read-only MCP endpoint (see :mod:`ster.mcp_server`)."""
 
-    @app.post(
+    @app.post(  # noqa: V103  # FastAPI calls it
         "/mcp",
         summary="MCP (Model Context Protocol) endpoint — read-only ontology context",
         tags=["MCP"],
@@ -1650,33 +1619,12 @@ def _json_response(payload: dict) -> Response:
 # ── Domain helpers ────────────────────────────────────────────────────────────
 
 
-def _individual_out(uri: str, ind: OWLIndividual) -> IndividualOut:
-    """The wire shape of one individual."""
-    return IndividualOut(
-        uri=uri,
-        class_uri=ind.types[0] if ind.types else None,
-        labels=[LabelIn(lang=lb.lang, value=lb.value) for lb in ind.labels],
-        property_values=[
-            PropertyAssertionOut(property_uri=pv[0], target_uri=pv[1]) for pv in ind.property_values
-        ],
-    )
-
-
-def _individuals_out(tax: Taxonomy, type_uri: str | None) -> list[IndividualOut]:
-    """Every individual, or only those carrying *type_uri* as an rdf:type."""
-    return [
-        _individual_out(uri, ind)
-        for uri, ind in tax.owl_individuals.items()
-        if type_uri is None or type_uri in ind.types
-    ]
-
-
 def _add_individual(tax: Taxonomy, body: IndividualIn) -> str:
     """Create the individual described by *body* and return its new URI."""
     if body.class_uri not in tax.owl_classes:
         raise HTTPException(status_code=422, detail=f"Unknown class URI: {body.class_uri}")
-    hint = body.local_name or (_slugify(body.labels[0].value) if body.labels else _INDIVIDUAL)
-    new_uri = _unique_uri(tax, _namespace(tax), hint)
+    hint = body.local_name or (slugify(body.labels[0].value) if body.labels else INDIVIDUAL)
+    new_uri = unique_uri(tax, namespace(tax), hint)
     tax.owl_individuals[new_uri] = OWLIndividual(
         uri=new_uri,
         labels=[Label(lang=lb.lang, value=lb.value, type=LabelType.PREF) for lb in body.labels],
@@ -1686,94 +1634,6 @@ def _add_individual(tax: Taxonomy, body: IndividualIn) -> str:
         schema_images=list(body.schema_images),
     )
     return new_uri
-
-
-def _class_out(tax: Taxonomy, uri: str) -> ClassOut:
-    cls = tax.owl_classes[uri]
-    children = [u for u, c in tax.owl_classes.items() if uri in c.sub_class_of]
-    props: list[PropertySummary] = []
-    for prop in tax.owl_properties.values():
-        if prop.prop_type != "ObjectProperty":
-            continue
-        if not prop.domains or any(d == uri or _is_ancestor(tax, uri, d) for d in prop.domains):
-            range_uri = prop.ranges[0] if prop.ranges else None
-            range_label: str | None = None
-            if range_uri and range_uri in tax.owl_classes:
-                range_label = tax.owl_classes[range_uri].label()
-            props.append(
-                PropertySummary(
-                    uri=prop.uri,
-                    label=prop.label(),
-                    range_uri=range_uri,
-                    range_label=range_label,
-                )
-            )
-    return ClassOut(
-        uri=uri,
-        labels={lb.lang: lb.value for lb in cls.labels},
-        comment={d.lang: d.value for d in cls.comments},
-        sub_class_of=list(cls.sub_class_of),
-        child_classes=children,
-        applicable_properties=props,
-    )
-
-
-def _is_ancestor(tax: Taxonomy, child_uri: str, candidate_ancestor: str) -> bool:
-    """Return True if candidate_ancestor is an ancestor of child_uri."""
-    visited: set[str] = set()
-    queue: list[str] = list(
-        tax.owl_classes[child_uri].sub_class_of if child_uri in tax.owl_classes else []
-    )
-    while queue:
-        current = queue.pop()
-        if current == candidate_ancestor:
-            return True
-        if current not in visited:
-            visited.add(current)
-            cls = tax.owl_classes.get(current)
-            if cls:
-                queue.extend(cls.sub_class_of)
-    return False
-
-
-def _namespace(tax: Taxonomy) -> str:
-    """Derive the best namespace to use for newly created individuals."""
-    if "" in tax.namespace_bindings:
-        return tax.namespace_bindings[""]
-    if tax.ontology_uri:
-        return tax.ontology_uri.rstrip("/#") + "#"
-    for u in tax.owl_classes:
-        for sep in ("#", "/"):
-            if sep in u:
-                return u.rsplit(sep, 1)[0] + sep
-    return "https://example.org/onto#"
-
-
-def _slugify(text: str) -> str:
-    """Convert free text to a URI-safe local name."""
-    nfkd = unicodedata.normalize("NFKD", text)
-    ascii_text = nfkd.encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", ascii_text).strip("_")
-    return slug or _INDIVIDUAL
-
-
-def _unique_uri(tax: Taxonomy, namespace: str, local: str) -> str:
-    """Return namespace+local, appending _N to avoid collisions."""
-    candidate = namespace + local
-    if candidate not in tax.owl_individuals:
-        return candidate
-    i = 1
-    while f"{namespace}{local}_{i}" in tax.owl_individuals:
-        i += 1
-    return f"{namespace}{local}_{i}"
-
-
-def _derive_slug(file_path: Path | None) -> str:
-    """Return a URL-safe slug derived from the ontology file stem."""
-    if file_path is None:
-        return "onto"
-    slug = re.sub(r"[^a-z0-9]+", "-", file_path.stem.lower()).strip("-")
-    return slug or "onto"
 
 
 def _serve_turtle(taxonomy: Taxonomy) -> Response:
