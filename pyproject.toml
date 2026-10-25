@@ -388,11 +388,11 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "fastapi only via ster.api"
+name = "fastapi only via ster.api and ster.graph_http"
 type = "forbidden"
 source_modules = ["ster"]
 forbidden_modules = ["fastapi"]
-ignore_imports = ["ster.api -> fastapi"]
+ignore_imports = ["ster.api -> fastapi", "ster.graph_http.* -> fastapi"]
 
 # graph-api, the application core of the query side (docs/architecture/target-architecture.md), holds no web
 # framework and reaches no adapter. The routes in ster.api call it, never the other way round. Indirect
@@ -402,6 +402,14 @@ name = "graph-api imports no web framework and no adapter"
 type = "forbidden"
 source_modules = ["ster.graph_api"]
 forbidden_modules = ["fastapi", "starlette", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server"]
+
+# graph-http, the HTTP adapter of the query side, is a driving adapter over graph-api: it may import the web
+# framework, never the terminal UI, the CLI or a plugin.
+[[tool.importlinter.contracts]]
+name = "graph-http imports no TUI, no CLI and no plugin"
+type = "forbidden"
+source_modules = ["ster.graph_http"]
+forbidden_modules = ["ster.tui", "ster.nav", "ster.cli", "ster.plugins"]
 
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
@@ -520,7 +528,7 @@ name = "a brick's tests import no other brick's tests"
 type = "independence"
 modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http",
 ]
 
 [[tool.importlinter.contracts]]
@@ -528,7 +536,7 @@ name = "no brick's tests import the tangled ones"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.support",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.support",
 ]
 forbidden_modules = ["tests.tangled", "tests.conftest"]
 
@@ -538,7 +546,7 @@ type = "forbidden"
 source_modules = ["tests.support"]
 forbidden_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http",
 ]
 
 # What a brick's tests may load of ster: no adapter, so a change in the web server, the terminal editor, the
@@ -548,7 +556,7 @@ name = "a brick's tests load no adapter"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.tooling", "tests.graph_api",
+    "tests.git", "tests.live", "tests.tooling", "tests.graph_api", "tests.graph_http",
 ]
 forbidden_modules = [
     "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server",

@@ -36,6 +36,7 @@ from .graph_api.naming import INDIVIDUAL
 from .graph_api.places import graph_for_locate, place_record, places_wanted
 from .graph_api.service import GraphService, Readers
 from .graph_api.validation import validated_dimension, validated_fold, validated_timeline_bound
+from .graph_http.page_host import mount_views
 from .handles import assign_handles
 from .model import Taxonomy
 from .viz_registry import VizRegistry
@@ -371,8 +372,10 @@ def create_app(  # noqa: V103  # api_server and the tests call it
     _register_events(app, token, broadcaster)
     _register_mcp(app, _st, _tax, _check_auth, token)
     _register_trace_answers(app, _check_auth)
-    app.state.viz_registry = options.get("viz_registry") or VizRegistry(())
-    _register_capabilities(app, _check_auth, app.state.viz_registry)
+    registry = options.get("viz_registry") or VizRegistry(())
+    app.state.viz_registry = registry
+    _register_capabilities(app, _check_auth, registry)
+    mount_views(app, registry)
 
     return app
 
