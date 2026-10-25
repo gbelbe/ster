@@ -40,3 +40,23 @@ class IndividualOut(BaseModel):
     class_uri: str | None = None
     labels: list[LabelIn]
     property_values: list[PropertyAssertionOut] = []
+
+
+class CommentIn(BaseModel):
+    lang: str
+    value: str
+
+
+class PropertyAssertionIn(BaseModel):
+    property_uri: str
+    target_uri: str
+
+
+class IndividualIn(BaseModel):
+    class_uri: str
+    local_name: str | None = None
+    labels: list[LabelIn] = []
+    comments: list[CommentIn] = []  # noqa: V107  # serialised by pydantic, read by API clients
+    property_values: list[PropertyAssertionIn] = []
+    schema_urls: list[str] = []
+    schema_images: list[str] = []

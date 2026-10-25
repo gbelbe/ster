@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
-from ..model import OWLIndividual, Taxonomy
-from .models import ClassOut, IndividualOut, LabelIn, PropertyAssertionOut, PropertySummary
+from ..model import Label, LabelType, OWLIndividual, Taxonomy
+from .errors import Refused
+from .models import (
+    ClassOut,
+    IndividualIn,
+    IndividualOut,
+    LabelIn,
+    PropertyAssertionOut,
+    PropertySummary,
+)
+from .naming import INDIVIDUAL, namespace, slugify, unique_uri
 
 
 def individual_out(uri: str, ind: OWLIndividual) -> IndividualOut:
@@ -73,3 +82,20 @@ def is_ancestor(tax: Taxonomy, child_uri: str, candidate_ancestor: str) -> bool:
             if cls:
                 queue.extend(cls.sub_class_of)
     return False
+
+
+def add_individual(tax: Taxonomy, body: IndividualIn) -> str:
+    """Create the individual described by *body* and return its new URI."""
+    if body.class_uri not in tax.owl_classes:
+        raise Refused(f"Unknown class URI: {body.class_uri}", status=422)
+    hint = body.local_name or (slugify(body.labels[0].value) if body.labels else INDIVIDUAL)
+    new_uri = unique_uri(tax, namespace(tax), hint)
+    tax.owl_individuals[new_uri] = OWLIndividual(
+        uri=new_uri,
+        labels=[Label(lang=lb.lang, value=lb.value, type=LabelType.PREF) for lb in body.labels],
+        types=[body.class_uri],
+        property_values=[(pv.property_uri, pv.target_uri) for pv in body.property_values],
+        schema_urls=list(body.schema_urls),
+        schema_images=list(body.schema_images),
+    )
+    return new_uri

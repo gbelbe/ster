@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import html
-import re
 import urllib.parse
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, TypedDict, Unpack
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -23,18 +23,20 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from . import warmup
-from .graph_api.entities import class_out, individual_out, individuals_out
+from .graph_api.entities import add_individual, class_out, individual_out, individuals_out
+from .graph_api.errors import Refused
 from .graph_api.focus import focused_map_query, focused_timeline_query
 from .graph_api.lanes import lanes_of, swimlanes_of
 from .graph_api.models import (
+    IndividualIn,
     IndividualOut,
-    LabelIn,
     SchemaOut,
 )
-from .graph_api.naming import INDIVIDUAL, namespace, slugify, unique_uri
+from .graph_api.naming import INDIVIDUAL
 from .graph_api.places import graph_for_locate, place_record, places_wanted
+from .graph_api.validation import validated_dimension, validated_fold, validated_timeline_bound
 from .handles import assign_handles
-from .model import Label, LabelType, OWLIndividual, Taxonomy
+from .model import Taxonomy
 from .viz_registry import VizRegistry
 from .viz_tool import CONTRACT_VERSION as VIZ_CONTRACT_VERSION
 
@@ -45,26 +47,6 @@ class LayoutIn(BaseModel):
     """Node positions from the graph page: URI → [x, y]."""
 
     positions: dict[str, tuple[float, float]]
-
-
-class CommentIn(BaseModel):
-    lang: str
-    value: str
-
-
-class PropertyAssertionIn(BaseModel):
-    property_uri: str
-    target_uri: str
-
-
-class IndividualIn(BaseModel):
-    class_uri: str
-    local_name: str | None = None
-    labels: list[LabelIn] = []
-    comments: list[CommentIn] = []  # noqa: V107  # serialised by pydantic, read by API clients
-    property_values: list[PropertyAssertionIn] = []
-    schema_urls: list[str] = []
-    schema_images: list[str] = []
 
 
 class QueryIn(BaseModel):
@@ -248,86 +230,6 @@ def _refuse_while_loading(taxonomy: Any) -> None:
         )
 
 
-# The shapes /timeline's after/before may take — a year, a year-month, a date,
-# or a full date-time, matching exactly what time_shapes.TEMPORAL_DATATYPES
-# recognises (xsd:gYear/gYearMonth/date/dateTime). Date-time suffixes are
-# composed from flat parts rather than one expression with nested optionals.
-_TIMELINE_DATE_TIME = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"
-_TIMELINE_TIME_SUFFIXES = ("", r":\d{2}", r"\.\d{1,6}", r":\d{2}\.\d{1,6}")
-_TIMELINE_TIMEZONES = ("", "Z", r"[+-]\d{2}:\d{2}")
-_TIMELINE_BOUND_SHAPES: Final = (
-    re.compile(r"\d{4}"),
-    re.compile(r"\d{4}-\d{2}"),
-    re.compile(r"\d{4}-\d{2}-\d{2}"),
-    *(
-        re.compile(_TIMELINE_DATE_TIME + time_suffix + timezone)
-        for time_suffix in _TIMELINE_TIME_SUFFIXES
-        for timezone in _TIMELINE_TIMEZONES
-    ),
-)
-
-
-def _validated_timeline_bound(value: str, field_name: str) -> str | None:
-    """*value* if it has one of the shapes above, else a 400.
-
-    The one thing this must never do is let *value* through unchanged when it
-    doesn't: it reaches ``render_timeline_html``, which splices it into the
-    timeline page's inline ``<script>`` tag — the sink CodeQL and SonarQube
-    both flagged as a reflected XSS before this check existed. Restricting the
-    accepted alphabet to digits, ``-``, ``:``, ``.``, ``T``, ``Z``, ``+`` makes
-    ``</script>`` impossible to spell in a value that passes; that is a
-    byproduct of validating *shape*, not a second escaping step — the escaping
-    itself belongs to, and lives in, ``timeline_html._safe_json_for_script``,
-    the actual sink, so this check is free to be about correctness rather than
-    safety and still get safety for it.
-    """
-    if not value:
-        return None
-    if any(shape.fullmatch(value) for shape in _TIMELINE_BOUND_SHAPES):
-        return value
-    raise HTTPException(
-        status_code=400,
-        detail=f"Invalid {field_name}: expected ISO-like date/datetime.",
-    )
-
-
-def _validated_dimension(value: str | None, field_name: str, status: int = 400) -> str | None:
-    """*value* if it spells a grouping dimension (see ``time_shapes.is_dimension``), else an error.
-
-    Like the date bounds, it reaches the timeline page's inline ``<script>``, so what passes is a
-    fixed vocabulary plus an IRI with no whitespace; ``</script>`` cannot be spelled in it.
-    """
-    from .time_shapes import is_dimension  # noqa: PLC0415
-
-    if not value:
-        return None
-    if is_dimension(value):
-        return value
-    raise HTTPException(
-        status_code=status,
-        detail=(
-            f"Invalid {field_name}: expected class, none, when:year|quarter|month, "
-            "or link:/inverse:/value: followed by a predicate IRI."
-        ),
-    )
-
-
-# Which swimlanes a link opens folded: `all`, `none`, or the swimlanes' own keys (an IRI, a bucket
-# like 2026-Q2, a value) joined by commas. Whitespace and the characters that could close a tag
-# or a string are refused; the sink escapes the rest.
-_TIMELINE_FOLD: Final = re.compile(r"[^\s\"'<>\\]{1,2000}")
-
-
-def _validated_fold(value: str) -> str | None:
-    if not value:
-        return None
-    if _TIMELINE_FOLD.fullmatch(value):
-        return value
-    raise HTTPException(
-        status_code=400, detail="Invalid fold: expected all, none or a comma-separated list."
-    )
-
-
 # Starter query for GET /map when none is supplied: anything with WGS84
 # coordinates, in any vocabulary.
 # Used when the map is opened without a query of its own — the TUI's "open map"
@@ -373,18 +275,31 @@ LIMIT 5000
 MIN_COMPRESS_BYTES = 1024
 
 
-def create_app(
+def _answer_refusals(app: FastAPI) -> None:
+    """A request the core refuses is answered with the status and detail it gave, as FastAPI answers an HTTPException."""
+
+    @app.exception_handler(Refused)  # noqa: V103  # FastAPI calls it
+    async def refused(request: Request, error: Refused) -> Response:
+        return await http_exception_handler(request, HTTPException(error.status, error.detail))
+
+
+class AppOptions(TypedDict, total=False):
+    """What a caller may add to ``create_app``; each is optional."""
+
+    html_fn: Any  # noqa: V107  # Callable[[], str] — returns rendered HTML for GET /
+    file_path: Path | None
+    context: list[Path] | None  # noqa: V107  # read through create_app's options
+    viz_registry: VizRegistry | None
+
+
+def create_app(  # noqa: V103  # api_server and the tests call it
     taxonomy: Taxonomy,
     token: str,
     broadcaster: SSEBroadcaster,
     save_fn: Any,  # Callable[[Taxonomy], None] — Any avoids heavy typing import
-    *,
-    html_fn: Any = None,  # Callable[[], str] — returns rendered HTML for GET /
-    file_path: Path | None = None,
-    context: list[Path] | None = None,
-    viz_registry: VizRegistry | None = None,
+    **options: Unpack[AppOptions],
 ) -> FastAPI:
-    """Build and return the FastAPI application.
+    """Build and return the FastAPI application, as *options* shapes it.
 
     All mutable state is held in ``_st`` — a dict closed over by every
     endpoint.  The file watcher in ``api_server`` updates ``_st["taxonomy"]``
@@ -395,11 +310,12 @@ def create_app(
     # attached to an already-running server: the TUI starts the server for MCP
     # (no landing page), and opening the graph viewer later supplies the VOWL
     # renderer to that same server.
+    file_path = options.get("file_path")
     _st: dict[str, Any] = {
         _LIT_TAXONOMY: taxonomy,
         _LIT_FILE_PATH: file_path,
-        _LIT_CONTEXT: list(context or []),
-        "html_fn": html_fn,
+        _LIT_CONTEXT: list(options.get("context") or []),
+        _LIT_HTML_FN: options.get("html_fn"),
     }
     from .plugins.query_trace import follow_setting  # noqa: PLC0415
 
@@ -430,6 +346,7 @@ def create_app(
     # worth 94%. Restructuring the payload instead was measured and rejected: an
     # intern table saves a further 5 KB and costs a wire format on both sides.
     app.add_middleware(GZipMiddleware, minimum_size=MIN_COMPRESS_BYTES)
+    _answer_refusals(app)
 
     app.add_middleware(
         CORSMiddleware,
@@ -457,7 +374,7 @@ def create_app(
     _register_events(app, token, broadcaster)
     _register_mcp(app, _st, _tax, _check_auth, token)
     _register_trace_answers(app, _check_auth)
-    app.state.viz_registry = viz_registry or VizRegistry(())
+    app.state.viz_registry = options.get("viz_registry") or VizRegistry(())
     _register_capabilities(app, _check_auth, app.state.viz_registry)
 
     return app
@@ -495,7 +412,7 @@ def _graph_html_response(
     """
     # no-store: the page inlines its JS, so caching it served stale builds
     # until a manual hard-reload.
-    render = _st.get("html_fn")
+    render = _st.get(_LIT_HTML_FN)
     if render is None:
         raise HTTPException(status_code=501, detail="No HTML renderer configured")
     html = render(root_uri, full, sparql)
@@ -543,8 +460,8 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
     # The validator restricts these to date characters. Escape them anyway
     # at this HTML boundary: it documents the sink contract to CodeQL and
     # keeps a future validator broadening from reopening reflected XSS.
-    after_value = html.escape(_validated_timeline_bound(ask.after, "after") or "") or None
-    before_value = html.escape(_validated_timeline_bound(ask.before, "before") or "") or None
+    after_value = html.escape(validated_timeline_bound(ask.after, "after") or "") or None
+    before_value = html.escape(validated_timeline_bound(ask.before, "before") or "") or None
     # No-cache, as /viz does: the page embeds its own app layer, so a cached
     # copy silently keeps serving yesterday's JavaScript after an edit — a
     # confusing failure the author hits before any user does.
@@ -555,9 +472,9 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
             after_value,
             before_value,
             ask.embed,
-            group=_validated_dimension(ask.group, "group"),
-            lane=_validated_dimension(ask.lane, "lane"),
-            fold=_validated_fold(ask.fold),
+            group=validated_dimension(ask.group, "group"),
+            lane=validated_dimension(ask.lane, "lane"),
+            fold=validated_fold(ask.fold),
         ),
         headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
     )
@@ -697,7 +614,7 @@ def _register_schema_routes(
         _: None = Depends(_check_auth),
     ) -> IndividualOut:
         tax = _tax()
-        new_uri = _add_individual(tax, body)
+        new_uri = add_individual(tax, body)
         assign_handles(tax)
         save_fn(tax)
         broadcaster._broadcast()
@@ -881,6 +798,7 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
 _LIT_TAXONOMY: Final = "taxonomy"
 _LIT_VERSION: Final = "version"
 _LIT_FILE_PATH: Final = "file_path"
+_LIT_HTML_FN: Final = "html_fn"
 _LIT_CONTEXT: Final = "context"
 _TAG_MUTATE = "Editing"
 
@@ -1381,8 +1299,8 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         from .time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
 
         graph = graph_for_locate(_tax())
-        group_by = _validated_dimension(body.group_by, "group_by", 422)
-        lane_by = _validated_dimension(body.lane_by, "lane_by", 422) or "class"
+        group_by = validated_dimension(body.group_by, "group_by", 422)
+        lane_by = validated_dimension(body.lane_by, "lane_by", 422) or "class"
         items = timeline_items(graph, body.uris, body.after, body.before, group_by, lane_by)
         return {
             "items": items,
@@ -1617,23 +1535,6 @@ def _json_response(payload: dict) -> Response:
 
 
 # ── Domain helpers ────────────────────────────────────────────────────────────
-
-
-def _add_individual(tax: Taxonomy, body: IndividualIn) -> str:
-    """Create the individual described by *body* and return its new URI."""
-    if body.class_uri not in tax.owl_classes:
-        raise HTTPException(status_code=422, detail=f"Unknown class URI: {body.class_uri}")
-    hint = body.local_name or (slugify(body.labels[0].value) if body.labels else INDIVIDUAL)
-    new_uri = unique_uri(tax, namespace(tax), hint)
-    tax.owl_individuals[new_uri] = OWLIndividual(
-        uri=new_uri,
-        labels=[Label(lang=lb.lang, value=lb.value, type=LabelType.PREF) for lb in body.labels],
-        types=[body.class_uri],
-        property_values=[(pv.property_uri, pv.target_uri) for pv in body.property_values],
-        schema_urls=list(body.schema_urls),
-        schema_images=list(body.schema_images),
-    )
-    return new_uri
 
 
 def _serve_turtle(taxonomy: Taxonomy) -> Response:
