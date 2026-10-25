@@ -95,8 +95,8 @@ This project follows strict TDD with BDD for behaviour specification.
 5. Wait for explicit user confirmation
 
 **Only after approval:**
-- Write the `pytest-bdd` step definitions under `tests/tangled/step_defs/`
-- Write the unit tests under `tests/tangled/unit/`
+- Write the `pytest-bdd` step definitions and the unit tests in the brick they test (`tests/<brick>/`),
+  or under `tests/tangled/` when they need several bricks (see "Where a test goes")
 - Write the implementation
 
 ## Bug fixes & regressions (mandatory)
@@ -184,11 +184,24 @@ of age — write a `test(characterize):` commit pinning its current behavior
 first, *then* tidy under that safety net. See `CRAFTSMANSHIP.md`'s "Working
 with legacy code."
 
+## Where a test goes
+
+Tests live in bricks: `tests/<brick>/` (`taxonomy_core`, `taxonomy_store`, `viz`, `query`, `endpoint`,
+`git`, `layout`, `live`), each with a `conftest.py` of its own, so that it runs alone with
+`pytest tests/<brick> --confcutdir=tests/<brick>`. Put a new test in the brick it tests. A test that
+needs more than one brick goes in `tests/tangled/` (`unit/`, `step_defs/`), which holds what cannot yet
+stand alone and shrinks as the import tangle is cut (see `docs/architecture/implementation-plan.md`,
+Phase 3). Fixtures and fakes used by several bricks are modules under `tests/support/`.
+
+Never add a file to `tests/unit/`, `tests/step_defs/`, `tests/characterization/` or the top of `tests/`:
+those places were emptied, and `tests/layout` fails when a test file appears in one (a branch cut
+before the move can bring one back without a merge conflict).
+
 ## BDD conventions
 
 - Feature files live in `tests/features/<domain>/` (e.g. `ci/`, `model/`)
-- Step definitions live in `tests/tangled/step_defs/test_<domain>.py`
-- Unit tests live in `tests/tangled/unit/test_<module>.py`
+- Step definitions live in `tests/<brick>/test_<domain>.py` (`tests/tangled/step_defs/` when several bricks)
+- Unit tests live in `tests/<brick>/test_<module>.py` (`tests/tangled/unit/` when several bricks)
 - One `.feature` file per feature domain
 - Scenario names must be human-readable business descriptions
 - Use `@pytest.fixture` for shared setup (avoid duplication across step files)
