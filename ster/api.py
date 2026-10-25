@@ -23,7 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from . import warmup
-from .graph_api.entities import add_individual, class_out, individual_out, individuals_out
+from .graph_api.entities import add_individual, individual_out
 from .graph_api.errors import Refused
 from .graph_api.focus import focused_map_query, focused_timeline_query
 from .graph_api.lanes import lanes_of, swimlanes_of
@@ -34,6 +34,7 @@ from .graph_api.models import (
 )
 from .graph_api.naming import INDIVIDUAL
 from .graph_api.places import graph_for_locate, place_record, places_wanted
+from .graph_api.service import GraphService, Readers
 from .graph_api.validation import validated_dimension, validated_fold, validated_timeline_bound
 from .handles import assign_handles
 from .model import Taxonomy
@@ -219,17 +220,6 @@ class SSEBroadcaster:
 # ── App factory ───────────────────────────────────────────────────────────────
 
 
-def _refuse_while_loading(taxonomy: Any) -> None:
-    """Answer 503 at once while the graph is still being loaded, rather than keeping the caller waiting."""
-    seconds = warmup.loading_seconds(taxonomy)
-    if seconds is not None:
-        raise HTTPException(
-            status_code=503,
-            detail=warmup.loading_message(seconds),
-            headers={"Retry-After": "10"},
-        )
-
-
 # Starter query for GET /map when none is supplied: anything with WGS84
 # coordinates, in any vocabulary.
 # Used when the map is opened without a query of its own — the TUI's "open map"
@@ -280,7 +270,9 @@ def _answer_refusals(app: FastAPI) -> None:
 
     @app.exception_handler(Refused)  # noqa: V103  # FastAPI calls it
     async def refused(request: Request, error: Refused) -> Response:
-        return await http_exception_handler(request, HTTPException(error.status, error.detail))
+        return await http_exception_handler(
+            request, HTTPException(error.status, error.detail, headers=error.headers)
+        )
 
 
 class AppOptions(TypedDict, total=False):
@@ -365,7 +357,12 @@ def create_app(  # noqa: V103  # api_server and the tests call it
     # ── Endpoints ─────────────────────────────────────────────────────────────
 
     _register_pages(app, _st, token)
-    _register_schema_routes(app, _st, _tax, _check_auth, save_fn, broadcaster)
+    from .knowledge import knowledge_of  # noqa: PLC0415
+    from .view_payload import payload_with_view  # noqa: PLC0415
+
+    service = GraphService(_tax, Readers(knowledge_of, payload_with_view, warmup))
+    _register_schema_routes(app, service, _tax, _check_auth, save_fn, broadcaster)
+    _register_read_routes(app, service, _check_auth)
     _register_graph_routes(app, _tax, _check_auth)
     _register_layout(app, _st, _tax, _check_auth)
     _register_mutation_routes(app, _st, _check_auth, broadcaster)
@@ -566,7 +563,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
 
 def _register_schema_routes(
     app: FastAPI,
-    _st: dict[str, Any],
+    service: GraphService,
     _tax: Any,
     _check_auth: Any,
     save_fn: Any,
@@ -584,12 +581,7 @@ def _register_schema_routes(
         uri: str | None = Query(default=None, description="Filter to a single class URI"),
         _: None = Depends(_check_auth),
     ) -> SchemaOut:
-        tax = _tax()
-        if uri is not None:
-            if uri not in tax.owl_classes:
-                raise HTTPException(status_code=404, detail="Class not found")
-            return SchemaOut(classes=[class_out(tax, uri)])
-        return SchemaOut(classes=[class_out(tax, u) for u in tax.owl_classes])
+        return service.classes(uri)
 
     @app.get(  # noqa: V103  # FastAPI calls it
         "/api/individuals",
@@ -600,7 +592,7 @@ def _register_schema_routes(
         type: str | None = Query(default=None, description="Filter by rdf:type class URI"),
         _: None = Depends(_check_auth),
     ) -> dict[str, list[IndividualOut]]:
-        return {"individuals": individuals_out(_tax(), type)}
+        return {"individuals": service.individuals(type)}
 
     @app.post(  # noqa: V103  # FastAPI calls it
         "/api/individuals",
@@ -942,17 +934,8 @@ def _run_field_edit(
     )
 
 
-def _register_mutation_routes(
-    app: FastAPI,
-    _st: dict[str, Any],
-    _check_auth: Any,
-    broadcaster: SSEBroadcaster,
-) -> None:
-    """Editable side panel (Phase 3): label/description edits routed through
-    ``TaxonomyService`` rather than the ad hoc mutate-then-save_fn pattern the
-    schema routes above still use for individual creation — every command here
-    gets the same OCC version check, validation gate, and atomic swap the TUI
-    already relies on (see docs/architecture/graph-editor.md, Phase 3)."""
+def _register_read_routes(app: FastAPI, service: GraphService, _check_auth: Any) -> None:
+    """The semantic read views, over :class:`GraphService`."""
 
     # ── the semantic read views ──────────────────────────────────────────
     # Every MCP tool binds an endpoint, so a protocol is a way in and never the
@@ -974,10 +957,7 @@ def _register_mutation_routes(
         lang: str = Query(default="en", description="Language for labels."),
         _: None = Depends(_check_auth),
     ) -> dict[str, Any]:
-        from .knowledge import knowledge_of  # noqa: PLC0415
-
-        _refuse_while_loading(_st[_LIT_TAXONOMY])
-        return knowledge_of(_st[_LIT_TAXONOMY]).overview(lang)
+        return service.overview(lang)
 
     @app.get(  # noqa: V103  # FastAPI calls it
         "/api/warmup",
@@ -987,7 +967,7 @@ def _register_mutation_routes(
     def get_warmup_endpoint(_: None = Depends(_check_auth)) -> dict[str, Any]:
         """Answers while the graph loads, where the other read views answer 503 — so a client can wait on
         it, and show the user how long, instead of retrying blind."""
-        return warmup.status(_st[_LIT_TAXONOMY])
+        return service.warmup_status()
 
     @app.get(  # noqa: V103  # FastAPI calls it
         "/api/vocabulary",
@@ -997,10 +977,7 @@ def _register_mutation_routes(
     def get_vocabulary_endpoint(_: None = Depends(_check_auth)) -> dict[str, Any]:
         """What to read before composing a query — the terms really present,
         with counts, rather than the ones a vocabulary says ought to be."""
-        from .knowledge import knowledge_of  # noqa: PLC0415
-
-        _refuse_while_loading(_st[_LIT_TAXONOMY])
-        return knowledge_of(_st[_LIT_TAXONOMY]).vocabulary()
+        return service.vocabulary()
 
     @app.post(  # noqa: V103  # FastAPI calls it
         "/api/sparql_query",
@@ -1026,12 +1003,10 @@ def _register_mutation_routes(
         it because no other one takes a query.
         """
         from .mcp_server import origin_allowed  # noqa: PLC0415
-        from .view_payload import payload_with_view  # noqa: PLC0415
 
         if not origin_allowed(request.headers.get("origin")):
             raise HTTPException(status_code=403, detail="Origin not allowed")
-        return payload_with_view(
-            _st[_LIT_TAXONOMY],
+        return service.run_query(
             body.query,
             body.view,
             str(request.base_url),
@@ -1043,6 +1018,19 @@ def _register_mutation_routes(
             limit=body.limit,
             offset=body.offset,
         )
+
+
+def _register_mutation_routes(
+    app: FastAPI,
+    _st: dict[str, Any],
+    _check_auth: Any,
+    broadcaster: SSEBroadcaster,
+) -> None:
+    """Editable side panel (Phase 3): label/description edits routed through
+    ``TaxonomyService`` rather than the ad hoc mutate-then-save_fn pattern the
+    schema routes above still use for individual creation — every command here
+    gets the same OCC version check, validation gate, and atomic swap the TUI
+    already relies on (see docs/architecture/graph-editor.md, Phase 3)."""
 
     @app.get(  # noqa: V103  # FastAPI calls it
         "/api/version",

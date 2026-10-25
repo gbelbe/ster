@@ -520,7 +520,7 @@ name = "a brick's tests import no other brick's tests"
 type = "independence"
 modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api",
 ]
 
 [[tool.importlinter.contracts]]
@@ -528,7 +528,7 @@ name = "no brick's tests import the tangled ones"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.support",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.support",
 ]
 forbidden_modules = ["tests.tangled", "tests.conftest"]
 
@@ -538,7 +538,7 @@ type = "forbidden"
 source_modules = ["tests.support"]
 forbidden_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api",
 ]
 
 # What a brick's tests may load of ster: no adapter, so a change in the web server, the terminal editor, the
@@ -548,7 +548,7 @@ name = "a brick's tests load no adapter"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.tooling",
+    "tests.git", "tests.live", "tests.tooling", "tests.graph_api",
 ]
 forbidden_modules = [
     "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server",
