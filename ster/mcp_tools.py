@@ -152,8 +152,9 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "run_sparql",
         (
-            "Run a read-only SPARQL query (SELECT or ASK) against the open file; update forms are "
-            "refused. Call get_vocabulary first and build the query from the predicates it reports. "
+            "Run a read-only SPARQL query (SELECT, ASK, CONSTRUCT or DESCRIBE) against the open file; "
+            "update forms are refused. A CONSTRUCT or DESCRIBE comes back as triples, one per row. "
+            "Call get_vocabulary first and build the query from the predicates it reports. "
             "At most 'limit' rows come back (default 25): 'row_count' is the full count and "
             "'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or "
             "better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces "
@@ -238,7 +239,8 @@ TOOLS: list[dict[str, Any]] = [
 # size budget of the tools list; these replace them only for a live session.
 LIVE_DESCRIPTIONS: Final = {
     "run_sparql": (
-        "Run a read-only SPARQL query (SELECT or ASK) against the endpoint; update forms are refused. "
+        "Run a read-only SPARQL query (SELECT, ASK, CONSTRUCT or DESCRIBE) against the endpoint; update "
+        "forms are refused. A CONSTRUCT or DESCRIBE comes back as triples, one per row. "
         "Read get_vocabulary first, resolve names into URIs with search_entities, and build the query from "
         "what they report. Ask one thing at a time: on a large store a join of two patterns may time out "
         "where each alone answers in a second, so query each part and join the answers yourself. Always "

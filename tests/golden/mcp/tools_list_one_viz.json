@@ -111,7 +111,7 @@
       },
       {
         "name": "run_sparql",
-        "description": "Run a read-only SPARQL query (SELECT or ASK) against the open file; update forms are refused. Call get_vocabulary first and build the query from the predicates it reports. At most 'limit' rows come back (default 25): 'row_count' is the full count and 'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces come as prefixed names, with the 'prefixes' used. A query is stopped after 10 seconds ('timeout'). On zero rows, 'unknown_terms' names what the graph has never heard of, with a 'did_you_mean'. Do not name a variable after a write keyword (?add, ?copy, ?create, ?move): the read-only guard refuses it.",
+        "description": "Run a read-only SPARQL query (SELECT, ASK, CONSTRUCT or DESCRIBE) against the open file; update forms are refused. A CONSTRUCT or DESCRIBE comes back as triples, one per row. Call get_vocabulary first and build the query from the predicates it reports. At most 'limit' rows come back (default 25): 'row_count' is the full count and 'truncated' says rows were cut, then read on with 'offset' set to 'next_offset', or better aggregate (COUNT, GROUP BY), filter or add a LIMIT. URIs of known namespaces come as prefixed names, with the 'prefixes' used. A query is stopped after 10 seconds ('timeout'). On zero rows, 'unknown_terms' names what the graph has never heard of, with a 'did_you_mean'. Do not name a variable after a write keyword (?add, ?copy, ?create, ?move): the read-only guard refuses it.",
         "inputSchema": {
           "type": "object",
           "properties": {

@@ -220,6 +220,7 @@ pytest_add_cli_args_test_selection = [
     "tests/tangled/unit/test_live_engine_errors.py",
     "tests/live/test_query_fault.py",
     "tests/tangled/unit/test_live_graph_construct.py",
+    "tests/tangled/unit/test_run_sparql_guidance.py",
     "tests/tangled/unit/test_live_vocabulary.py",
     "tests/tangled/unit/test_live_session.py",
     "tests/live/test_declared_terms.py",
