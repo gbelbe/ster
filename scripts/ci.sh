@@ -8,7 +8,10 @@
 #
 # Usage:
 #   scripts/ci.sh            # full gate: prek + eslint + npm/pip audit + tests + diff-cover
-#   scripts/ci.sh --fast     # skip mutation and patch coverage (quick dev check)
+#   scripts/ci.sh --fast     # skip mutation and patch coverage, and run only the tests the change can
+#                            # affect (import_footprint.py select --base origin/main; every test when it
+#                            # cannot narrow). The full gate below still runs every test.
+#   scripts/ci.sh --fast --all-tests   # the quick check, with every test
 #   scripts/ci.sh --fresh    # discard cached mutants before the full mutation gate
 #   scripts/ci.sh --fix      # let prek's hooks auto-fix, then re-run to verify
 #   scripts/ci.sh --no-tui   # skip the `tui`-marked tests (462 Textual-pilot
@@ -27,12 +30,14 @@ FAST=0
 FIX=0
 NO_TUI=0
 FRESH=0
+ALL_TESTS=0
 for arg in "$@"; do
   case "$arg" in
     --fast)   FAST=1 ;;
     --fix)    FIX=1 ;;
     --no-tui) NO_TUI=1 ;;
     --fresh)  FRESH=1 ;;
+    --all-tests) ALL_TESTS=1 ;;
   esac
 done
 MARKER_ARGS=()
@@ -235,8 +240,21 @@ ok "pip-audit"
 #             keeps it for the diff-cover patch-coverage check.
 step "Tests (current Python $(uv run python --version | awk '{print $2}'))"
 if [[ $FAST -eq 1 ]]; then
-  uv run pytest tests/ -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"}
-  ok "pytest (fast, no coverage)"
+  PYTEST_TARGETS=(tests/)
+  if [[ $ALL_TESTS -eq 0 ]]; then
+    # shellcheck source=scripts/pytest_targets.sh
+    source "$(dirname "${BASH_SOURCE[0]}")/pytest_targets.sh"
+    pytest_targets
+  fi
+  if [[ ${#PYTEST_TARGETS[@]} -eq 0 ]]; then
+    ok "pytest skipped: no test can be affected by this change"
+  else
+    if [[ "${PYTEST_TARGETS[0]}" != "tests/" ]]; then
+      echo "the import graph selects ${#PYTEST_TARGETS[@]} test files for this change (--all-tests runs every one)"
+    fi
+    uv run pytest "${PYTEST_TARGETS[@]}" -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"}
+    ok "pytest (fast, no coverage)"
+  fi
 else
   uv run pytest tests/ -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"} \
     --cov=ster --cov-report=term-missing --cov-report=xml

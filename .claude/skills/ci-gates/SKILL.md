@@ -11,8 +11,10 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
 ## The local gate
 
 - `git push` runs `scripts/pre-push.sh`, which wants `bash scripts/ci.sh` (or `--fast`) to have passed **in the
-  last 24 hours**. `--fast` skips mutation testing and patch coverage; it is accepted by the hook. Run it *after*
-  committing and *before* pushing.
+  last 24 hours**. `--fast` skips mutation testing and patch coverage and runs only the tests the change can affect
+  (`scripts/import_footprint.py select --base origin/main`; every test when it prints `ALL` or cannot answer,
+  `--fast --all-tests` to force it); it is accepted by the hook. The full gate and GitHub CI run every test. Run it
+  *after* committing and *before* pushing.
 - A fresh worktree needs `uv sync --all-extras` first (xdist, type stubs). Without it, `-n auto` and mypy fail
   for reasons that have nothing to do with your change.
 - `ci.sh` refuses to start if `~/.cache/prek/patches/` holds leftovers (a hook once reformatted your files).

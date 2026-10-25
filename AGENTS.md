@@ -203,6 +203,9 @@ from the import graph: the tests that can load a changed module, a changed test 
 that bind a changed `.feature`. A change it cannot place (a dependency pin, a script, an asset, a deleted
 module) prints `ALL`. It errs towards running too much, never too little, and is only as narrow as the
 import tangle allows: see its numbers with `python3 scripts/import_footprint.py`.
+`scripts/ci.sh --fast` runs only those tests (`--all-tests` for every one); the full `scripts/ci.sh`, GitHub CI
+and the nightly run keep running all of them. `python3 scripts/replay_selection.py --run` replays the last
+commits to check that the selection never misses a test a full run fails.
 
 Never add a file to `tests/unit/`, `tests/step_defs/`, `tests/characterization/` or the top of `tests/`:
 those places were emptied, and `tests/layout` fails when a test file appears in one (a branch cut
