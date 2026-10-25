@@ -36,7 +36,7 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
   (`# noqa: V103` / `V102`), Textual `on_*` / `action_*` handlers (`V105`), FastAPI route functions inside
   `_register_*` (`V103`), `http.server` handler methods in test fakes (`V105`).
 - Status codes in tests are `HTTPStatus.OK`, not `200` (PLR2004).
-- Two test modules that need the same fixture import it from one place (`tests/step_defs/conftest.py` has the
+- Two test modules that need the same fixture import it from one place (`tests/tangled/step_defs/conftest.py` has the
   shared `api_client`); duplicated blocks are flagged in both files.
 - A change that only adds code with nothing to tidy first ends with a `Tidy-Exempt: <reason>` trailer; the reason
   is read by the reviewer. It does not excuse smells in the code you add: write that code clean.
@@ -47,7 +47,7 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
 - `pyproject.toml`'s `testpaths` is `["tests", "agent-app/tests"]`, so one `pytest --cov=.` run covers ster and the
   agent app. Do not put tests in a place that run does not collect: their code counts as 0%.
 - The map and timeline pages are JavaScript inside Python strings. They are tested by asserting on the served
-  source and by running the one function under `node -e` (see `tests/unit/test_map_figures.py`,
+  source and by running the one function under `node -e` (see `tests/tangled/unit/test_map_figures.py`,
   `test_map_latlong_enrichment.py`).
 - If a test fails in the coverage job, the "Patch coverage" step is **skipped**. A red `Test (Python 3.13)` caused
   by one flaky test is not a coverage failure; read the *Run tests with coverage* step first, then re-run the
@@ -58,9 +58,9 @@ ster-specific part. Every item below cost a push-fail-fix round on a real PR.
 ## Flaky tests seen so far
 
 Each passes alone and fails now and then under `-n auto`; re-run before investigating.
-`tests/unit/test_history_screen.py::test_only_the_selected_commit_is_ever_read`,
-`tests/unit/test_tui_app.py::test_renaming_a_class_follows_the_entity_regression` (`NoMatches '#detail'`),
-`tests/step_defs/test_tui_class_modal.py`, `tests/unit/test_cli_first_contact.py`. See
+`tests/tangled/unit/test_history_screen.py::test_only_the_selected_commit_is_ever_read`,
+`tests/tangled/unit/test_tui_app.py::test_renaming_a_class_follows_the_entity_regression` (`NoMatches '#detail'`),
+`tests/tangled/step_defs/test_tui_class_modal.py`, `tests/tangled/unit/test_cli_first_contact.py`. See
 `docs/architecture/test-flakiness.md`.
 
 ## CodeQL patterns hit so far

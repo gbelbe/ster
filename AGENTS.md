@@ -65,7 +65,7 @@ beside its base class. craft-gate's `CRAFTSMANSHIP.md`, "SonarQube", lists every
 1. If a ruff rule catches it and adds **no** violation to the repo, add its code to `select` in
    `pyproject.toml`.
 2. Otherwise add a check to `scripts/check_sonar_parity.py` (judge only the lines the change added, one
-   small function, a unit test in `tests/unit/test_sonar_parity.py` that fails without it).
+   small function, a unit test in `tests/tangled/unit/test_sonar_parity.py` that fails without it).
 3. Never raise a shared ruff setting such as `max-args` to match Sonar: craftCov reads it, so the
    stricter gate would silently weaken.
 4. A false positive (an RDF namespace read as a clear-text URL, a parameter an interface imposes) gets its
@@ -95,8 +95,8 @@ This project follows strict TDD with BDD for behaviour specification.
 5. Wait for explicit user confirmation
 
 **Only after approval:**
-- Write the `pytest-bdd` step definitions under `tests/step_defs/`
-- Write the unit tests under `tests/unit/`
+- Write the `pytest-bdd` step definitions under `tests/tangled/step_defs/`
+- Write the unit tests under `tests/tangled/unit/`
 - Write the implementation
 
 ## Bug fixes & regressions (mandatory)
@@ -187,12 +187,12 @@ with legacy code."
 ## BDD conventions
 
 - Feature files live in `tests/features/<domain>/` (e.g. `ci/`, `model/`)
-- Step definitions live in `tests/step_defs/test_<domain>.py`
-- Unit tests live in `tests/unit/test_<module>.py`
+- Step definitions live in `tests/tangled/step_defs/test_<domain>.py`
+- Unit tests live in `tests/tangled/unit/test_<module>.py`
 - One `.feature` file per feature domain
 - Scenario names must be human-readable business descriptions
 - Use `@pytest.fixture` for shared setup (avoid duplication across step files)
-- Shared `@given` / `@then` steps go in `tests/step_defs/conftest.py`
+- Shared `@given` / `@then` steps go in `tests/tangled/step_defs/conftest.py`
 
 ## Writing tests mutants can't survive
 

@@ -49,7 +49,7 @@ github-actions. The Cytoscape family and the d3 modules are grouped, since a
 Cytoscape bump usually drags its layout packages with it and six PRs for one
 decision is six times the CI.
 
-**`tests/unit/test_browser_dependencies.py`** is what makes the declaration
+**`tests/tangled/unit/test_browser_dependencies.py`** is what makes the declaration
 real. It reads the *resolved* CDN URLs out of the module constants — so an
 f-string, a split literal and a plain URL are all handled alike — and asserts
 that every library the code loads is declared, at the same version, exactly,

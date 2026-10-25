@@ -23,7 +23,7 @@ CONCEPT = f"{SKOS}Concept"
 SCHEME = f"{SKOS}ConceptScheme"
 
 
-EATS, LIVES, LABEL = f"{NS}eats", f"{NS}lives", f"{SKOS}prefLabel"
+EATS, LABEL = f"{NS}eats", f"{SKOS}prefLabel"
 
 
 DOMAIN = "http://www.w3.org/2000/01/rdf-schema#domain"

@@ -11,7 +11,7 @@ re-scans all installed package metadata on first ``entry_points()`` call).
 ``_SPARQL_LOCK`` guards every SPARQL parse/compile in ``ster``: rdflib's
 SPARQL parser (a pyparsing packrat cache + parse-action binding) is a
 process-wide global and is not thread-safe — see
-``tests/unit/test_sparql_thread_safety.py``.
+``tests/tangled/unit/test_sparql_thread_safety.py``.
 """
 
 from __future__ import annotations

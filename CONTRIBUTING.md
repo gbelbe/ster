@@ -100,7 +100,7 @@ bash scripts/ci.sh --fix    # let prek auto-fix ruff lint/format, then re-run th
 ### Run a specific test file
 
 ```bash
-uv run pytest tests/unit/test_my_module.py -v
+uv run pytest tests/tangled/unit/test_my_module.py -v
 ```
 
 ### Auto-fix lint and format
@@ -188,7 +188,7 @@ the pull-request checklist); see [AGENTS.md](AGENTS.md) for the full version.
    change the design, and apply **YAGNI** to cut scope to the simplest thing
    that works.
 2. **Test-first / BDD** — write the Gherkin `.feature` (`tests/features/`) and
-   unit tests (`tests/unit/`) before the implementation. Changed lines must be
+   unit tests (`tests/tangled/unit/`) before the implementation. Changed lines must be
    ≥ 90% covered *(enforced by `diff-cover`)*, and every `.feature` must be
    bound to a test *(enforced)*.
 3. **Bug fixes** — add a regression test that fails before the fix, plus the

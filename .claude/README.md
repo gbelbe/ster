@@ -40,7 +40,7 @@ ster, and Claude treats it as binding. The essentials it enforces:
   out the `.feature` file + unit-test plan and **wait for your approval** before
   writing implementation code. That pause is by design — steer the scope there.
 - **Test-first (TDD + BDD).** Gherkin `.feature` under `tests/features/<domain>/`,
-  step defs under `tests/step_defs/`, unit tests under `tests/unit/` — written
+  step defs under `tests/tangled/step_defs/`, unit tests under `tests/tangled/unit/` — written
   before the implementation. Bug fixes start with a failing regression test.
 - **Refactor on touch + the complexity ratchet.** New functions stay ≤ 15
   cyclomatic complexity; changes must not increase complexity above 15.

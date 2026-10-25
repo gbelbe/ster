@@ -145,7 +145,7 @@ def render(name: str) -> dict[str, str]:
         "README.md": _README.substitute(values),
         f"src/{package}/__init__.py": _TOOL.substitute(values),
         f"src/{package}/static/{name}.css": f"/* styles of {name} */\n",
-        "tests/test_conformance.py": _TEST.substitute(values),
+        "tests/tangled/test_conformance.py": _TEST.substitute(values),
     }
 
 

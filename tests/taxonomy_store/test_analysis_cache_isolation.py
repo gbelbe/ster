@@ -7,7 +7,7 @@ Tests used the developer's real ~/.cache/ster/analysis_cache.json, so every
 viewer-save test re-serialised the entire accumulated cache (~900ms/save once
 it grew to thousands of dead pytest tmp-path entries) and polluted it further.
 
-The autouse `_isolate_analysis_cache` fixture in tests/conftest.py redirects
+The autouse `_isolate_analysis_cache` fixture in tests/tangled/conftest.py redirects
 the cache to a per-test tmp dir. These tests lock that in.
 """
 

@@ -85,7 +85,7 @@ jobs:
         # package.json is a manifest of record here, not a build input: ster has
         # no bundler and the browser libraries are fetched from a CDN at first
         # use. Resolving fresh from the public registry is all eslint needs, and
-        # tests/unit/test_browser_dependencies.py still fails if the lockfile
+        # tests/tangled/unit/test_browser_dependencies.py still fails if the lockfile
         # points somewhere CI cannot reach.
         run: npm install --no-package-lock --no-audit --no-fund
 

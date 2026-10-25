@@ -226,7 +226,7 @@ def test_an_annotation_added_in_the_model_is_written(tmp_path):
 #
 # Taxonomy.residue closed it. Every triple the model cannot describe is now
 # carried verbatim, so the geometry node survives with the link that points at
-# it. tests/unit/test_round_trip_fidelity.py is where that is asserted now.
+# it. tests/tangled/unit/test_round_trip_fidelity.py is where that is asserted now.
 
 
 def test_geometry_attached_directly_to_a_concept_survives(tmp_path):

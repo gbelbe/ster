@@ -9,7 +9,8 @@ Two numbers say how much a change can touch.
   affect all the others, so none of them can be tested, or left untested, on its own. Imports made
   inside functions count (they run), and so does importing a package's ``__init__``.
 * **The reach of a test file**: every ster module it can load, through its own imports and through
-  ``tests/conftest.py``, which every test runs unless its folder has a conftest of its own. A test that reaches all of ster can be affected by
+  its conftest: the nearest one above it, so a brick's folder with a conftest of its own does not take
+  the ones above. A test that reaches all of ster can be affected by
   any change in it.
 
 Static analysis only: an import found in the source counts, whether or not a run takes that branch.
@@ -28,8 +29,8 @@ from pathlib import Path
 
 PACKAGE = "ster"
 TESTS = "tests"
+CONFTEST = ".conftest"
 STANDS_ALONE = 100  # modules: a test file reaching no more than this can be run with its own brick
-CONFTEST = "tests.conftest"
 
 Graph = dict[str, set[str]]
 
@@ -155,6 +156,11 @@ def reach_in(graph: dict[str, set[str]], start: str) -> set[str]:
     return seen
 
 
+def _conftests(graph: Graph) -> list[str]:
+    """Every conftest module under tests/."""
+    return [name for name in graph if name.startswith(f"{TESTS}.") and name.endswith(CONFTEST)]
+
+
 def conftest_of(test: str, graph: Graph) -> str | None:
     """The conftest a test runs under: the nearest one above it.
 
@@ -163,8 +169,8 @@ def conftest_of(test: str, graph: Graph) -> str | None:
     """
     package = test.rpartition(".")[0]
     while package:
-        if f"{package}.conftest" in graph:
-            return f"{package}.conftest"
+        if f"{package}{CONFTEST}" in graph:
+            return f"{package}{CONFTEST}"
         package = package.rpartition(".")[0]
     return None
 
@@ -190,7 +196,7 @@ def summarize(root: Path) -> dict:
     graph = build_graph(known)
     ster_modules = [name for name in known if name.split(".")[0] == PACKAGE]
     in_ster = set(ster_modules)
-    shared = reach(graph, [CONFTEST]) & in_ster if CONFTEST in graph else set()
+    conftest_reach = max((len(reach(graph, [c]) & in_ster) for c in _conftests(graph)), default=0)
     tests = [n for n, p in known.items() if p.name.startswith("test_") and n.startswith(TESTS)]
     reaches = _reach_sizes(graph, tests, in_ster, with_conftest=True)
     own = _reach_sizes(graph, tests, in_ster, with_conftest=False)  # without what conftest loads
@@ -198,12 +204,13 @@ def summarize(root: Path) -> dict:
     return {
         "ster_modules": len(ster_modules),
         "largest_cycle_group": len(groups[0]) if groups else 0,
-        "conftest_reach": len(shared),
+        "conftest_reach": conftest_reach,
         "test_files": len(tests),
         "test_reach_median": _median(reaches),
         "test_reach_max": reaches[-1] if reaches else 0,
         "test_own_reach_median": _median(own),
         "tests_standing_alone": sum(1 for n in own if n <= STANDS_ALONE),
+        "tests_run_alone": sum(1 for n in reaches if n <= STANDS_ALONE),
     }
 
 
@@ -212,12 +219,14 @@ def render(summary: dict) -> str:
         [
             f"ster modules ................ {summary['ster_modules']}",
             f"largest cycle group ......... {summary['largest_cycle_group']}",
-            f"reach of tests/conftest.py .. {summary['conftest_reach']}",
+            f"reach of the largest conftest {summary['conftest_reach']}",
             f"test files .................. {summary['test_files']}",
             f"reach of a test file ........ median {summary['test_reach_median']}, "
             f"max {summary['test_reach_max']}",
             f"reach without conftest ..... median {summary['test_own_reach_median']}; "
             f"{summary['tests_standing_alone']} test files stand alone (at most {STANDS_ALONE} modules)",
+            f"reach with its conftest ..... {summary['tests_run_alone']} test files run with at most "
+            f"{STANDS_ALONE} modules",
         ]
     )
 
