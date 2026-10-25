@@ -346,9 +346,14 @@ def select(changes: list[Change], tree: Tree) -> list[str] | None:
     return sorted(tree.known[test].relative_to(tree.root).as_posix() for test in picked)
 
 
-def _git(root: Path, *args: str) -> str:
+def git(root: Path, *args: str, stdin: str | None = None) -> str:
+    """stdout of ``git <args>`` run in *root*; a failure stops with git's message."""
     proc = subprocess.run(
-        ["git", "-c", "core.quotepath=false", *args], cwd=root, capture_output=True, text=True
+        ["git", "-c", "core.quotepath=false", *args],
+        cwd=root,
+        input=stdin,
+        capture_output=True,
+        text=True,
     )
     if proc.returncode != 0:
         raise SystemExit(f"git {' '.join(args)} failed:\n{proc.stderr}")
@@ -361,8 +366,8 @@ def select_main(argv: list[str]) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--json", action="store_true", help='print {"all": bool, "tests": [...]}')
     args = parser.parse_args(argv)
-    diff = _git(args.root, "diff", "--name-status", "-M", "--no-color", args.base)
-    untracked = _git(args.root, "ls-files", "--others", "--exclude-standard")
+    diff = git(args.root, "diff", "--name-status", "-M", "--no-color", args.base)
+    untracked = git(args.root, "ls-files", "--others", "--exclude-standard")
     tests = select(parse_changes(diff, untracked), Tree.load(args.root))
     if args.json:
         print(json.dumps({"all": tests is ALL, "tests": tests or []}))
