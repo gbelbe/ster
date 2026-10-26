@@ -8,22 +8,8 @@ and offer the map or the timeline, rather than say nothing. Counting only: what 
 from __future__ import annotations
 
 import rdflib
-from rdflib.namespace import RDFS, SKOS
 
-MAX_NAMED = 600  # entities looked at per request: a name shared by many entities must not make the call unbounded
-
-
-def entities_named(graph: rdflib.Graph, labels: list[str]) -> list[str]:
-    """The IRIs of the entities whose label is one of *labels* (any language), in the order found."""
-    wanted = {label.strip() for label in labels if label.strip()}
-    found: dict[str, None] = {}
-    for predicate in (SKOS.prefLabel, RDFS.label) if wanted else ():
-        for subject, value in graph.subject_objects(predicate):
-            if isinstance(subject, rdflib.URIRef) and str(value) in wanted:
-                found.setdefault(str(subject), None)
-                if len(found) >= MAX_NAMED:
-                    return list(found)
-    return list(found)
+from .viz_shared import entities_named
 
 
 def placed_named(graph: rdflib.Graph, labels: list[str]) -> int:
@@ -35,13 +21,3 @@ def placed_named(graph: rdflib.Graph, labels: list[str]) -> int:
         for uri in entities_named(graph, labels)
         if geometry_of(graph, rdflib.URIRef(uri)) is not None
     )
-
-
-def dated_named(
-    graph: rdflib.Graph, labels: list[str], after: str | None, before: str | None
-) -> int:
-    """How many entities named by *labels* carry a moment on the timeline."""
-    from .viz_timeline.time_shapes import timeline_items  # noqa: PLC0415
-
-    items = timeline_items(graph, entities_named(graph, labels), after, before)
-    return len({item["uri"] for item in items})

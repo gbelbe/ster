@@ -72,22 +72,6 @@ def then_starts_from(ctx: dict, kind: str) -> None:
     assert parse_qs(urlsplit(ctx[OFFER].url).query)["chart"] == [kind]
 
 
-@then("the charts tool offers no link")  # noqa: V103
-def then_no_link(ctx: dict) -> None:
-    assert ctx[OFFER].url is None
-    assert ctx[OFFER].reason
-
-
-@then(parsers.parse("the response status is {status:d}"))  # noqa: V103
-def then_status(ctx: dict, status: int) -> None:
-    assert ctx[RESPONSE].status_code == status
-
-
-@then("the page carries the API token")  # noqa: V103
-def then_token(ctx: dict) -> None:
-    assert f'<meta name="ster-api-token" content="{TOKEN}">' in ctx[RESPONSE].text
-
-
 @then("the page loads its scripts from the server")  # noqa: V103
 def then_scripts(ctx: dict) -> None:
     page = ctx[RESPONSE].text

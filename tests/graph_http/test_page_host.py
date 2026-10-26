@@ -246,3 +246,37 @@ def test_a_data_route_is_post_only_and_under_the_tool_s_own_prefix() -> None:
 
 def test_a_view_refusal_defaults_to_a_bad_request() -> None:
     assert ViewRefused("no").status == HTTPStatus.BAD_REQUEST
+
+
+# ── pages that read the data, and pages that refuse ───────────────────────────
+
+
+class _PrimedTool(FakeTool):
+    """A page that primes itself from the graph, and one that refuses."""
+
+    def mount(self, host) -> None:
+        host.page("/", lambda request: f"<p>{len(request.data.graph())} triples</p>")
+
+        def refuse(request):
+            raise ViewRefused("no such focus", status=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+        host.page("/refuse", refuse)
+
+
+def _primed_client() -> TestClient:
+    app = FastAPI()
+    mount_views(app, VizRegistry([_PrimedTool("dates")]), TOKEN, _Data(), _allow)
+    return TestClient(app)
+
+
+def test_a_page_is_given_the_data_it_may_read() -> None:
+    assert _primed_client().get("/views/dates/").text == META + "<p>2 triples</p>"
+
+
+def test_a_page_that_refuses_is_answered_with_its_status_and_detail() -> None:
+    response = _primed_client().get("/views/dates/refuse")
+
+    assert (response.status_code, response.json()) == (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        {"detail": "no such focus"},
+    )

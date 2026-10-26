@@ -252,6 +252,7 @@ ster-trace = "ster.query_trace.cli:main"
 # A viz tool declares itself here; the server loads every installed one (ster/viz_discovery.py).
 [project.entry-points."ster.viz_tools"]
 charts = "ster.viz_charts.tool:ChartsTool"
+timeline = "ster.viz_timeline.tool:TimelineTool"
 
 [tool.hatch.build.targets.wheel]
 # agent_app is its own package in its own folder (agent-app/), shipped in the same download as ster so enabling

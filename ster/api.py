@@ -1297,7 +1297,7 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         implementation of the datatype rule and of the declared interval pairs —
         the same reason /api/locate parses WKT on the server.
         """
-        from .named_rows import dated_named  # noqa: PLC0415
+        from .viz_timeline.named_rows import dated_named  # noqa: PLC0415
         from .viz_timeline.time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
 
         graph = graph_for_locate(_tax())

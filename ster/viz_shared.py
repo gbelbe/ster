@@ -25,7 +25,7 @@ import rdflib
 from rdflib.namespace import RDF, RDFS, SKOS
 
 from . import paths
-from .model import is_builtin_uri
+from .builtin_uri import is_builtin_uri
 
 # Cell prefixes that make a SPARQL result string a URI. Results arrive as plain
 # strings, so this is the only thing separating an identifier from a label.
@@ -214,3 +214,19 @@ def labelled_things_query(things: Iterable[str]) -> str:
         "  OPTIONAL { ?thing rdfs:label ?name }\n"
         "}"
     )
+
+
+MAX_NAMED = 600  # entities looked at per request: a name shared by many entities must not make the call unbounded
+
+
+def entities_named(graph: rdflib.Graph, labels: list[str]) -> list[str]:
+    """The IRIs of the entities whose label is one of *labels* (any language), in the order found."""
+    wanted = {label.strip() for label in labels if label.strip()}
+    found: dict[str, None] = {}
+    for predicate in (SKOS.prefLabel, RDFS.label) if wanted else ():
+        for subject, value in graph.subject_objects(predicate):
+            if isinstance(subject, rdflib.URIRef) and str(value) in wanted:
+                found.setdefault(str(subject), None)
+                if len(found) >= MAX_NAMED:
+                    return list(found)
+    return list(found)

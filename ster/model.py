@@ -6,19 +6,11 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-# ── OWL/RDFS layer ────────────────────────────────────────────────────────────
-
-_BUILTIN_PREFIXES = (
-    "http://www.w3.org/2002/07/owl#",  # NOSONAR - RDF namespace IRI
-    "http://www.w3.org/2000/01/rdf-schema#",  # NOSONAR - RDF namespace IRI
-    "http://www.w3.org/1999/02/22-rdf-syntax-ns#",  # NOSONAR - RDF namespace IRI
-    "http://www.w3.org/2001/XMLSchema#",  # NOSONAR - RDF namespace IRI
+from .builtin_uri import (
+    is_builtin_uri as is_builtin_uri,  # noqa: F401  # re-exported: the model's callers import it from here
 )
 
-
-def is_builtin_uri(uri: str) -> bool:
-    """Return True for URIs from standard W3C namespaces (not user-defined)."""
-    return any(uri.startswith(p) for p in _BUILTIN_PREFIXES)
+# ── OWL/RDFS layer ────────────────────────────────────────────────────────────
 
 
 class LabelType(str, Enum):
@@ -78,7 +70,7 @@ class _HasLabel(_HasLocalName):
 
 
 @dataclass
-class Concept(_HasLocalName):
+class Concept(_HasLocalName):  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     uri: str
     labels: list[Label] = field(default_factory=list)
     definitions: list[Definition] = field(default_factory=list)
@@ -133,7 +125,7 @@ class Concept(_HasLocalName):
 
 
 @dataclass
-class OWLProperty(_HasLabel):
+class OWLProperty(_HasLabel):  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     """An owl:ObjectProperty / owl:DatatypeProperty / rdfs:Property."""
 
     uri: str
@@ -154,7 +146,7 @@ class OWLProperty(_HasLabel):
 
 
 @dataclass
-class OWLIndividual(_HasLabel):
+class OWLIndividual(_HasLabel):  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     """An owl:NamedIndividual (or instance typed as a known OWL class)."""
 
     uri: str
@@ -173,7 +165,7 @@ class OWLIndividual(_HasLabel):
 
 
 @dataclass
-class RDFClass(_HasLabel):
+class RDFClass(_HasLabel):  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     """An rdfs:Class or owl:Class node — the OWL/RDFS layer of a graph."""
 
     uri: str
@@ -226,7 +218,7 @@ _OWL_PRIOR_VERSION = (
 
 
 @dataclass
-class ConceptScheme:
+class ConceptScheme:  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     uri: str
     labels: list[Label] = field(default_factory=list)
     descriptions: list[Definition] = field(default_factory=list)
@@ -256,7 +248,7 @@ class ConceptScheme:
 
 
 @dataclass
-class Taxonomy:
+class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one field per fact the ontology states
     schemes: dict[str, ConceptScheme] = field(default_factory=dict)  # uri → scheme
     concepts: dict[str, Concept] = field(default_factory=dict)  # uri → concept
     owl_classes: dict[str, RDFClass] = field(default_factory=dict)  # uri → class

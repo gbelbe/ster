@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Taxonomy
-from ster.named_rows import MAX_NAMED, dated_named, entities_named, placed_named
+from ster.named_rows import placed_named
+from ster.viz_shared import MAX_NAMED, entities_named
+from ster.viz_timeline.named_rows import dated_named
 
 TOKEN = "test-token"
 PLACED_STORES = 2  # Lille and Arras have coordinates; Nowhere has none

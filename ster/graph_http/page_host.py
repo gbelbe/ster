@@ -60,7 +60,10 @@ class FastApiPageHost:
         def view(request: Request) -> HTMLResponse:
             query = dict(request.query_params)
             embed = query.get("embed", "").lower() in _EMBED_VALUES
-            page = with_token(handler(PageRequest(query, embed)), self._token)
+            try:
+                page = with_token(handler(PageRequest(query, embed, self._data)), self._token)
+            except ViewRefused as refused:
+                raise HTTPException(status_code=refused.status, detail=refused.detail) from refused
             return HTMLResponse(page, headers=_NO_CACHE)
 
         route = self._prefix + path

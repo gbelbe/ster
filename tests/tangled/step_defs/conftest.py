@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from pytest_bdd import given, parsers
+from pytest_bdd import given, parsers, then
 
 
 @pytest.fixture
@@ -43,3 +43,24 @@ def graph_with_concepts(ctx, count):
             uri=uri, labels=[Label(lang="en", value=f"C{i}", type=LabelType.PREF)]
         )
     ctx["taxonomy"] = tax
+
+
+# ── steps the viz tools' scenarios share: they keep the offer and the response in ctx["offer"] and ctx["response"] ──
+
+API_TOKEN = "test-token"
+
+
+@then(parsers.parse("the {tool} tool offers no link"))  # noqa: V103
+def tool_offers_no_link(ctx, tool):
+    assert ctx["offer"].url is None
+    assert ctx["offer"].reason
+
+
+@then(parsers.parse("the response status is {status:d}"))  # noqa: V103
+def response_status_is(ctx, status):
+    assert ctx["response"].status_code == status
+
+
+@then("the page carries the API token")  # noqa: V103
+def page_carries_the_token(ctx):
+    assert f'<meta name="ster-api-token" content="{API_TOKEN}">' in ctx["response"].text

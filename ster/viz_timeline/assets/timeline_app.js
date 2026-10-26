@@ -9,7 +9,11 @@
   'use strict';
 
   var CFG = window.__STER_TIMELINE__ || {};
-  var TOKEN = CFG.token || '';
+  /* The token is baked into the data blob by the legacy /timeline page, and put in a <meta> tag by the host that
+     serves the tool's page (/views/timeline/); the data route differs the same way. */
+  var META = document.querySelector('meta[name="ster-api-token"]');
+  var TOKEN = CFG.token || (META && META.content) || '';
+  var ITEMS_URL = CFG.itemsUrl || '/api/timeline';
   /* `chosen` holds the lanes the reader picked, never the ones they dropped —
      the map's model, and the reason its filter strip can be unclicked. An
      opt-out set cannot: the lane leaves the view, the button is rebuilt from
@@ -118,7 +122,7 @@
      than hide rows the client already has. Empty means unbounded, same as the
      server's own default. */
   async function resolve(uris) {
-    var r = await fetch('/api/timeline', {
+    var r = await fetch(ITEMS_URL, {
       method: 'POST', headers: headers(),
       body: JSON.stringify({
         uris: uris, after: state.after || null, before: state.before || null,

@@ -126,7 +126,9 @@ class PageOptions(TypedDict, total=False):
     fold: str | None
 
 
-def render_timeline_html(query: str, token: str, **options: Unpack[PageOptions]) -> str:
+def render_timeline_html(
+    query: str, token: str, items_url: str | None = None, **options: Unpack[PageOptions]
+) -> str:
     """The ``/timeline`` page, primed with *query* and able to re-run it.
 
     The token is embedded rather than put in the URL, exactly as the map does:
@@ -138,6 +140,8 @@ def render_timeline_html(query: str, token: str, **options: Unpack[PageOptions])
     ``window.__STER_TIMELINE__``, the same source it reads the token from, so
     there is one place — not two markup spots plus the JSON — that can drift
     from what the page actually does with them.
+
+    *items_url* is where the page asks for its dated items (``/api/timeline`` when omitted).
 
     *embed* hides the header and the query box, for showing the frieze inside another page: the
     frieze, its lanes and its item panel are unchanged.
@@ -162,6 +166,7 @@ def render_timeline_html(query: str, token: str, **options: Unpack[PageOptions])
                     "group": options.get("group"),
                     "lane": options.get("lane"),
                     "fold": options.get("fold"),
+                    "itemsUrl": items_url,
                 }
             )
             + ";</script>",

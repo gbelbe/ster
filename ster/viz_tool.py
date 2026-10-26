@@ -102,12 +102,28 @@ class ViewOffer:
         return cls(reason=reason)
 
 
+class DataAccess(Protocol):
+    """What a tool may read, handed in by the host with each call: the contract's read side.
+
+    A tool never reaches for the session itself; it asks for the data here, so a host can serve it from a
+    file, an endpoint or a fake.
+    """
+
+    def graph(self) -> Graph:
+        """The session's data as one RDF graph. Look things up in it; never change it."""
+
+
 @dataclass(frozen=True)
 class PageRequest:
-    """What a page handler receives: the query string, flattened, and whether it is embedded."""
+    """What a page handler receives: the query string, flattened, whether it is embedded, and the data it may read.
+
+    *data* is there when the host has any to give; a page that primes itself from the graph (the timeline opened on
+    one entity) uses it, and one that does not never looks.
+    """
 
     query: Mapping[str, str]
     embed: bool = False
+    data: DataAccess | None = None
 
 
 PageHandler = Callable[[PageRequest], str]
@@ -118,17 +134,6 @@ class ApiRequest:
     """What a data handler receives: the JSON object the page posted."""
 
     body: Mapping[str, Any]
-
-
-class DataAccess(Protocol):
-    """What a tool may read, handed in by the host with each call: the contract's read side.
-
-    A tool never reaches for the session itself; it asks for the data here, so a host can serve it from a
-    file, an endpoint or a fake.
-    """
-
-    def graph(self) -> Graph:
-        """The session's data as one RDF graph. Look things up in it; never change it."""
 
 
 class ViewRefused(ValueError):  # noqa: N818  # named for what the tool does, like Refused in graph-api
