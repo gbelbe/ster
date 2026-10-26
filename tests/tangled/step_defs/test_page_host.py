@@ -53,4 +53,7 @@ def then_status(ctx: dict, status: int) -> None:
 
 @then("the page is the one the tool drew")  # noqa: V103
 def then_page(ctx: dict) -> None:
-    assert ctx["response"].text == "<p>charts False</p>"
+    assert (
+        ctx["response"].text
+        == '<meta name="ster-api-token" content="' + TOKEN + '"><p>charts False</p>'
+    )

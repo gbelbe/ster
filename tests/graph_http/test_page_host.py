@@ -8,11 +8,13 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ster.graph_http.page_host import FastApiPageHost, mount_views
+from ster.graph_http.page_host import FastApiPageHost, mount_views, with_token
 from ster.viz_registry import VizRegistry
 from tests.support.fake_viz import FakeTool
 
 NO_STORE = "no-cache, no-store, must-revalidate"
+TOKEN = "tok-123"
+META = '<meta name="ster-api-token" content="tok-123">'
 
 
 class _PageTool(FakeTool):
@@ -31,7 +33,7 @@ class _PageTool(FakeTool):
 
 def _client(*tools: _PageTool) -> TestClient:
     app = FastAPI()
-    mount_views(app, VizRegistry(tools))
+    mount_views(app, VizRegistry(tools), TOKEN)
     return TestClient(app)
 
 
@@ -40,20 +42,29 @@ def test_the_root_page_answers_with_and_without_the_slash() -> None:
 
     for path in ("/views/charts", "/views/charts/"):
         response = client.get(path, follow_redirects=False)
-        assert (response.status_code, response.text) == (HTTPStatus.OK, "<p>charts embed=False</p>")
+        assert (response.status_code, response.text) == (
+            HTTPStatus.OK,
+            META + "<p>charts embed=False</p>",
+        )
 
 
 def test_a_page_is_given_the_query_string() -> None:
     response = _client(_PageTool("charts")).get("/views/charts/detail", params={"q": "a b"})
 
-    assert response.text == "<p>q=a b</p>"
+    assert response.text == META + "<p>q=a b</p>"
 
 
 def test_a_page_is_told_when_it_is_embedded() -> None:
     client = _client(_PageTool("charts"))
 
-    assert client.get("/views/charts/", params={"embed": "1"}).text == "<p>charts embed=True</p>"
-    assert client.get("/views/charts/", params={"embed": "0"}).text == "<p>charts embed=False</p>"
+    assert (
+        client.get("/views/charts/", params={"embed": "1"}).text
+        == META + "<p>charts embed=True</p>"
+    )
+    assert (
+        client.get("/views/charts/", params={"embed": "0"}).text
+        == META + "<p>charts embed=False</p>"
+    )
 
 
 def test_a_page_is_never_cached() -> None:
@@ -66,8 +77,8 @@ def test_a_page_is_never_cached() -> None:
 def test_two_tools_keep_their_own_prefix() -> None:
     client = _client(_PageTool("charts"), _PageTool("map"))
 
-    assert client.get("/views/charts/").text == "<p>charts embed=False</p>"
-    assert client.get("/views/map/").text == "<p>map embed=False</p>"
+    assert client.get("/views/charts/").text == META + "<p>charts embed=False</p>"
+    assert client.get("/views/map/").text == META + "<p>map embed=False</p>"
     assert client.get("/views/other/").status_code == HTTPStatus.NOT_FOUND
 
 
@@ -81,7 +92,7 @@ def test_assets_are_served_under_the_tool_s_own_prefix(tmp_path: Path) -> None:
 
 def test_a_tool_that_is_not_enabled_mounts_nothing() -> None:
     app = FastAPI()
-    mount_views(app, VizRegistry([_PageTool("charts"), _PageTool("map")], enabled=["map"]))
+    mount_views(app, VizRegistry([_PageTool("charts"), _PageTool("map")], enabled=["map"]), TOKEN)
     client = TestClient(app)
 
     assert client.get("/views/map/").status_code == HTTPStatus.OK
@@ -90,13 +101,46 @@ def test_a_tool_that_is_not_enabled_mounts_nothing() -> None:
 
 def test_a_server_with_no_tool_has_no_view() -> None:
     app = FastAPI()
-    mount_views(app, VizRegistry(()))
+    mount_views(app, VizRegistry(()), TOKEN)
 
     assert TestClient(app).get("/views/charts/").status_code == HTTPStatus.NOT_FOUND
 
 
 def test_the_host_of_a_tool_is_built_from_its_name() -> None:
     app = FastAPI()
-    FastApiPageHost(app, "charts").page("/x", lambda request: "x")
+    FastApiPageHost(app, "charts", TOKEN).page("/x", lambda request: "x")
 
-    assert TestClient(app).get("/views/charts/x").text == "x"
+    assert TestClient(app).get("/views/charts/x").text == META + "x"
+
+
+def test_a_page_with_a_head_gets_the_token_right_after_it() -> None:
+    page = "<!doctype html><html><head><title>t</title></head><body></body></html>"
+
+    assert with_token(page, TOKEN) == (
+        f"<!doctype html><html><head>{META}<title>t</title></head><body></body></html>"
+    )
+
+
+def test_a_head_with_attributes_or_capitals_is_still_found() -> None:
+    assert with_token('<HEAD lang="en"><x>', TOKEN) == f'<HEAD lang="en">{META}<x>'
+
+
+def test_a_page_with_no_head_gets_the_token_at_the_top() -> None:
+    assert with_token("<p>hi</p>", TOKEN) == f"{META}<p>hi</p>"
+
+
+def test_a_token_that_would_break_out_of_the_tag_is_escaped() -> None:
+    page = with_token("<head></head>", 'a"><script>x</script>')
+
+    assert "<script>" not in page
+    assert 'content="a&quot;&gt;&lt;script&gt;x&lt;/script&gt;"' in page
+
+
+def test_a_served_page_carries_the_token_its_tool_can_read() -> None:
+    class Tool(_PageTool):
+        def mount(self, host) -> None:
+            host.page("/", lambda request: "<html><head></head><body>x</body></html>")
+
+    response = _client(Tool("charts")).get("/views/charts/")
+
+    assert response.text == f"<html><head>{META}</head><body>x</body></html>"
