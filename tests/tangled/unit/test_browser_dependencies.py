@@ -22,6 +22,8 @@ same way, and a new spelling cannot slip past the scanner.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 from importlib import import_module
@@ -38,6 +40,14 @@ _MODULES_WITH_CDN_CONSTANTS = (
 _MODULES_WITH_INLINE_URLS = ("ster/geo_map_html.py",)
 
 _CDN_HOSTS = ("cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com")
+
+# Libraries shipped inside the wheel rather than fetched: a vendored.json beside the file records the version and the
+# hash of the bytes, and the guard below holds both to package.json and to the file.
+_VENDORED_MANIFESTS = "ster/**/assets/vendored.json"
+_UTF8 = "utf-8"
+
+# How many libraries the scanner must find at all, or it is scanning nothing.
+_AT_LEAST_THIS_MANY_LIBRARIES = 8
 
 # name@version — jsdelivr's /npm/ paths and unpkg's root paths.
 _NPM_STYLE = re.compile(
@@ -68,7 +78,7 @@ def _urls_from_templates() -> set[str]:
     root = Path(__file__).resolve().parents[3]
     found: set[str] = set()
     for relative in _MODULES_WITH_INLINE_URLS:
-        text = (root / relative).read_text(encoding="utf-8")
+        text = (root / relative).read_text(encoding=_UTF8)
         found.update(url for url in _URL.findall(text) if "{" not in url)
     return found
 
@@ -81,9 +91,19 @@ def _library_and_version(url: str) -> tuple[str, str] | None:
     return None
 
 
+def _vendored() -> dict[str, tuple[Path, dict[str, str]]]:
+    """{package name: (its manifest's folder, its manifest entry)} for every library shipped in the wheel."""
+    root = Path(__file__).resolve().parents[3]
+    found: dict[str, tuple[Path, dict[str, str]]] = {}
+    for manifest in sorted(root.glob(_VENDORED_MANIFESTS)):
+        for name, entry in json.loads(manifest.read_text(encoding=_UTF8)).items():
+            found[name] = (manifest.parent, entry)
+    return found
+
+
 def _loaded_libraries() -> dict[str, str]:
-    """{package name: version} for every browser library the code loads."""
-    libraries: dict[str, str] = {}
+    """{package name: version} for every browser library the code loads or ships."""
+    libraries: dict[str, str] = {name: entry["version"] for name, (_, entry) in _vendored().items()}
     for url in _urls_from_constants() | _urls_from_templates():
         parsed = _library_and_version(url)
         assert parsed is not None, f"cannot read a library and version out of {url}"
@@ -94,13 +114,13 @@ def _loaded_libraries() -> dict[str, str]:
 
 def _declared() -> dict[str, str]:
     root = Path(__file__).resolve().parents[3]
-    return json.loads((root / "package.json").read_text(encoding="utf-8")).get("dependencies", {})
+    return json.loads((root / "package.json").read_text(encoding=_UTF8)).get("dependencies", {})
 
 
 def test_the_scanner_finds_the_libraries_at_all() -> None:
     """A guard on the guard: a scanner that silently finds nothing passes every
     other test in this file."""
-    assert len(_loaded_libraries()) >= 8
+    assert len(_loaded_libraries()) >= _AT_LEAST_THIS_MANY_LIBRARIES
 
 
 @pytest.mark.parametrize("name", sorted(_loaded_libraries()))
@@ -158,7 +178,7 @@ _PUBLIC_REGISTRY = "https://registry.npmjs.org/"
 
 def _resolved_urls() -> list[str]:
     root = Path(__file__).resolve().parents[3]
-    lock = json.loads((root / "package-lock.json").read_text(encoding="utf-8"))
+    lock = json.loads((root / "package-lock.json").read_text(encoding=_UTF8))
     return [
         entry["resolved"]
         for entry in lock.get("packages", {}).values()
@@ -176,3 +196,12 @@ def test_every_lockfile_entry_comes_from_the_public_registry() -> None:
         "so the integrity hash already in the lockfile still matches. The lasting fix is "
         "the private-registry setting above the repository."
     )
+
+
+@pytest.mark.parametrize("name", sorted(_vendored()))
+def test_a_vendored_file_is_the_one_its_manifest_records(name: str) -> None:
+    """The bytes in the wheel are the audited ones: a changed or swapped file fails here."""
+    folder, entry = _vendored()[name]
+    digest = hashlib.sha512((folder / entry["file"]).read_bytes()).digest()
+
+    assert f"sha512-{base64.b64encode(digest).decode()}" == entry["sha512"]

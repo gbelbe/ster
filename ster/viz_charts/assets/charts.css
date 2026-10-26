@@ -1,0 +1,29 @@
+/* The charts page: ster's neutral palette, light and dark, and the validated series colours. */
+:root {
+  --bg: #EAEDEF; --surface: #FFFFFF; --ink: #191919; --ink-2: #4D4D4D; --ink-3: #666666; --line: #CDD4D8;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #e87ba4; --c6: #008300; --c7: #4a3aa7; --c8: #e34948;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191919; --surface: #242424; --ink: #E6E6E6; --ink-2: #B3B3B3; --ink-3: #999999; --line: #4D4D4D;
+    --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #008300; --c7: #9085e9; --c8: #e66767;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+body.embed main { padding: 8px; max-width: none; }
+body.embed .chrome { display: none; }
+h1 { font-size: 16px; margin: 0 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.kinds { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.kinds button { font: inherit; color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.kinds button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); font-weight: 600; }
+.why { color: var(--ink-3); font-size: 12px; margin: 8px 0 0; }
+.chart-box { position: relative; width: 100%; min-width: 0; }
+.kpis { display: flex; gap: 12px 32px; flex-wrap: wrap; padding: 4px 0; }
+.kpi b { display: block; font: 700 40px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12px; color: var(--ink-3); }
+.message { color: var(--ink-2); padding: 24px 0; }
+details { margin-top: 12px; color: var(--ink-3); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); padding: 8px; border-radius: 6px; }

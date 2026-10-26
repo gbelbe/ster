@@ -37,11 +37,12 @@ repos:
         # their whitespace. Letting this hook modify them would (1) fight the
         # serialiser on every commit and (2) break round-trip tests that
         # compare serialised output byte-for-byte. SVG and .raw are generated
-        # artefacts for the same reason.
-        exclude: '\.(ttl|rdf|jsonld|owl|n3|svg|raw)$|test-ontology\.txt$'
+        # artefacts for the same reason. The vendored Chart.js is third-party bytes whose hash is recorded in
+        # vendored.json: a hook that adds a newline to it makes the guard fail.
+        exclude: '\.(ttl|rdf|jsonld|owl|n3|svg|raw)$|test-ontology\.txt$|chart\.umd\.min\.js$'
       - id: end-of-file-fixer
         # Same rationale as trailing-whitespace above.
-        exclude: '\.(ttl|rdf|jsonld|owl|n3|svg|raw)$|test-ontology\.txt$'
+        exclude: '\.(ttl|rdf|jsonld|owl|n3|svg|raw)$|test-ontology\.txt$|chart\.umd\.min\.js$'
       - id: check-yaml
       - id: check-toml
       - id: check-merge-conflict

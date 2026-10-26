@@ -19,6 +19,8 @@ export default [
       ".uv_cache/**",
       "dist/**",
       "eslint.config.js",
+      // Chart.js, vendored as shipped by its authors (ster/viz_charts/assets/vendored.json records its hash).
+      "ster/viz_charts/assets/chart.umd.min.js",
     ],
   },
   js.configs.recommended,
@@ -33,6 +35,11 @@ export default [
         d3: "readonly",
         // vis-timeline, vendored by ster/timeline_html.py for the frieze view
         vis: "readonly",
+        // Chart.js and the drawing core of the charts viz tool (ster/viz_charts/assets)
+        Chart: "readonly",
+        ChartsCore: "readonly",
+        // charts_core.js also exports itself for node when it is tested there
+        module: "readonly",
         chrome: "readonly",
       },
     },

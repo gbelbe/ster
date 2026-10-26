@@ -83,13 +83,13 @@ def test_viz_settings_sit_beside_the_other_sections(cfg):
 # ── discovery and the registry of this server ───────────────────────────────────
 
 
-def test_no_tool_is_installed_by_default():
-    assert installed_tools() == []
+def test_the_tool_ster_ships_is_installed_by_default():
+    assert [t.descriptor.name for t in installed_tools()] == ["charts"]
 
 
 def test_an_installed_tool_is_loaded_from_its_entry_point(tmp_path, monkeypatch):
     entry_point(tmp_path, monkeypatch, "fake", "tests.support.fake_viz:FakeTool")
-    assert [t.descriptor.name for t in installed_tools()] == ["fake"]
+    assert sorted(t.descriptor.name for t in installed_tools()) == ["charts", "fake"]
 
 
 def test_a_tool_that_fails_to_load_is_named_in_the_error(tmp_path, monkeypatch):
