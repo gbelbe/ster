@@ -1,6 +1,6 @@
 """What a request may spell: the date bounds, the grouping dimension and the fold of a timeline.
 
-Each check returns the value when it passes and raises :class:`Refused` when it does not. Whatever passes
+Each check returns the value when it passes and raises :class:`~ster.viz_tool.ViewRefused` when it does not. Whatever passes
 reaches the timeline page's inline script, so the accepted alphabet is part of what keeps it safe.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from .errors import Refused
+from ..viz_tool import ViewRefused
 
 # The shapes /timeline's after/before may take — a year, a year-month, a date,
 # or a full date-time, matching exactly what time_shapes.TEMPORAL_DATATYPES
@@ -54,7 +54,7 @@ def validated_timeline_bound(value: str, field_name: str) -> str | None:
         return None
     if any(shape.fullmatch(value) for shape in _TIMELINE_BOUND_SHAPES):
         return value
-    raise Refused(
+    raise ViewRefused(
         status=400,
         detail=f"Invalid {field_name}: expected ISO-like date/datetime.",
     )
@@ -66,13 +66,13 @@ def validated_dimension(value: str | None, field_name: str, status: int = 400) -
     Like the date bounds, it reaches the timeline page's inline ``<script>``, so what passes is a
     fixed vocabulary plus an IRI with no whitespace; ``</script>`` cannot be spelled in it.
     """
-    from ..viz_timeline.time_shapes import is_dimension  # noqa: PLC0415
+    from .time_shapes import is_dimension  # noqa: PLC0415
 
     if not value:
         return None
     if is_dimension(value):
         return value
-    raise Refused(
+    raise ViewRefused(
         status=status,
         detail=(
             f"Invalid {field_name}: expected class, none, when:year|quarter|month, "
@@ -86,4 +86,6 @@ def validated_fold(value: str) -> str | None:
         return None
     if _TIMELINE_FOLD.fullmatch(value):
         return value
-    raise Refused(status=400, detail="Invalid fold: expected all, none or a comma-separated list.")
+    raise ViewRefused(
+        status=400, detail="Invalid fold: expected all, none or a comma-separated list."
+    )

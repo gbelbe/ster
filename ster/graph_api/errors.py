@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from ..viz_tool import ViewRefused
 
-class Refused(Exception):
+
+class Refused(ViewRefused):
     """A request the core will not carry out, and why.
 
     *status* is the code an HTTP adapter answers with (400 for a malformed value, 422 for a well-formed one that
@@ -14,7 +16,5 @@ class Refused(Exception):
     def __init__(
         self, detail: str, status: int = 400, headers: dict[str, str] | None = None
     ) -> None:
-        super().__init__(detail)
-        self.detail = detail
-        self.status = status
+        super().__init__(detail, status)
         self.headers = headers

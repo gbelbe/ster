@@ -15,10 +15,10 @@ import rdflib
 from textual.app import App
 from textual.widgets import TextArea
 
-from ster.graph_api.focus import focused_timeline_query
 from ster.model import Label, RDFClass, Taxonomy
 from ster.tui import query
 from ster.tui.query_screen import QueryScreen
+from ster.viz_timeline.focus import focused_timeline_query
 from ster.viz_timeline.timeline_html import DEFAULT_TIMELINE_QUERY
 
 NS = "https://ex.org/t#"

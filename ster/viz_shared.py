@@ -18,7 +18,7 @@ any one library.
 from __future__ import annotations
 
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 import rdflib
@@ -195,3 +195,22 @@ def reachable_inward(
         if not frontier:
             break
     return found
+
+
+def labelled_things_query(things: Iterable[str]) -> str:
+    """SELECT each of *things* with its label, or "" when there is none to ask about.
+
+    Shared by the map's and the timeline's focused queries: they differ only in which
+    IRIs *focus* reaches, never in how those IRIs are asked for.
+    """
+    if not things:
+        return ""
+    values = " ".join(f"<{uri}>" for uri in things)
+    return (
+        "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n\n"
+        "SELECT DISTINCT ?thing ?name\n"
+        "WHERE {\n"
+        f"  VALUES ?thing {{ {values} }}\n"
+        "  OPTIONAL { ?thing rdfs:label ?name }\n"
+        "}"
+    )

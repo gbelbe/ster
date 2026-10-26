@@ -24,9 +24,7 @@ from pydantic import BaseModel, Field
 
 from . import warmup
 from .graph_api.entities import add_individual, individual_out
-from .graph_api.errors import Refused
-from .graph_api.focus import focused_map_query, focused_timeline_query
-from .graph_api.lanes import lanes_of, swimlanes_of
+from .graph_api.focus import focused_map_query
 from .graph_api.models import (
     IndividualIn,
     IndividualOut,
@@ -35,12 +33,19 @@ from .graph_api.models import (
 from .graph_api.naming import INDIVIDUAL
 from .graph_api.places import graph_for_locate, place_record, places_wanted
 from .graph_api.service import GraphService, Readers
-from .graph_api.validation import validated_dimension, validated_fold, validated_timeline_bound
 from .graph_http.page_host import mount_views
 from .handles import assign_handles
 from .model import Taxonomy
 from .viz_registry import VizRegistry
+from .viz_timeline.focus import focused_timeline_query
+from .viz_timeline.lanes import lanes_of, swimlanes_of
+from .viz_timeline.validation import (
+    validated_dimension,
+    validated_fold,
+    validated_timeline_bound,
+)
 from .viz_tool import CONTRACT_VERSION as VIZ_CONTRACT_VERSION
+from .viz_tool import ViewRefused
 
 # ── Pydantic I/O models ───────────────────────────────────────────────────────
 
@@ -267,12 +272,15 @@ MIN_COMPRESS_BYTES = 1024
 
 
 def _answer_refusals(app: FastAPI) -> None:
-    """A request the core refuses is answered with the status and detail it gave, as FastAPI answers an HTTPException."""
+    """A request the core or a view refuses is answered with the status and detail it gave, as FastAPI answers one."""
 
-    @app.exception_handler(Refused)  # noqa: V103  # FastAPI calls it
-    async def refused(request: Request, error: Refused) -> Response:
+    @app.exception_handler(ViewRefused)  # noqa: V103  # FastAPI calls it
+    async def refused(request: Request, error: ViewRefused) -> Response:
+        headers = getattr(
+            error, "headers", None
+        )  # only the core's Refused carries any (Retry-After)
         return await http_exception_handler(
-            request, HTTPException(error.status, error.detail, headers=error.headers)
+            request, HTTPException(error.status, error.detail, headers=headers)
         )
 
 
