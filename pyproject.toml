@@ -411,6 +411,14 @@ type = "forbidden"
 source_modules = ["ster.graph_http"]
 forbidden_modules = ["ster.tui", "ster.nav", "ster.cli", "ster.plugins"]
 
+# A viz tool is a brick that plugs into the query side through one contract. viz-charts draws results with the
+# contract and the result profile and with nothing else of ster: no model, no store, no adapter, no other tool.
+[[tool.importlinter.contracts]]
+name = "viz-charts imports only the viz contract and the result profile"
+type = "forbidden"
+source_modules = ["ster.viz_charts"]
+forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.geo_map_html", "ster.timeline_html"]
+
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
 # See docs/architecture/module-layout.md.

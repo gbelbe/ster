@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 EMPTY: Final = "empty"
@@ -58,8 +58,24 @@ def _is_iri(cell: str) -> bool:
 
 
 @dataclass(frozen=True)
+class Figures:
+    """The smallest and the sum of a measure: what a chart needs to know whether its values are parts of a whole."""
+
+    minimum: float  # noqa: V107  # read by the charts tool
+    total: float  # noqa: V107  # read by the charts tool
+
+    @property
+    def can_be_parts(self) -> bool:
+        """Non-negative and adding up to something: the parts of a doughnut."""
+        return self.minimum >= 0 and self.total > 0
+
+
+@dataclass(frozen=True)
 class ColumnProfile:
-    """One column: its kind, how many distinct values it holds, and whether they are IRIs."""
+    """One column: its kind, how many distinct values it holds, and whether they are IRIs.
+
+    A measure also carries its *figures*.
+    """
 
     name: str
     index: int
@@ -67,6 +83,7 @@ class ColumnProfile:
     distinct: int
     iri: bool
     hidden: bool = False
+    figures: Figures | None = None
 
 
 def _kind_of(name: str, values: list[str]) -> str:
@@ -88,12 +105,15 @@ def _kind_of(name: str, values: list[str]) -> str:
 
 def _column(name: str, index: int, rows: Sequence[Sequence[str]]) -> ColumnProfile:
     values = [str(row[index]) for row in rows if index < len(row) and row[index] not in ("", None)]
+    kind = _kind_of(name, values)
+    numbers = [float(v) for v in values] if kind == MEASURE else []
     return ColumnProfile(
         name=name,
         index=index,
-        kind=_kind_of(name, values),
+        kind=kind,
         distinct=len(set(values)),
         iri=bool(values) and all(_is_iri(v) for v in values),
+        figures=Figures(min(numbers), sum(numbers)) if numbers else None,
     )
 
 
@@ -105,9 +125,7 @@ def _hide_echoed_ids(columns: list[ColumnProfile]) -> list[ColumnProfile]:
     """
     labels = {c.distinct for c in columns if c.kind == CATEGORY and not c.iri}
     return [
-        ColumnProfile(c.name, c.index, c.kind, c.distinct, c.iri, hidden=True)
-        if c.iri and c.distinct > 1 and c.distinct in labels
-        else c
+        replace(c, hidden=True) if c.iri and c.distinct > 1 and c.distinct in labels else c
         for c in columns
     ]
 
