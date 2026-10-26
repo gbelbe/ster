@@ -3,7 +3,7 @@
 Three layers, the separation :mod:`ster.viz_vowl` already keeps with Cytoscape:
 
 * the **vendored library**, vis-timeline, downloaded once to ``~/.cache/ster``;
-* the **application layer**, ``ster/assets/timeline_app.js``, versioned here and
+* the **application layer**, ``ster/viz_timeline/assets/timeline_app.js``, versioned here and
   never overwritten by a library bump;
 * the **data layer**, injected as ``window.__STER_TIMELINE__``.
 
@@ -21,8 +21,9 @@ from __future__ import annotations
 import functools
 import html
 import json
+from typing import TypedDict, Unpack
 
-from .viz_shared import embed_style, vendored
+from ..viz_shared import embed_style, vendored
 
 # Pinned, like the Cytoscape vendoring: a library that changes under a cached
 # file is a bug report nobody can reproduce.
@@ -105,23 +106,27 @@ def _app_js() -> str:
     """ster's own timeline application layer, from the versioned repo asset."""
     from importlib.resources import files  # noqa: PLC0415
 
-    return (files("ster") / "assets" / "timeline_app.js").read_text(encoding="utf-8")
+    return (files("ster") / "viz_timeline" / "assets" / "timeline_app.js").read_text(
+        encoding="utf-8"
+    )
 
 
 # What the page shows around the frieze itself; hidden when it is embedded in another page.
 _EMBED_HIDDEN = ("header", "#qbox")
 
 
-def render_timeline_html(
-    query: str,
-    token: str,
-    after: str | None = None,
-    before: str | None = None,
-    embed: bool = False,
-    group: str | None = None,
-    lane: str | None = None,
-    fold: str | None = None,
-) -> str:
+class PageOptions(TypedDict, total=False):
+    """What opens the timeline page already narrowed or grouped; each is optional."""
+
+    after: str | None
+    before: str | None
+    embed: bool
+    group: str | None
+    lane: str | None
+    fold: str | None
+
+
+def render_timeline_html(query: str, token: str, **options: Unpack[PageOptions]) -> str:
     """The ``/timeline`` page, primed with *query* and able to re-run it.
 
     The token is embedded rather than put in the URL, exactly as the map does:
@@ -140,7 +145,7 @@ def render_timeline_html(
     *group*, *lane* and *fold* open the page already grouped into swimlanes: the dimension of the
     swimlanes, the dimension of the lanes inside them, and which swimlanes start folded (``all`` or
     their keys). They go into the same data blob as the date bounds, for the same reason, and
-    are validated before they get here (``ster.time_shapes.is_dimension``).
+    are validated before they get here (``ster.viz_timeline.time_shapes.is_dimension``).
     """
     return (
         _PAGE.replace("__QUERY__", html.escape(query, quote=True))
@@ -152,17 +157,17 @@ def render_timeline_html(
             + _safe_json_for_script(
                 {
                     "token": token,
-                    "after": after,
-                    "before": before,
-                    "group": group,
-                    "lane": lane,
-                    "fold": fold,
+                    "after": options.get("after"),
+                    "before": options.get("before"),
+                    "group": options.get("group"),
+                    "lane": options.get("lane"),
+                    "fold": options.get("fold"),
                 }
             )
             + ";</script>",
         )
         .replace("__APP_JS__", _app_js())
-        .replace("__EMBED__", embed_style(_EMBED_HIDDEN) if embed else "")
+        .replace("__EMBED__", embed_style(_EMBED_HIDDEN) if options.get("embed") else "")
     )
 
 

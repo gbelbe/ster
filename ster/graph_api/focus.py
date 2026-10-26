@@ -48,7 +48,7 @@ def focused_timeline_query(graph: rdflib.Graph, focus: str) -> str:
     reason: a procedure reaches its events, its deadlines and its provenance, and
     those IRIs belong in the page rather than in a link nobody can send.
     """
-    from ..time_shapes import dated_from  # noqa: PLC0415
+    from ..viz_timeline.time_shapes import dated_from  # noqa: PLC0415
 
     reachable = dated_from(graph, rdflib.URIRef(focus))
     return _labelled_things_query(reachable)

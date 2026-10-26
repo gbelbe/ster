@@ -26,9 +26,11 @@ class Graph:
     def __init__(self, present: set[str], error: str = "", boom: Exception | None = None) -> None:
         self.present, self.error, self.boom = present, error, boom
         self.asked: list[str] = []
+        self.timeouts: list[float | None] = []
 
     def run(self, query: str, window: Window | None, timeout: float | None) -> Answer:
         self.asked.append(query)
+        self.timeouts.append(timeout)
         if self.boom:
             raise self.boom
         found = any(f"<{iri}>" in query for iri in self.present)
@@ -163,3 +165,11 @@ def test_names_that_were_checked_are_not_told_as_unchecked():
 
     assert [entry["term"] for entry in out.unknown] == ["zoo:q"]
     assert out.unchecked == []
+
+
+def test_the_ask_of_a_name_is_given_the_check_bound():
+    graph = Graph(set())
+
+    _unknown(graph, "SELECT ?s WHERE { ?s zoo:hasTail ?o }")
+
+    assert graph.timeouts and set(graph.timeouts) == {schema_check.CHECK_TIMEOUT_S}

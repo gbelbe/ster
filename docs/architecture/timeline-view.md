@@ -1,7 +1,7 @@
 # Timeline view — what it does, and how it is put together
 
-> Implemented. `ster/time_shapes.py`, `ster/time_results.py`,
-> `ster/timeline_html.py`, `ster/assets/timeline_app.js`, plus the routes and
+> Implemented. `ster/viz_timeline/time_shapes.py`, `ster/viz_timeline/time_results.py`,
+> `ster/viz_timeline/timeline_html.py`, `ster/viz_timeline/assets/timeline_app.js`, plus the routes and
 > bindings listed below.
 
 ## What the reader gets

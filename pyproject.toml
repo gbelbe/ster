@@ -235,6 +235,7 @@ pytest_add_cli_args_test_selection = [
     "tests/live/test_entity_view.py",
     "tests/tangled/unit/test_live_hierarchy.py",
     "tests/tangled/unit/test_type_vocabulary.py",
+    "tests/tangled/unit/test_live_schema_progress.py",
     "-m",
     "mutation",
 ]
@@ -421,7 +422,7 @@ forbidden_modules = ["ster.tui", "ster.nav", "ster.cli", "ster.plugins"]
 name = "viz-charts imports only the viz contract and the result profile"
 type = "forbidden"
 source_modules = ["ster.viz_charts"]
-forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.geo_map_html", "ster.timeline_html"]
+forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.geo_map_html", "ster.viz_timeline.timeline_html"]
 
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
@@ -490,7 +491,7 @@ name = "the visualisations import no query or MCP module"
 type = "forbidden"
 source_modules = [
     "ster.viz_vowl", "ster.viz_shared", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
-    "ster.timeline_html", "ster.time_results", "ster.time_shapes",
+    "ster.viz_timeline.timeline_html", "ster.viz_timeline.time_results", "ster.viz_timeline.time_shapes",
 ]
 forbidden_modules = [
     "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.view_links", "ster.graph_source",
@@ -502,7 +503,7 @@ allow_indirect_imports = true
 
 # The MCP layer names no view and loads no viz adapter: a query service runs with none installed, and the
 # viz tools reach MCP only through the registry (ster.viz_registry). One import is known and ignored: the
-# get_timeline tool reads the dated entities with ster.time_shapes; it goes when the timeline tool is a
+# get_timeline tool reads the dated entities with ster.viz_timeline.time_shapes; it goes when the timeline tool is a
 # viz tool and get_timeline becomes show_timeline (phase 4). Direct imports only, as for the contracts above.
 [[tool.importlinter.contracts]]
 name = "the MCP layer imports no view or viz adapter"
@@ -512,11 +513,11 @@ source_modules = [
     "ster.viz_offers",
 ]
 forbidden_modules = [
-    "ster.view_links", "ster.view_payload", "ster.time_shapes", "ster.time_results",
-    "ster.timeline_html", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
+    "ster.view_links", "ster.view_payload", "ster.viz_timeline.time_shapes", "ster.viz_timeline.time_results",
+    "ster.viz_timeline.timeline_html", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
     "ster.viz_vowl", "ster.viz_shared", "ster.viz",
 ]
-ignore_imports = ["ster.mcp_context -> ster.time_shapes"]
+ignore_imports = ["ster.mcp_context -> ster.viz_timeline.time_shapes"]
 allow_indirect_imports = true
 
 # The query side (SPARQL sources, shaping, the MCP layer) does not reach the terminal editor, so a query service

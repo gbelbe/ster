@@ -33,7 +33,7 @@ export default [
         ...globals.browser,
         cytoscape: "readonly",
         d3: "readonly",
-        // vis-timeline, vendored by ster/timeline_html.py for the frieze view
+        // vis-timeline, vendored by ster/viz_timeline/timeline_html.py for the frieze view
         vis: "readonly",
         // Chart.js and the drawing core of the charts viz tool (ster/viz_charts/assets)
         Chart: "readonly",

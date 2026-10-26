@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import rdflib
 
-from ster import time_results
+from ster.viz_timeline import time_results
 
 _2026_09_18 = "2026-09-18"
 _2026_08_18 = "2026-08-18"

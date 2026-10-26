@@ -11,7 +11,7 @@ import pytest
 from ster import mcp_context as mc
 from ster import store
 
-pytestmark = pytest.mark.mutation
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 from ster.model import (
     Concept,
     ConceptScheme,
@@ -24,6 +24,7 @@ from ster.model import (
 )
 
 NS = "https://example.org/zoo#"
+SEARCH_LIMIT = 2
 
 
 def _lbl(value: str, lang: str = "en") -> Label:
@@ -33,8 +34,7 @@ def _lbl(value: str, lang: str = "en") -> Label:
 @pytest.fixture
 def zoo() -> Taxonomy:
     """A small mixed SKOS + OWL taxonomy: Animal → Mammal → {Dog, Cat}."""
-    tax = Taxonomy()
-    tax.ontology_uri = "https://example.org/zoo"
+    tax = Taxonomy(ontology_uri="https://example.org/zoo")
     tax.schemes[NS + "Scheme"] = ConceptScheme(
         uri=NS + "Scheme",
         labels=[_lbl("Zoo Scheme")],
@@ -130,7 +130,7 @@ def test_search_entities_matches_label_substring_case_insensitive(zoo):
 
 
 def test_search_entities_respects_limit(zoo):
-    assert len(mc.search(zoo, "a", limit=2)) == 2
+    assert len(mc.search(zoo, "a", limit=SEARCH_LIMIT)) == SEARCH_LIMIT
 
 
 def test_search_entities_no_match_returns_empty(zoo):
@@ -274,8 +274,7 @@ def test_run_sparql_select_returns_columns_and_rows(tmp_path):
 def test_run_sparql_syntax_error_returns_error_payload(tmp_path):
     ttl = tmp_path / "zoo.ttl"
     ttl.write_text("<https://example.org/a> <https://example.org/b> <https://example.org/c> .\n")
-    tax = Taxonomy()
-    tax.file_path = ttl
+    tax = Taxonomy(file_path=ttl)
 
     out = mc.run_sparql(tax, "SELECT ?s WHERE {{{")
     assert out["error"] == "query_error"
@@ -312,9 +311,7 @@ def _tax_from(tmp_path, ttl: str, name: str = "vocab.ttl") -> Taxonomy:
     first write's stale cached graph instead of its own content."""
     path = tmp_path / name
     path.write_text(ttl, encoding="utf-8")
-    tax = Taxonomy()
-    tax.file_path = path
-    return tax
+    return Taxonomy(file_path=path)
 
 
 def test_vocabulary_reports_skos_shape_for_a_concept_scheme(tmp_path):
@@ -583,3 +580,44 @@ def test_sparql_payload_without_limit_returns_every_row(tmp_path):
 
     assert len(out["rows"]) == mc.SPARQL_ROW_LIMIT + 5
     assert "truncated" not in out
+
+
+def _described(**fields):
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    return SimpleNamespace(**fields)
+
+
+def test_a_description_prefers_the_definition_over_the_comment():
+    obj = _described(definitions=[Definition("en", "defined")], comments=[_lbl("commented")])
+
+    assert mc._descriptions(obj, "en") == ["defined"]
+
+
+def test_a_description_falls_back_to_the_comment_in_the_language_asked():
+    obj = _described(definitions=[], comments=[_lbl("commented", "en"), _lbl("commenté", "fr")])
+
+    assert mc._descriptions(obj, "fr") == ["commenté"]
+
+
+def test_an_entity_with_neither_definition_nor_comment_has_no_description():
+    assert mc._descriptions(_described(), "en") == []
+    assert mc._descriptions(_described(definitions=None, comments=None), "en") == []
+
+
+def test_the_timeline_link_of_nothing_in_particular_is_the_page_itself(monkeypatch):
+    monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://host", 8000))
+
+    assert mc._timeline_url() == "http://host:8000/timeline"
+    assert mc._timeline_url("https://ex.org/a b") == (
+        "http://host:8000/timeline?focus=https%3A//ex.org/a%20b"
+    )
+
+
+def test_the_timeline_link_is_empty_when_no_server_is_configured(monkeypatch):
+    def broken():
+        raise RuntimeError("no server")
+
+    monkeypatch.setattr("ster.api_server.load_server_config", broken)
+
+    assert mc._timeline_url("https://ex.org/a") == ""

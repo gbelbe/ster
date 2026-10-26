@@ -181,11 +181,11 @@ def located_count(graph: rdflib.Graph, result: QueryResult) -> int:
 def dated_count(graph: rdflib.Graph, result: QueryResult) -> int:
     """How many result rows can be put on a time axis.
 
-    Detection lives in :mod:`ster.time_results` and keys on literal datatypes,
+    Detection lives in :mod:`ster.viz_timeline.time_results` and keys on literal datatypes,
     so it works for any ontology rather than one vocabulary — the counterpart of
     :func:`located_count` for the timeline.
     """
-    from ster.time_results import dated_count as _dated_count  # noqa: PLC0415
+    from ster.viz_timeline.time_results import dated_count as _dated_count  # noqa: PLC0415
 
     return _dated_count(graph, result)
 

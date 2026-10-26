@@ -814,7 +814,7 @@ def timeline(
     import rdflib  # noqa: PLC0415
 
     from .store import full_graph_rdflib  # noqa: PLC0415
-    from .time_shapes import (  # noqa: PLC0415
+    from .viz_timeline.time_shapes import (  # noqa: PLC0415
         anything_dated,
         dated_from,
         is_dated,

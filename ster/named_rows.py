@@ -41,7 +41,7 @@ def dated_named(
     graph: rdflib.Graph, labels: list[str], after: str | None, before: str | None
 ) -> int:
     """How many entities named by *labels* carry a moment on the timeline."""
-    from .time_shapes import timeline_items  # noqa: PLC0415
+    from .viz_timeline.time_shapes import timeline_items  # noqa: PLC0415
 
     items = timeline_items(graph, entities_named(graph, labels), after, before)
     return len({item["uri"] for item in items})

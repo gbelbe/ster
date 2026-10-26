@@ -29,7 +29,7 @@ network; the first degrades to a CDN `<script src>` tag if it cannot reach one.
 
 ```
   ster/viz_vowl/_js_assets.py     cytoscape, cytoscape-fcose, cose-base,
-  ster/timeline_html.py           layout-base, cytoscape-expand-collapse,
+  ster/viz_timeline/timeline_html.py           layout-base, cytoscape-expand-collapse,
                                   d3-hierarchy, d3-path, d3-shape,
                                   vis-timeline
         │  viz_shared.vendored(filename, url)

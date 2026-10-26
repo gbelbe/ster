@@ -41,7 +41,7 @@ from typing import Final
 import rdflib
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
-from .viz_shared import (
+from ..viz_shared import (
     image_of,
     label_of,
     local_name,
@@ -118,7 +118,11 @@ def _sort_key(value: str) -> str:
     that does not have one, and inventing January is how a decade-scale axis
     ends up with every event on New Year's Day.
     """
-    return value if len(value) >= 10 else value + "-01-01"[len(value) - 10 :]
+    return (
+        value
+        if len(value) >= _FULL_DATE_LENGTH
+        else value + "-01-01"[len(value) - _FULL_DATE_LENGTH :]
+    )
 
 
 def _temporal_literals(graph: rdflib.Graph, node: rdflib.term.Node) -> list[tuple[str, str]]:
@@ -294,6 +298,9 @@ def lane_of(graph: rdflib.Graph, node: rdflib.term.Node) -> tuple[str, str]:
 # More groups than this is a list, not a grouping: offered nowhere, so a link that is unique per
 # entity (an id, a revision) never turns the page into a thousand collapsed rows.
 SWIMLANE_LIMIT: Final = 60
+MIN_SWIMLANES: Final = 2  # one group splits nothing
+_FULL_DATE_LENGTH: Final = 10  # YYYY-MM-DD
+_YEAR_MONTH_LENGTH: Final = 7  # YYYY-MM
 NO_SWIMLANE: Final = "(none)"
 _VALUE_CHARS: Final = 60  # a value longer than this is prose, not a category
 _WHEN_UNITS: Final = ("year", "quarter", "month")
@@ -321,7 +328,7 @@ def _bucket(start: str, unit: str) -> str:
     its year rather than being given a month it does not have — the rule :func:`_sort_key` states.
     """
     year = start[:4]
-    if unit == "year" or len(start) < 7 or not start[5:7].isdigit():
+    if unit == "year" or len(start) < _YEAR_MONTH_LENGTH or not start[5:7].isdigit():
         return year
     month = int(start[5:7])
     return f"{year}-Q{(month - 1) // 3 + 1}" if unit == "quarter" else f"{year}-{month:02d}"
@@ -439,7 +446,7 @@ def _link_dimensions(graph: rdflib.Graph, uris: list[str]) -> list[dict[str, obj
     return [
         _link_dimension(graph, kind, iri, by_target)
         for (kind, iri), by_target in _reached(graph, uris).items()
-        if 2 <= len(by_target) <= SWIMLANE_LIMIT and not is_provenance(iri)
+        if MIN_SWIMLANES <= len(by_target) <= SWIMLANE_LIMIT and not is_provenance(iri)
     ]
 
 
@@ -462,7 +469,7 @@ def groupings(
         lane_of(graph, rdflib.URIRef(u)) for u in uris if (rdflib.URIRef(u), None, None) in graph
     }
     classes.discard(("", "—"))
-    if 2 <= len(classes) <= SWIMLANE_LIMIT:
+    if MIN_SWIMLANES <= len(classes) <= SWIMLANE_LIMIT:
         out.append(
             {
                 "by": CLASS,
@@ -475,7 +482,7 @@ def groupings(
     starts = [str(i["start"]) for i in items or []]
     for unit in _WHEN_UNITS:
         buckets = {_bucket(start, unit) for start in starts}
-        if 2 <= len(buckets) <= SWIMLANE_LIMIT:
+        if MIN_SWIMLANES <= len(buckets) <= SWIMLANE_LIMIT:
             out.append(
                 {
                     "by": f"when:{unit}",
@@ -490,7 +497,7 @@ def groupings(
 
 
 def _note_of(graph: rdflib.Graph, node: rdflib.term.Node) -> str:
-    from .store import NOTE_PROPERTY_URI  # noqa: PLC0415
+    from ..store import NOTE_PROPERTY_URI  # noqa: PLC0415
 
     value = graph.value(node, rdflib.URIRef(NOTE_PROPERTY_URI))
     return str(value) if value is not None else ""

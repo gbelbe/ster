@@ -66,7 +66,7 @@ def validated_dimension(value: str | None, field_name: str, status: int = 400) -
     Like the date bounds, it reaches the timeline page's inline ``<script>``, so what passes is a
     fixed vocabulary plus an IRI with no whitespace; ``</script>`` cannot be spelled in it.
     """
-    from ..time_shapes import is_dimension  # noqa: PLC0415
+    from ..viz_timeline.time_shapes import is_dimension  # noqa: PLC0415
 
     if not value:
         return None

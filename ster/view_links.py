@@ -46,7 +46,7 @@ class TimelineOptions(DateRange):
     """A :class:`DateRange` that also says how the timeline opens: grouped, and folded.
 
     *group* is the swimlane dimension and *lane* the dimension of the lanes inside each (see
-    :func:`ster.time_shapes.is_dimension` for the spelling); *fold* is ``all`` or a comma-separated
+    :func:`ster.viz_timeline.time_shapes.is_dimension` for the spelling); *fold* is ``all`` or a comma-separated
     list of swimlane keys. They ride in the link, like the dates, so a view an agent builds opens
     the way the agent meant it. Only the timeline reads them.
     """
@@ -132,7 +132,7 @@ def timeline_url(
     return url + ("&embed=1" if embed else "")
 
 
-def is_graphable(result: QueryResult) -> bool:
+def is_graphable(result: QueryResult) -> bool:  # noqa: V103  # used by view_payload and the TUI
     """True when *result* is triples the graph view can draw."""
     return bool(result.rows) and result.query_type in GRAPHABLE_QUERY_TYPES
 
@@ -158,8 +158,8 @@ def dated_count(taxonomy: Taxonomy, result: QueryResult, date_range: DateRange =
     included, so a bounded query does not get counted as if it were not.
     """
     from .store import full_graph_rdflib  # noqa: PLC0415
-    from .time_shapes import timeline_items  # noqa: PLC0415
     from .viz_shared import is_uri  # noqa: PLC0415
+    from .viz_timeline.time_shapes import timeline_items  # noqa: PLC0415
 
     uris = list(dict.fromkeys(cell for row in result.rows for cell in row if is_uri(str(cell))))
     if not uris:
@@ -236,14 +236,16 @@ class ViewLink:
     count: int
 
 
-def assess(
-    taxonomy: Taxonomy,
-    result: QueryResult,
-    sparql: str,
-    view: str,
-    base: str | None = None,
-    date_range: DateRange = _NO_RANGE,
-) -> ViewLink:
+@dataclass(frozen=True)
+class ViewAsk:
+    """Which *view* of a result is wanted, reached on which server *base*, narrowed by which *date_range*."""
+
+    view: str
+    base: str | None = None
+    date_range: DateRange = _NO_RANGE
+
+
+def assess(taxonomy: Taxonomy, result: QueryResult, sparql: str, ask: ViewAsk) -> ViewLink:
     """How *result* would look as *view*: a link with a count, or a reason.
 
     *base* is the server address a request arrived on. A request that arrived
@@ -255,6 +257,7 @@ def assess(
     would fix it, because "no" without a next step is the answer that gets
     retried verbatim.
     """
+    view, base, date_range = ask.view, ask.base, ask.date_range
     spec = _VIEWS.get(view)
     if spec is None:
         return ViewLink(None, f"unknown view {view!r} — expected one of {', '.join(VIEWS)}", 0)
@@ -267,7 +270,7 @@ def assess(
     return ViewLink(spec.url(sparql, base, date_range), None, count)
 
 
-def link_for(  # noqa: PLR0913 - the positional API its callers share; a parameter object is its own change
+def link_for(  # noqa: V103, PLR0913  # the positional API its callers share; a parameter object is its own change
     taxonomy: Taxonomy,
     result: QueryResult,
     sparql: str,
@@ -276,7 +279,7 @@ def link_for(  # noqa: PLR0913 - the positional API its callers share; a paramet
     date_range: DateRange = _NO_RANGE,
 ) -> tuple[str | None, str | None]:
     """``(url, unavailable_reason)`` for opening *result* as *view*; exactly one is set."""
-    link = assess(taxonomy, result, sparql, view, base, date_range)
+    link = assess(taxonomy, result, sparql, ViewAsk(view, base, date_range))
     return link.url, link.reason
 
 
@@ -304,7 +307,7 @@ def annotate(
     if not view:
         return payload
     date_range, ignored = _usable_options(date_range)
-    link = assess(taxonomy, result, sparql, view, base, date_range)
+    link = assess(taxonomy, result, sparql, ViewAsk(view, base, date_range))
     payload["view_url"] = link.url
     payload["view_unavailable"] = link.reason
     payload["view_count"] = link.count
@@ -328,7 +331,7 @@ def _usable_options(date_range: DateRange) -> tuple[DateRange, str]:
     A bad option does not fail the call: the agent still gets its rows and a working link, plus
     the reason the link is not grouped the way it asked.
     """
-    from .time_shapes import is_dimension  # noqa: PLC0415
+    from .viz_timeline.time_shapes import is_dimension  # noqa: PLC0415
 
     if not isinstance(date_range, TimelineOptions):
         return date_range, ""
@@ -359,8 +362,8 @@ def timeline_groupings(
 ) -> list[dict[str, Any]]:
     """The ways the timeline of *result* could be grouped: ``{by, label, targets}``, best first."""
     from .store import full_graph_rdflib  # noqa: PLC0415
-    from .time_shapes import groupings, timeline_items  # noqa: PLC0415
     from .viz_shared import is_uri  # noqa: PLC0415
+    from .viz_timeline.time_shapes import groupings, timeline_items  # noqa: PLC0415
 
     uris = list(dict.fromkeys(cell for row in result.rows for cell in row if is_uri(str(cell))))
     graph = full_graph_rdflib(taxonomy)

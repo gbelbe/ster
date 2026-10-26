@@ -17,9 +17,9 @@ from textual.widgets import TextArea
 
 from ster.graph_api.focus import focused_timeline_query
 from ster.model import Label, RDFClass, Taxonomy
-from ster.timeline_html import DEFAULT_TIMELINE_QUERY
 from ster.tui import query
 from ster.tui.query_screen import QueryScreen
+from ster.viz_timeline.timeline_html import DEFAULT_TIMELINE_QUERY
 
 NS = "https://ex.org/t#"
 
@@ -185,8 +185,8 @@ def test_the_shortcut_reports_a_server_that_is_not_running() -> None:
 
 
 def test_a_selection_that_reaches_dates_becomes_the_focus() -> None:
-    from ster.time_shapes import dated_from
     from ster.tui.app import OntologyApp
+    from ster.viz_timeline.time_shapes import dated_from
 
     graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
     app = OntologyApp(_tax(), source="demo.ttl")
@@ -195,8 +195,8 @@ def test_a_selection_that_reaches_dates_becomes_the_focus() -> None:
 
 
 def test_a_selection_that_reaches_nothing_says_so_and_shows_everything() -> None:
-    from ster.time_shapes import dated_from
     from ster.tui.app import OntologyApp
+    from ster.viz_timeline.time_shapes import dated_from
 
     notices: list[str] = []
     graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
@@ -209,8 +209,8 @@ def test_a_selection_that_reaches_nothing_says_so_and_shows_everything() -> None
 
 
 def test_no_selection_means_no_focus() -> None:
-    from ster.time_shapes import dated_from
     from ster.tui.app import OntologyApp
+    from ster.viz_timeline.time_shapes import dated_from
 
     app = OntologyApp(_tax(), source="demo.ttl")
     app._detail_uri = ""

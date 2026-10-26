@@ -113,7 +113,7 @@
 
   /* after/before travel with every resolution, not just the first: they filter
      which *moments* of an already-selected entity come back (server-side, in
-     ster.time_shapes — see its docstring for why an entity dated twice cannot
+     ster.viz_timeline.time_shapes — see its docstring for why an entity dated twice cannot
      be split any other way), so changing the range has to ask again rather
      than hide rows the client already has. Empty means unbounded, same as the
      server's own default. */

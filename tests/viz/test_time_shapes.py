@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import time_shapes
+from ster.viz_timeline import time_shapes
 
 TARGETS_PER_PREDICATE = 2
 
@@ -30,6 +30,8 @@ STORY = "Story"
 TARGETS = "targets"
 GROUPLABEL = "groupLabel"
 
+TWO = 2  # moments, or items, in the cases below that count them
+FOUR = 4  # 2 products x 2 statuses
 NS = "https://example.org/time#"
 
 _PREFIXES = (
@@ -89,7 +91,7 @@ def test_two_unrelated_dates_stay_two_instants() -> None:
         '       prov:generatedAtTime "2026-09-15"^^xsd:date .'
     )
     moments = time_shapes.moments_of(graph, _node("plu"))
-    assert len(moments) == 2
+    assert len(moments) == TWO
     assert all(m.kind == INSTANT for m in moments)
 
 
@@ -167,7 +169,7 @@ def test_one_item_per_moment_not_per_entity() -> None:
         '       prov:generatedAtTime "2026-09-15"^^xsd:date .'
     )
     items = time_shapes.timeline_items(graph, [NS + "doc"])
-    assert len(items) == 2
+    assert len(items) == TWO
     assert {item["label"] for item in items} == {"Notice"}
     assert {item["id"] for item in items} == {NS + "doc#0", NS + "doc#1"}
 
@@ -350,7 +352,7 @@ def test_a_story_in_two_products_appears_in_both_with_distinct_ids() -> None:
     items = time_shapes.timeline_items(graph, [NS + "s"], group_by=_BY_PRODUCT)
 
     assert sorted(i[SWIMLANELABEL] for i in items) == ["A", "B"]
-    assert len({i["id"] for i in items}) == 2  # a click must still name one of them
+    assert len({i["id"] for i in items}) == TWO  # a click must still name one of them
 
 
 def test_the_offered_groupings_are_the_links_that_make_a_usable_lane_set() -> None:
@@ -517,8 +519,8 @@ def test_two_dimensions_of_two_values_each_still_give_unique_ids() -> None:
 
     items = time_shapes.timeline_items(graph, [NS + "s"], group_by=_BY_PRODUCT, lane_by=_STATUS)
 
-    assert len(items) == 4  # 2 products x 2 statuses: in every one of them
-    assert len({i["id"] for i in items}) == 4
+    assert len(items) == FOUR  # 2 products x 2 statuses: in every one of them
+    assert len({i["id"] for i in items}) == FOUR
 
 
 def test_every_kind_of_dimension_is_discovered_from_the_data() -> None:

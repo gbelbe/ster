@@ -35,7 +35,7 @@ import pytest
 # ending in _CDN, plus page templates that hard-code a <script src>.
 _MODULES_WITH_CDN_CONSTANTS = (
     "ster.viz_vowl._js_assets",
-    "ster.timeline_html",
+    "ster.viz_timeline.timeline_html",
 )
 _MODULES_WITH_INLINE_URLS = ("ster/geo_map_html.py",)
 

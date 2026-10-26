@@ -173,7 +173,7 @@ class _ActionsMixin(_AppState):
         all.
         """
         from ster.store import full_graph_rdflib  # noqa: PLC0415
-        from ster.time_shapes import anything_dated, dated_from  # noqa: PLC0415
+        from ster.viz_timeline.time_shapes import anything_dated, dated_from  # noqa: PLC0415
 
         from .. import query as _query
 

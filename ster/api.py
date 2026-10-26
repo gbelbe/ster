@@ -452,7 +452,10 @@ class _TimelinePage:  # pylint: disable=too-many-instance-attributes  # a reques
 
 
 def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> HTMLResponse:
-    from .timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html  # noqa: PLC0415
+    from .viz_timeline.timeline_html import (  # noqa: PLC0415
+        DEFAULT_TIMELINE_QUERY,
+        render_timeline_html,
+    )
 
     query = ask.sparql or (
         focused_timeline_query(graph_for_locate(_st[_LIT_TAXONOMY]), ask.focus) if ask.focus else ""
@@ -469,9 +472,9 @@ def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> H
         render_timeline_html(
             query or DEFAULT_TIMELINE_QUERY,
             token,
-            after_value,
-            before_value,
-            ask.embed,
+            after=after_value,
+            before=before_value,
+            embed=ask.embed,
             group=validated_dimension(ask.group, "group"),
             lane=validated_dimension(ask.lane, "lane"),
             fold=validated_fold(ask.fold),
@@ -535,7 +538,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         lane: str = Query(default="", alias="lane"),
         fold: str = Query(default="", alias="fold"),
     ) -> HTMLResponse:
-        """A live frieze of a SPARQL result — see :mod:`ster.timeline_html`.
+        """A live frieze of a SPARQL result — see :mod:`ster.viz_timeline.timeline_html`.
 
         Opens like ``/map``: no token in the URL, one embedded in the page so its
         own calls to ``/api/sparql_query`` and ``/api/timeline`` authenticate.
@@ -1287,7 +1290,7 @@ def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         the same reason /api/locate parses WKT on the server.
         """
         from .named_rows import dated_named  # noqa: PLC0415
-        from .time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
+        from .viz_timeline.time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
 
         graph = graph_for_locate(_tax())
         group_by = validated_dimension(body.group_by, "group_by", 422)

@@ -19,11 +19,12 @@ from fastapi.testclient import TestClient
 from ster import store
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Label, LabelType, RDFClass, Taxonomy
-from ster.timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html
+from ster.viz_timeline.timeline_html import DEFAULT_TIMELINE_QUERY, render_timeline_html
 from tests.support.rendered_page import main_inline_script
 
 NS = "https://example.org/onto#"
 TOKEN = "test-token"
+MIN_IDLE_CALLS = 4  # the app layer settles after load, filter, zoom and resize
 
 
 def _taxonomy() -> Taxonomy:
@@ -145,7 +146,9 @@ def test_the_app_layer_script_parses(tmp_path) -> None:
     from importlib.resources import files
 
     script = tmp_path / "app.js"
-    script.write_text((files("ster") / "assets" / "timeline_app.js").read_text(encoding="utf-8"))
+    script.write_text(
+        (files("ster") / "viz_timeline" / "assets" / "timeline_app.js").read_text(encoding="utf-8")
+    )
     done = subprocess.run(  # noqa: S603
         [node, "--check", str(script)], capture_output=True, text=True, check=False
     )
@@ -155,7 +158,9 @@ def test_the_app_layer_script_parses(tmp_path) -> None:
 def _app_js() -> str:
     from importlib.resources import files
 
-    return (files("ster") / "assets" / "timeline_app.js").read_text(encoding="utf-8")
+    return (files("ster") / "viz_timeline" / "assets" / "timeline_app.js").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_date_only_events_are_drawn_as_points_and_periods_as_boxes() -> None:
@@ -511,7 +516,7 @@ def test_every_step_of_loading_reports_progress_and_every_exit_clears_the_cover(
     for step in ("Running the query", "looking up their moments", "Drawing "):
         assert step in app_layer
     # started in load() and reresolve(); cleared on success, on an empty result and on both errors
-    assert app_layer.count("idle();") >= 4
+    assert app_layer.count("idle();") >= MIN_IDLE_CALLS
     assert "readJson(r, 5, 30)" in app_layer and "readJson(r, 40, 80)" in app_layer
 
 

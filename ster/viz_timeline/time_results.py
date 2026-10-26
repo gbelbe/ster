@@ -6,7 +6,7 @@ count, in this order:
 1. a column that holds a date outright, because the query said so and should be
    believed — ``?date``, ``?start``, ``?when`` and their usual spellings;
 2. a URI-valued cell whose entity carries a temporal literal, resolved through
-   :mod:`ster.time_shapes`.
+   :mod:`ster.viz_timeline.time_shapes`.
 
 The second is what makes the view usable on an ordinary query: ``SELECT ?action
 ?label`` returns no dates at all, and yet every one of those actions has a
@@ -24,9 +24,9 @@ from dataclasses import dataclass
 
 import rdflib
 
-from .time_shapes import is_dated, moments_of
-from .viz_shared import is_uri as is_uri
-from .viz_shared import label_of as label_of
+from ..viz_shared import is_uri as is_uri
+from ..viz_shared import label_of as label_of
+from .time_shapes import moments_of
 
 # Column names taken to hold a date outright, matched case-insensitively. Both
 # languages of the files ster is used on, because a French ontology writes
@@ -167,8 +167,3 @@ def has_timedata(graph: rdflib.Graph, result: object) -> bool:
 def dated_count(graph: rdflib.Graph, result: object) -> int:
     """How many rows can be placed — what the status line reports."""
     return len(timeline(graph, result))
-
-
-def entities_dated(graph: rdflib.Graph, uris: list[str]) -> list[str]:
-    """Those *uris* the graph can date, in the order given."""
-    return [uri for uri in uris if is_dated(graph, rdflib.URIRef(uri))]
