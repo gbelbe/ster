@@ -14,10 +14,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from rdflib import Graph
+
 from ..model import Taxonomy
 from .entities import class_out, individuals_out
 from .errors import Refused
 from .models import IndividualOut, SchemaOut
+from .places import graph_for_locate
 
 _RETRY_AFTER_SECONDS = "10"
 
@@ -61,6 +64,10 @@ class GraphService:
     def warmup_status(self) -> dict[str, Any]:
         """Whether the graph is ready to query and how far loading has got; answers while it loads."""
         return self._readers.warmup.status(self._taxonomy())
+
+    def graph(self) -> Graph:
+        """The session as one RDF graph, for the views that look things up in it; read it, never change it."""
+        return graph_for_locate(self._taxonomy())
 
     def overview(self, lang: str) -> dict[str, Any]:
         """What this ontology is and how much of each thing it holds."""

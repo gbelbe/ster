@@ -40,12 +40,13 @@ class FakeTool:
         return ToolSamples(shows=(some,), does_not_show=(Sample("none", ("x",), ()),))
 
 
-class RecordingHost:
+class RecordingHost:  # noqa: V103  # used by the tool tests
     """A PageHost over a dict, to see what a tool mounted."""
 
     def __init__(self) -> None:
         self.pages: dict[str, object] = {}
         self.asset_dirs: list[Path] = []
+        self.apis: dict[str, object] = {}
 
     def page(self, path, handler) -> None:
         self.pages[path] = handler
@@ -53,11 +54,14 @@ class RecordingHost:
     def assets(self, directory: Path) -> None:
         self.asset_dirs.append(directory)
 
+    def api(self, path, handler) -> None:
+        self.apis[path] = handler
+
     def render(self, path: str, embed: bool = False) -> str:
         return self.pages[path](PageRequest({}, embed))  # type: ignore[operator]
 
 
-class EscapingTool(FakeTool):
+class EscapingTool(FakeTool):  # noqa: V103  # used by the conformance tests
     """A well-behaved tool: it escapes what it is given, and says which cells would break a page."""
 
     def mount(self, host: PageHost) -> None:

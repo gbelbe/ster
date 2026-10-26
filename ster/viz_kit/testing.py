@@ -42,6 +42,7 @@ from ster.result_profile import ResultProfile, profile_of
 from ster.viz_registry import VizRegistry
 from ster.viz_tool import (
     CONTRACT_VERSION,
+    ApiHandler,
     PageHandler,
     PageRequest,
     Sample,
@@ -110,6 +111,7 @@ class BarePageHost:
         self.pages: dict[str, PageHandler] = {}
         self.duplicates: list[str] = []
         self.asset_dirs: list[Path] = []
+        self.apis: dict[str, ApiHandler] = {}
 
     def page(self, path: str, handler: PageHandler) -> None:
         if path in self.pages:
@@ -118,6 +120,11 @@ class BarePageHost:
 
     def assets(self, directory: Path) -> None:
         self.asset_dirs.append(directory)
+
+    def api(self, path: str, handler: ApiHandler) -> None:
+        if path in self.apis:
+            self.duplicates.append(f"api {path}")
+        self.apis[path] = handler
 
     def render(self, path: str, query: dict[str, str] | None = None, embed: bool = False) -> str:
         return self.pages[path](PageRequest(query or {}, embed))
@@ -222,9 +229,9 @@ class VizToolConformance:
     def test_mount(self) -> None:
         """Routes are well formed and unique, assets exist, nothing loads from a CDN."""
         _, host = self._mounted()
-        assert host.pages or host.asset_dirs, "the tool mounted nothing"
+        assert host.pages or host.asset_dirs or host.apis, "the tool mounted nothing"
         assert not host.duplicates, f"routes declared twice: {host.duplicates}"
-        for path in host.pages:
+        for path in (*host.pages, *host.apis):
             assert path.startswith("/") and ".." not in path, f"bad route {path!r}"
         for directory in host.asset_dirs:
             assert directory.is_dir(), f"asset directory {directory} does not exist"

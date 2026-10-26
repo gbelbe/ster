@@ -7,6 +7,9 @@ A viz tool (graph, map, timeline, charts) plays two roles, and the contract name
 * **driving**: the tool is given a :class:`PageHost` and mounts its pages and assets on it
   (:meth:`VizTool.mount`), so it never imports the web framework the host runs on.
 
+A tool that needs data of its own (the timeline dates entities, the map places them) declares data routes with
+:meth:`PageHost.api` and reads through the :class:`DataAccess` it is given.
+
 The descriptor is data. The platform derives everything it can from it (the capabilities list,
 the ``show_<view>`` MCP tool, the TUI action), so adding a tool means writing the tool, not
 wiring it in. This module imports nothing of ster beyond the profile, so a tool built on it
@@ -19,9 +22,12 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Final, Protocol, runtime_checkable
 
 from .result_profile import ResultProfile
+
+if TYPE_CHECKING:
+    from rdflib import Graph
 
 ENTRY_POINT_GROUP: Final = "ster.viz_tools"
 """Where a tool declares itself: one entry point per tool, a callable that returns it."""
@@ -45,7 +51,7 @@ class ViewDescriptor:
     name: str
     kind: str
     label: str
-    description: str = ""
+    description: str = ""  # noqa: V107  # listed by the capabilities route
     parameters: Mapping[str, Any] = field(default_factory=lambda: {"type": "object"})
     contract_version: int = CONTRACT_VERSION
 
@@ -107,6 +113,36 @@ class PageRequest:
 PageHandler = Callable[[PageRequest], str]
 
 
+@dataclass(frozen=True)
+class ApiRequest:
+    """What a data handler receives: the JSON object the page posted."""
+
+    body: Mapping[str, Any]
+
+
+class DataAccess(Protocol):
+    """What a tool may read, handed in by the host with each call: the contract's read side.
+
+    A tool never reaches for the session itself; it asks for the data here, so a host can serve it from a
+    file, an endpoint or a fake.
+    """
+
+    def graph(self) -> Graph:
+        """The session's data as one RDF graph. Look things up in it; never change it."""
+
+
+class ViewRefused(ValueError):  # noqa: N818  # named for what the tool does, like Refused in graph-api
+    """A data handler refuses a request, and says why. *status* is the code an HTTP host answers with."""
+
+    def __init__(self, detail: str, status: int = 400) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.status = status
+
+
+ApiHandler = Callable[[ApiRequest, DataAccess], Mapping[str, Any]]
+
+
 class PageHost(Protocol):
     """Where a tool mounts its pages: the driving side of the contract.
 
@@ -119,6 +155,14 @@ class PageHost(Protocol):
 
     def assets(self, directory: Path) -> None:
         """Serve the files of *directory* under the tool's own asset prefix."""
+
+    def api(self, path: str, handler: ApiHandler) -> None:
+        """Answer ``POST <prefix>/api<path>`` with the JSON object *handler* returns.
+
+        The host checks the caller's token before the handler runs, hands it a :class:`DataAccess`, and
+        turns a :class:`ViewRefused` into the refusal it names. A page reaches it with the token the host
+        put in the page, so a tool's data route is as private as the read API it stands beside.
+        """
 
 
 @dataclass(frozen=True)

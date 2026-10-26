@@ -5,16 +5,39 @@ from __future__ import annotations
 from http import HTTPStatus
 from pathlib import Path
 
-from fastapi import FastAPI
+import rdflib
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from ster.graph_http.page_host import FastApiPageHost, mount_views, with_token
 from ster.viz_registry import VizRegistry
+from ster.viz_tool import ViewRefused
 from tests.support.fake_viz import FakeTool
 
 NO_STORE = "no-cache, no-store, must-revalidate"
 TOKEN = "tok-123"
 META = '<meta name="ster-api-token" content="tok-123">'
+
+
+class _Data:
+    """What the host hands a data route: a graph of two triples."""
+
+    def graph(self) -> rdflib.Graph:
+        graph = rdflib.Graph()
+        graph.parse(
+            data="@prefix ex: <https://example.org/> . ex:a ex:p ex:b, ex:c .", format="turtle"
+        )
+        return graph
+
+
+def _allow() -> None:
+    """An authentication that lets every caller in."""
+
+
+def _need_the_token(authorization: str | None = Header(default=None)) -> None:
+    """An authentication that wants ``Authorization: Bearer <token>``."""
+    if authorization != f"Bearer {TOKEN}":
+        raise HTTPException(status_code=HTTPStatus.UNAUTHORIZED, detail="Unauthorized")
 
 
 class _PageTool(FakeTool):
@@ -33,7 +56,7 @@ class _PageTool(FakeTool):
 
 def _client(*tools: _PageTool) -> TestClient:
     app = FastAPI()
-    mount_views(app, VizRegistry(tools), TOKEN)
+    mount_views(app, VizRegistry(tools), TOKEN, _Data(), _allow)
     return TestClient(app)
 
 
@@ -92,7 +115,13 @@ def test_assets_are_served_under_the_tool_s_own_prefix(tmp_path: Path) -> None:
 
 def test_a_tool_that_is_not_enabled_mounts_nothing() -> None:
     app = FastAPI()
-    mount_views(app, VizRegistry([_PageTool("charts"), _PageTool("map")], enabled=["map"]), TOKEN)
+    mount_views(
+        app,
+        VizRegistry([_PageTool("charts"), _PageTool("map")], enabled=["map"]),
+        TOKEN,
+        _Data(),
+        _allow,
+    )
     client = TestClient(app)
 
     assert client.get("/views/map/").status_code == HTTPStatus.OK
@@ -101,14 +130,14 @@ def test_a_tool_that_is_not_enabled_mounts_nothing() -> None:
 
 def test_a_server_with_no_tool_has_no_view() -> None:
     app = FastAPI()
-    mount_views(app, VizRegistry(()), TOKEN)
+    mount_views(app, VizRegistry(()), TOKEN, _Data(), _allow)
 
     assert TestClient(app).get("/views/charts/").status_code == HTTPStatus.NOT_FOUND
 
 
 def test_the_host_of_a_tool_is_built_from_its_name() -> None:
     app = FastAPI()
-    FastApiPageHost(app, "charts", TOKEN).page("/x", lambda request: "x")
+    FastApiPageHost(app, "charts", TOKEN, _Data(), _allow).page("/x", lambda request: "x")
 
     assert TestClient(app).get("/views/charts/x").text == META + "x"
 
@@ -144,3 +173,76 @@ def test_a_served_page_carries_the_token_its_tool_can_read() -> None:
     response = _client(Tool("charts")).get("/views/charts/")
 
     assert response.text == f"<html><head>{META}</head><body>x</body></html>"
+
+
+# ── data routes: POST /views/<name>/api<path> ─────────────────────────────────
+
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+TRIPLES = "/views/dates/api/triples"
+ASKED = "asked"
+
+
+class _DataTool(FakeTool):
+    """A tool with two data routes: one counts the triples it can read, one refuses."""
+
+    def mount(self, host) -> None:
+        host.api(
+            "/triples", lambda request, data: {"triples": len(data.graph()), ASKED: request.body}
+        )
+
+        def refuse(request, data):
+            raise ViewRefused("nothing to see", status=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+        host.api("/refuse", refuse)
+
+
+def _data_client(check_auth=_need_the_token) -> TestClient:
+    app = FastAPI()
+    mount_views(app, VizRegistry([_DataTool("dates")]), TOKEN, _Data(), check_auth)
+    return TestClient(app)
+
+
+def test_a_data_route_answers_json_from_the_data_it_is_given() -> None:
+    response = _data_client().post(TRIPLES, json={"uris": ["x"]}, headers=AUTH)
+
+    assert (response.status_code, response.json()) == (
+        HTTPStatus.OK,
+        {"triples": 2, ASKED: {"uris": ["x"]}},
+    )
+
+
+def test_a_data_route_without_a_body_gets_an_empty_one() -> None:
+    response = _data_client().post(TRIPLES, headers=AUTH)
+
+    assert response.json()[ASKED] == {}
+
+
+def test_a_data_route_wants_the_token_before_the_handler_runs() -> None:
+    client = _data_client()
+
+    assert client.post(TRIPLES, json={}).status_code == HTTPStatus.UNAUTHORIZED
+    wrong = {"Authorization": "Bearer nope"}
+    assert client.post(TRIPLES, json={}, headers=wrong).status_code == HTTPStatus.UNAUTHORIZED
+
+
+def test_a_refusal_from_a_data_route_becomes_its_status_and_detail() -> None:
+    response = _data_client().post("/views/dates/api/refuse", json={}, headers=AUTH)
+
+    assert (response.status_code, response.json()) == (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        {"detail": "nothing to see"},
+    )
+
+
+def test_a_data_route_is_post_only_and_under_the_tool_s_own_prefix() -> None:
+    client = _data_client()
+
+    assert client.get(TRIPLES, headers=AUTH).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+    assert (
+        client.post("/views/other/api/triples", json={}, headers=AUTH).status_code
+        == HTTPStatus.NOT_FOUND
+    )
+
+
+def test_a_view_refusal_defaults_to_a_bad_request() -> None:
+    assert ViewRefused("no").status == HTTPStatus.BAD_REQUEST

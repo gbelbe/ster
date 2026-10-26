@@ -375,7 +375,7 @@ def create_app(  # noqa: V103  # api_server and the tests call it
     registry = options.get("viz_registry") or VizRegistry(())
     app.state.viz_registry = registry
     _register_capabilities(app, _check_auth, registry)
-    mount_views(app, registry, token)
+    mount_views(app, registry, token, service, _check_auth)
 
     return app
 

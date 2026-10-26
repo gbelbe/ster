@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..viz_registry import VizRegistry
-from ..viz_tool import PageHandler, PageRequest
+from ..viz_tool import ApiHandler, ApiRequest, DataAccess, PageHandler, PageRequest, ViewRefused
 
 VIEWS_PREFIX = "/views"
 ASSETS_PATH = "/assets"
@@ -42,9 +44,13 @@ def with_token(page: str, token: str) -> str:
 class FastApiPageHost:
     """A :class:`~ster.viz_tool.PageHost` over a FastAPI app, for one tool."""
 
-    def __init__(self, app: FastAPI, name: str, token: str) -> None:
+    def __init__(
+        self, app: FastAPI, name: str, token: str, data: DataAccess, check_auth: Callable[..., None]
+    ) -> None:
         self._app = app
         self._token = token
+        self._data = data
+        self._check_auth = check_auth
         self._prefix = f"{VIEWS_PREFIX}/{name}"
         self._name = name
 
@@ -62,6 +68,21 @@ class FastApiPageHost:
         if path == "/":
             self._app.get(self._prefix, response_class=HTMLResponse, include_in_schema=False)(view)
 
+    def api(self, path: str, handler: ApiHandler) -> None:
+        """Answer ``POST /views/<name>/api<path>`` with the JSON *handler* returns, for a caller with the token."""
+        data, check_auth = self._data, self._check_auth
+
+        def call(
+            body: dict[str, Any] | None = Body(default=None),
+            _: None = Depends(check_auth),
+        ) -> JSONResponse:
+            try:
+                return JSONResponse(dict(handler(ApiRequest(body or {}), data)))
+            except ViewRefused as refused:
+                raise HTTPException(status_code=refused.status, detail=refused.detail) from refused
+
+        self._app.post(f"{self._prefix}/api{path}", include_in_schema=False)(call)
+
     def assets(self, directory: Path) -> None:
         """Serve the files of *directory* at ``/views/<name>/assets``."""
         self._app.mount(
@@ -71,7 +92,16 @@ class FastApiPageHost:
         )
 
 
-def mount_views(app: FastAPI, registry: VizRegistry, token: str) -> None:
-    """Let every enabled tool of *registry* mount its pages and assets on *app*; its pages carry *token*."""
+def mount_views(
+    app: FastAPI,
+    registry: VizRegistry,
+    token: str,
+    data: DataAccess,
+    check_auth: Callable[..., None],
+) -> None:
+    """Let every enabled tool of *registry* mount its pages, assets and data routes on *app*.
+
+    Its pages carry *token*; its data routes are guarded by *check_auth* and read through *data*.
+    """
     for tool in registry.tools:
-        tool.mount(FastApiPageHost(app, tool.descriptor.name, token))
+        tool.mount(FastApiPageHost(app, tool.descriptor.name, token, data, check_auth))

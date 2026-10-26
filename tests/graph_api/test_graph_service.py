@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 import pytest
+import rdflib
 
 from ster.graph_api.errors import Refused
 from ster.graph_api.service import GraphService, Readers
@@ -12,6 +13,7 @@ from ster.model import Label, LabelType, OWLIndividual, RDFClass, Taxonomy
 
 NS = "https://example.org/onto#"
 SECONDS_LEFT = 7
+ANIMAL = NS + "Animal"
 NOT_FOUND = 404
 UNAVAILABLE = 503
 
@@ -23,7 +25,7 @@ def _taxonomy() -> Taxonomy:
         taxonomy.owl_classes[NS + name] = RDFClass(
             uri=NS + name, labels=[Label(lang="en", value=name, type=LabelType.PREF)]
         )
-    taxonomy.owl_classes[NS + "Dog"].sub_class_of = [NS + "Animal"]
+    taxonomy.owl_classes[NS + "Dog"].sub_class_of = [ANIMAL]  # noqa: V101  # class_out reads it
     taxonomy.owl_individuals[NS + "Fido"] = OWLIndividual(uri=NS + "Fido", types=[NS + "Dog"])
     taxonomy.owl_individuals[NS + "Saw"] = OWLIndividual(uri=NS + "Saw", types=[NS + "Tool"])
     return taxonomy
@@ -79,8 +81,8 @@ def test_every_class_comes_back_with_its_children() -> None:
 
     classes = {each.uri: each for each in service.classes().classes}
 
-    assert set(classes) == {NS + "Animal", NS + "Dog", NS + "Tool"}
-    assert classes[NS + "Animal"].child_classes == [NS + "Dog"]
+    assert set(classes) == {ANIMAL, NS + "Dog", NS + "Tool"}
+    assert classes[ANIMAL].child_classes == [NS + "Dog"]
 
 
 def test_one_class_comes_back_alone() -> None:
@@ -145,3 +147,16 @@ def test_a_query_is_run_on_the_session_taxonomy_with_the_options_given() -> None
     assert world.asked == [
         (world.taxonomy, "SELECT 1", "map", "http://host/", {"limit": 5, "offset": 2})
     ]
+
+
+def test_the_session_is_one_rdf_graph_of_its_taxonomy() -> None:
+    world = _service()
+
+    graph = world.service.graph()
+
+    assert (rdflib.URIRef(NS + "Dog"), rdflib.RDF.type, rdflib.OWL.Class) in graph
+    assert (
+        rdflib.URIRef(NS + "Dog"),
+        rdflib.RDFS.subClassOf,
+        rdflib.URIRef(ANIMAL),
+    ) in graph
