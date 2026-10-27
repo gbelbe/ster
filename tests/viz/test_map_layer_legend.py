@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 LEGENDURL = "legendUrl"
 
@@ -88,7 +88,7 @@ def test_a_stated_legend_must_be_http(graph):
 
 
 def test_the_page_shows_a_legend_when_a_layer_is_switched_on():
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -99,7 +99,7 @@ def test_the_page_shows_a_legend_when_a_layer_is_switched_on():
 
 def test_the_legend_url_is_vetted_like_every_other_url():
     """It becomes an <img src>, so it goes through safeUrl."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "safeUrl(spec.legendUrl" in geo_map_html._PAGE
 

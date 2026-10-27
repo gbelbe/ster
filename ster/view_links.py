@@ -142,11 +142,11 @@ def mappable_count(taxonomy: Taxonomy, result: QueryResult) -> int:
     """How many rows can be placed on a map.
 
     Counts a row that names an entity carrying geometry as well as one stating
-    its own coordinates — detection lives in :mod:`ster.geo_results` and knows
+    its own coordinates — detection lives in :mod:`ster.viz_map.geo_results` and knows
     only WGS84, so it works for any ontology rather than one vocabulary.
     """
-    from .geo_results import located_count  # noqa: PLC0415
     from .store import full_graph_rdflib  # noqa: PLC0415
+    from .viz_map.geo_results import located_count  # noqa: PLC0415
 
     return located_count(full_graph_rdflib(taxonomy), result)
 

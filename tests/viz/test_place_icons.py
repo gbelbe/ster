@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 NS = "https://example.org/i#"
 
@@ -73,7 +73,7 @@ def test_a_place_with_no_picture_offers_nothing_rather_than_failing() -> None:
 
 def test_the_map_draws_a_picture_instead_of_a_dot_when_there_is_one() -> None:
     """The branch must be reachable: a point with an icon, drawn as a marker."""
-    from ster.geo_map_html import render_map_html
+    from ster.viz_map.geo_map_html import render_map_html
 
     js = render_map_html("", "")
 
@@ -83,7 +83,7 @@ def test_the_map_draws_a_picture_instead_of_a_dot_when_there_is_one() -> None:
 
 def test_the_point_carries_its_icon_to_the_page() -> None:
     """The field-by-field copy is where such things get silently dropped."""
-    from ster.geo_map_html import render_map_html
+    from ster.viz_map.geo_map_html import render_map_html
 
     js = render_map_html("", "")
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 DEMO_MAP_KEY = "DEMO_MAP_KEY"
 S3CRET = "s3cret"

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import rdflib
 
-from .viz_shared import entities_named
+from ..viz_shared import entities_named
 
 
 def placed_named(graph: rdflib.Graph, labels: list[str]) -> int:

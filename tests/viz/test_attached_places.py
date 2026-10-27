@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 SUPPLIES = "supplies"
 OPERATESIN = "operatesIn"
@@ -27,6 +27,7 @@ BUSINESSUNIT = "BusinessUnit"
 UNIT1 = "unit1"
 
 NS = "https://example.org/a#"
+STORE_LEVEL = 2  # country 0, city 1, store 2
 
 ATTACHED = f"""\
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
@@ -71,7 +72,7 @@ def test_a_store_that_is_not_a_place_still_finds_its_city(graph) -> None:
 def test_it_sits_one_level_below_the_place_it_names(graph) -> None:
     node = rdflib.URIRef(NS + "shop")
 
-    assert geo_shapes.place_level(graph, node) == 2  # country 0, city 1, store 2
+    assert geo_shapes.place_level(graph, node) == STORE_LEVEL
     assert geo_shapes.place_ancestors(graph, node) == [NS + "lyon", NS + "france"]
 
 

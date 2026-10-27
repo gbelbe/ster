@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 RING_AND_HOLE = 2
 
@@ -23,6 +23,8 @@ NS = "https://example.org/geo#"
 
 # A square, in the order WKT wants it: longitude first.
 SQUARE_WKT = "POLYGON((-4.8 47.3, -1.0 47.3, -1.0 48.9, -4.8 48.9, -4.8 47.3))"
+BRITTANY_LONGITUDES = (-4.8, -1.0)  # the square the fixture draws
+BRITTANY_LATITUDES = (47.3, 48.9)
 R_WKT = 'ex:R geo:asWKT "'
 WKT_END = '"^^geo:wktLiteral'
 
@@ -289,7 +291,7 @@ class _Result:
 
 
 def test_a_located_shape_carries_its_geojson_to_the_map():
-    from ster.geo_results import locate
+    from ster.viz_map.geo_results import locate
 
     graph = _graph(
         f'{R_WKT}{SQUARE_WKT}{WKT_END} ; <http://www.w3.org/2000/01/rdf-schema#label> "Bretagne" .'
@@ -304,19 +306,19 @@ def test_a_located_shape_carries_its_geojson_to_the_map():
 
 def test_a_located_shape_still_has_a_point_for_clustering():
     """lat/long are the centroid, so the cluster control needs no special case."""
-    from ster.geo_results import locate
+    from ster.viz_map.geo_results import locate
 
     graph = _graph(f"{R_WKT}{SQUARE_WKT}{WKT_END} .")
 
     [point] = locate(graph, _Result(["region"], [[NS + "R"]]))
 
-    assert -4.8 <= point.long <= -1.0
-    assert 47.3 <= point.lat <= 48.9
+    assert BRITTANY_LONGITUDES[0] <= point.long <= BRITTANY_LONGITUDES[1]
+    assert BRITTANY_LATITUDES[0] <= point.lat <= BRITTANY_LATITUDES[1]
 
 
 def test_a_plain_point_sends_no_redundant_shape():
     """lat/long already carry it; shipping a Point geometry too is dead weight."""
-    from ster.geo_results import locate
+    from ster.viz_map.geo_results import locate
 
     graph = _graph('ex:R wgs:lat "47.28" ; wgs:long "-2.21" .')
 
@@ -327,7 +329,7 @@ def test_a_plain_point_sends_no_redundant_shape():
 
 
 def test_a_result_mixing_points_and_shapes_locates_both():
-    from ster.geo_results import locate
+    from ster.viz_map.geo_results import locate
 
     graph = _graph(
         f'ex:P wgs:lat "47.28" ; wgs:long "-2.21" .\nex:S geo:asWKT "{SQUARE_WKT}{WKT_END} .'
@@ -342,7 +344,7 @@ def test_a_result_mixing_points_and_shapes_locates_both():
 
 
 def _map_js() -> str:
-    from ster.geo_map_html import render_map_html
+    from ster.viz_map.geo_map_html import render_map_html
 
     return render_map_html("SELECT * WHERE {?s ?p ?o}", "tok")
 
@@ -478,4 +480,4 @@ def test_an_unusable_asserted_centroid_falls_back_to_the_computed_one():
     geometry = geo_shapes.geometry_of(graph, _node("R"))
 
     assert geometry is not None
-    assert 47.3 <= geometry.centroid[0] <= 48.9
+    assert BRITTANY_LATITUDES[0] <= geometry.centroid[0] <= BRITTANY_LATITUDES[1]

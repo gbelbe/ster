@@ -21,8 +21,8 @@ from __future__ import annotations
 import html
 import json
 
-from .branding import FAVICON_LINK_TAG
-from .viz_shared import embed_style
+from ..branding import FAVICON_LINK_TAG
+from ..viz_shared import embed_style
 
 _PAGE = """<!doctype html>
 <html lang="en">

@@ -37,7 +37,7 @@ def places_wanted(graph: rdflib.Graph, uris: list[str]) -> list[tuple[str, bool]
     exactly the cities and countries that hold one — and a city with no store
     never appears. A query for cities gets every city for the same reason.
     """
-    from ..geo_shapes import place_ancestors  # noqa: PLC0415
+    from ..viz_map.geo_shapes import place_ancestors  # noqa: PLC0415
 
     wanted: list[tuple[str, bool]] = [(uri, True) for uri in uris]
     seen = set(uris)
@@ -60,8 +60,8 @@ def place_record(graph: rdflib.Graph, uri: str, is_result: bool) -> dict[str, An
 
     None is returned only for a URI that is not in the graph at all.
     """
-    from ..geo_results import label_of  # noqa: PLC0415
-    from ..geo_shapes import (  # noqa: PLC0415
+    from ..viz_map.geo_results import label_of  # noqa: PLC0415
+    from ..viz_map.geo_shapes import (  # noqa: PLC0415
         badges_of,
         facets_of,
         geometry_of,

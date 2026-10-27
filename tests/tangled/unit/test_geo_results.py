@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import rdflib
 
-from ster.geo_results import cluster_options, has_geodata, locate
 from ster.sparql_query import QueryResult
+from ster.viz_map.geo_results import cluster_options, has_geodata, locate
 
 BOATS = "https://example.org/sailboat#"
 MUSEUMS = "https://example.org/culture#"

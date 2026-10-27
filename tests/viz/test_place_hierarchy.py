@@ -12,11 +12,12 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 LOIRE_LEVEL = 2
 LUTETIA_LEVEL = 3
 FORUM_LEVEL = 4
+WALK_CAP = 32  # the walk's own cap on a chain
 
 LUTETIA = "Lutetia"
 FORUM = "Forum"
@@ -110,7 +111,7 @@ def test_a_containment_cycle_does_not_hang(graph):
     # Stopping on the revisit, not grinding to the 32 cap: a repeated place in
     # the chain would mean the walk went round before something cut it off.
     assert len(chain) == len(set(chain))
-    assert len(chain) < 32
+    assert len(chain) < WALK_CAP
 
 
 # ── inserting a level ─────────────────────────────────────────────────────────

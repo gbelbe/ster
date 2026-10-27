@@ -1,6 +1,6 @@
 """Resolve an entity to a geometry — point, polygon, multipolygon, collection.
 
-:mod:`ster.geo_results` places a row only when it finds a ``wgs:lat`` /
+:mod:`ster.viz_map.geo_results` places a row only when it finds a ``wgs:lat`` /
 ``wgs:long`` pair, so an entity that publishes a boundary cannot be drawn. This
 module widens that to any shape, for any ontology, without knowing what the data
 is about.
@@ -34,8 +34,8 @@ from typing import Final
 import rdflib
 from rdflib.namespace import GEO, XSD
 
-from .model import is_builtin_uri
-from .viz_shared import most_specific_types
+from ..model import is_builtin_uri
+from ..viz_shared import most_specific_types
 
 # The W3C Basic Geo namespace is http, not https — rdflib binds `wgs` to an
 # https variant that real data does not use, so this one is spelled out. Flagged
@@ -43,6 +43,15 @@ from .viz_shared import most_specific_types
 WGS84 = "http://www.w3.org/2003/01/geo/wgs84_pos#"  # NOSONAR - RDF namespace IRI
 LAT = rdflib.URIRef(WGS84 + "lat")
 LONG = rdflib.URIRef(WGS84 + "long")
+
+_PAIR = 2  # a coordinate pair: two numbers, in whichever order the CRS says
+_SAMPLE_LIMIT = (
+    50  # a sample settles a question about stores; scanning all of them proves nothing more
+)
+_WALK_LIMIT = (
+    32  # deepest chain followed up a hierarchy, so a cycle in the data cannot hang a request
+)
+_MIN_STOPS = 2  # one stop is a colour, not a ramp
 
 
 def _number(text: str) -> float | None:
@@ -145,7 +154,7 @@ def _numbers(chunk: str) -> list[float] | None:
         values = [float(p) for p in parts[:2]]
     except ValueError:
         return None
-    return values if len(values) == 2 else None
+    return values if len(values) == _PAIR else None
 
 
 def _parse_coords(body: str, depth: int, lat_first: bool) -> object | None:
@@ -245,7 +254,7 @@ def _collection(body: str, lat_first: bool) -> dict | None:
 def _positions(node: object) -> list[list[float]]:
     """Every [lon, lat] pair inside a nested GeoJSON coordinate structure."""
     if isinstance(node, list) and node and isinstance(node[0], int | float):
-        return [[float(node[0]), float(node[1])]] if len(node) >= 2 else []
+        return [[float(node[0]), float(node[1])]] if len(node) >= _PAIR else []
     if isinstance(node, list):
         return [pos for child in node for pos in _positions(child)]
     return []
@@ -603,7 +612,7 @@ def _class_is_located(graph: rdflib.Graph, cls: str) -> bool:
     from rdflib.namespace import RDF  # noqa: PLC0415
 
     for i, instance in enumerate(graph.subjects(RDF.type, rdflib.URIRef(cls))):
-        if i > 50:  # a sample settles it; scanning every store proves nothing more
+        if i > _SAMPLE_LIMIT:  # a sample settles it; scanning every store proves nothing more
             break
         if geometry_of(graph, instance) is not None:  # type: ignore[arg-type]
             return True
@@ -691,7 +700,7 @@ def _local(uri: str) -> str:
 def _subclass_depth(graph: rdflib.Graph, cls: rdflib.URIRef, rdfs: object) -> int:
     """Steps from *cls* up to a class with no modelled superclass."""
     depth, seen, current = 0, {cls}, cls
-    while depth < 32:  # a subclass cycle must not hang the request
+    while depth < _WALK_LIMIT:  # a subclass cycle must not hang the request
         parent = next(
             (
                 p
@@ -710,7 +719,7 @@ def _subclass_depth(graph: rdflib.Graph, cls: rdflib.URIRef, rdfs: object) -> in
 def _containment_depth(graph: rdflib.Graph, node: rdflib.URIRef) -> int:
     """Steps up the containment chain — the fallback when nothing is typed."""
     depth, seen, current = 0, {str(node)}, node
-    while depth < 32:  # a malformed cycle must not hang the request
+    while depth < _WALK_LIMIT:  # a malformed cycle must not hang the request
         parent = place_parent(graph, current)
         if parent is None or parent in seen:
             return depth
@@ -729,7 +738,7 @@ def place_ancestors(graph: rdflib.Graph, node: rdflib.URIRef) -> list[str]:
     chain: list[str] = []
     seen = {str(node)}
     current = node
-    while len(chain) < 32:  # a containment cycle must not hang the request
+    while len(chain) < _WALK_LIMIT:  # a containment cycle must not hang the request
         parent = place_parent(graph, current)
         if parent is None or parent in seen:
             break  # reached the top, or come back round to somewhere we have been
@@ -996,7 +1005,7 @@ def _legend_scale(stated: object) -> list[dict[str, object]]:
         except ValueError:
             return []
     # One stop is a colour, not a ramp: a gradient needs somewhere to run to.
-    if len(stops) < 2:
+    if len(stops) < _MIN_STOPS:
         return []
     return sorted(stops, key=lambda stop: stop["value"])  # type: ignore[arg-type,return-value]
 
@@ -1170,7 +1179,7 @@ def facet_catalogue(graph: rdflib.Graph, uris: list[str]) -> dict[str, dict]:
     """
     from rdflib.namespace import RDFS  # noqa: PLC0415
 
-    from .store import IMAGE_PREDICATES  # noqa: PLC0415
+    from ..store import IMAGE_PREDICATES  # noqa: PLC0415
 
     out: dict[str, dict] = {}
     for uri in uris:
@@ -1202,7 +1211,7 @@ def _label_of(graph: rdflib.Graph, uri: str, rdfs: object) -> str:
 
 def image_of(graph: rdflib.Graph, node: rdflib.term.Node) -> str:
     """The first picture this entity offers, whatever vocabulary named it."""
-    from .store import IMAGE_PREDICATES  # noqa: PLC0415
+    from ..store import IMAGE_PREDICATES  # noqa: PLC0415
 
     return next(
         (str(o) for p in IMAGE_PREDICATES for o in graph.objects(node, rdflib.URIRef(p))),

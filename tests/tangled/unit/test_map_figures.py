@@ -14,7 +14,7 @@ import subprocess
 import pytest
 
 from ster.api import _DEFAULT_MAP_QUERY
-from ster.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import render_map_html
 
 NODE = shutil.which("node")
 

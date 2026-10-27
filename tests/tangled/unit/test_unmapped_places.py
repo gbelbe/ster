@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 TTL = """\
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
@@ -91,6 +91,6 @@ def test_a_mapped_place_is_unchanged() -> None:
 
 def test_the_page_draws_only_what_it_can_place() -> None:
     """Counting must not become plotting: a null coordinate would break Leaflet."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "p.lat !== null" in geo_map_html._PAGE or "mapped" in geo_map_html._PAGE

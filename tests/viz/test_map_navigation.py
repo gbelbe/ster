@@ -10,9 +10,11 @@ whether it *renders* still needs a browser.
 
 from __future__ import annotations
 
-from ster.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import render_map_html
 
 FUNCTION_OPENINGLEVEL = "function openingLevel("
+OPENING_LEVEL_CALLS = 2  # the first draw and the redraw
+MEDIA_KINDS = 2  # images and video
 
 
 def _page() -> str:
@@ -150,7 +152,7 @@ def test_both_entry_points_use_the_opening_level():
     page = _page()
 
     assert "levelsOf(points)[0] ?? 0" not in page
-    assert page.count("openingLevel(points)") == 2
+    assert page.count("openingLevel(points)") == OPENING_LEVEL_CALLS
 
 
 def test_the_wait_is_visible_and_says_which_phase_it_is_in():
@@ -224,7 +226,7 @@ def test_links_cannot_reach_back_through_window_opener():
 
 def test_media_is_requested_without_a_referrer():
     """Most image hosts refuse a request whose Referer is another origin."""
-    assert _page().count('referrerpolicy="no-referrer"') >= 2
+    assert _page().count('referrerpolicy="no-referrer"') >= MEDIA_KINDS
 
 
 def test_a_dead_image_says_so():

@@ -21,7 +21,7 @@ import subprocess
 
 import pytest
 
-from ster import geo_map_html
+from ster.viz_map import geo_map_html
 
 S_BOUYGUES = "s_bouygues"
 SUPPORT = "Support"

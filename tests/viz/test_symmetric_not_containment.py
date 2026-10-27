@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 TURTLE = "turtle"
 WITHINAREA = "withinArea"

@@ -429,7 +429,7 @@ def _graph_html_response(
 def _map_response(
     _st: dict[str, Any], token: str, sparql: str, show: str, focus: str, embed: bool
 ) -> HTMLResponse:
-    from .geo_map_html import render_map_html  # noqa: PLC0415
+    from .viz_map.geo_map_html import render_map_html  # noqa: PLC0415
 
     query = sparql or (
         focused_map_query(graph_for_locate(_st[_LIT_TAXONOMY]), focus) if focus else ""
@@ -472,7 +472,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         focus: str = Query(default="", alias="focus"),
         embed: bool = Query(default=False, alias="embed"),
     ) -> HTMLResponse:
-        """A live map of a SPARQL result — see :mod:`ster.geo_map_html`.
+        """A live map of a SPARQL result — see :mod:`ster.viz_map.geo_map_html`.
 
         Open like ``/viz``: the page itself needs no token, and embeds one so its
         own ``/mcp`` calls authenticate. Keeping the token out of the URL means it
@@ -1175,8 +1175,8 @@ def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         implementation of the geometry ladder and of WKT parsing. The map used to
         query for wgs:lat/long itself, which reported every polygon as unmappable.
         """
-        from .geo_shapes import facet_catalogue, map_layers  # noqa: PLC0415
-        from .named_rows import placed_named  # noqa: PLC0415
+        from .viz_map.geo_shapes import facet_catalogue, map_layers  # noqa: PLC0415
+        from .viz_map.named_rows import placed_named  # noqa: PLC0415
 
         graph = graph_for_locate(_tax())
         records = (

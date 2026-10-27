@@ -170,10 +170,10 @@ def _merge_standard(index: EntityIndex) -> None:
 def located_count(graph: rdflib.Graph, result: QueryResult) -> int:
     """How many result rows carry geographic coordinates.
 
-    Detection lives in :mod:`ster.geo_results` and knows only WGS84, so this
+    Detection lives in :mod:`ster.viz_map.geo_results` and knows only WGS84, so this
     works for any ontology rather than one vocabulary.
     """
-    from ster.geo_results import located_count as _located_count  # noqa: PLC0415
+    from ster.viz_map.geo_results import located_count as _located_count  # noqa: PLC0415
 
     return _located_count(graph, result)
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from ster import geo_map_html
+from ster.viz_map import geo_map_html
 
 PAGE = geo_map_html._PAGE
 

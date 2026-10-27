@@ -15,12 +15,12 @@ import subprocess
 import pytest
 
 from ster.api import _DEFAULT_MAP_QUERY
-from ster.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import render_map_html
 
 NODE = shutil.which("node")
 STORE = "https://example.org/s#store-1"
 
-pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
+pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")  # noqa: V107  # pytest reads the marker
 
 
 def _locate(

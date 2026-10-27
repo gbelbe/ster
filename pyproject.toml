@@ -423,7 +423,7 @@ forbidden_modules = ["ster.tui", "ster.nav", "ster.cli", "ster.plugins"]
 name = "viz-charts imports only the viz contract and the result profile"
 type = "forbidden"
 source_modules = ["ster.viz_charts"]
-forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.geo_map_html", "ster.viz_timeline.timeline_html"]
+forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.viz_map.geo_map_html", "ster.viz_timeline.timeline_html"]
 
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
@@ -491,7 +491,7 @@ allow_indirect_imports = true
 name = "the visualisations import no query or MCP module"
 type = "forbidden"
 source_modules = [
-    "ster.viz_vowl", "ster.viz_shared", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
+    "ster.viz_vowl", "ster.viz_shared", "ster.viz_map.geo_map_html", "ster.viz_map.geo_results", "ster.viz_map.geo_shapes",
     "ster.viz_timeline.timeline_html", "ster.viz_timeline.time_results", "ster.viz_timeline.time_shapes",
 ]
 forbidden_modules = [
@@ -515,7 +515,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "ster.view_links", "ster.view_payload", "ster.viz_timeline.time_shapes", "ster.viz_timeline.time_results",
-    "ster.viz_timeline.timeline_html", "ster.geo_map_html", "ster.geo_results", "ster.geo_shapes",
+    "ster.viz_timeline.timeline_html", "ster.viz_map.geo_map_html", "ster.viz_map.geo_results", "ster.viz_map.geo_shapes",
     "ster.viz_vowl", "ster.viz_shared", "ster.viz",
 ]
 ignore_imports = ["ster.mcp_context -> ster.viz_timeline.time_shapes"]

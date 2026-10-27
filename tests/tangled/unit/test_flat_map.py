@@ -16,8 +16,11 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_map_html, geo_shapes
 from ster.api import _DEFAULT_MAP_QUERY
+from ster.viz_map import geo_map_html, geo_shapes
+
+FLAT_PLACES = 3  # Lille, Nantes and Nice
+LEAF_PATHS = 2  # the marker click and the chip click
 
 FLAT = """\
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -42,7 +45,7 @@ def flat() -> rdflib.Graph:
 def test_the_default_query_maps_a_file_with_no_hierarchy(flat) -> None:
     rows = list(flat.query(_DEFAULT_MAP_QUERY))
 
-    assert len(rows) == 3
+    assert len(rows) == FLAT_PLACES
 
 
 def test_every_place_sits_at_one_level_with_no_parent(flat) -> None:
@@ -77,7 +80,7 @@ def test_selecting_a_leaf_does_not_move_the_drill_focus() -> None:
     """The whole bug in one line: a leaf must return before touching `focus`."""
     page = geo_map_html._PAGE
 
-    assert page.count("// a leaf: select, do not descend") == 2, (
+    assert page.count("// a leaf: select, do not descend") == LEAF_PATHS, (
         "both the marker click and the chip click must take the leaf path"
     )
 

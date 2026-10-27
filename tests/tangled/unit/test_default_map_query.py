@@ -20,6 +20,8 @@ from ster.api import _DEFAULT_MAP_QUERY
 
 DEMO = Path("ster/tui/mixed-gear-demo.ttl")
 GEO_WKT = rdflib.URIRef("http://www.opengis.net/ont/geosparql#asWKT")
+SHAPED_PLACES = 6  # the continent and the countries of the demo
+REAL_ONTOLOGY_ROWS = 5000  # a default LIMIT below this truncates a real file
 
 
 @pytest.fixture(scope="module")
@@ -58,12 +60,14 @@ def test_the_default_query_finds_shapes_as_well_as_points(demo) -> None:
     rows = list(demo.query(_DEFAULT_MAP_QUERY))
     with_shape = [row for row in rows if (row[0], GEO_WKT, None) in demo]
 
-    assert len(with_shape) >= 6, f"expected the continent and countries, got {len(with_shape)}"
+    assert len(with_shape) >= SHAPED_PLACES, (
+        f"expected the continent and countries, got {len(with_shape)}"
+    )
 
 
 def test_the_default_query_spans_more_than_one_level(demo) -> None:
     """Grouping needs depth: everything at one level is the flat map again."""
-    from ster import geo_shapes
+    from ster.viz_map import geo_shapes
 
     levels = {geo_shapes.place_level(demo, row[0]) for row in demo.query(_DEFAULT_MAP_QUERY)}
 
@@ -89,4 +93,4 @@ def test_the_default_limit_does_not_silently_truncate_a_real_ontology() -> None:
     limits = [int(n) for n in re.findall(r"LIMIT\s+(\d+)", _DEFAULT_MAP_QUERY)]
 
     assert limits, "a default query with no limit at all could hang on a huge graph"
-    assert min(limits) >= 5000, f"limit {min(limits)} truncates real ontologies"
+    assert min(limits) >= REAL_ONTOLOGY_ROWS, f"limit {min(limits)} truncates real ontologies"

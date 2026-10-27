@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 SHOP1 = "shop1"
 CHAIN = "Chain"
@@ -28,6 +28,13 @@ PREMIUM = "Premium"
 VALUES = "values"
 
 NS = "https://example.org/f#"
+ZONE_PREFIXES = """\
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix wgs:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
+@prefix ex:   <https://example.org/f#> .
+"""
 
 TTL = f"""\
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
@@ -202,12 +209,9 @@ def test_a_concept_scheme_does_not_drag_its_whole_vocabulary_in() -> None:
     The place is tagged ``haie`` here and nothing else; ``ebc`` is a sibling
     reachable only through the scheme, and must stay out.
     """
-    ttl = """\
-@prefix owl:  <http://www.w3.org/2002/07/owl#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix wgs:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
-@prefix ex:   <https://example.org/f#> .
+    ttl = (
+        ZONE_PREFIXES
+        + """\
 
 ex:Zone a owl:Class ; rdfs:label "Zone"@en .
 ex:typeDeZone a owl:ObjectProperty ; rdfs:domain ex:Zone ; rdfs:range skos:Concept .
@@ -225,6 +229,7 @@ ex:znieff a owl:NamedIndividual, skos:Concept ; skos:topConceptOf ex:TypeDeZone 
 ex:haieNord a owl:NamedIndividual, ex:Zone ; rdfs:label "Haie nord"@en ;
     wgs:lat "48.1" ; wgs:long "-3.2" ; ex:typeDeZone ex:haie .
 """
+    )
     g = rdflib.Graph()
     g.parse(data=ttl, format=TURTLE)
 
@@ -244,12 +249,9 @@ def test_two_places_tagged_differently_get_different_facet_values() -> None:
     place had facets, the menu drew, nothing was empty. What it did not have was
     *difference*. This asserts the thing the map actually needs.
     """
-    ttl = """\
-@prefix owl:  <http://www.w3.org/2002/07/owl#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix wgs:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
-@prefix ex:   <https://example.org/f#> .
+    ttl = (
+        ZONE_PREFIXES
+        + """\
 
 ex:Zone a owl:Class ; rdfs:label "Zone"@en .
 ex:typeDeZone a owl:ObjectProperty ; rdfs:domain ex:Zone ; rdfs:range skos:Concept .
@@ -262,6 +264,7 @@ ex:one a owl:NamedIndividual, ex:Zone ; wgs:lat "48.1" ; wgs:long "-3.2" ;
 ex:two a owl:NamedIndividual, ex:Zone ; wgs:lat "48.2" ; wgs:long "-3.3" ;
     ex:typeDeZone ex:ebc .
 """
+    )
     g = rdflib.Graph()
     g.parse(data=ttl, format=TURTLE)
 
@@ -278,14 +281,14 @@ def test_a_facet_needs_more_than_one_value_to_be_worth_showing() -> None:
     Asserted on the page source because the decision is made client-side, from
     whichever places are in view at the time.
     """
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "seen.size > 1" in geo_map_html._PAGE
 
 
 def test_the_menu_is_rebuilt_as_you_navigate() -> None:
     """Values adapt to where you are, so the strip is redrawn on every draw."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "drawFacets()" in geo_map_html._PAGE
     assert "function facetsInView()" in geo_map_html._PAGE
@@ -300,7 +303,7 @@ def test_the_page_carries_facets_onto_its_points() -> None:
     map level drawn at once. Both builders are checked: one for the rows a query
     returned, one for the places pulled in to contain them.
     """
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -316,7 +319,7 @@ def test_filtering_judges_a_place_by_what_lies_beneath_it() -> None:
     them. Each place is now judged on everything beneath it as well, using the
     ancestor chain the server already sends.
     """
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -330,7 +333,7 @@ def test_filtering_judges_a_place_by_what_lies_beneath_it() -> None:
 
 def test_the_query_panel_starts_closed() -> None:
     """The map is the point; the SPARQL behind it is a detail you can open."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert 'id="query-panel" class="closed"' in geo_map_html._PAGE
     assert ">Show query<" in geo_map_html._PAGE
@@ -338,6 +341,6 @@ def test_the_query_panel_starts_closed() -> None:
 
 def test_facet_buttons_are_text_only() -> None:
     """Logos were unreadable at button size, so the menu shows names."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert ".fval img" not in geo_map_html._PAGE

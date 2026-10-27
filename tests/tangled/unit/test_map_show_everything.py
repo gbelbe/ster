@@ -22,7 +22,7 @@ map tests use; see the note atop ``test_map_navigation.py``.
 from __future__ import annotations
 
 from ster.api import _DEFAULT_MAP_QUERY
-from ster.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import render_map_html
 
 
 def _page(show_all: bool = False) -> str:

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Taxonomy
-from ster.named_rows import placed_named
+from ster.viz_map.named_rows import placed_named
 from ster.viz_shared import MAX_NAMED, entities_named
 from ster.viz_timeline.named_rows import dated_named
 

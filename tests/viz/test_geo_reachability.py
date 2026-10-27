@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import rdflib
 
-from ster.geo_shapes import anything_located, located_from
+from ster.viz_map.geo_shapes import anything_located, located_from
 
 SHOP_1 = "shop-1"
 

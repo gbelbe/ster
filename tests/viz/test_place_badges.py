@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 SPAIN = "spain"
 FRANCE = "france"
@@ -107,7 +107,7 @@ def test_a_place_nothing_points_at_has_none(graph) -> None:
 def test_the_map_spreads_them_rather_than_stacking(graph) -> None:
     """All of them must be visible, so they are offset in screen pixels — which
     keeps them apart at every zoom, unlike a geographic offset."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -123,7 +123,7 @@ def test_the_whole_row_is_one_marker() -> None:
     holding a flex row lets the browser space them in *pixels*, so several units
     on one country stay side by side however far out you zoom.
     """
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -137,7 +137,7 @@ def test_the_whole_row_is_one_marker() -> None:
 def test_badges_reach_the_client() -> None:
     """Every field the server adds must be copied onto the point explicitly —
     `facets` was missed exactly this way and the filter menu never appeared."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "badges:found.badges" in geo_map_html._PAGE
     assert "badges:p.badges" in geo_map_html._PAGE
@@ -145,7 +145,7 @@ def test_badges_reach_the_client() -> None:
 
 def test_only_a_shape_carries_them() -> None:
     """A bare point is already the thing itself; badges belong on an area."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "p.shape && (p.badges || []).length" in geo_map_html._PAGE
 
@@ -157,7 +157,7 @@ def test_the_row_is_measured_against_the_shape_on_screen() -> None:
     and that changes with every zoom — so the row is measured in container
     points, not in degrees, and re-measured when the zoom changes.
     """
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -168,7 +168,7 @@ def test_the_row_is_measured_against_the_shape_on_screen() -> None:
 
 def test_sizes_stay_within_a_narrow_band() -> None:
     """So a mark on a small country and a large one read as the same thing."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     page = geo_map_html._PAGE
 
@@ -180,7 +180,7 @@ def test_sizes_stay_within_a_narrow_band() -> None:
 def test_a_shape_too_small_shows_none_rather_than_spilling_over() -> None:
     """Below the floor the logos would cover ground outside the country, which
     reads as a claim about somewhere it does not operate."""
-    from ster import geo_map_html
+    from ster.viz_map import geo_map_html
 
     assert "size < BADGE_MIN ? 0" in geo_map_html._PAGE
     assert "if (!size) return null;" in geo_map_html._PAGE

@@ -19,7 +19,7 @@ the TUI, the HTTP layer and the tests can all share them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import rdflib
 from rdflib.namespace import RDFS, SKOS
@@ -56,7 +56,6 @@ class GeoPoint:
     long: float
     label: str = ""
     uri: str | None = None
-    groups: dict[str, str] = field(default_factory=dict)
     # The entity's full geometry as GeoJSON, when it has one beyond a bare point.
     # lat/long stay the representative point, so clustering and zoomed-out
     # rendering keep working on shapes without knowing anything about them.
@@ -114,12 +113,14 @@ def locate(graph: rdflib.Graph, result: object) -> list[GeoPoint]:
         return []
 
     columns: list[str] = list(result.columns)  # type: ignore[attr-defined]
-    lat_column = _column_indexes(columns, LAT_COLUMNS)
-    long_column = _column_indexes(columns, LONG_COLUMNS)
+    coordinate_columns = (
+        _column_indexes(columns, LAT_COLUMNS),
+        _column_indexes(columns, LONG_COLUMNS),
+    )
 
     points: list[GeoPoint] = []
     for index, row in enumerate(result.rows):  # type: ignore[attr-defined]
-        point = _locate_row(graph, columns, row, index, lat_column, long_column)
+        point = _locate_row(graph, columns, row, index, coordinate_columns)
         if point is not None:
             points.append(point)
     return points
@@ -130,8 +131,7 @@ def _locate_row(
     columns: list[str],
     row: list[str],
     index: int,
-    lat_column: int | None,
-    long_column: int | None,
+    coordinate_columns: tuple[int | None, int | None],
 ) -> GeoPoint | None:
     """Place a single row, explicit coordinates first, then entity lookup.
 
@@ -139,7 +139,7 @@ def _locate_row(
     states its own coordinates has already answered it, and only one that does
     not is worth resolving through the graph.
     """
-    stated = _from_coordinates(columns, row, index, lat_column, long_column)
+    stated = _from_coordinates(columns, row, index, *coordinate_columns)
     return stated if stated is not None else _from_entity(graph, row, index)
 
 

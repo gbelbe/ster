@@ -133,8 +133,8 @@ class _ActionsMixin(_AppState):
         saying so. Refusing there would be worse than the map the reader asked
         for, and the file does have something to show.
         """
-        from ster.geo_shapes import anything_located, located_from  # noqa: PLC0415
         from ster.store import full_graph_rdflib  # noqa: PLC0415
+        from ster.viz_map.geo_shapes import anything_located, located_from  # noqa: PLC0415
 
         from .. import query as _query
 

@@ -11,11 +11,12 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster import geo_shapes
+from ster.viz_map import geo_shapes
 
 UNLABELLED = "unlabelled"
 TERRAIN = "Terrain"
 LABEL = "label"
+RAILWAYS_OPACITY = 0.6
 MAPLAYER = "MapLayer"
 
 STER = "https://ster.dev/ns/map#"
@@ -61,7 +62,7 @@ def test_a_layer_carries_what_leaflet_needs(graph):
 def test_opacity_is_optional_and_defaults_to_opaque(graph):
     by = {layer[LABEL]: layer for layer in geo_shapes.map_layers(graph)}
 
-    assert by["Railways"]["opacity"] == 0.6
+    assert by["Railways"]["opacity"] == RAILWAYS_OPACITY
     assert by[TERRAIN]["opacity"] == 1.0
 
 

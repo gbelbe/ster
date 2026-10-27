@@ -37,7 +37,7 @@ _MODULES_WITH_CDN_CONSTANTS = (
     "ster.viz_vowl._js_assets",
     "ster.viz_timeline.timeline_html",
 )
-_MODULES_WITH_INLINE_URLS = ("ster/geo_map_html.py",)
+_MODULES_WITH_INLINE_URLS = ("ster/viz_map/geo_map_html.py",)
 
 _CDN_HOSTS = ("cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com")
 
