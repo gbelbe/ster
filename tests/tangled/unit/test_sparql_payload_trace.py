@@ -15,7 +15,7 @@ from ster.model import Taxonomy
 from ster.query_trace import Event, TraceRef
 from ster.query_trace.recorder import NoOpTraceRecorder, set_recorder
 from ster.sparql_query import QueryResult
-from ster.view_links import TimelineOptions
+from ster.view_links import TimelineOptions, ViewAsk
 from ster.view_payload import payload_with_view
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -308,12 +308,12 @@ def test_the_view_is_built_from_what_ran_and_what_the_caller_asked_for(spy, monk
         fold="all",
     )
 
-    payload, got_taxonomy, result, query, view, base, date_range = seen["args"]
+    payload, got_taxonomy, result, query, ask = seen["args"]
     assert out == {"annotated": True}
     assert got_taxonomy is taxonomy
     assert query == QUERY
-    assert view == "timeline"
-    assert base == "https://ster.local/"
+    assert ask == ViewAsk(
+        "timeline", "https://ster.local/", TimelineOptions("2020", "2021", "kind", "year", "all")
+    )
     assert result.rows == [[SUBJECT]]
     assert payload["rows"] == [[SUBJECT]]
-    assert date_range == TimelineOptions("2020", "2021", "kind", "year", "all")

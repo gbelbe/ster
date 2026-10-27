@@ -11,7 +11,7 @@ from typing import Any, Unpack
 
 from .mcp_context import PayloadOptions, add_links, run_query
 from .model import Taxonomy
-from .view_links import TimelineOptions, annotate
+from .view_links import TimelineOptions, ViewAsk, annotate
 
 
 class ViewOptions(PayloadOptions, total=False):
@@ -47,5 +47,9 @@ def payload_with_view(
         options.get("fold"),
     )
     return add_links(
-        annotate(payload, taxonomy, result, query, view, base, dates), result, query, base, options
+        annotate(payload, taxonomy, result, query, ViewAsk(view, base, dates) if view else None),
+        result,
+        query,
+        base,
+        options,
     )

@@ -980,7 +980,7 @@ class EmbeddedMap(BridgeCase):  # noqa: V102
         code, location = bridge.redirect_of(url)
         self.assertEqual(code, 302)
         self.assertTrue(
-            location.startswith(f"http://127.0.0.1:{self.ster.port}/timeline?q="), location
+            location.startswith(f"http://127.0.0.1:{self.ster.port}/views/timeline/?q="), location
         )
         self.assertTrue(location.endswith("&embed=1"))
         self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])

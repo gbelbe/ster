@@ -53,12 +53,10 @@ def zoo() -> Taxonomy:
         broader=[NS + "Animal"],
         narrower=[NS + "Dog", NS + "Cat"],
     )
-    tax.concepts[NS + "Dog"] = Concept(
-        uri=NS + "Dog", labels=[_lbl("Dog")], broader=[NS + "Mammal"]
-    )
-    tax.concepts[NS + "Cat"] = Concept(
-        uri=NS + "Cat", labels=[_lbl("Cat")], broader=[NS + "Mammal"]
-    )
+    for kind in ("Dog", "Cat"):
+        tax.concepts[NS + kind] = Concept(
+            uri=NS + kind, labels=[_lbl(kind)], broader=[NS + "Mammal"]
+        )
     tax.owl_classes[NS + "Enclosure"] = RDFClass(uri=NS + "Enclosure", labels=[_lbl("Enclosure")])
     tax.owl_classes[NS + "Aviary"] = RDFClass(
         uri=NS + "Aviary", labels=[_lbl("Aviary")], sub_class_of=[NS + "Enclosure"]
@@ -506,7 +504,7 @@ def test_timeline_returns_items_a_span_and_a_url():
     assert payload["count"] == 1
     assert payload["items"][0]["start"] == "2026-08-18"
     assert payload["span"] == ("2026-08-18", "2026-08-18")
-    assert "/timeline" in payload["url"]
+    assert "/views/timeline/" in payload["url"]
 
 
 def test_timeline_on_a_file_with_no_dates_says_so_rather_than_returning_nothing():
@@ -608,9 +606,9 @@ def test_an_entity_with_neither_definition_nor_comment_has_no_description():
 def test_the_timeline_link_of_nothing_in_particular_is_the_page_itself(monkeypatch):
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://host", 8000))
 
-    assert mc._timeline_url() == "http://host:8000/timeline"
+    assert mc._timeline_url() == "http://host:8000/views/timeline/"
     assert mc._timeline_url("https://ex.org/a b") == (
-        "http://host:8000/timeline?focus=https%3A//ex.org/a%20b"
+        "http://host:8000/views/timeline/?focus=https%3A//ex.org/a%20b"
     )
 
 

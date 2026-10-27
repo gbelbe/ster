@@ -23,6 +23,7 @@ from tests.support.places_and_dates import (
 )
 
 TOKEN = "test-token"
+VIEW_COUNT = 3  # map, timeline and graph
 
 
 @pytest.fixture
@@ -91,13 +92,13 @@ def test_map_timeline_and_graph_open_their_own_pages(tmp_path, opened):
     client = _client(tmp_path)
     for view, query, page in (
         ("map", PLACES, "/map?q="),
-        ("timeline", DATED, "/timeline?q="),
+        ("timeline", DATED, "/views/timeline/?q="),
         ("graph", CONSTRUCT, "/viz?q="),
     ):
         result = _open_view(client, view=view, query=query)
         assert result["url"].startswith("http://127.0.0.1:9123" + page), view
 
-    assert len(opened) == 3
+    assert len(opened) == VIEW_COUNT
 
 
 def test_a_view_that_would_be_empty_is_not_opened(tmp_path, opened):

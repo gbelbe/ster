@@ -21,7 +21,7 @@ def test_dated_rows_get_a_timeline_link(tmp_path):
     payload = payload_with_view(_load(tmp_path), DATED, "timeline", BASE)
 
     assert payload["view_unavailable"] is None
-    assert payload["view_url"].startswith(BASE + "/timeline?q=")
+    assert payload["view_url"].startswith(BASE + "/views/timeline/?q=")
 
 
 def test_rows_without_dates_are_refused_a_timeline_with_the_fix(tmp_path):

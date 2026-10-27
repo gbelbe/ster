@@ -39,6 +39,7 @@ class DateRange:
 
 
 _NO_RANGE: Final = DateRange()
+_TIMELINE_PAGE: Final = "/views/timeline/"  # where the timeline tool serves its page
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def timeline_url(
     """
     from urllib.parse import quote  # noqa: PLC0415
 
-    url = f"{_base(base)}/timeline?q={quote(sparql)}"
+    url = f"{_base(base)}{_TIMELINE_PAGE}?q={quote(sparql)}"
     if date_range.after:
         url += f"&after={quote(date_range.after)}"
     if date_range.before:
@@ -289,14 +290,12 @@ def _server_running() -> bool:
     return bool(is_running())
 
 
-def annotate(
+def annotate(  # noqa: V103  # called by view_payload
     payload: dict[str, Any],
     taxonomy: Taxonomy,
     result: QueryResult,
     sparql: str,
-    view: str | None,
-    base: str | None = None,
-    date_range: DateRange = _NO_RANGE,
+    ask: ViewAsk | None,
 ) -> dict[str, Any]:
     """Add ``view_url``/``view_unavailable``/``view_count`` when a view was asked for.
 
@@ -304,10 +303,10 @@ def annotate(
     that failed, and an agent that asked for a nicety should not lose the answer
     it actually needed.
     """
-    if not view:
+    if ask is None:
         return payload
-    date_range, ignored = _usable_options(date_range)
-    link = assess(taxonomy, result, sparql, ViewAsk(view, base, date_range))
+    date_range, ignored = _usable_options(ask.date_range)
+    link = assess(taxonomy, result, sparql, ViewAsk(ask.view, ask.base, date_range))
     payload["view_url"] = link.url
     payload["view_unavailable"] = link.reason
     payload["view_count"] = link.count
@@ -318,7 +317,7 @@ def annotate(
         )
     if ignored:
         payload["view_warning"] = ignored
-    if link.url and view == TIMELINE:
+    if link.url and ask.view == TIMELINE:
         # What the agent may pass as group/lane for *this* result, so it picks from what
         # exists rather than guessing at predicates.
         payload["view_groupings"] = timeline_groupings(taxonomy, result, date_range)

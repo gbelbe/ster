@@ -794,7 +794,7 @@ def _timeline_url(focus: str = "") -> str:
         url, port = load_server_config()
     except Exception:  # noqa: BLE001 - a missing server must not fail the answer
         return ""
-    page = f"{url}:{port}/timeline"
+    page = f"{url}:{port}/views/timeline/"
     return f"{page}?focus={quote(focus)}" if focus else page
 
 

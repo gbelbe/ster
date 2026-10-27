@@ -73,7 +73,7 @@ def _pin_server(monkeypatch) -> None:  # noqa: ANN001
 def test_timeline_url_carries_the_query(monkeypatch) -> None:  # noqa: ANN001
     _pin_server(monkeypatch)
     url = query.timeline_url("SELECT ?s WHERE { ?s ?p ?o }")
-    assert url.startswith("http://127.0.0.1:8765/timeline?q=")
+    assert url.startswith("http://127.0.0.1:8765/views/timeline/?q=")
     assert "SELECT" in url
 
 

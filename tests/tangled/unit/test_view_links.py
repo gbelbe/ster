@@ -113,7 +113,7 @@ def test_the_rows_survive_a_view_that_cannot_be_built(tax):
     """A failed view is not a failed query — an agent that asked for a nicety
     must not lose the answer it actually needed."""
     payload = view_links.annotate(
-        {"rows": [["a"]], "row_count": 1}, tax, _result("SELECT"), "q", "graph"
+        {"rows": [["a"]], "row_count": 1}, tax, _result("SELECT"), "q", view_links.ViewAsk("graph")
     )
 
     assert payload["rows"] == [["a"]]
@@ -122,7 +122,9 @@ def test_the_rows_survive_a_view_that_cannot_be_built(tax):
 
 
 def test_a_usable_link_carries_a_hint_for_callers_without_a_browser(tax):
-    payload = view_links.annotate({}, tax, _result("CONSTRUCT"), "CONSTRUCT {}", "graph")
+    payload = view_links.annotate(
+        {}, tax, _result("CONSTRUCT"), "CONSTRUCT {}", view_links.ViewAsk("graph")
+    )
 
     assert payload["view_url"]
     assert "browser" in payload["view_hint"]

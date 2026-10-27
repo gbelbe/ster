@@ -201,7 +201,7 @@ def timeline_url(sparql: str, focus: str | None = None) -> str:
     from ster.tui.viewer_server import current  # noqa: PLC0415
 
     url, port = current().address()
-    page = f"{url}:{port}/timeline?q={quote(sparql)}"
+    page = f"{url}:{port}/views/timeline/?q={quote(sparql)}"
     return page + (f"&focus={quote(focus)}" if focus else "")
 
 
