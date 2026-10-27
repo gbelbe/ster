@@ -1,0 +1,23 @@
+{
+  "label": "GitHub Copilot CLI",
+  "binary": "copilot",
+  "verified": true,
+  "priority": 30,
+  "command": ["copilot", "-p", "{system_prompt}\n\nQuestion: {prompt}", "--output-format=json",
+              "--no-ask-user", "--no-custom-instructions", "--disable-builtin-mcps", "--no-color",
+              "--available-tools=ster", "--allow-tool=ster", "--deny-tool=shell,write,url,read",
+              "--additional-mcp-config={\"mcpServers\":{\"ster\":{\"type\":\"http\",\"url\":\"{ster_url}\",\"tools\":[\"*\"],\"headers\":{\"Authorization\":\"Bearer ${STER_TOKEN}\",\"X-Ster-Views\":\"inline\",\"X-Ster-Session-Question\":\"${STER_SESSION_QUESTION}\"}}}}"],
+  "resume": ["--resume={session}"],
+  "model_args": ["--model={model}"],
+  "env": {"STER_TOKEN": "{ster_token}", "STER_SESSION_QUESTION": "{ster_question}"},
+  "stdin": "none",
+  "output": "events",
+  "stream": [
+    {"when": {"type": "model.call_start"}, "set": {"step": "$.data.turnId"}, "emit": {"e": "step_start", "step": "$.data.turnId", "model": "$.data.model"}},
+    {"when": {"type": "assistant.message_delta"}, "emit": {"e": "text_delta", "step": {"state": "step"}, "text": "$.data.deltaContent"}},
+    {"when": {"type": "assistant.message"}, "set": {"answer": "$.data.content"}, "each": "$.data.toolRequests", "emit": {"e": "tool_call", "step": {"state": "step"}, "id": "$.toolCallId", "name": "$.name", "input": "$.arguments"}},
+    {"when": {"type": "tool.execution_complete"}, "emit": {"e": "tool_result", "id": "$.data.toolCallId", "text": {"any": ["$.data.result.content", "$.data.error.message", "$.data.error", ""]}, "is_error": {"if": "$.data.success", "then": false, "else": true}}},
+    {"when": {"type": "session.usage_checkpoint"}, "emit": {"e": "usage", "step": {"state": "step"}, "input": "$.data.accountingSnapshot.tokenDetails.input.tokenCount", "output": "$.data.accountingSnapshot.tokenDetails.output.tokenCount", "cache_read": "$.data.accountingSnapshot.tokenDetails.cache_read.tokenCount", "cache_write": "$.data.accountingSnapshot.tokenDetails.cache_write.tokenCount"}},
+    {"when": {"type": "result"}, "emit": [{"e": "session", "session_id": "$.sessionId"}, {"e": "done", "status": {"if": "$.exitCode", "then": "error", "else": "completed"}, "answer": {"state": "answer"}, "session_id": "$.sessionId", "duration_ms": "$.usage.sessionDurationMs"}]}
+  ]
+}

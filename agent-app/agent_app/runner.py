@@ -3,7 +3,7 @@
 The bridge starts a command and reads what it prints. Nothing here, in server.py or in the page names an agent.
 
   * The command is a template (a "recipe" file, or ASK_AGENT_CMD). Placeholders: {prompt} {system_prompt}
-    {session} {model} {ster_url} {ster_token} {ster_mcp_json}.
+    {session} {model} {ster_url} {ster_token} {ster_question} {ster_mcp_json}.
   * Its stdout is either plain answer text ("text", works with any CLI that prints its answer), or JSON lines in
     the neutral protocol below ("events"), optionally produced by a translator script the recipe pipes it through.
   * Whatever the agent reports, ster itself traces every SPARQL query it serves. The bridge reads those trace
@@ -165,6 +165,7 @@ class Agent:  # pylint: disable=too-many-instance-attributes  # a record of one 
             return None
 
     def _fill(self, inv: Invocation):
+        question = urllib.parse.quote(inv.prompt[:_QUESTION_CHARS])
         mcp = json.dumps(
             {
                 "mcpServers": {
@@ -176,9 +177,7 @@ class Agent:  # pylint: disable=too-many-instance-attributes  # a record of one 
                             "Authorization": f"Bearer {inv.ster_token}",
                             "X-Ster-Views": "inline",
                             # what the whole exchange is for: the CLI cannot set the MCP _meta that carries it
-                            "X-Ster-Session-Question": urllib.parse.quote(
-                                inv.prompt[:_QUESTION_CHARS]
-                            ),
+                            "X-Ster-Session-Question": question,
                         },
                     }
                 }
@@ -191,6 +190,7 @@ class Agent:  # pylint: disable=too-many-instance-attributes  # a record of one 
             "{model}": inv.model or "",
             "{ster_url}": inv.ster_url,
             "{ster_token}": inv.ster_token,
+            "{ster_question}": question,
             "{ster_mcp_json}": mcp,
             "{recipes}": str(inv.recipes_dir),
         }

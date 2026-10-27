@@ -19,7 +19,7 @@ Not available without more: live steps, tokens, cost, follow-ups.
 | Field | Meaning |
 |---|---|
 | `label`, `binary` | Name shown, and the program that must be on the PATH for the recipe to count as set up |
-| `command` | argv template. Placeholders: `{prompt}` `{system_prompt}` `{session}` `{model}` `{ster_url}` `{ster_token}` `{ster_mcp_json}` `{recipes}` |
+| `command` | argv template. Placeholders: `{prompt}` `{system_prompt}` `{session}` `{model}` `{ster_url}` `{ster_token}` `{ster_question}` (the question, percent-encoded, for the `X-Ster-Session-Question` header) `{ster_mcp_json}` `{recipes}` |
 | `resume` / `model_args` | Appended when a session id exists / a model is chosen |
 | `stdin` | `prompt` (default) or `none` |
 | `output` | `events` (neutral protocol below) or `text` |
@@ -71,8 +71,9 @@ Text the agent prints in colour is cleaned of terminal codes automatically.
 | `claude-code.json` | run for real | steps, tokens per step, cost, sessions | Claude's own tools are switched off; only ster is allowed |
 | `ollama.json` | run for real, with a local 3B model | steps, tokens per step, follow-ups | Not an agent: a model server. The page runs the loop itself (see below). Only models that can call tools are used |
 | `opencode.json` | run for real, with a local model | steps, tokens per step, sessions | No cost is reported. OpenCode uses the model from its own configuration, or `ASK_MODEL=provider/model`. Its built-in tools are denied; only ster is allowed. It ends without a final event, so the answer is the text of its last step |
+| `copilot.json` | run for real, with `claude-sonnet-5.5` | steps, tokens for the whole run (shown on its last step), sessions | GitHub Copilot CLI. Copilot uses its own default model, or `ASK_MODEL` (`--model`). Only ster's tools are offered (`--available-tools=ster`); the user's other MCP servers still connect but their tools are hidden. The token and question reach ster through environment variables, never the command line. An enterprise MCP allowlist may block the local ster server |
 
-Both were checked by recording a real run (kept, scrubbed, in `tests/fixtures/`) and by running the whole page against the
+Each was checked by recording a real run (kept, scrubbed, in `tests/fixtures/`) and by running the whole page against the
 agent. To add another agent, copy the closest recipe, run the agent once to see its JSON lines, and write the rules.
 
 ## No agent at all: a model server

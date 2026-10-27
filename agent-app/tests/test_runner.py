@@ -71,6 +71,11 @@ class CommandTemplate(unittest.TestCase):  # noqa: V102
             },
         )
 
+    def test_ster_question_is_the_prompt_percent_encoded_and_cut(self):
+        a = agent(command=["{ster_question}"])
+        self.assertEqual(self.build(a, prompt="a b?&"), ["a%20b%3F%26"])
+        self.assertEqual(self.build(a, prompt="x" * 401), ["x" * 400])
+
     def test_resume_only_when_a_session_exists(self):
         a = agent(command=["x"], resume=["--resume", "{session}"])
         self.assertEqual(self.build(a), ["x"])
