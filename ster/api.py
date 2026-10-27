@@ -7,10 +7,8 @@ and a Server-Sent Events stream for live graph refresh.
 from __future__ import annotations
 
 import asyncio
-import html
 import urllib.parse
 from collections.abc import AsyncGenerator, Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal, TypedDict, Unpack
 
@@ -37,12 +35,9 @@ from .graph_http.page_host import mount_views
 from .handles import assign_handles
 from .model import Taxonomy
 from .viz_registry import VizRegistry
-from .viz_timeline.focus import focused_timeline_query
 from .viz_timeline.lanes import lanes_of, swimlanes_of
 from .viz_timeline.validation import (
     validated_dimension,
-    validated_fold,
-    validated_timeline_bound,
 )
 from .viz_tool import CONTRACT_VERSION as VIZ_CONTRACT_VERSION
 from .viz_tool import ViewRefused
@@ -444,53 +439,6 @@ def _map_response(
     )
 
 
-@dataclass(frozen=True)
-class _TimelinePage:  # pylint: disable=too-many-instance-attributes  # a request's parameters, one field each
-    """What a request for the timeline page asked: its query or focus, its date bounds, and whether to embed it."""
-
-    sparql: str
-    focus: str
-    after: str
-    before: str
-    embed: bool
-    # How the page opens: the swimlane and lane dimensions, and which swimlanes start folded.
-    group: str = ""
-    lane: str = ""
-    fold: str = ""
-
-
-def _timeline_response(_st: dict[str, Any], token: str, ask: _TimelinePage) -> HTMLResponse:
-    from .viz_timeline.timeline_html import (  # noqa: PLC0415
-        DEFAULT_TIMELINE_QUERY,
-        render_timeline_html,
-    )
-
-    query = ask.sparql or (
-        focused_timeline_query(graph_for_locate(_st[_LIT_TAXONOMY]), ask.focus) if ask.focus else ""
-    )
-    # The validator restricts these to date characters. Escape them anyway
-    # at this HTML boundary: it documents the sink contract to CodeQL and
-    # keeps a future validator broadening from reopening reflected XSS.
-    after_value = html.escape(validated_timeline_bound(ask.after, "after") or "") or None
-    before_value = html.escape(validated_timeline_bound(ask.before, "before") or "") or None
-    # No-cache, as /viz does: the page embeds its own app layer, so a cached
-    # copy silently keeps serving yesterday's JavaScript after an edit — a
-    # confusing failure the author hits before any user does.
-    return HTMLResponse(
-        render_timeline_html(
-            query or DEFAULT_TIMELINE_QUERY,
-            token,
-            after=after_value,
-            before=before_value,
-            embed=ask.embed,
-            group=validated_dimension(ask.group, "group"),
-            lane=validated_dimension(ask.lane, "lane"),
-            fold=validated_fold(ask.fold),
-        ),
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
-    )
-
-
 def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     """HTML landing pages and the raw-ontology endpoint (no auth: read-only views)."""
 
@@ -513,7 +461,7 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         ``?q=`` mirrors ``/map?q=``: the query travels in the URL, the token does
         not — the page embeds it, so it stays out of browser history.
         ``?embed=1`` hides the page's toolbar, details panel and hints, for showing the
-        graph inside another page, as ``/map`` and ``/timeline`` do.
+        graph inside another page, as ``/map`` does.
         """
         return _graph_html_response(_st, root_uri, full, sparql, embed)
 
@@ -534,41 +482,6 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
         the map inside another page; nothing else about it changes.
         """
         return _map_response(_st, token, sparql, show, focus, embed)
-
-    @app.get("/timeline", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # called by the framework
-    def timeline_page(  # noqa: PLR0913  # FastAPI binds each query parameter by name
-        sparql: str = Query(default="", alias="q"),
-        focus: str = Query(default="", alias="focus"),
-        after: str = Query(default="", alias="after"),
-        before: str = Query(default="", alias="before"),
-        embed: bool = Query(default=False, alias="embed"),
-        group: str = Query(default="", alias="group"),
-        lane: str = Query(default="", alias="lane"),
-        fold: str = Query(default="", alias="fold"),
-    ) -> HTMLResponse:
-        """A live frieze of a SPARQL result — see :mod:`ster.viz_timeline.timeline_html`.
-
-        Opens like ``/map``: no token in the URL, one embedded in the page so its
-        own calls to ``/api/sparql_query`` and ``/api/timeline`` authenticate.
-
-        *after*/*before* prime the page's own date-range inputs, the same way *q*
-        primes its query box — so a link built with them (``timeline_url``, or
-        one a person edits by hand) reopens already bounded rather than needing
-        the filter re-entered.
-
-        *group*, *lane* and *fold* open it already grouped, the way a person would have left it:
-        ``group`` is the swimlane dimension (``class``, ``link:<iri>``, ``inverse:<iri>``,
-        ``value:<iri>``, ``when:year|quarter|month``), ``lane`` the dimension of the lanes
-        inside each (default ``class``; ``none`` for one row), ``fold`` which swimlanes start
-        folded (``all``, or their keys separated by commas). An agent can build such a link; the
-        page's "Copy link" button writes one.
-
-        ``?embed=1`` hides the page's own header and query box, for showing the frieze
-        inside another page; nothing else about it changes.
-        """
-        return _timeline_response(
-            _st, token, _TimelinePage(sparql, focus, after, before, embed, group, lane, fold)
-        )
 
     @app.get("/onto", response_class=Response, include_in_schema=False)  # noqa: V103  # called by the framework
     def serve_ontology() -> Response:

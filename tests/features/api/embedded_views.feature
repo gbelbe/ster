@@ -38,7 +38,7 @@ Feature: Embedded map and timeline pages
 
   Scenario: The timeline opens without its header and query box when embedded
     Given a running ster API with a minimal taxonomy
-    When the client requests "/timeline?embed=1"
+    When the client requests "/views/timeline/?embed=1"
     Then the response status is 200
     And the page hides "header"
     And the page hides "#qbox"
@@ -46,12 +46,12 @@ Feature: Embedded map and timeline pages
 
   Scenario: The timeline is unchanged when not embedded
     Given a running ster API with a minimal taxonomy
-    When the client requests "/timeline"
+    When the client requests "/views/timeline/"
     Then the page is not embedded
 
   Scenario: An embedded timeline keeps its date range
     Given a running ster API with a minimal taxonomy
-    When the client requests "/timeline?embed=1&after=2025-01-01&before=2026-01-01"
+    When the client requests "/views/timeline/?embed=1&after=2025-01-01&before=2026-01-01"
     Then the page hides "header"
     And the body contains "2025-01-01"
     And the body contains "2026-01-01"

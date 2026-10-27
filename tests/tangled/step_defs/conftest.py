@@ -19,6 +19,7 @@ def api_client():
 
     from ster.api import SSEBroadcaster, create_app
     from ster.model import Label, LabelType, RDFClass, Taxonomy
+    from ster.viz_discovery import build_registry
 
     ns = "https://example.org/onto#"
     tax = Taxonomy()
@@ -26,7 +27,10 @@ def api_client():
     tax.owl_classes[ns + "Thing"] = RDFClass(
         uri=ns + "Thing", labels=[Label(lang="en", value="Thing", type=LabelType.PREF)]
     )
-    return TestClient(create_app(tax, "tok", SSEBroadcaster(), save_fn=lambda _t: None))
+    app = create_app(
+        tax, "tok", SSEBroadcaster(), save_fn=lambda _t: None, viz_registry=build_registry()
+    )
+    return TestClient(app)
 
 
 @given(parsers.parse("a graph with {count:d} concepts"))  # noqa: V103

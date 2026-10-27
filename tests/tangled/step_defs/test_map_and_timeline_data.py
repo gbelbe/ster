@@ -8,6 +8,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import store
 from ster.api import SSEBroadcaster, create_app
+from ster.viz_discovery import build_registry
 
 scenarios("../../features/api/map_and_timeline_data.feature")
 
@@ -76,7 +77,9 @@ def ctx() -> dict:
 def _client_over(tmp_path, turtle: str) -> TestClient:
     path = tmp_path / "ontology.ttl"
     path.write_text(turtle, encoding="utf-8")
-    app = create_app(store.load(path), TOKEN, SSEBroadcaster(), lambda _t: None)
+    app = create_app(
+        store.load(path), TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
+    )
     return TestClient(app)
 
 
@@ -121,7 +124,7 @@ def when_timeline_by_product(ctx: dict) -> None:
 
 @when("the timeline page is opened on one story")  # noqa: V103
 def when_timeline_page_on_story(ctx: dict) -> None:
-    ctx["page"] = ctx["client"].get("/timeline", params={"focus": STORIES[0]}).text
+    ctx["page"] = ctx["client"].get("/views/timeline/", params={"focus": STORIES[0]}).text
 
 
 # ── Then ──────────────────────────────────────────────────────────────────────
