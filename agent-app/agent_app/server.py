@@ -721,7 +721,7 @@ def status():
         "ster_state": seen["state"],
         "ster_port": STER_PORT,
         "graph": seen["graph"],
-        "map_url": f"http://{STER_HOST}:{STER_PORT}/map",
+        "map_url": f"http://{STER_HOST}:{STER_PORT}/views/map/",
         "root": str(ROOT),
         "project": ROOT.name,
         "agent": {"label": a.label if a else None, "ready": bool(a), "reason": why},
@@ -1002,7 +1002,7 @@ async def _redirect_to_ster(page: str, query: str, full: bool) -> RedirectRespon
 @app.get("/ster-map")  # noqa: V103
 async def ster_map(conv: str, turn: str, tool: str, full: bool = False):
     """Send the caller to ster's map for the query a tool call ran (embedded unless *full*)."""
-    return await _redirect_to_ster("map", _query_of_call(conv, turn, tool), full)
+    return await _redirect_to_ster("views/map/", _query_of_call(conv, turn, tool), full)
 
 
 @app.get("/ster-graph")  # noqa: V103

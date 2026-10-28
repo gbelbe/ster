@@ -506,7 +506,7 @@ function derive(events, status) {
 /* ================= state ================= */
 const S = {
   convs: [], conv: null, sel: null, es: {}, replay: null, q: "", confirm: null,
-  chartMode: "chart", open: new Set(), viz: {}, charts: new Map(), sections: new Map(), probe: {}, agent: null, mapUrl: "http://127.0.0.1:8765/map", status: null, tick: 0
+  chartMode: "chart", open: new Set(), viz: {}, charts: new Map(), sections: new Map(), probe: {}, agent: null, mapUrl: "http://127.0.0.1:8765/views/map/", status: null, tick: 0
 };
 const turnById = id => S.conv?.turns.find(t => t.id === id);
 const eventsOf = t => (S.replay && S.replay.id === t.id) ? t.events.slice(0, S.replay.upto) : t.events;

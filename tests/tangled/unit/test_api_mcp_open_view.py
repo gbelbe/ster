@@ -91,7 +91,7 @@ def test_the_api_call_is_authenticated_like_any_other(tmp_path, opened):
 def test_map_timeline_and_graph_open_their_own_pages(tmp_path, opened):
     client = _client(tmp_path)
     for view, query, page in (
-        ("map", PLACES, "/map?q="),
+        ("map", PLACES, "/views/map/?q="),
         ("timeline", DATED, "/views/timeline/?q="),
         ("graph", CONSTRUCT, "/viz?q="),
     ):
@@ -125,7 +125,7 @@ def test_only_a_caller_on_this_machine_gets_a_browser(tmp_path, opened, host, lo
 
     assert result["opened"] is local
     assert bool(opened) is local
-    assert result["url"].startswith("http://127.0.0.1:9123/map?q=")
+    assert result["url"].startswith("http://127.0.0.1:9123/views/map/?q=")
 
 
 def test_existing_tools_still_answer_from_the_worker_thread(tmp_path):

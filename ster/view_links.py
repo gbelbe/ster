@@ -40,6 +40,7 @@ class DateRange:
 
 _NO_RANGE: Final = DateRange()
 _TIMELINE_PAGE: Final = "/views/timeline/"  # where the timeline tool serves its page
+_MAP_PAGE: Final = "/views/map/"  # where the map tool serves its page
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,7 @@ def map_url(
     """
     from urllib.parse import quote  # noqa: PLC0415
 
-    page = f"{_base(base)}/map?q={quote(sparql)}"
+    page = f"{_base(base)}{_MAP_PAGE}?q={quote(sparql)}"
     page += f"&focus={quote(focus)}" if focus else ""
     return page + ("&embed=1" if embed else "")
 

@@ -963,7 +963,9 @@ class EmbeddedMap(BridgeCase):  # noqa: V102
         self.seed_query(bridge, "SELECT ?a WHERE { ?a <p> 'x' }")
         code, location = self.get(bridge)
         self.assertEqual(code, 302)
-        self.assertTrue(location.startswith(f"http://127.0.0.1:{self.ster.port}/map?q="), location)
+        self.assertTrue(
+            location.startswith(f"http://127.0.0.1:{self.ster.port}/views/map/?q="), location
+        )
         self.assertIn("SELECT%20%3Fa%20WHERE", location)
         self.assertTrue(location.endswith("&embed=1"))
 

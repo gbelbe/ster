@@ -145,7 +145,7 @@ def test_map_url_asks_for_embed_when_told_to() -> None:
 
 def test_map_url_embed_comes_after_the_focus() -> None:
     url = view_links.map_url("SELECT 1", "https://x/Thing", base=_BASE, embed=True)
-    assert url == f"{_BASE}/map?q=SELECT%201&focus=https%3A//x/Thing&embed=1"
+    assert url == f"{_BASE}/views/map/?q=SELECT%201&focus=https%3A//x/Thing&embed=1"
 
 
 def test_timeline_url_has_no_embed_unless_asked() -> None:

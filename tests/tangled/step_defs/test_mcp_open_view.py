@@ -26,7 +26,7 @@ scenarios("../../features/mcp/mcp_open_view.feature")
 
 TOKEN = "test-token"
 BASE = "http://127.0.0.1:9123"
-_PAGES = {"map": "/map?q=", "timeline": "/views/timeline/?q=", "graph": "/viz?q="}
+_PAGES = {"map": "/views/map/?q=", "timeline": "/views/timeline/?q=", "graph": "/viz?q="}
 _QUERIES = {
     "a query that finds places": PLACES,
     "a query that finds dated things": DATED,
