@@ -22,12 +22,11 @@ guarded by ``test_map_page_syntax.py``.
 
 from __future__ import annotations
 
-from ster.api import _DEFAULT_MAP_QUERY
-from ster.viz_map.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html
 
 
 def _page() -> str:
-    return render_map_html(_DEFAULT_MAP_QUERY, "tok")
+    return render_map_html(DEFAULT_MAP_QUERY, "tok")
 
 
 def _tight(page: str) -> str:

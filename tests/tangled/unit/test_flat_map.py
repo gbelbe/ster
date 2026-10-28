@@ -16,8 +16,8 @@ from __future__ import annotations
 import pytest
 import rdflib
 
-from ster.api import _DEFAULT_MAP_QUERY
 from ster.viz_map import geo_map_html, geo_shapes
+from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY
 
 FLAT_PLACES = 3  # Lille, Nantes and Nice
 LEAF_PATHS = 2  # the marker click and the chip click
@@ -43,14 +43,14 @@ def flat() -> rdflib.Graph:
 
 
 def test_the_default_query_maps_a_file_with_no_hierarchy(flat) -> None:
-    rows = list(flat.query(_DEFAULT_MAP_QUERY))
+    rows = list(flat.query(DEFAULT_MAP_QUERY))
 
     assert len(rows) == FLAT_PLACES
 
 
 def test_every_place_sits_at_one_level_with_no_parent(flat) -> None:
     """There is nothing to group by, and the map must not pretend otherwise."""
-    nodes = [row[0] for row in flat.query(_DEFAULT_MAP_QUERY)]
+    nodes = [row[0] for row in flat.query(DEFAULT_MAP_QUERY)]
 
     assert {geo_shapes.place_level(flat, n) for n in nodes} == {0}
     assert all(geo_shapes.place_parent(flat, n) is None for n in nodes)
@@ -59,7 +59,7 @@ def test_every_place_sits_at_one_level_with_no_parent(flat) -> None:
 
 def test_a_flat_file_still_reports_its_class_as_the_level_name(flat) -> None:
     """The strip names what these things *are*, even with one level of them."""
-    nodes = [row[0] for row in flat.query(_DEFAULT_MAP_QUERY)]
+    nodes = [row[0] for row in flat.query(DEFAULT_MAP_QUERY)]
 
     assert {geo_shapes.place_type(flat, n) for n in nodes} == {"Site"}
 

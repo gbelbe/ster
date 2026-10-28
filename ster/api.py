@@ -220,46 +220,6 @@ class SSEBroadcaster:
 # ── App factory ───────────────────────────────────────────────────────────────
 
 
-# Starter query for GET /map when none is supplied: anything with WGS84
-# coordinates, in any vocabulary.
-# Used when the map is opened without a query of its own — the TUI's "open map"
-# action does exactly that. Two things matter here and both are easy to undo by
-# accident:
-#
-#   It selects the *entity*, never lat/long columns. geo_map_html places rows
-#   straight from a lat/long column pair and never asks the server to resolve
-#   them, so selecting those columns silently turns off the geometry ladder and
-#   with it every level, parent and ancestor the drill-down needs.
-#
-#   Shapes are found by literal datatype rather than by predicate, as everywhere
-#   else in ster: a registry of predicate names would never be finished, and the
-#   previous default matched wgs:lat alone, so no polygon was ever on this map.
-#
-#   The limit is high on purpose. At 200 it was invisible on the 34-place demo
-#   and quietly ruinous on a real file: an ontology of 1,267 places kept whichever
-#   arbitrary 200 the graph yielded first, and the map read "France 2, Spain 164"
-#   when the truth was France 588, Spain 266. A map that is confidently wrong is
-#   worse than one that is slow, and the map draws a single level at a time
-#   anyway, so a large result costs little to hold.
-_DEFAULT_MAP_QUERY = """\
-PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX wgs:  <http://www.w3.org/2003/01/geo/wgs84_pos#>
-
-SELECT DISTINCT ?thing ?name
-WHERE {
-  {
-    ?thing ?geometryProperty ?geometry .
-    FILTER (datatype(?geometry) IN (geo:wktLiteral, geo:geoJSONLiteral))
-  }
-  UNION
-  { ?thing wgs:lat ?lat }
-  OPTIONAL { ?thing rdfs:label ?name }
-}
-LIMIT 5000
-"""
-
-
 # Responses smaller than this are sent as they are: below roughly a packet the
 # compressed form can be larger than the original, and the CPU buys nothing.
 MIN_COMPRESS_BYTES = 1024
@@ -429,13 +389,13 @@ def _map_response(
     _st: dict[str, Any], token: str, sparql: str, show: str, focus: str, embed: bool
 ) -> HTMLResponse:
     from .viz_map.focus import focused_map_query  # noqa: PLC0415
-    from .viz_map.geo_map_html import render_map_html  # noqa: PLC0415
+    from .viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html  # noqa: PLC0415
 
     query = sparql or (
         focused_map_query(graph_for_locate(_st[_LIT_TAXONOMY]), focus) if focus else ""
     )
     return HTMLResponse(
-        render_map_html(query or _DEFAULT_MAP_QUERY, token, show_all=show == "all", embed=embed)
+        render_map_html(query or DEFAULT_MAP_QUERY, token, show_all=show == "all", embed=embed)
     )
 
 

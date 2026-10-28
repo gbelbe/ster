@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import rdflib
 
-from ster.api import _DEFAULT_MAP_QUERY
 from ster.viz_map.focus import focused_map_query
+from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY
 
 NS = "https://ex.org/geo#"
 SHORT_LINK = 120  # a link someone can still paste: the focus is an IRI, not a query
@@ -74,7 +74,7 @@ def test_the_query_asks_for_the_label_the_map_draws():
 def test_the_focus_query_is_not_the_default_one():
     """Regression guard: falling through to the default silently maps the whole
     file, which is exactly what pressing m on one brand is meant to avoid."""
-    assert _query_for(NS + "Castorama") != _DEFAULT_MAP_QUERY
+    assert _query_for(NS + "Castorama") != DEFAULT_MAP_QUERY
 
 
 # ── how it reaches the page ───────────────────────────────────────────────────

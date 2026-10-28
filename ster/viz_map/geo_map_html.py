@@ -24,6 +24,47 @@ import json
 from ..branding import FAVICON_LINK_TAG
 from ..viz_shared import embed_style
 
+# Starter query for the map page when none is supplied: anything with WGS84
+# coordinates, in any vocabulary.
+# Used when the map is opened without a query of its own — the TUI's "open map"
+# action does exactly that. Two things matter here and both are easy to undo by
+# accident:
+#
+#   It selects the *entity*, never lat/long columns. geo_map_html places rows
+#   straight from a lat/long column pair and never asks the server to resolve
+#   them, so selecting those columns silently turns off the geometry ladder and
+#   with it every level, parent and ancestor the drill-down needs.
+#
+#   Shapes are found by literal datatype rather than by predicate, as everywhere
+#   else in ster: a registry of predicate names would never be finished, and the
+#   previous default matched wgs:lat alone, so no polygon was ever on this map.
+#
+#   The limit is high on purpose. At 200 it was invisible on the 34-place demo
+#   and quietly ruinous on a real file: an ontology of 1,267 places kept whichever
+#   arbitrary 200 the graph yielded first, and the map read "France 2, Spain 164"
+#   when the truth was France 588, Spain 266. A map that is confidently wrong is
+#   worse than one that is slow, and the map draws a single level at a time
+#   anyway, so a large result costs little to hold.
+DEFAULT_MAP_QUERY = """\
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX wgs:  <http://www.w3.org/2003/01/geo/wgs84_pos#>
+
+SELECT DISTINCT ?thing ?name
+WHERE {
+  {
+    ?thing ?geometryProperty ?geometry .
+    FILTER (datatype(?geometry) IN (geo:wktLiteral, geo:geoJSONLiteral))
+  }
+  UNION
+  { ?thing wgs:lat ?lat }
+  OPTIONAL { ?thing rdfs:label ?name }
+}
+LIMIT 5000
+"""
+
+DEFAULT_LOCATE_URL = "/api/locate"
+
 _PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -238,7 +279,9 @@ __EMBED__
 <div class="hint" id="hint"></div>
 
 <script>
-const TOKEN = __TOKEN__;
+/* The token is baked in by the legacy /map page, and put in a <meta> tag by the host that serves the tool's page. */
+const TOKEN = __TOKEN__ || (document.querySelector('meta[name="ster-api-token"]') || {}).content || '';
+const LOCATE_URL = __LOCATE_URL__;
 // RDF namespace IRI, not a URL this page fetches. NOSONAR
 const WGS = "http://www.w3.org/2003/01/geo/wgs84_pos#";
 /* Circle markers need a darker ramp than a polygon fill would: a pale wash
@@ -1209,7 +1252,7 @@ let overlayLayers = [];      // declared by the file, offered in the layer menu
 let facetCatalogue = {};     // class → {label, values:{uri:{label,image}}}, from the server
 const chosen = new Map();    // class → Set of chosen value URIs
 async function locateOnServer(uris) {
-  const response = await fetch('/api/locate', {
+  const response = await fetch(LOCATE_URL, {
     method: 'POST',
     headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + TOKEN },
     body: JSON.stringify({ uris })
@@ -1530,7 +1573,13 @@ _PAGE = _PAGE.replace("__FAVICON__", FAVICON_LINK_TAG)
 _EMBED_HIDDEN = ("header", "#query-panel", "aside")
 
 
-def render_map_html(query: str, token: str, show_all: bool = False, embed: bool = False) -> str:
+def render_map_html(
+    query: str,
+    token: str,
+    show_all: bool = False,
+    embed: bool = False,
+    locate_url: str = DEFAULT_LOCATE_URL,
+) -> str:
     """The ``/map`` page, primed with *query* and able to re-run it via *token*.
 
     *show_all* opens the page drawing every result beneath the focus rather than
@@ -1538,10 +1587,13 @@ def render_map_html(query: str, token: str, show_all: bool = False, embed: bool 
 
     *embed* hides the header, the query box and the details panel, for showing the map inside
     another page: the map, its clustering and its drill-down are unchanged.
+
+    *locate_url* is where the page asks for the places of the rows it holds.
     """
     return (
         _PAGE.replace("__QUERY__", _escape(query))
         .replace("__TOKEN__", json.dumps(token))
+        .replace("__LOCATE_URL__", json.dumps(locate_url))
         .replace("__SHOW_ALL__", "true" if show_all else "false")
         .replace("__EMBED__", embed_style(_EMBED_HIDDEN) if embed else "")
     )

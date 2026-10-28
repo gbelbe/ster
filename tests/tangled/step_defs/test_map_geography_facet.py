@@ -10,8 +10,7 @@ from __future__ import annotations
 import pytest
 from pytest_bdd import scenarios, then, when
 
-from ster.api import _DEFAULT_MAP_QUERY
-from ster.viz_map.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html
 
 scenarios("../../features/ui/map_geography_facet.feature")
 
@@ -23,7 +22,7 @@ def ctx() -> dict:
 
 @when("the map page is rendered")  # noqa: V103  # pytest-bdd step, collected by decorator
 def render(ctx: dict) -> None:
-    ctx["page"] = render_map_html(_DEFAULT_MAP_QUERY, "tok")
+    ctx["page"] = render_map_html(DEFAULT_MAP_QUERY, "tok")
 
 
 def _tight(page: str) -> str:

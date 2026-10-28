@@ -34,7 +34,7 @@ from typing import Final
 import rdflib
 from rdflib.namespace import GEO, XSD
 
-from ..model import is_builtin_uri
+from ..builtin_uri import is_builtin_uri
 from ..viz_shared import most_specific_types
 
 # The W3C Basic Geo namespace is http, not https — rdflib binds `wgs` to an

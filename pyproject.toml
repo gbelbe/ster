@@ -253,6 +253,7 @@ ster-trace = "ster.query_trace.cli:main"
 [project.entry-points."ster.viz_tools"]
 charts = "ster.viz_charts.tool:ChartsTool"
 timeline = "ster.viz_timeline.tool:TimelineTool"
+map = "ster.viz_map.tool:MapTool"
 
 [tool.hatch.build.targets.wheel]
 # agent_app is its own package in its own folder (agent-app/), shipped in the same download as ster so enabling

@@ -14,8 +14,7 @@ import subprocess
 
 import pytest
 
-from ster.api import _DEFAULT_MAP_QUERY
-from ster.viz_map.geo_map_html import render_map_html
+from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html
 
 NODE = shutil.which("node")
 STORE = "https://example.org/s#store-1"
@@ -27,7 +26,7 @@ def _locate(
     columns: list[str], rows: list[list[str]], known: list[dict]
 ) -> tuple[list[dict], list[list[str]]]:
     """Run the page's own `locate` against a stubbed server that knows *known*; also say what it was asked."""
-    page = render_map_html(_DEFAULT_MAP_QUERY, "tok")
+    page = render_map_html(DEFAULT_MAP_QUERY, "tok")
     source = re.search(
         r"async function locate\(cols, data\) \{.*?\n\}\n(?=\nlet overlayLayers)", page, flags=re.S
     )
