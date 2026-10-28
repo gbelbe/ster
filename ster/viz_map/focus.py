@@ -5,6 +5,7 @@ from __future__ import annotations
 import rdflib
 
 from ..viz_shared import labelled_things_query
+from .geo_shapes import located_from
 
 
 def focused_map_query(graph: rdflib.Graph, focus: str) -> str:
@@ -16,7 +17,5 @@ def focused_map_query(graph: rdflib.Graph, focus: str) -> str:
     reader can see what was asked and edit it, rather than facing a map that
     filtered itself for reasons it will not explain.
     """
-    from ..viz_map.geo_shapes import located_from  # noqa: PLC0415
-
     reachable = located_from(graph, rdflib.URIRef(focus))
     return labelled_things_query(reachable)

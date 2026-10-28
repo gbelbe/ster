@@ -22,14 +22,13 @@ from pydantic import BaseModel, Field
 
 from . import warmup
 from .graph_api.entities import add_individual, individual_out
-from .graph_api.focus import focused_map_query
 from .graph_api.models import (
     IndividualIn,
     IndividualOut,
     SchemaOut,
 )
 from .graph_api.naming import INDIVIDUAL
-from .graph_api.places import graph_for_locate, place_record, places_wanted
+from .graph_api.places import graph_for_locate
 from .graph_api.service import GraphService, Readers
 from .graph_http.page_host import mount_views
 from .handles import assign_handles
@@ -429,6 +428,7 @@ def _graph_html_response(
 def _map_response(
     _st: dict[str, Any], token: str, sparql: str, show: str, focus: str, embed: bool
 ) -> HTMLResponse:
+    from .viz_map.focus import focused_map_query  # noqa: PLC0415
     from .viz_map.geo_map_html import render_map_html  # noqa: PLC0415
 
     query = sparql or (
@@ -1177,6 +1177,7 @@ def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         """
         from .viz_map.geo_shapes import facet_catalogue, map_layers  # noqa: PLC0415
         from .viz_map.named_rows import placed_named  # noqa: PLC0415
+        from .viz_map.places import place_record, places_wanted  # noqa: PLC0415
 
         graph = graph_for_locate(_tax())
         records = (

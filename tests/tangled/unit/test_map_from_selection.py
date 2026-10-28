@@ -15,9 +15,10 @@ from __future__ import annotations
 import rdflib
 
 from ster.api import _DEFAULT_MAP_QUERY
-from ster.graph_api.focus import focused_map_query
+from ster.viz_map.focus import focused_map_query
 
 NS = "https://ex.org/geo#"
+SHORT_LINK = 120  # a link someone can still paste: the focus is an IRI, not a query
 
 TURTLE = """
 @prefix ex:   <https://ex.org/geo#> .
@@ -92,4 +93,4 @@ def test_the_link_carries_the_entity_rather_than_the_query(monkeypatch):
 
     assert "focus=" not in plain
     assert focused.endswith("focus=https%3A//ex.org/geo%23Castorama")
-    assert len(focused) < 120
+    assert len(focused) < SHORT_LINK

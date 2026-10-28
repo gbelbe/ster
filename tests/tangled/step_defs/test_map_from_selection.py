@@ -71,7 +71,7 @@ def resolves_to_stores(ctx: dict) -> None:
 
 @then("the page is primed with a query over them")  # noqa: V103  # pytest-bdd step, collected by decorator
 def query_over_them(ctx: dict) -> None:
-    from ster.graph_api.focus import focused_map_query
+    from ster.viz_map.focus import focused_map_query
 
     query = focused_map_query(ctx["graph"], NS + "Castorama")
     assert "VALUES ?thing" in query
@@ -85,6 +85,6 @@ def unrelated_resolves_to_nothing(ctx: dict) -> None:
 
 @then("no query is built for it")  # noqa: V103  # pytest-bdd step, collected by decorator
 def no_query_built(ctx: dict) -> None:
-    from ster.graph_api.focus import focused_map_query
+    from ster.viz_map.focus import focused_map_query
 
     assert focused_map_query(ctx["graph"], NS + "colour") == ""

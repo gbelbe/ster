@@ -66,7 +66,7 @@ def test_it_still_knows_where_it_belongs(graph) -> None:
 
 def test_the_api_keeps_it_rather_than_dropping_it() -> None:
     """The behaviour change: a record comes back, with no position."""
-    from ster.graph_api.places import place_record
+    from ster.viz_map.places import place_record
 
     g = rdflib.Graph()
     g.parse(data=TTL, format="turtle")
@@ -79,7 +79,7 @@ def test_the_api_keeps_it_rather_than_dropping_it() -> None:
 
 
 def test_a_mapped_place_is_unchanged() -> None:
-    from ster.graph_api.places import place_record
+    from ster.viz_map.places import place_record
 
     g = rdflib.Graph()
     g.parse(data=TTL, format="turtle")
