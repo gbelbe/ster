@@ -919,6 +919,15 @@ class Guards(BridgeCase):  # noqa: V102
             code, _ = bridge.call(path, {} if method == "POST" else None, method=method)
             self.assertEqual(code, 404, f"{method} {path}")
 
+    def test_places_and_dates_are_asked_of_the_tools_own_routes(self):
+        bridge = self.start()
+        for asked, forwarded in (
+            ("/api/locate", "/views/map/api/locate"),
+            ("/api/timeline", "/views/timeline/api/items"),
+        ):
+            bridge.call(asked, {"uris": []})
+            self.assertEqual(self.ster.log[-1][1], forwarded, asked)
+
     def test_the_bridge_supplies_the_token_when_the_page_has_none(self):
         bridge = self.start()
         bridge.call("/api/locate", {"uris": []})

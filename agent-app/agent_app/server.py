@@ -64,8 +64,8 @@ STER_DIR = ROOT / ".ster"
 TRACES = STER_DIR / "query-traces"
 STORE = STER_DIR / "agent-app" / "conversations"
 STER_HOST, STER_PORT = _cfg["host"], _cfg["port"]
-WEB_PORT = int(os.environ.get("ASK_PORT", "8780"))
-MODEL = os.environ.get("ASK_MODEL")  # optional: the agent's --model value
+WEB_PORT = int(os.environ.get("ASK_PORT", "8780"))  # noqa: V107  # read by cli.py
+MODEL = os.environ.get("ASK_MODEL")  # noqa: V107  # read by the runner and the tests; optional: the agent's --model value
 RECIPES_DIR = Path(os.environ.get("ASK_RECIPES", WEB / "recipes"))
 RECIPES = runner.load_recipes(RECIPES_DIR)  # JSON command templates; none is privileged
 CUSTOM = runner.from_env(os.environ)  # or any command given in ASK_AGENT_CMD
@@ -287,7 +287,7 @@ class Run:  # pylint: disable=too-many-instance-attributes  # the state of one t
             self.cond.notify_all()
         return ev
 
-    def persist(self):
+    def persist(self):  # noqa: V105  # called by native.py on the run it is handed
         save(self.conv)
 
     async def emit_usage(self, step: str, counts: dict | None):
@@ -806,7 +806,7 @@ async def choose_agent(body: dict):
     return {"label": pick.label}
 
 
-@app.post("/api/ask")
+@app.post("/api/ask")  # noqa: V103  # FastAPI calls it
 async def ask(body: dict):
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
@@ -954,12 +954,13 @@ def delete_conversation(cid: str):
 # or details panel. The bridge only looks up the agent's query for a tool call and
 # sends the frame to that page (the page brings its own token, so nothing is proxied
 # for it). The chat page itself asks ster "can these rows be placed or dated?" through
-# the read-only calls below; a call without a token gets the bridge's own.
+# the read-only calls below, which it forwards to the map and timeline tools' own data
+# routes (the names on the left are the chat page's; the paths on the right are ster's); a call without a token gets the bridge's own.
 MAP_API = {
-    ("POST", "locate"),
-    ("POST", "timeline"),
-    ("GET", "node-detail"),
-    ("POST", "sparql_query"),
+    ("POST", "locate"): "/views/map/api/locate",
+    ("POST", "timeline"): "/views/timeline/api/items",
+    ("GET", "node-detail"): "/api/node-detail",
+    ("POST", "sparql_query"): "/api/sparql_query",
 }
 
 
@@ -1031,7 +1032,8 @@ def locales():
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST"])  # noqa: V103
 async def ster_api(path: str, request: Request):
-    if (request.method, path) not in MAP_API:
+    ster_path = MAP_API.get((request.method, path))
+    if ster_path is None:
         raise HTTPException(404)
     fwd = {
         k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type")
@@ -1042,7 +1044,7 @@ async def ster_api(path: str, request: Request):
     status, body, ctype = await asyncio.to_thread(
         ster_fetch,
         request.method,
-        f"/api/{path}" + (f"?{qs}" if qs else ""),
+        ster_path + (f"?{qs}" if qs else ""),
         await request.body() or None,
         fwd,
     )
@@ -1052,6 +1054,6 @@ async def ster_api(path: str, request: Request):
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-@app.get("/")
+@app.get("/")  # noqa: V103  # FastAPI calls it
 def index():
     return FileResponse(STATIC / "index.html")
