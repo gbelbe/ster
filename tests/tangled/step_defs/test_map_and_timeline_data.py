@@ -14,6 +14,8 @@ scenarios("../../features/api/map_and_timeline_data.feature")
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
+LOCATE_ROUTE = "/views/map/api/locate"  # the map tool's data route
+TIMELINE_ROUTE = "/views/timeline/api/items"  # the timeline tool's data route
 PLACES = "https://example.org/geo#"
 ROADMAP = "https://example.org/rm#"
 
@@ -100,7 +102,7 @@ def given_roadmap(ctx: dict, tmp_path) -> None:
 
 
 def _locate(ctx: dict, uri: str) -> None:
-    response = ctx["client"].post("/api/locate", json={"uris": [uri]}, headers=AUTH)
+    response = ctx["client"].post(LOCATE_ROUTE, json={"uris": [uri]}, headers=AUTH)
     ctx["places"] = {place["label"]: place for place in response.json()["places"]}
 
 
@@ -117,7 +119,7 @@ def when_place_empty_city(ctx: dict) -> None:
 @when("the timeline asks for the three stories grouped by product")  # noqa: V103
 def when_timeline_by_product(ctx: dict) -> None:
     response = ctx["client"].post(
-        "/api/timeline", json={"uris": STORIES, "group_by": PRODUCT_LINK}, headers=AUTH
+        TIMELINE_ROUTE, json={"uris": STORIES, "group_by": PRODUCT_LINK}, headers=AUTH
     )
     ctx["timeline"] = response.json()
 

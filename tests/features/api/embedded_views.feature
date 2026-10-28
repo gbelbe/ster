@@ -5,7 +5,7 @@ Feature: Embedded map and timeline pages
 
   Scenario: The map opens without its header, query box and details panel when embedded
     Given a running ster API with a minimal taxonomy
-    When the client requests "/map?embed=1"
+    When the client requests "/views/map/?embed=1"
     Then the response status is 200
     And the page hides "header"
     And the page hides "#query-panel"
@@ -14,19 +14,19 @@ Feature: Embedded map and timeline pages
 
   Scenario: The map is unchanged when not embedded
     Given a running ster API with a minimal taxonomy
-    When the client requests "/map"
+    When the client requests "/views/map/"
     Then the response status is 200
     And the page is not embedded
 
   Scenario: An embedded map still runs the query in the address
     Given a running ster API with a minimal taxonomy
-    When the client requests "/map?q=SELECT%20%3Fs%20WHERE%20%7B%3Fs%20%3Fp%20%3Fo%7D&embed=1"
+    When the client requests "/views/map/?q=SELECT%20%3Fs%20WHERE%20%7B%3Fs%20%3Fp%20%3Fo%7D&embed=1"
     Then the page hides "header"
     And the body contains "SELECT ?s WHERE"
 
   Scenario Outline: Which values of embed turn it on
     Given a running ster API with a minimal taxonomy
-    When the client requests "/map?embed=<value>"
+    When the client requests "/views/map/?embed=<value>"
     Then the page <effect>
 
     Examples:

@@ -12,14 +12,18 @@ browser.
 
 from __future__ import annotations
 
+from http import HTTPStatus
+
 import pytest
 import rdflib
 from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Taxonomy
+from ster.viz_discovery import build_registry
 
 TOKEN = "test-token"
+LOCATE = "/views/map/api/locate"  # the map tool's data route
 NS = "https://example.org/geo#"
 SQUARE = "POLYGON((-4.8 47.3, -1.0 47.3, -1.0 48.9, -4.8 48.9, -4.8 47.3))"
 
@@ -46,15 +50,15 @@ def client(monkeypatch):
     graph = rdflib.Graph()
     graph.parse(data=TTL, format="turtle")
     # The route reads the live graph; give it this one.
-    monkeypatch.setattr("ster.api.graph_for_locate", lambda _tax: graph, raising=False)
-    app = create_app(taxonomy, TOKEN, SSEBroadcaster(), lambda t: None)
+    monkeypatch.setattr("ster.graph_api.service.graph_for_locate", lambda _tax: graph)
+    app = create_app(
+        taxonomy, TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
+    )
     return TestClient(app)
 
 
 def _locate(client, uris):
-    return client.post(
-        "/api/locate", json={"uris": uris}, headers={"Authorization": f"Bearer {TOKEN}"}
-    )
+    return client.post(LOCATE, json={"uris": uris}, headers={"Authorization": f"Bearer {TOKEN}"})
 
 
 def test_a_polygon_comes_back_with_its_geometry(client):
@@ -107,13 +111,13 @@ def test_a_mixed_request_resolves_each_kind(client):
 
 
 def test_the_endpoint_needs_the_token(client):
-    assert client.post("/api/locate", json={"uris": [NS + "City"]}).status_code == 401
+    assert client.post(LOCATE, json={"uris": [NS + "City"]}).status_code == HTTPStatus.UNAUTHORIZED
 
 
 def test_an_empty_request_is_not_an_error(client):
     response = _locate(client, [])
 
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
     assert response.json()["places"] == []
 
 
@@ -186,7 +190,9 @@ def test_the_route_uses_the_real_graph_end_to_end(tmp_path):
     from ster import store
 
     path = _write(tmp_path)
-    app = create_app(store.load(path), TOKEN, SSEBroadcaster(), lambda t: None)
+    app = create_app(
+        store.load(path), TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
+    )
     unstubbed = TestClient(app)
 
     body = _locate(unstubbed, [NS + "Region"]).json()
@@ -229,7 +235,10 @@ def ctx_client(tmp_path):
 
     path = tmp_path / "ctx.ttl"
     path.write_text(CTX_TTL, encoding="utf-8")
-    return TestClient(create_app(store.load(path), TOKEN, SSEBroadcaster(), lambda t: None))
+    app = create_app(
+        store.load(path), TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
+    )
+    return TestClient(app)
 
 
 def test_the_places_containing_a_result_come_back_as_context(ctx_client):

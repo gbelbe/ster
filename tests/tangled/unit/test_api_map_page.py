@@ -1,4 +1,4 @@
-"""Unit tests for the map page served at GET /map."""
+"""Unit tests for the map page the map tool serves at GET /views/map/."""
 
 from __future__ import annotations
 
@@ -9,9 +9,11 @@ from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Label, LabelType, RDFClass, Taxonomy
+from ster.viz_discovery import build_registry
 
 NS = "https://example.org/onto#"
 TOKEN = "test-token"
+PAGE = "/views/map/"
 QUERY = "SELECT ?i WHERE { ?i <http://www.w3.org/2003/01/geo/wgs84_pos#lat> ?lat }"
 
 
@@ -25,37 +27,39 @@ def _taxonomy() -> Taxonomy:
 
 
 def _client() -> TestClient:
-    app = create_app(_taxonomy(), TOKEN, SSEBroadcaster(), save_fn=lambda _t: None)
+    app = create_app(
+        _taxonomy(), TOKEN, SSEBroadcaster(), save_fn=lambda _t: None, viz_registry=build_registry()
+    )
     return TestClient(app)
 
 
 def test_map_route_returns_html() -> None:
-    response = _client().get("/map")
+    response = _client().get(PAGE)
     assert response.status_code == HTTPStatus.OK
     assert "text/html" in response.headers["content-type"]
 
 
 def test_map_route_loads_without_a_token() -> None:
     """Same as /viz: the page itself is open, its API calls carry the token."""
-    response = _client().get("/map")
+    response = _client().get(PAGE)
     assert response.status_code == HTTPStatus.OK
 
 
 def test_map_route_renders_the_supplied_query() -> None:
-    response = _client().get("/map", params={"q": QUERY})
+    response = _client().get(PAGE, params={"q": QUERY})
     assert "wgs84_pos" in response.text
 
 
 def test_map_page_embeds_the_token_for_its_own_calls() -> None:
     """The page re-runs the query through /mcp, so it needs the bearer token."""
-    assert TOKEN in _client().get("/map").text
+    assert TOKEN in _client().get(PAGE).text
 
 
 def test_map_page_posts_to_the_query_endpoint() -> None:
     """Not /mcp. MCP is how an agent reaches this server; a page the server
     itself rendered should use the API, and the JSON-RPC envelope cost ~48ms a
     call to wrap an answer that then had to be parsed back out of a string."""
-    text = _client().get("/map").text
+    text = _client().get(PAGE).text
     # The fetch target, not the word: the comment above it names /mcp to say
     # why the page no longer calls it.
     assert "fetch('/api/sparql_query'" in text
@@ -69,7 +73,7 @@ def test_map_page_starts_with_the_query_folded_away() -> None:
     before anything had been looked at. The panel is still one click away and
     the toggle says so.
     """
-    text = _client().get("/map").text
+    text = _client().get(PAGE).text
 
     assert 'id="query-panel" class="closed"' in text
     # The toggle starts as "Show", which only makes sense if the panel is folded.
@@ -77,13 +81,13 @@ def test_map_page_starts_with_the_query_folded_away() -> None:
 
 
 def test_map_page_offers_clustering_and_a_scale() -> None:
-    text = _client().get("/map").text
+    text = _client().get(PAGE).text
     assert 'id="seg"' in text  # cluster-by control
     assert 'id="scale"' in text  # colour ramp legend
     assert 'id="crumbs"' in text  # drill-down breadcrumb
 
 
-# ── the query comes from /map?q=, so it is untrusted ──────────────────────────
+# ── the query comes from ?q=, so it is untrusted ──────────────────────────
 
 
 def test_a_query_containing_markup_cannot_break_out_of_the_page():
@@ -118,7 +122,7 @@ def test_a_focus_primes_the_page_with_a_query_over_what_it_reaches() -> None:
     — so nothing caught it until a link was actually followed."""
     import rdflib
 
-    from ster import api
+    from ster.graph_api import service
 
     graph = rdflib.Graph().parse(
         data="""
@@ -129,12 +133,12 @@ ex:shop  ex:partOf ex:Brand ; wgs:lat 48.11 ; wgs:long -1.68 .
 """,
         format="turtle",
     )
-    original = api.graph_for_locate
-    api.graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
+    original = service.graph_for_locate
+    service.graph_for_locate = lambda _tax: graph  # type: ignore[assignment]
     try:
-        response = _client().get("/map", params={"focus": NS + "Brand"})
+        response = _client().get(PAGE, params={"focus": NS + "Brand"})
     finally:
-        api.graph_for_locate = original  # type: ignore[assignment]
+        service.graph_for_locate = original  # type: ignore[assignment]
 
     assert response.status_code == HTTPStatus.OK
     assert "VALUES ?thing" in response.text
@@ -142,7 +146,7 @@ ex:shop  ex:partOf ex:Brand ; wgs:lat 48.11 ; wgs:long -1.68 .
 
 
 def test_a_focus_that_reaches_nothing_still_serves_the_default_map() -> None:
-    response = _client().get("/map", params={"focus": NS + "Nowhere"})
+    response = _client().get(PAGE, params={"focus": NS + "Nowhere"})
 
     assert response.status_code == HTTPStatus.OK
     assert "VALUES ?thing" not in response.text
@@ -160,49 +164,49 @@ def _hidden_by_embed(html: str) -> list[str] | None:
 
 
 def test_map_page_without_embed_carries_no_embed_style() -> None:
-    assert _hidden_by_embed(_client().get("/map").text) is None
+    assert _hidden_by_embed(_client().get(PAGE).text) is None
 
 
 def test_map_embed_hides_the_pages_own_chrome() -> None:
-    hidden = _hidden_by_embed(_client().get("/map", params={"embed": "1"}).text)
+    hidden = _hidden_by_embed(_client().get(PAGE, params={"embed": "1"}).text)
     assert hidden is not None
     assert {"header", "#query-panel", "aside"} <= set(hidden)
 
 
 def test_map_embed_leaves_the_map_itself_alone() -> None:
-    hidden = _hidden_by_embed(_client().get("/map", params={"embed": "1"}).text) or []
+    hidden = _hidden_by_embed(_client().get(PAGE, params={"embed": "1"}).text) or []
     assert "#map" not in hidden
     assert "main" not in hidden
 
 
 def test_map_embed_keeps_the_query_and_the_token() -> None:
-    text = _client().get("/map", params={"q": QUERY, "embed": "1"}).text
+    text = _client().get(PAGE, params={"q": QUERY, "embed": "1"}).text
     assert "wgs84_pos" in text
     assert TOKEN in text
 
 
 def test_map_embed_style_sits_in_the_head_so_it_applies_before_the_page_draws() -> None:
-    text = _client().get("/map", params={"embed": "1"}).text
+    text = _client().get(PAGE, params={"embed": "1"}).text
     assert text.index('id="ster-embed"') < text.index("</head>")
 
 
 @pytest.mark.parametrize(
     ("value", "embedded"),
-    [("1", True), ("true", True), ("on", True), ("0", False), ("false", False), ("off", False)],
+    [("1", True), ("true", True), ("yes", True), ("0", False), ("false", False), ("off", False)],
 )
 def test_map_embed_flag_values(value: str, embedded: bool) -> None:
-    text = _client().get("/map", params={"embed": value}).text
+    text = _client().get(PAGE, params={"embed": value}).text
     assert (_hidden_by_embed(text) is not None) is embedded
 
 
-def test_map_embed_rejects_a_value_that_is_not_a_boolean() -> None:
-    assert (
-        _client().get("/map", params={"embed": "maybe"}).status_code
-        == HTTPStatus.UNPROCESSABLE_ENTITY
-    )
+def test_map_embed_reads_a_value_that_is_not_a_boolean_as_not_embedded() -> None:
+    response = _client().get(PAGE, params={"embed": "maybe"})
+
+    assert response.status_code == HTTPStatus.OK
+    assert _hidden_by_embed(response.text) is None
 
 
 def test_map_embed_combines_with_show_everything() -> None:
-    text = _client().get("/map", params={"embed": "1", "show": "all"}).text
+    text = _client().get(PAGE, params={"embed": "1", "show": "all"}).text
     assert _hidden_by_embed(text) is not None
     assert "let showAll = true;" in text

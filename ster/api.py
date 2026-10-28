@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from . import warmup
 from .graph_api.entities import add_individual, individual_out
@@ -28,16 +28,11 @@ from .graph_api.models import (
     SchemaOut,
 )
 from .graph_api.naming import INDIVIDUAL
-from .graph_api.places import graph_for_locate
 from .graph_api.service import GraphService, Readers
 from .graph_http.page_host import mount_views
 from .handles import assign_handles
 from .model import Taxonomy
 from .viz_registry import VizRegistry
-from .viz_timeline.lanes import lanes_of, swimlanes_of
-from .viz_timeline.validation import (
-    validated_dimension,
-)
 from .viz_tool import CONTRACT_VERSION as VIZ_CONTRACT_VERSION
 from .viz_tool import ViewRefused
 
@@ -132,27 +127,6 @@ class ClassParentIn(_VersionedIn):
 class ClassParentRemoveIn(_VersionedIn):
     child_uri: str
     parent_uri: str
-
-
-class LocateIn(BaseModel):
-    """The row URIs a map wants placed, and the labels of rows that gave a name where an IRI belonged."""
-
-    uris: list[str] = []
-    labels: list[str] = []
-
-
-class TimelineIn(BaseModel):
-    """The row URIs a timeline wants dated, and the labels of rows that gave a name where an IRI belonged."""
-
-    uris: list[str] = []
-    labels: list[str] = []
-    # Keep only moments on/after *after* and on/before *before* — see QueryIn.
-    after: str | None = None
-    before: str | None = None
-    # How to group them (see time_shapes.groups_of): `group_by` makes the foldable swimlanes,
-    # `lane_by` the lanes inside them. Checked in the handler, where the spelling lives.
-    group_by: str | None = Field(default=None, max_length=2000)
-    lane_by: str = Field(default="class", max_length=2000)
 
 
 # ── SSE broadcaster ───────────────────────────────────────────────────────────
@@ -329,8 +303,6 @@ def create_app(  # noqa: V103  # api_server and the tests call it
     _register_graph_routes(app, _tax, _check_auth)
     _register_layout(app, _st, _tax, _check_auth)
     _register_mutation_routes(app, _st, _check_auth, broadcaster)
-    _register_locate(app, _tax, _check_auth)
-    _register_timeline(app, _tax, _check_auth)
     _register_events(app, token, broadcaster)
     _register_mcp(app, _st, _tax, _check_auth, token)
     _register_trace_answers(app, _check_auth)
@@ -385,20 +357,6 @@ def _graph_html_response(
     return HTMLResponse(html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
-def _map_response(
-    _st: dict[str, Any], token: str, sparql: str, show: str, focus: str, embed: bool
-) -> HTMLResponse:
-    from .viz_map.focus import focused_map_query  # noqa: PLC0415
-    from .viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html  # noqa: PLC0415
-
-    query = sparql or (
-        focused_map_query(graph_for_locate(_st[_LIT_TAXONOMY]), focus) if focus else ""
-    )
-    return HTMLResponse(
-        render_map_html(query or DEFAULT_MAP_QUERY, token, show_all=show == "all", embed=embed)
-    )
-
-
 def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     """HTML landing pages and the raw-ontology endpoint (no auth: read-only views)."""
 
@@ -418,30 +376,12 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     ) -> HTMLResponse:
         """The graph page, optionally drawing a CONSTRUCT instead of the model.
 
-        ``?q=`` mirrors ``/map?q=``: the query travels in the URL, the token does
+        ``?q=`` mirrors ``/views/map/?q=``: the query travels in the URL, the token does
         not — the page embeds it, so it stays out of browser history.
         ``?embed=1`` hides the page's toolbar, details panel and hints, for showing the
-        graph inside another page, as ``/map`` does.
+        graph inside another page, as the map tool does.
         """
         return _graph_html_response(_st, root_uri, full, sparql, embed)
-
-    @app.get("/map", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # called by the framework
-    def map_page(  # noqa: V103  # FastAPI calls it for GET /map
-        sparql: str = Query(default="", alias="q"),
-        show: str = Query(default="", alias="show"),
-        focus: str = Query(default="", alias="focus"),
-        embed: bool = Query(default=False, alias="embed"),
-    ) -> HTMLResponse:
-        """A live map of a SPARQL result — see :mod:`ster.viz_map.geo_map_html`.
-
-        Open like ``/viz``: the page itself needs no token, and embeds one so its
-        own ``/mcp`` calls authenticate. Keeping the token out of the URL means it
-        does not land in browser history.
-
-        ``?embed=1`` hides the page's own header, query box and details panel, for showing
-        the map inside another page; nothing else about it changes.
-        """
-        return _map_response(_st, token, sparql, show, focus, embed)
 
     @app.get("/onto", response_class=Response, include_in_schema=False)  # noqa: V103  # called by the framework
     def serve_ontology() -> Response:
@@ -1118,76 +1058,6 @@ def _register_layout(app: FastAPI, _st: dict[str, Any], _tax: Any, _check_auth: 
         if source is not None:
             graph_layout.forget_positions(source, graph_layout.ONTOLOGY_VIEW)
         return {"cleared": True}
-
-
-def _register_locate(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
-    """Place result rows on the earth — the map's half of geo_shapes."""
-
-    @app.post(  # noqa: V103  # FastAPI calls it
-        "/api/locate",
-        summary="Resolve entity URIs to points and geometries",
-        tags=[_TAG_VIZ],
-    )
-    def locate_uris(body: LocateIn, _: None = Depends(_check_auth)) -> dict[str, Any]:
-        """Points and shapes for *uris*, skipping any that carry no geography.
-
-        Resolved here rather than in the page's JavaScript so there is one
-        implementation of the geometry ladder and of WKT parsing. The map used to
-        query for wgs:lat/long itself, which reported every polygon as unmappable.
-        """
-        from .viz_map.geo_shapes import facet_catalogue, map_layers  # noqa: PLC0415
-        from .viz_map.named_rows import placed_named  # noqa: PLC0415
-        from .viz_map.places import place_record, places_wanted  # noqa: PLC0415
-
-        graph = graph_for_locate(_tax())
-        records = (
-            place_record(graph, uri, is_result)
-            for uri, is_result in places_wanted(graph, body.uris)
-        )
-        # Layers and the facet catalogue travel with the places, so neither the
-        # layer menu nor the filter menu needs a second request.
-        placed = [record for record in records if record is not None]
-        return {
-            "places": placed,
-            "layers": map_layers(graph),
-            "facets": facet_catalogue(graph, [p["uri"] for p in placed]),
-            # Entities that rows name by label alone and that could be drawn: the page offers a map for them.
-            "named": placed_named(graph, body.labels),
-        }
-
-
-def _register_timeline(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
-    """Moments for a set of URIs — the timeline's counterpart to /api/locate."""
-
-    @app.post(  # noqa: V103  # FastAPI calls it
-        "/api/timeline",
-        summary="Resolve entity URIs to instants and intervals",
-        tags=[_TAG_VIZ],
-    )
-    def timeline_uris(body: TimelineIn, _: None = Depends(_check_auth)) -> dict[str, Any]:
-        """Instants and spans for *uris*, skipping any that carry no time.
-
-        Resolved here rather than in the page's JavaScript so there is one
-        implementation of the datatype rule and of the declared interval pairs —
-        the same reason /api/locate parses WKT on the server.
-        """
-        from .viz_timeline.named_rows import dated_named  # noqa: PLC0415
-        from .viz_timeline.time_shapes import groupings, span_of, timeline_items  # noqa: PLC0415
-
-        graph = graph_for_locate(_tax())
-        group_by = validated_dimension(body.group_by, "group_by", 422)
-        lane_by = validated_dimension(body.lane_by, "lane_by", 422) or "class"
-        items = timeline_items(graph, body.uris, body.after, body.before, group_by, lane_by)
-        return {
-            "items": items,
-            "lanes": lanes_of(items),
-            "swimlanes": swimlanes_of(items),
-            # What the entities could be grouped by, so the page offers only groupings that exist.
-            "groupings": groupings(graph, body.uris, items),
-            "span": span_of(items),
-            # Entities that rows name by label alone and that carry a date: the page offers a timeline for them.
-            "named": dated_named(graph, body.labels, body.after, body.before),
-        }
 
 
 def _register_capabilities(app: FastAPI, _check_auth: Any, registry: VizRegistry) -> None:

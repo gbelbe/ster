@@ -32,7 +32,7 @@ browser ── page (static/: index.html, viz.js, render.js, i18n.js) ── ser
   are known whichever agent ran them. What an agent reports on top (steps, tokens, cost, sessions) is shown when
   present and marked "not reported" when not. The header check measures this on the last real run.
 - **Maps and chronologies use ster.** The map is ster's own page, served with the agent's query already in its box;
-  places and dates are found by ster's `/api/locate` and `/api/timeline`.
+  places and dates are found by the map and timeline tools' data routes.
 - **Language follows the browser.** Text is in `locales/<lang>.json`; add a file to add a language.
 
 | File | Role |

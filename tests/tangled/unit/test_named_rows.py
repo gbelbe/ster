@@ -8,11 +8,14 @@ from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Taxonomy
+from ster.viz_discovery import build_registry
 from ster.viz_map.named_rows import placed_named
 from ster.viz_shared import MAX_NAMED, entities_named
 from ster.viz_timeline.named_rows import dated_named
 
 TOKEN = "test-token"
+LOCATE = "/views/map/api/locate"  # the map tool's data route
+ITEMS = "/views/timeline/api/items"  # the timeline tool's data route
 PLACED_STORES = 2  # Lille and Arras have coordinates; Nowhere has none
 DATED_EVENTS = 2  # Launch and Party carry a date
 SHARED_NAME = 2  # two entities are both labelled "Twin"
@@ -86,8 +89,11 @@ def test_the_number_of_entities_looked_at_is_bounded():
 
 @pytest.fixture
 def client(monkeypatch, graph):
-    monkeypatch.setattr("ster.api.graph_for_locate", lambda _tax: graph, raising=False)
-    return TestClient(create_app(Taxonomy(), TOKEN, SSEBroadcaster(), lambda t: None))
+    monkeypatch.setattr("ster.graph_api.service.graph_for_locate", lambda _tax: graph)
+    app = create_app(
+        Taxonomy(), TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
+    )
+    return TestClient(app)
 
 
 def _post(client, path, body):
@@ -95,20 +101,20 @@ def _post(client, path, body):
 
 
 def test_locate_reports_how_many_named_entities_it_could_draw(client):
-    out = _post(client, "/api/locate", {"uris": [], "labels": ["Store Lille", "Store Arras"]})
+    out = _post(client, LOCATE, {"uris": [], "labels": ["Store Lille", "Store Arras"]})
     assert out["named"] == PLACED_STORES
     assert out["places"] == []  # naming is only counted: what is drawn still comes from IRIs
 
 
 def test_locate_without_labels_reports_none(client):
-    assert _post(client, "/api/locate", {"uris": []})["named"] == 0
+    assert _post(client, LOCATE, {"uris": []})["named"] == 0
 
 
 def test_timeline_reports_how_many_named_entities_it_could_date(client):
-    out = _post(client, "/api/timeline", {"uris": [], "labels": ["Launch", "Party"]})
+    out = _post(client, ITEMS, {"uris": [], "labels": ["Launch", "Party"]})
     assert out["named"] == DATED_EVENTS
     assert out["items"] == []
 
 
 def test_timeline_without_labels_reports_none(client):
-    assert _post(client, "/api/timeline", {"uris": []})["named"] == 0
+    assert _post(client, ITEMS, {"uris": []})["named"] == 0

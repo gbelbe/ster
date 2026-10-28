@@ -26,6 +26,7 @@ from tests.support.rendered_page import main_inline_script
 NS = "https://example.org/onto#"
 TOKEN = "test-token"
 PAGE = "/views/timeline/"
+ITEMS = "/views/timeline/api/items"  # the data route the page asks
 MIN_IDLE_CALLS = 4  # the app layer settles after load, filter, zoom and resize
 
 
@@ -111,13 +112,13 @@ def test_the_default_query_asks_for_temporal_datatypes() -> None:
     assert "xsd:gYear" in DEFAULT_TIMELINE_QUERY
 
 
-def test_api_timeline_needs_a_token() -> None:
-    assert _client().post("/api/timeline", json={"uris": []}).status_code in (401, 403)
+def test_the_items_route_needs_a_token() -> None:
+    assert _client().post(ITEMS, json={"uris": []}).status_code in (401, 403)
 
 
-def test_api_timeline_returns_items_lanes_and_span() -> None:
+def test_the_items_route_returns_items_lanes_and_span() -> None:
     body = _client().post(
-        "/api/timeline",
+        ITEMS,
         json={"uris": []},
         headers={"Authorization": f"Bearer {TOKEN}"},
     )
@@ -337,7 +338,7 @@ def test_the_timeline_renderer_takes_embed_directly() -> None:
     assert _hidden_by_embed(render_timeline_html("SELECT 1", TOKEN)) is None
 
 
-# ── swimlanes: /api/timeline groups by a link, the page folds the groups ─────
+# ── swimlanes: the items route groups by a link, the page folds the groups ─────
 
 _ROADMAP_TTL = textwrap.dedent(
     """\
@@ -359,13 +360,19 @@ _PRODUCT_LINK = "link:https://example.org/rm#product"
 def _roadmap_client(tmp_path) -> TestClient:
     path = tmp_path / "roadmap.ttl"
     path.write_text(_ROADMAP_TTL, encoding="utf-8")
-    app = create_app(store.load(path), TOKEN, SSEBroadcaster(), save_fn=lambda _t: None)
+    app = create_app(
+        store.load(path),
+        TOKEN,
+        SSEBroadcaster(),
+        save_fn=lambda _t: None,
+        viz_registry=build_registry(),
+    )
     return TestClient(app)
 
 
 def _timeline(client: TestClient, **extra):
     response = client.post(
-        "/api/timeline",
+        ITEMS,
         json={"uris": _STORY_URIS, **extra},
         headers={"Authorization": f"Bearer {TOKEN}"},
     )
