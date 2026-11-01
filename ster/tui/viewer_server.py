@@ -7,6 +7,7 @@ started without one (a test, an embedding) degrades to "no server" instead of fa
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from ..core.ports import ViewerServer
@@ -16,7 +17,7 @@ from ..server_settings import configured_server
 class NoViewerServer:
     """A server that is not there: nothing runs, nothing is served, a push goes nowhere."""
 
-    def address(self) -> tuple[str, int]:
+    def address(self) -> tuple[str, int]:  # noqa: V105  # the port's method; the TUI asks it
         return configured_server()
 
     def bound_port(self) -> int | None:
@@ -33,6 +34,9 @@ class NoViewerServer:
     def start_background(self, *_args: Any, **_options: Any) -> bool:
         return False
 
+    def page_renderer(self, *_args: Any) -> Callable[..., str]:
+        return lambda *_a, **_k: ""
+
     def push_taxonomy(self, *_args: Any) -> None:
         return None
 
@@ -43,7 +47,7 @@ class NoViewerServer:
 _installed: ViewerServer | None = None
 
 
-def install(server: ViewerServer | None) -> None:
+def install(server: ViewerServer | None) -> None:  # noqa: V103  # the composition root calls it
     """Make *server* the one the TUI uses; None goes back to having none."""
     global _installed  # noqa: PLW0603
     _installed = server

@@ -32,7 +32,7 @@ def _start_context_server(taxonomy: Taxonomy, path: Path | None) -> bool:
         from ..viewer_server import current  # noqa: PLC0415
 
         server = current()
-        render = _graph_page_renderer(path)
+        render = server.page_renderer(path)
         if server.start_background(taxonomy, path, html_renderer=render):
             return True
         if _served_by_same_file(path):
@@ -42,21 +42,6 @@ def _start_context_server(taxonomy: Taxonomy, path: Path | None) -> bool:
         )
     except Exception:  # noqa: BLE001 — the editor must open regardless
         return False
-
-
-def _graph_page_renderer(path: Path | None):  # noqa: ANN202 — the server's HtmlRenderer
-    """The graph page renderer for *path*, which loads the visualisation on its first call."""
-
-    def render(
-        taxonomy: Taxonomy, root_uri: str | None, token: str, full: bool = False, sparql: str = ""
-    ) -> str:
-        from ...viz_vowl._render import render_vowl_html  # noqa: PLC0415
-
-        return render_vowl_html(
-            taxonomy, path, api_token=token, root_uri=root_uri, full=full, sparql=sparql
-        )
-
-    return render
 
 
 def _served_by_same_file(path: Path | None) -> bool:
@@ -115,11 +100,11 @@ def _context_server_notice(started: bool, path: Path | None) -> tuple[str, str] 
     return None
 
 
-def _add_prop_uri(prop_type: str) -> str:
+def _add_prop_uri(prop_type: str) -> str:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     return f"{_ADD_PROP_PREFIX}{prop_type}{_ACTION_SUFFIX}"
 
 
-def _prop_section_key(prop_type: str) -> str:
+def _prop_section_key(prop_type: str) -> str:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     """Stable focus key for a property-tree section (Object / Datatype / …), so a deleted
     top-level property can land the cursor on its section. The three OWL kinds map straight
     across; anything else falls to the 'Untyped Properties' section."""
@@ -127,24 +112,24 @@ def _prop_section_key(prop_type: str) -> str:
     return f"__ster:propsection:{prop_type if prop_type in known else 'Property'}__"
 
 
-def _parse_add_prop(uri: str | None) -> str | None:
+def _parse_add_prop(uri: str | None) -> str | None:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     """The property type of an "add property here" section sentinel, else None."""
     if uri and uri.startswith(_ADD_PROP_PREFIX) and uri.endswith(_ACTION_SUFFIX):
         return uri[len(_ADD_PROP_PREFIX) : -len(_ACTION_SUFFIX)]
     return None
 
 
-def _cta_uri(action: str) -> str:
+def _cta_uri(action: str) -> str:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     return f"{_CTA_PREFIX}{action}{_ACTION_SUFFIX}"
 
 
-def _parse_cta(uri: str | None) -> str | None:
+def _parse_cta(uri: str | None) -> str | None:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     """The create action of a call-to-action leaf sentinel, else None."""
     if uri and uri.startswith(_CTA_PREFIX) and uri.endswith(_ACTION_SUFFIX):
         return uri[len(_CTA_PREFIX) : -len(_ACTION_SUFFIX)]
     return None
 
 
-def _nav_hint(context: str | None) -> str:
+def _nav_hint(context: str | None) -> str:  # noqa: V103  # re-exported by ster.tui.app; the tree code uses it
     """The border hint for a navigation layer ('panel' / 'item' / 'detail'), or '' for none."""
     return _NAV_HINTS.get(context or "", "")

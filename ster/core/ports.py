@@ -43,7 +43,7 @@ class ViewerServer(Protocol):
     show. The front-end never names the implementation: the composition root installs one.
     """
 
-    def address(self) -> tuple[str, int]:
+    def address(self) -> tuple[str, int]:  # noqa: V105  # adapters implement it
         """The (url, port) this process's server answers on: the port actually bound, once started."""
 
     def bound_port(self) -> int | None:  # noqa: V105  # adapters implement it
@@ -65,6 +65,9 @@ class ViewerServer(Protocol):
         fallback_ports: int = 0,  # noqa: V107  # the port's signature
     ) -> bool:
         """Start the server on a daemon thread; True once it is serving."""
+
+    def page_renderer(self, file_path: Path | None) -> Callable[..., str]:  # noqa: V105  # adapters implement it
+        """The renderer of the graph page the server serves at ``/`` for *file_path*, loaded on its first call."""
 
     def push_taxonomy(self, taxonomy: Any) -> None:  # noqa: V105  # adapters implement it
         """Replace the model the open pages show."""

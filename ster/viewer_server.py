@@ -7,6 +7,7 @@ server module stays the one place the running state lives. Installed by the comp
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from . import api_server
 
 
 class ApiServerViewer:
-    def address(self) -> tuple[str, int]:
+    def address(self) -> tuple[str, int]:  # noqa: V105  # the port's method; the TUI asks it
         return api_server.load_server_config()
 
     def bound_port(self) -> int | None:
@@ -31,6 +32,20 @@ class ApiServerViewer:
     ) -> bool:
         """Pass the caller's options through as given: what it did not ask for is not added."""
         return api_server.start_background(taxonomy, file_path, **options)
+
+    def page_renderer(self, file_path: Path | None) -> Callable[..., str]:
+        """The graph page renderer for *file_path*; the visualisation loads on its first call."""
+
+        def render(
+            taxonomy: Any, root_uri: str | None, token: str, full: bool = False, sparql: str = ""
+        ) -> str:
+            from .viz_vowl._render import render_vowl_html  # noqa: PLC0415
+
+            return render_vowl_html(
+                taxonomy, file_path, api_token=token, root_uri=root_uri, full=full, sparql=sparql
+            )
+
+        return render
 
     def push_taxonomy(self, taxonomy: Any) -> None:
         api_server.push_taxonomy(taxonomy)

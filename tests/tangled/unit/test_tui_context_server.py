@@ -14,7 +14,7 @@ from ster.tui.app import _context_server_notice, _start_context_server
 pytestmark = [pytest.mark.tui, pytest.mark.server_own]  # noqa: V107  # pytest reads it
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _no_server(monkeypatch):
     """Start every test with no background server running."""
     monkeypatch.setattr(srv, "_bg", srv._Background())
@@ -53,10 +53,10 @@ def test_the_graph_page_renderer_loads_the_visualisation_only_when_called(monkey
     """Starting the editor must not pay for the visualisation stack."""
     import sys
 
-    from ster.tui.app._helpers import _graph_page_renderer
+    from ster.viewer_server import ApiServerViewer
 
     monkeypatch.delitem(sys.modules, "ster.viz_vowl._render", raising=False)
-    render = _graph_page_renderer(None)
+    render = ApiServerViewer().page_renderer(None)
     assert "ster.viz_vowl._render" not in sys.modules
 
     seen: dict = {}
@@ -75,7 +75,7 @@ def test_the_graph_page_renderer_loads_the_visualisation_only_when_called(monkey
 
 def test_start_context_server_reports_failure_without_raising(monkeypatch):
     """A taken port (a second ster instance) means no MCP, not a crash."""
-    monkeypatch.setattr(srv, "start_background", lambda *a, **k: False)
+    monkeypatch.setattr(srv, "start_background", lambda *a, **k: False)  # noqa: V107  # the stand-in takes the call's own arguments
     assert _start_context_server("TAX", None) is False
 
 
@@ -94,7 +94,7 @@ def _claiming(monkeypatch, claim):
     """Stub claim_port; returns the confirm callables it was handed."""
     seen: list = []
 
-    def _claim(taxonomy_file, confirm=None, host=None, port=None):
+    def _claim(taxonomy_file, confirm=None, host=None, port=None):  # noqa: V107  # the stand-in keeps the real signature
         seen.append(confirm)
         return claim
 
