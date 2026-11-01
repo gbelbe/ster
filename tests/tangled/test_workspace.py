@@ -8,8 +8,11 @@ import pytest
 
 from ster.model import Concept, ConceptScheme, Label, LabelType, Taxonomy
 from ster.project import Project
+from ster.store.repository import FileRepository
 from ster.validator import SkosValidator
 from ster.workspace import TaxonomyWorkspace
+
+TWO_SCHEMES = 2  # the two files' schemes, once merged
 
 BASE_A = "https://a.example.org/"
 BASE_B = "https://b.example.org/"
@@ -215,7 +218,7 @@ def test_workspace_from_files(tmp_path):
     t = _make_taxonomy(BASE_A, "Scheme A", ["Dog"])
     path = tmp_path / "a.ttl"
     store.save(t, path)
-    ws = TaxonomyWorkspace.from_files([path])
+    ws = TaxonomyWorkspace.from_files([path], FileRepository())
     assert path in ws.taxonomies
 
 
@@ -226,7 +229,7 @@ def test_workspace_add_file(tmp_path):
     path = tmp_path / "a.ttl"
     store.save(t, path)
     ws = TaxonomyWorkspace()
-    ws.add_file(path)
+    ws.add_file(path, FileRepository())
     assert path in ws.taxonomies
 
 
@@ -238,13 +241,13 @@ def test_workspace_save_file(tmp_path):
     store.save(t, path)
     ws = TaxonomyWorkspace()
     ws.taxonomies[path] = t
-    ws.save_file(path)  # no crash
+    ws.save_file(path, FileRepository())  # no crash
     assert path.exists()
 
 
 def test_workspace_save_file_unknown_path(tmp_path):
     ws = TaxonomyWorkspace()
-    ws.save_file(tmp_path / "nonexistent.ttl")  # no crash
+    ws.save_file(tmp_path / "nonexistent.ttl", FileRepository())  # no crash
 
 
 def test_workspace_save_all(tmp_path):
@@ -255,7 +258,7 @@ def test_workspace_save_all(tmp_path):
     store.save(t, path)
     ws = TaxonomyWorkspace()
     ws.taxonomies[path] = t
-    ws.save_all()
+    ws.save_all(FileRepository())
     assert path.exists()
 
 
@@ -284,11 +287,11 @@ def test_workspace_is_known_uri(workspace):
 
 def test_workspace_all_schemes(workspace):
     schemes = workspace.all_schemes()
-    assert len(schemes) == 2
+    assert len(schemes) == TWO_SCHEMES
 
 
 def test_workspace_scheme_count(workspace):
-    assert workspace.scheme_count() == 2
+    assert workspace.scheme_count() == TWO_SCHEMES
 
 
 def test_workspace_concept_scheme_uri(workspace):

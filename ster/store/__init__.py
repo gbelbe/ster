@@ -6,6 +6,7 @@ unchanged, so `from ster.store import X` / `from ster import store; store.X`
 keeps working. See docs/architecture/module-layout.md for the split rationale.
 """
 
+from ..domain.skos import concept_scheme_uri as _concept_scheme_uri
 from ._cache import (
     _bin_cache_dir,
     _cache_stem,
@@ -102,7 +103,6 @@ from ._load_save import (
 from ._normalize import (
     _assign_orphan_top_concepts,
     _bind_namespace,
-    _concept_scheme_uri,
     _normalize_concept_links,
     _normalize_hierarchy,
     _normalize_scheme_links,

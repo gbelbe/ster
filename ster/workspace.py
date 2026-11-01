@@ -9,9 +9,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import store
+from .domain.skos import concept_scheme_uri
 from .model import Concept, ConceptScheme, Taxonomy
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from .core.ports import TaxonomyRepository
 
 
 @dataclass
@@ -23,11 +27,11 @@ class TaxonomyWorkspace:
     # ── loading ───────────────────────────────────────────────────────────────
 
     @classmethod
-    def from_files(cls, paths: list[Path]) -> TaxonomyWorkspace:
-        """Load all *paths* and return a new workspace."""
+    def from_files(cls, paths: list[Path], repository: TaxonomyRepository) -> TaxonomyWorkspace:
+        """Load all *paths* through *repository* and return a new workspace."""
         ws = cls()
         for p in paths:
-            taxonomy = store.load(p)
+            taxonomy = repository.load(p)
             ws.taxonomies[p] = taxonomy
         return ws
 
@@ -38,22 +42,22 @@ class TaxonomyWorkspace:
         ws.taxonomies[path] = taxonomy
         return ws
 
-    def add_file(self, path: Path) -> Taxonomy:
-        """Load *path* and add it to the workspace."""
-        taxonomy = store.load(path)
+    def add_file(self, path: Path, repository: TaxonomyRepository) -> Taxonomy:
+        """Load *path* through *repository* and add it to the workspace."""
+        taxonomy = repository.load(path)
         self.taxonomies[path] = taxonomy
         return taxonomy
 
     # ── saving ────────────────────────────────────────────────────────────────
 
-    def save_file(self, path: Path) -> None:
+    def save_file(self, path: Path, repository: TaxonomyRepository) -> None:
         t = self.taxonomies.get(path)
         if t is not None:
-            store.save(t, path)
+            repository.save(t, path)
 
-    def save_all(self) -> None:
+    def save_all(self, repository: TaxonomyRepository) -> None:
         for path, t in self.taxonomies.items():
-            store.save(t, path)
+            repository.save(t, path)
 
     # ── merged view (used by single-taxonomy code paths in the viewer) ────────
 
@@ -115,11 +119,9 @@ class TaxonomyWorkspace:
 
     def concept_scheme_uri(self, concept_uri: str) -> str | None:
         """Return the ConceptScheme URI for *concept_uri*, searching all files."""
-        from .store import _concept_scheme_uri
-
         for t in self.taxonomies.values():
             if concept_uri in t.concepts:
-                return _concept_scheme_uri(t, concept_uri)
+                return concept_scheme_uri(t, concept_uri)
         return None
 
     def is_known_uri(self, uri: str) -> bool:

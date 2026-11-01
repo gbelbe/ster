@@ -371,7 +371,7 @@ def rename_uri(taxonomy: Taxonomy, old_uri: str, new_uri: str) -> None:
     assign_handles(taxonomy)
 
 
-def create_scheme(
+def create_scheme(  # noqa: PLR0913  # a scheme's own metadata: one argument per fact the file states
     taxonomy: Taxonomy,
     uri: str,
     labels: dict[str, str],
@@ -574,3 +574,24 @@ def count_concept_uri_references(taxonomy: Taxonomy, uri: str) -> int:
         count += scheme.top_concepts.count(uri)
 
     return count
+
+
+def concept_scheme_uri(
+    taxonomy: Taxonomy, uri: str, _visited: frozenset[str] | None = None
+) -> str | None:
+    """Return the scheme URI for a concept by traversing up to a top concept."""
+    if _visited is None:
+        _visited = frozenset()
+    if uri in _visited:
+        return None
+    concept = taxonomy.concepts.get(uri)
+    if not concept:
+        return None
+    if concept.top_concept_of:
+        return concept.top_concept_of
+    _visited = _visited | {uri}
+    for parent_uri in concept.broader:
+        s = concept_scheme_uri(taxonomy, parent_uri, _visited)
+        if s:
+            return s
+    return None

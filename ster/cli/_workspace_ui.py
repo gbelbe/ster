@@ -9,6 +9,7 @@ from typing import BinaryIO, Final
 from .. import ask
 from ..display import console
 from ..project import Project
+from ..store.repository import FileRepository
 from ..workspace import TaxonomyWorkspace
 
 _LIT_CYAN_OPEN: Final = "  [cyan]"
@@ -499,7 +500,7 @@ def _resolve_broken_mappings_at_load(
     if want:
         for f in unloaded:
             try:
-                workspace.add_file(f)
+                workspace.add_file(f, FileRepository())
                 console.print(f"  [green]✓ Loaded[/green] {f.name}")
             except Exception as exc:
                 console.print(f"  [red]✗ Failed to load {f.name}: {exc}[/red]")
@@ -510,7 +511,7 @@ def _load_workspace(
     all_found: list[Path],
 ) -> TaxonomyWorkspace:
     """Load all *files* into a workspace, then resolve broken mappings."""
-    workspace = TaxonomyWorkspace.from_files(files)
+    workspace = TaxonomyWorkspace.from_files(files, FileRepository())
     _resolve_broken_mappings_at_load(workspace, all_found)
     return workspace
 

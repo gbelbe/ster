@@ -53,27 +53,6 @@ def _assign_orphan_top_concepts(taxonomy: Taxonomy) -> None:
             taxonomy.inferred_top_concepts.add(concept_uri)
 
 
-def _concept_scheme_uri(
-    taxonomy: Taxonomy, uri: str, _visited: frozenset[str] | None = None
-) -> str | None:
-    """Return the scheme URI for a concept by traversing up to a top concept."""
-    if _visited is None:
-        _visited = frozenset()
-    if uri in _visited:
-        return None
-    concept = taxonomy.concepts.get(uri)
-    if not concept:
-        return None
-    if concept.top_concept_of:
-        return concept.top_concept_of
-    _visited = _visited | {uri}
-    for parent_uri in concept.broader:
-        s = _concept_scheme_uri(taxonomy, parent_uri, _visited)
-        if s:
-            return s
-    return None
-
-
 def _bind_namespace(g: Graph, taxonomy: Taxonomy) -> None:
     """Bind a short 'wv' fallback prefix for the primary concept namespace —
     unless the user already bound a prefix to it (don't clobber their choice)."""

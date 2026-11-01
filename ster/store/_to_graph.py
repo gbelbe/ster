@@ -7,6 +7,7 @@ from rdflib import RDF, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, FOAF, OWL, RDFS, SKOS, XSD
 
 from .. import workspace_ops
+from ..domain.skos import concept_scheme_uri
 from ..model import (
     Concept,
     ConceptScheme,
@@ -20,7 +21,7 @@ from ..model import (
     Taxonomy,
 )
 from ._constants import NOTE_PROPERTY_URI, SCHEMA, VANN, VOID
-from ._normalize import _bind_namespace, _concept_scheme_uri
+from ._normalize import _bind_namespace
 
 
 def _annotation_object(a: OntologyAnnotation) -> URIRef | Literal:
@@ -92,7 +93,7 @@ def _serialize_labels_comments(
 
 def _serialize_concept_scheme(g: Graph, ref: URIRef, taxonomy: Taxonomy, uri: str) -> None:
     """Emit a concept's ``skos:inScheme`` — its own scheme, or all schemes if orphaned."""
-    s_uri = _concept_scheme_uri(taxonomy, uri)  # topConceptOf if set, else traverse up
+    s_uri = concept_scheme_uri(taxonomy, uri)  # topConceptOf if set, else traverse up
     if s_uri:
         g.add((ref, SKOS.inScheme, URIRef(s_uri)))
     else:  # orphan concept — add to all schemes as a fallback

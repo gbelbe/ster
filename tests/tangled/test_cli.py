@@ -20,10 +20,16 @@ from ster.cli import (
     _save_session,
     app,
 )
+from ster.store.repository import FileRepository
 
 pytestmark = pytest.mark.update_check  # noqa: V107  # pytest reads it
 
 _runner = CliRunner()
+SELECTION = 2  # the current selection a typed number leaves unchanged
+EXIT_SERVE_UNAVAILABLE = 5  # ster serve without the graph server
+PORT_GIVEN = 9999  # the port a serve test asks for
+EXIT_BAD_INPUT = 2  # convert: a file that is not RDF
+EXIT_MISSING = 3  # convert: a file that is not there
 
 
 @pytest.mark.parametrize(
@@ -443,12 +449,12 @@ def test_picker_item_label_quit_and_demo_entries(tmp_path):
 def test_parse_typed_number_non_numeric_returns_sel_unchanged():
     """Non-numeric input can't happen from the real digit handler, but the
     helper still falls back to the current selection defensively."""
-    assert _parse_typed_number("", sel=2, n=5) == 2
+    assert _parse_typed_number("", sel=2, n=5) == SELECTION
 
 
 def test_parse_typed_number_out_of_range_returns_sel_unchanged():
     """A typed number outside 1..n leaves the selection unchanged."""
-    assert _parse_typed_number("99", sel=2, n=5) == 2
+    assert _parse_typed_number("99", sel=2, n=5) == SELECTION
 
 
 def test_handle_arrow_escape_unknown_code_returns_unchanged():
@@ -1213,7 +1219,7 @@ def test_cmd_show_handles(tmp_ttl):
 def test_resolve_broken_mappings_no_issues(tmp_ttl):
     from ster.workspace import TaxonomyWorkspace
 
-    workspace = TaxonomyWorkspace.from_files([tmp_ttl])
+    workspace = TaxonomyWorkspace.from_files([tmp_ttl], FileRepository())
     # Should silently return when no broken mappings
     cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [tmp_ttl])
 
@@ -1233,7 +1239,7 @@ t:A a skos:Concept ; skos:inScheme t:Scheme ; skos:topConceptOf t:Scheme ;
     skos:prefLabel "A"@en ; skos:exactMatch other:B .
 """
     )
-    workspace = TaxonomyWorkspace.from_files([ttl])
+    workspace = TaxonomyWorkspace.from_files([ttl], FileRepository())
     # found_files == workspace files → no unloaded files → prints warning, no prompt
     cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [ttl])
 
@@ -1335,7 +1341,7 @@ def test_cmd_init_ci_already_exists_without_force(tmp_path):
 def test_cmd_serve_import_error_exits(tmp_ttl):
     with patch.dict("sys.modules", {"ster.api_server": None}):
         result = _runner.invoke(app, ["serve", str(tmp_ttl)])
-    assert result.exit_code == 5
+    assert result.exit_code == EXIT_SERVE_UNAVAILABLE
     assert "graph server" in result.output.lower() or "fastapi" in result.output.lower()
 
 
@@ -1349,7 +1355,7 @@ def test_cmd_serve_invokes_api_server(tmp_ttl):
     mock_serve.assert_called_once()
     _, kwargs = mock_serve.call_args
     assert kwargs["host"] == "127.0.0.1"
-    assert kwargs["port"] == 9999
+    assert kwargs["port"] == PORT_GIVEN
 
 
 def test_resolve_broken_mappings_declined(tmp_path):
@@ -1378,7 +1384,7 @@ o:B a skos:Concept ; skos:inScheme o:Scheme2 ; skos:topConceptOf o:Scheme2 ;
     skos:prefLabel "B"@en .
 """
     )
-    workspace = TaxonomyWorkspace.from_files([ttl])
+    workspace = TaxonomyWorkspace.from_files([ttl], FileRepository())
     with patch("rich.prompt.Confirm.ask", return_value=False):
         cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [ttl, other])
     assert other not in workspace.taxonomies
@@ -1410,7 +1416,7 @@ o:B a skos:Concept ; skos:inScheme o:Scheme2 ; skos:topConceptOf o:Scheme2 ;
     skos:prefLabel "B"@en .
 """
     )
-    workspace = TaxonomyWorkspace.from_files([ttl])
+    workspace = TaxonomyWorkspace.from_files([ttl], FileRepository())
     with patch("rich.prompt.Confirm.ask", return_value=True):
         cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [ttl, other])
     assert other in workspace.taxonomies
@@ -1433,7 +1439,7 @@ t:A a skos:Concept ; skos:inScheme t:Scheme ; skos:topConceptOf t:Scheme ;
 """
     )
     other.write_text("not a valid taxonomy file at all {{{", encoding="utf-8")
-    workspace = TaxonomyWorkspace.from_files([ttl])
+    workspace = TaxonomyWorkspace.from_files([ttl], FileRepository())
     with patch("rich.prompt.Confirm.ask", return_value=True):
         cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [ttl, other])
     assert other not in workspace.taxonomies
@@ -1465,7 +1471,7 @@ o:B a skos:Concept ; skos:inScheme o:Scheme2 ; skos:topConceptOf o:Scheme2 ;
     skos:prefLabel "B"@en .
 """
     )
-    workspace = TaxonomyWorkspace.from_files([ttl])
+    workspace = TaxonomyWorkspace.from_files([ttl], FileRepository())
     with patch("rich.prompt.Confirm.ask", side_effect=KeyboardInterrupt):
         cli_module._workspace_ui._resolve_broken_mappings_at_load(workspace, [ttl, other])
     assert other not in workspace.taxonomies
@@ -1559,13 +1565,13 @@ def test_cmd_convert_bad_input_reports_value_error(tmp_path):
     bogus = tmp_path / "bogus.unknownext"
     bogus.write_text("not rdf", encoding="utf-8")
     result = _runner.invoke(app, ["convert", str(bogus)])
-    assert result.exit_code == 2
+    assert result.exit_code == EXIT_BAD_INPUT
 
 
 def test_cmd_convert_missing_file_reports_generic_error(tmp_path):
     missing = tmp_path / "does-not-exist.ttl"
     result = _runner.invoke(app, ["convert", str(missing)])
-    assert result.exit_code == 3
+    assert result.exit_code == EXIT_MISSING
 
 
 # ── _offer_keep_demo_edits (ster/cli/_query_launcher.py) ────────────────────
