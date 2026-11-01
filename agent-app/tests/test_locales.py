@@ -61,10 +61,7 @@ class KeysInCode(unittest.TestCase):  # noqa: V102
 
     DYNAMIC = (
         ["hist." + g for g in ("today", "yesterday", "week", "older")]
-        + [
-            "kind." + k
-            for k in ("kpi", "bar", "donut", "line", "grouped", "stacked", "scatter", "table")
-        ]
+        + ["kind." + k for k in ("chart", "table")]
         + ["tok." + k for k in ("input", "output", "cache_read", "cache_write")]
         + [f"ex.{n}" for n in range(1, 5)]
         + [f"ex.{n}.tag" for n in range(1, 5)]

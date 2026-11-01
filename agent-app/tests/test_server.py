@@ -984,44 +984,54 @@ class EmbeddedMap(BridgeCase):  # noqa: V102
         location = self.get(bridge, extra="&full=1")[1]
         self.assertNotIn("embed", location)
 
-    def test_the_timeline_has_the_same_frame_and_full_page_links(self):
-        bridge = self.start()
-        self.seed_query(bridge, "SELECT ?a WHERE { ?a <p> 'x' }")
-        url = "/ster-timeline?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1"
+    def assert_framed_and_full(self, bridge, url, page):
+        """*url* sends the caller to ster's *page*: embedded by default, full size with ``&full=1``."""
         code, location = bridge.redirect_of(url)
         self.assertEqual(code, 302)
         self.assertTrue(
-            location.startswith(f"http://127.0.0.1:{self.ster.port}/views/timeline/?q="), location
+            location.startswith(f"http://127.0.0.1:{self.ster.port}/{page}?q="), location
         )
         self.assertTrue(location.endswith("&embed=1"))
         self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])
+
+    def assert_unknown_call_is_a_404(self, route):
+        """A frame for a tool call the turn never made has nothing to show."""
+        bridge = self.start()
+        self.seed_query(bridge, "SELECT 1")
+        url = f"{route}?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=nope"
+        self.assertEqual(bridge.redirect_of(url)[0], 404)
+
+    def test_the_timeline_has_the_same_frame_and_full_page_links(self):
+        bridge = self.start()
+        self.seed_query(bridge, "SELECT ?a WHERE { ?a <p> 'x' }")
+        self.assert_framed_and_full(
+            bridge, "/ster-timeline?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1", "views/timeline/"
+        )
+
+    def test_the_charts_have_the_same_frame_and_full_page_links(self):
+        bridge = self.start()
+        self.seed_query(
+            bridge, "SELECT ?brand (COUNT(?s) AS ?n) WHERE { ?s <p> ?brand } GROUP BY ?brand"
+        )
+        self.assert_framed_and_full(
+            bridge, "/ster-charts?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1", "views/charts/"
+        )
+
+    def test_charts_for_an_unknown_call_is_a_404(self):
+        self.assert_unknown_call_is_a_404("/ster-charts")
 
     def test_the_graph_has_the_same_frame_and_full_page_links(self):
         bridge = self.start()
         self.seed_query(bridge, "CONSTRUCT { ?a <p> ?b } WHERE { ?a <p> ?b }")
-        url = "/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1"
-        code, location = bridge.redirect_of(url)
-        self.assertEqual(code, 302)
-        self.assertTrue(
-            location.startswith(f"http://127.0.0.1:{self.ster.port}/views/graph/?q="), location
+        self.assert_framed_and_full(
+            bridge, "/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1", "views/graph/"
         )
-        self.assertTrue(location.endswith("&embed=1"))
-        self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])
 
     def test_a_graph_for_an_unknown_call_is_a_404(self):
-        bridge = self.start()
-        self.seed_query(bridge, "SELECT 1")
-        self.assertEqual(
-            bridge.redirect_of("/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=nope")[0], 404
-        )
+        self.assert_unknown_call_is_a_404("/ster-graph")
 
     def test_a_timeline_for_an_unknown_call_is_a_404(self):
-        bridge = self.start()
-        self.seed_query(bridge, "SELECT 1")
-        self.assertEqual(
-            bridge.redirect_of("/ster-timeline?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=nope")[0],
-            404,
-        )
+        self.assert_unknown_call_is_a_404("/ster-timeline")
 
     def test_markup_in_a_query_is_escaped_in_the_address(self):
         bridge = self.start()

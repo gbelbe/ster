@@ -45,7 +45,7 @@ browser ── page (static/: index.html, viz.js, render.js, i18n.js) ── ser
 | `agent_app/native.py` | The page's own agent loop, for a model server such as Ollama |
 | `agent_app/recipes/` | One JSON file per agent command, with the rules for reading its output: pure data |
 | `agent_app/static/index.html` | The page |
-| `agent_app/static/viz.js` | Which chart fits a result, the frise model (no DOM) |
+| `agent_app/static/viz.js` | What each column of a result is, the map hint and the frise model (no DOM); charts are ster's own view, embedded |
 | `agent_app/static/render.js` | Escaping, markdown, SPARQL highlighting (no DOM) |
 | `agent_app/static/i18n.js`, `static/locales/` | Language loading and catalogs |
 

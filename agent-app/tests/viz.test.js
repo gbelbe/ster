@@ -1,14 +1,11 @@
 "use strict";
-// Chart choice, map hint and frise model (viz.js). Run: node --test agent-app/tests/*.test.js
+// Column profile, map hint and frise model (viz.js); the charts are ster's own view, tested there. Run: node --test agent-app/tests/*.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Viz = require("../agent_app/static/viz.js");
 
 const NS = "https://example.org/onto#";
-const THEME = { series: ["#1", "#2", "#3", "#4", "#5", "#6", "#7", "#8"], ink: "#000", ink2: "#111", ink3: "#999", line: "#ddd", surface: "#fff", bg: "#fff" };
 const table = (columns, rows) => Viz.profile(columns, rows);
-const kinds = p => Viz.candidates(p).map(c => c.kind);
-const rec = p => Viz.candidates(p).find(c => c.rec)?.kind;
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 test.beforeEach(() => Viz.setI18n(k => k, "en"));
@@ -42,46 +39,6 @@ test("an IRI column is kept when nothing labels it", () => {
   assert.equal(p.cols[0].hidden, false);
 });
 
-const CASES = [
-  ["one value", ["n"], [["18"]], ["kpi"], "kpi"],
-  ["category and count, few rows", ["brand", "n"], [["A", "30"], ["B", "13"], ["C", "4"]], ["bar", "donut"], "bar"],
-  ["category and count, many rows", ["brand", "n"], seq(12, i => ["B" + i, String(100 - i)]), ["bar"], "bar"],
-  ["negative values rule out a doughnut", ["k", "d"], [["a", "5"], ["b", "-2"], ["c", "3"]], ["bar"], "bar"],
-  ["several measures", ["c", "a", "b", "d"], [["x", "1", "2", "3"], ["y", "4", "5", "6"]], ["grouped", "stacked"], "grouped"],
-  ["two categories and a measure", ["brand", "country", "n"], [["L", "FR", "3"], ["L", "ES", "5"], ["B", "FR", "2"], ["B", "ES", "1"]], ["grouped", "stacked"], "grouped"],
-  ["a date and a measure", ["year", "n"], [["2021", "1"], ["2022", "2"], ["2023", "3"]], ["line", "bar"], "line"],
-  ["a date and a measure, two points", ["year", "n"], [["2021", "1"], ["2022", "2"]], ["line", "bar"], "bar"],
-  ["two measures, many rows", ["name", "a", "b"], seq(8, i => ["n" + i, String(i), String(i * 3)]), ["grouped", "stacked", "scatter"], "grouped"],
-  ["names only", ["store"], [["A"], ["B"]], [], undefined],
-  ["postal codes are labels", ["store", "postalCode"], [["A", "59000"], ["B", "62000"]], [], undefined],
-  ["no rows", ["a", "b"], [], [], undefined],
-];
-for (const [name, cols, rows, expected, recommended] of CASES) {
-  test(`which charts fit: ${name}`, () => {
-    const p = table(cols, rows);
-    assert.deepEqual(kinds(p), expected);
-    assert.equal(rec(p), recommended);
-  });
-}
-
-test("two categories with too many series produce no chart", () => {
-  const p = table(["a", "b", "n"], seq(10, i => ["a" + i, "b" + i, "1"]));
-  assert.deepEqual(kinds(p), []);
-});
-
-test("exactly one candidate is flagged recommended when there are several", () => {
-  const list = Viz.candidates(table(["brand", "n"], [["A", "3"], ["B", "2"]]));
-  assert.equal(list.filter(c => c.rec).length, 1);
-});
-
-test("every candidate carries a label and a reason from the catalog function", () => {
-  Viz.setI18n((k, p) => `${k}:${JSON.stringify(p || {})}`, "en");
-  const [bar, donut] = Viz.candidates(table(["brand", "n"], [["A", "3"], ["B", "2"]]));
-  assert.equal(bar.label, 'kind.bar:{}');
-  assert.equal(bar.why, 'why.bar_cats:{"n":2}');
-  assert.equal(donut.why, 'why.donut:{"n":2}');
-});
-
 test("map hint: coordinates, or two located places, never one", () => {
   const withCoords = table(["l", "lat", "long"], [["A", "50", "3"], ["B", "49", "2"]]);
   assert.equal(Viz.mapHint(withCoords, 0), true);
@@ -90,96 +47,6 @@ test("map hint: coordinates, or two located places, never one", () => {
   assert.equal(Viz.mapHint(iris, 1), false);   // one place repeated on every row is a filter echoed back
   assert.equal(Viz.mapHint(iris, 0), false);
   assert.equal(Viz.mapHint(iris, undefined), false);
-});
-
-// ---------------------------------------------------------------- chart configs
-test("a single value becomes a key figure", () => {
-  const cfg = Viz.config("kpi", table(["n"], [["18"]]), THEME);
-  assert.deepEqual(cfg.kpi, [{ label: "n", value: "18" }]);
-});
-
-test("numbers are formatted for the active language", () => {
-  Viz.setI18n(k => k, "fr");
-  assert.match(Viz.config("kpi", table(["n"], [["1234.5"]]), THEME).kpi[0].value, /1\s?234,5/);
-  Viz.setI18n(k => k, "en");
-  assert.equal(Viz.config("kpi", table(["n"], [["1234.5"]]), THEME).kpi[0].value, "1,234.5");
-});
-
-test("bars are sorted from the largest and use the first series colour", () => {
-  const cfg = Viz.config("bar", table(["k", "n"], [["a", "1"], ["b", "9"], ["c", "5"]]), THEME);
-  assert.deepEqual(cfg.data.labels, ["b", "c", "a"]);
-  assert.deepEqual(cfg.data.datasets[0].data, [9, 5, 1]);
-  assert.equal(cfg.data.datasets[0].backgroundColor[0], "#1");
-});
-
-test("past twenty bars the tail is folded into one grey 'Others' bar", () => {
-  Viz.setI18n((k, p) => (k === "chart.others" ? `Others (${p.n})` : k), "en");
-  const cfg = Viz.config("bar", table(["k", "n"], seq(30, i => ["k" + i, String(100 - i)])), THEME);
-  assert.equal(cfg.data.labels.length, 16);
-  assert.equal(cfg.data.labels.at(-1), "Others (15)");
-  assert.equal(cfg.data.datasets[0].backgroundColor.at(-1), "#999");
-  const total = seq(30, i => 100 - i).reduce((a, b) => a + b);
-  assert.equal(cfg.data.datasets[0].data.reduce((a, b) => a + b), total);   // nothing is lost by folding
-});
-
-test("category axis labels are not run through the number formatter", () => {
-  // regression: Chart.js hands a category axis the index, and the formatter turned names into 0, 1, 2
-  const cfg = Viz.config("bar", table(["k", "n"], seq(8, i => ["name" + i, "1"])), THEME);
-  const cat = cfg.options.indexAxis === "y" ? cfg.options.scales.y : cfg.options.scales.x;
-  assert.equal(cat.ticks.callback, undefined);
-  const value = cfg.options.indexAxis === "y" ? cfg.options.scales.x : cfg.options.scales.y;
-  assert.equal(typeof value.ticks.callback, "function");
-});
-
-test("many or long labels turn bars horizontal and give them room", () => {
-  const many = Viz.config("bar", table(["k", "n"], seq(8, i => ["n" + i, "1"])), THEME);
-  assert.equal(many.options.indexAxis, "y");
-  assert.ok(many.height >= 8 * 28);
-  const few = Viz.config("bar", table(["k", "n"], [["a", "1"], ["b", "2"]]), THEME);
-  assert.equal(few.options.indexAxis, "x");
-  assert.equal(few.height, 280);
-});
-
-test("a doughnut shows parts of the total in the centre", () => {
-  const cfg = Viz.config("donut", table(["k", "n"], [["a", "3"], ["b", "1"]]), THEME);
-  assert.equal(cfg.type, "doughnut");
-  assert.deepEqual(cfg.data.datasets[0].data, [3, 1]);
-  assert.equal(cfg.plugins[0].id, "center");
-});
-
-test("grouped and stacked bars: one dataset per measure, stacking only when asked", () => {
-  const p = table(["c", "a", "b"], [["x", "1", "2"], ["y", "3", "4"]]);
-  const grouped = Viz.config("grouped", p, THEME), stacked = Viz.config("stacked", p, THEME);
-  assert.equal(grouped.data.datasets.length, 2);
-  assert.equal(grouped.options.scales.y.stacked, false);
-  assert.equal(stacked.options.scales.y.stacked, true);
-  assert.equal(stacked.data.datasets[0].borderWidth, 2);      // a surface gap between stacked segments
-});
-
-test("two categories pivot: the one with fewer values becomes the series", () => {
-  const rows = [["L", "FR", "3"], ["L", "ES", "5"], ["B", "FR", "2"], ["B", "ES", "1"], ["C", "FR", "4"], ["C", "ES", "6"]];   // 3 brands, 2 countries
-  const cfg = Viz.config("grouped", table(["brand", "country", "n"], rows), THEME);
-  assert.deepEqual([...cfg.data.labels].sort(), ["B", "C", "L"]);
-  assert.equal(cfg.data.datasets.length, 2);
-  assert.deepEqual(cfg.data.datasets.map(d => d.label).sort(), ["ES", "FR"]);
-});
-
-test("a line is ordered by time and marks only its last point", () => {
-  const cfg = Viz.config("line", table(["year", "n"], [["2023", "3"], ["2021", "1"], ["2022", "2"]]), THEME);
-  assert.deepEqual(cfg.data.labels, ["2021", "2022", "2023"]);
-  assert.deepEqual(cfg.data.datasets[0].data, [1, 2, 3]);
-  assert.deepEqual(cfg.data.datasets[0].pointRadius, [0, 0, 4]);
-});
-
-test("a scatter plots the first two measures", () => {
-  const cfg = Viz.config("scatter", table(["name", "a", "b"], seq(6, i => ["n" + i, String(i), String(i * 2)])), THEME);
-  assert.equal(cfg.data.datasets[0].data[2].x, 2);
-  assert.equal(cfg.data.datasets[0].data[2].y, 4);
-  assert.equal(cfg.data.datasets[0].data[2].l, "n2");
-});
-
-test("an unknown kind has no config", () => {
-  assert.equal(Viz.config("nope", table(["k", "n"], [["a", "1"]]), THEME), null);
 });
 
 // ---------------------------------------------------------------- frise

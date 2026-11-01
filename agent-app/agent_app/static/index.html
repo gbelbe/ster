@@ -313,12 +313,6 @@ pre.code { margin: 0; padding: 9px 11px; background: var(--surface); border: 1px
 .vchip { display: inline-flex; gap: 7px; align-items: center; padding: 5px 11px 5px 9px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
 .vchip:hover { border-color: var(--accent); }
 .vchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
-.vchip svg { width: 16px; height: 16px; flex: none; }
-.vchip .rec { font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: .03em; text-transform: uppercase; }
-.chart-box { position: relative; width: 100%; min-width: 0; }
-.kpis { display: flex; gap: 12px 32px; flex-wrap: wrap; padding: 4px 0; }
-.kpi b { display: block; font: 700 40px/1 var(--f-display); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.kpi span { font-size: 12px; color: var(--ink-3); }
 .viz-cap { font-size: 12px; color: var(--ink-3); }
 .fr-scroll { overflow-x: auto; padding-bottom: 4px; }
 .fr-grid { min-width: 620px; display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 12px; }
@@ -450,7 +444,6 @@ dialog::backdrop { background: rgba(8, 14, 11, .45); }
 </dialog>
 <div id="tip" role="tooltip"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/viz.js"></script>
 <script src="/static/render.js"></script>
@@ -506,7 +499,7 @@ function derive(events, status) {
 /* ================= state ================= */
 const S = {
   convs: [], conv: null, sel: null, es: {}, replay: null, q: "", confirm: null,
-  chartMode: "chart", open: new Set(), viz: {}, charts: new Map(), sections: new Map(), probe: {}, agent: null, mapUrl: "http://127.0.0.1:8765/views/map/", status: null, tick: 0
+  chartMode: "chart", open: new Set(), viz: {}, sections: new Map(), probe: {}, agent: null, mapUrl: "http://127.0.0.1:8765/views/map/", status: null, tick: 0
 };
 const turnById = id => S.conv?.turns.find(t => t.id === id);
 const eventsOf = t => (S.replay && S.replay.id === t.id) ? t.events.slice(0, S.replay.upto) : t.events;
@@ -558,20 +551,8 @@ function renderHistory() {
 
 
 /* ================= result charts ================= */
-const ICON = {
-  bar: '<svg viewBox="0 0 16 16"><rect x="2" y="9" width="3" height="5" rx="1" fill="currentColor"/><rect x="6.5" y="4" width="3" height="10" rx="1" fill="currentColor"/><rect x="11" y="7" width="3" height="7" rx="1" fill="currentColor"/></svg>',
-  grouped: '<svg viewBox="0 0 16 16"><rect x="1.5" y="7" width="2.5" height="7" rx=".8" fill="currentColor"/><rect x="4.5" y="4" width="2.5" height="10" rx=".8" fill="currentColor" opacity=".5"/><rect x="9" y="9" width="2.5" height="5" rx=".8" fill="currentColor"/><rect x="12" y="6" width="2.5" height="8" rx=".8" fill="currentColor" opacity=".5"/></svg>',
-  stacked: '<svg viewBox="0 0 16 16"><rect x="2" y="8" width="4" height="6" rx=".8" fill="currentColor"/><rect x="2" y="3" width="4" height="4" rx=".8" fill="currentColor" opacity=".5"/><rect x="9" y="6" width="4" height="8" rx=".8" fill="currentColor"/><rect x="9" y="2" width="4" height="3" rx=".8" fill="currentColor" opacity=".5"/></svg>',
-  donut: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="20 13" /><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="3.2" opacity=".4" stroke-dasharray="9 24" stroke-dashoffset="-20"/></svg>',
-  line: '<svg viewBox="0 0 16 16"><path d="M2 12 L6 7 L9 9.5 L14 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
-  scatter: '<svg viewBox="0 0 16 16"><circle cx="4" cy="11" r="1.7" fill="currentColor"/><circle cx="8" cy="6.5" r="1.7" fill="currentColor"/><circle cx="12" cy="9" r="1.7" fill="currentColor"/><circle cx="11" cy="3.8" r="1.7" fill="currentColor" opacity=".5"/></svg>',
-  table: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 7h12M6.5 3v10" stroke="currentColor" stroke-width="1.2"/></svg>'
-};
-ICON.kpi = ICON.table;
 try { S.viz = JSON.parse(store.get("viz") || "{}"); } catch { S.viz = {}; }
 const saveViz = () => store.set("viz", JSON.stringify(S.viz));
-const vizTheme = () => { const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim(); return { ink: g("--ink"), ink2: g("--ink-2"), ink3: g("--ink-3"), line: g("--line"), surface: g("--surface"), bg: g("--bg"), series: [1, 2, 3, 4, 5, 6, 7, 8].map(i => g("--c" + i)) }; };
-const pendingCharts = [];
 const profCache = new Map();
 
 function vizSources(M) {
@@ -583,18 +564,16 @@ const srcSelFor = (t, srcs, si) => `<select data-vsrc="${t.id}" aria-label="${tx
 function renderVizInner(t, M) {
   if (M.done?.status !== "completed" || !window.Viz) return "";
   const srcs = vizSources(M); if (!srcs.length) return "";
-  const prof = i => { const k = t.id + ":" + i; if (!profCache.has(k)) { const p = Viz.profile(srcs[i].st.columns, srcs[i].st.rows); profCache.set(k, { p, c: Viz.candidates(p) }); } return profCache.get(k); };
+  const prof = i => { const k = t.id + ":" + i; if (!profCache.has(k)) profCache.set(k, Viz.profile(srcs[i].st.columns, srcs[i].st.rows)); return profCache.get(k); };
+  /* a number to plot is the one thing the page asks for; which chart fits, or that none does, is ster's charts view's to say */
+  const chartable = i => prof(i).nums.length > 0;
   const v = S.viz[t.id] || {};
   let si = Number.isInteger(v.src) && v.src < srcs.length ? v.src : -1;
-  if (si < 0) { for (let i = srcs.length - 1; i >= 0; i--) if (prof(i).c.length) { si = i; break; } }
+  if (si < 0) { for (let i = srcs.length - 1; i >= 0; i--) if (chartable(i)) { si = i; break; } }
   if (si < 0) return "";
-  const { p, c } = prof(si), st = srcs[si].st;
-  if (!c.length) return "";
-  const kinds = c.map(x => x.kind).concat("table");
-  /* the recommended chart is shown at once and stays highlighted; any other chart, or the table, is one click away */
-  const kind = kinds.includes(v.kind) ? v.kind : (c.find(x => x.rec) || c[0]).kind;
-  const chip = (k, label, why, rec) => `<button type="button" class="vchip" data-vkind="${k}" data-vtid="${t.id}" aria-pressed="${kind === k}" title="${esc(why)}">${ICON[k] || ""}<span>${label}</span>${rec ? `<span class="rec">${tx("viz.rec")}</span>` : ""}</button>`;
-  const chips = c.map(x => chip(x.kind, x.label, x.why, x.rec && c.length > 1)).join("") + chip("table", tx("kind.table"), tx("viz.table_why"), false);
+  const st = srcs[si].st, kind = v.kind === "table" ? "table" : "chart";
+  const chip = (k, label, why) => `<button type="button" class="vchip" data-vkind="${k}" data-vtid="${t.id}" aria-pressed="${kind === k}" title="${esc(why)}"><span>${label}</span></button>`;
+  const chips = chip("chart", tx("kind.chart"), tx("viz.chart_why")) + chip("table", tx("kind.table"), tx("viz.table_why"));
   const srcSel = srcs.length > 1 ? srcSelFor(t, srcs, si) : "";
   const trunc = st.row_count > st.rows.length ? ` · ${tx("viz.first_rows", { shown: full(st.rows.length), total: full(st.row_count) })}` : "";
   let body = "", cap = "";
@@ -602,11 +581,9 @@ function renderVizInner(t, M) {
     body = `<div class="rows"><table><thead><tr>${st.columns.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${st.rows.slice(0, 40).map(r => `<tr>${r.map(x => `<td title="${esc(x)}">${esc(short(x))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     cap = `${rowsTxt(st.row_count)}${st.rows.length > 40 ? " · " + tx("viz.first_shown", { shown: 40 }) : ""}`;
   } else {
-    const cfg = Viz.config(kind, p, vizTheme());
-    if (cfg?.kpi) body = `<div class="kpis">${cfg.kpi.map(k => `<div class="kpi"><b>${esc(k.value)}</b><span>${esc(k.label)}</span></div>`).join("")}</div>`;
-    else if (cfg && window.Chart) { body = `<div class="chart-box" style="height:${cfg.height}px"><canvas data-chart="${t.id}" role="img" aria-label="${esc(tx("kind." + kind))}: ${esc(st.columns.join(", "))}"></canvas></div>`; pendingCharts.push({ id: t.id, cfg }); }
-    else body = `<div class="viz-cap">${tx("viz.no_lib")}</div>`;
-    cap = c.find(x => x.kind === kind)?.why || "";
+    const src = `/ster-charts?conv=${S.conv.id}&turn=${t.id}&tool=${srcs[si].id}`;
+    body = `<div class="mapbox"><div class="maphead"><span class="lab">${tx("viz.label")}</span><a class="btn" href="${esc(src)}&full=1" target="_blank" rel="noopener">${tx("map.open")}</a></div><iframe class="mapframe" loading="lazy" src="${esc(src)}" title="${tx("viz.label")}"></iframe></div>`;
+    cap = tx("viz.chart_why");
   }
   return `<div class="viz" data-viz="${t.id}"><div class="viz-head"><span class="lab">${tx("viz.label")}</span><div class="vchips">${chips}</div>${srcSel}</div>${body}<div class="viz-cap">${esc(cap)}${trunc}</div></div>`;
 }
@@ -673,14 +650,6 @@ function renderViz(t, M) {
   else if (pr.done && pr.namedDated >= 2) out += `<div class="viz mapask"><span class="viz-cap">${tx("frise.named", { count: pr.namedDated })}</span><button type="button" class="btn" data-ask="frise.ask" data-off="${tx("off.ask_disabled")}">${tx("frise.see")}</button></div>`;
   return out;
 }
-function mountCharts() {
-  if (!window.Chart) { pendingCharts.length = 0; return; }
-  const th = vizTheme(); Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.color = th.ink2;
-  for (const { id, cfg } of pendingCharts.splice(0)) {
-    const cv = document.querySelector(`canvas[data-chart="${id}"]`); if (!cv) continue;
-    try { S.charts.set(id, new Chart(cv, { type: cfg.type, data: cfg.data, options: cfg.options, plugins: cfg.plugins || [] })); } catch (e) { console.error("chart", e); }
-  }
-}
 
 /* ================= rendering: a question waiting for the graph ================= */
 function renderWaiting(e) {
@@ -705,11 +674,10 @@ function renderThread() {
       : `<div class="hero"><h1>${tx("hero.title")}</h1>
       <p>${tx("hero.body")}</p>
       <div class="examples">${EXAMPLES.map(n => `<button class="example" data-ex="${esc(tx("ex." + n))}"><span>${esc(tx("ex." + n))}</span><span>${esc(tx("ex." + n + ".tag"))}</span></button>`).join("")}</div></div>`;
-    S.charts.forEach(ch => ch.destroy()); S.charts.clear(); S.sections.clear(); pendingCharts.length = 0;
+    S.sections.clear();
     $("#ctx-hint").textContent = tx("composer.ctx_new");
     return;
   }
-  pendingCharts.length = 0;
   const built = S.conv.turns.map(t => {
     const M = modelOf(t), st = statusOf(t), selected = S.sel === t.id;
     let body;
@@ -736,12 +704,11 @@ function renderThread() {
      chart and its embedded map while another turn streams or a different one is selected. */
   inner.querySelector(".hero")?.remove();
   const ids = new Set(built.map(b => b.id)), existing = new Map([...inner.children].map(el => [el.dataset.turn, el])), changed = new Set();
-  for (const [id, el] of existing) if (!ids.has(id)) { S.charts.get(id)?.destroy(); S.charts.delete(id); S.sections.delete(id); el.remove(); existing.delete(id); }
+  for (const [id, el] of existing) if (!ids.has(id)) { S.sections.delete(id); el.remove(); existing.delete(id); }
   let prev = null;
   for (const b of built) {
     let el = existing.get(b.id);
     if (!el || S.sections.get(b.id) !== b.html) {
-      S.charts.get(b.id)?.destroy(); S.charts.delete(b.id);
       const n = document.createElement("section"); n.className = "turn"; n.dataset.turn = b.id; n.innerHTML = b.html;
       if (el) el.replaceWith(n); else if (prev) prev.after(n); else inner.prepend(n);
       n.querySelectorAll("details[data-open-key]").forEach(d => { d.open = S.open.has(d.dataset.openKey); });
@@ -750,8 +717,6 @@ function renderThread() {
     el.dataset.selected = b.selected;
     prev = el;
   }
-  for (let i = pendingCharts.length - 1; i >= 0; i--) if (!changed.has(pendingCharts[i].id)) pendingCharts.splice(i, 1);
-  mountCharts();
   $("#ctx-hint").textContent = tx("composer.ctx_follow", { title: S.conv.title });
 }
 

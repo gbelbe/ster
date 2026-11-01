@@ -1012,6 +1012,12 @@ async def ster_graph_view(conv: str, turn: str, tool: str, full: bool = False):
     return await _redirect_to_ster("views/graph/", _query_of_call(conv, turn, tool), full)
 
 
+@app.get("/ster-charts")  # noqa: V103
+async def ster_charts(conv: str, turn: str, tool: str, full: bool = False):
+    """Send the caller to ster's charts for the query a tool call ran (embedded unless *full*)."""
+    return await _redirect_to_ster("views/charts/", _query_of_call(conv, turn, tool), full)
+
+
 @app.get("/ster-timeline")  # noqa: V103
 async def ster_timeline(conv: str, turn: str, tool: str, full: bool = False):
     """Send the caller to ster's timeline for the query a tool call ran (embedded unless *full*)."""
