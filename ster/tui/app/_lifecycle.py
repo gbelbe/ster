@@ -78,10 +78,10 @@ class StaticHeader(Header):
         yield WorkingFileChip(id="working-file")
 
 
-class _LifecycleMixin(_AppState):
+class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attributes  # noqa: V102  # the app's whole startup state, set in one place
     """Mixin: app startup/shutdown lifecycle: __init__ state setup, progressive taxonomy loading (background workers), tree/browser initialization staging, and mount/unmount hooks."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0915  # the app's whole startup state, set in one place
         self,
         taxonomy: Taxonomy | None,
         source: str = "ontology",
@@ -285,9 +285,9 @@ class _LifecycleMixin(_AppState):
             return self._loader(progress)
         if self._path is None:
             raise ValueError("No taxonomy file was given.")
-        from ster import store
+        from ..repository import current
 
-        return store.load(self._path, progress_callback=progress, context=self._context_files), None
+        return current().load(self._path, progress=progress, context=self._context_files), None
 
     def action_refetch(self) -> None:
         """Ask the source again (a SPARQL endpoint) and swap the fresh model in."""
@@ -609,12 +609,12 @@ class _LifecycleMixin(_AppState):
         no other edit needs this. Deliberately synchronous: it runs once, on a
         button press, over a file whose browser is still empty.
         """
-        from ster import store
+        from ..repository import current
 
         if self._path is None:
             return
         self._flush_save()
-        taxonomy = store.load(self._path, context=self._context_files)
+        taxonomy = current().load(self._path, context=self._context_files)
         self.tax = taxonomy
         self._service = self._make_service(taxonomy, self._path)
         self._individuals_by_class, self._untyped_individuals = data.individual_index(

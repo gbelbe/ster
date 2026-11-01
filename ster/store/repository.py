@@ -21,14 +21,18 @@ class FileRepository:
         progress: Callable[[int, str], None] | None = None,
         context: list[Path] | None = None,
     ) -> Taxonomy:
-        from ._load_save import load  # noqa: PLC0415
+        from .. import (
+            store,  # noqa: PLC0415  # looked up per call, so a patched store.load is the one used
+        )
 
-        return load(path, progress_callback=progress, context=context)
+        return store.load(path, progress_callback=progress, context=context)
 
     def save(self, taxonomy: Taxonomy, path: Path) -> None:
-        from ._load_save import save  # noqa: PLC0415
+        from .. import (
+            store,  # noqa: PLC0415  # looked up per call, so a patched store.save is the one used
+        )
 
-        save(taxonomy, path)
+        store.save(taxonomy, path)
 
 
 class InMemoryRepository:

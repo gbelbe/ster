@@ -145,11 +145,11 @@ class _WorkingFileMixin(_AppState):
         self.call_from_thread(self._apply_working_file, taxonomy, editable, context)
 
     def _load_for_switch(self, editable: Path, context: list[Path]):
-        from ster import store  # noqa: PLC0415
+        from ..repository import current  # noqa: PLC0415
 
         self.call_from_thread(self._begin_activity, "switch", f"Opening {editable.name}")
         try:
-            return store.load(editable, context=context)
+            return current().load(editable, context=context)
         finally:
             self.call_from_thread(self._end_activity, "switch")
 

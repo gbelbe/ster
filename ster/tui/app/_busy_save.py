@@ -115,13 +115,13 @@ class _BusySaveMixin(_AppState):
         )
 
     def _save_worker(self) -> None:
-        from ster import store
+        from ..repository import current
 
         try:
             with self._save_lock:
                 tax, path = self.tax, self._path
                 if path is not None:
-                    store.save(tax, path)
+                    current().save(tax, path)
                     # Cleared only once the bytes are on disk, and only if this is
                     # still the authority. A save can be cancelled — run_worker is
                     # exclusive, so a later edit kills this one — or raise; clearing
@@ -137,11 +137,11 @@ class _BusySaveMixin(_AppState):
     def _flush_save(self) -> None:
         """Synchronously persist any unsaved edit — called on quit so a backgrounded save
         can never be lost."""
-        from ster import store
+        from ..repository import current
 
         with self._save_lock:
             if self._save_dirty and self._path is not None:
-                store.save(self.tax, self._path)
+                current().save(self.tax, self._path)
                 self._save_dirty = False
 
     def _install_working_file(self, taxonomy, path, context) -> None:
