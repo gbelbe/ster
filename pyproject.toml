@@ -487,6 +487,19 @@ type = "forbidden"
 source_modules = ["ster.result_profile", "ster.viz_tool", "ster.viz_registry", "ster.viz_kit"]
 forbidden_modules = ["ster.api", "ster.api_server", "ster.model", "ster.store", "ster.tui", "ster.nav", "ster.sparql_query", "ster.viz_vowl", "ster.viz_shared"]
 
+# The editor shows views through the ViewCatalog and ViewerServer ports (ster/core/ports.py) and imports no viz
+# module: with no viz installed it offers no view, and what draws a view can change without the editor noticing.
+# Direct imports only: the composition root (ster.cli) installs the adapters that load the viz modules.
+[[tool.importlinter.contracts]]
+name = "the TUI and nav import no viz module"
+type = "forbidden"
+source_modules = ["ster.tui", "ster.nav"]
+forbidden_modules = [
+    "ster.viz_vowl", "ster.viz_shared", "ster.viz_map", "ster.viz_timeline", "ster.viz_charts", "ster.viz_graph",
+    "ster.viz_kit", "ster.viz_registry", "ster.viz_discovery", "ster.viz_tool", "ster.view_links", "ster.view_payload",
+]
+allow_indirect_imports = true
+
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
 # composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which

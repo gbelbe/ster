@@ -20,7 +20,7 @@ from textual.widgets import DataTable, Footer, Static, TextArea
 from ster.model import Taxonomy
 from ster.sparql_query import SPARQL_KEYWORDS, QueryResult
 
-from . import query
+from . import query, view_actions
 from .picker_modal import PickerModal
 from .query_ask import AskScreen
 from .sparql_complete import Completion, replace_start, suggest
@@ -45,7 +45,7 @@ _BROWSER_FAIL: Final = "Could not open a browser"
 class QueryScreen(AskScreen):
     """SPARQL editor over a results table. Runs against the live taxonomy."""
 
-    DEFAULT_CSS = """
+    DEFAULT_CSS = """  # noqa: V107  # Textual reads it
     QueryScreen { background: $surface; layers: base popup; }
     #query-box { padding: 1 2; }
     #query-editor { height: 45%; border: round $primary; }
@@ -56,7 +56,7 @@ class QueryScreen(AskScreen):
                 background: $panel; }
     """
 
-    BINDINGS = [
+    BINDINGS = [  # noqa: V101  # Textual reads it
         Binding("ctrl+r", "run", "Run"),
         Binding("ctrl+p", "presets", "Presets"),
         # NOT ctrl+m: terminals send carriage return for it, so it is
@@ -93,7 +93,14 @@ class QueryScreen(AskScreen):
         # map and timeline open whenever the graph would (see query.ensure_server).
         self._server_ok: Callable[[], bool] = lambda: not query.ensure_server(self._tax, self._path)
 
-    def compose(self) -> ComposeResult:
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """The map, timeline and graph keys exist only for the views the catalog offers."""
+        offered = view_actions.is_offered(action)
+        if offered is not None:
+            return offered
+        return super().check_action(action, parameters)
+
+    def compose(self) -> ComposeResult:  # noqa: V105  # Textual calls it
         with Vertical(id="query-box"):
             yield SparqlEditor(
                 query.starter_query(self._index), suggest_fn=self._suggest, id=_EDITOR_ID
@@ -128,13 +135,13 @@ class QueryScreen(AskScreen):
             text, cursor, prefixes
         )
 
-    def on_mount(self) -> None:
+    def on_mount(self) -> None:  # noqa: V105  # Textual calls it
         editor = self._editor
-        editor.border_title = "SPARQL  (ctrl+r run · ctrl+n ask · ctrl+p presets · ctrl+g map · ctrl+y graph · ctrl+t timeline · esc close)"
-        self.query_one("#query-results", DataTable).border_title = "Results"
+        editor.border_title = "SPARQL  (ctrl+r run · ctrl+n ask · ctrl+p presets · ctrl+g map · ctrl+y graph · ctrl+t timeline · esc close)"  # noqa: V101  # Textual draws the border title
+        self.query_one("#query-results", DataTable).border_title = "Results"  # noqa: V101  # Textual draws the border title
         editor.focus()
 
-    def action_run(self) -> None:
+    def action_run(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Execute the editor's query against the session graph and render its result."""
         text = self._editor.text
         self._show_result(query.run_on_graph(self._graph, text))
@@ -188,7 +195,7 @@ class QueryScreen(AskScreen):
             return ""
         return f" · {self._dated} datable · ctrl+t for timeline"
 
-    def action_timeline(self) -> None:
+    def action_timeline(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Open the timeline page on the query that produced the current results."""
         if self._last_result is None or not self._dated:
             self.notify("No temporal data in these results", severity=_WARN)
@@ -200,7 +207,7 @@ class QueryScreen(AskScreen):
         if not self._open(url):
             self.notify(_BROWSER_FAIL, severity=_WARN)
 
-    def action_map(self) -> None:
+    def action_map(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Open the map page on the query that produced the current results."""
         if self._last_result is None or not self._located:
             self.notify("No geographic data in these results", severity=_WARN)
@@ -212,7 +219,7 @@ class QueryScreen(AskScreen):
         if not self._open(url):
             self.notify(_BROWSER_FAIL, severity=_WARN)
 
-    def action_graph(self) -> None:
+    def action_graph(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Open the graph view on the triples this query produced."""
         if self._last_result is None or not self._graphable:
             self.notify(
@@ -226,7 +233,7 @@ class QueryScreen(AskScreen):
         if not self._open(query.graph_url(self._editor.text)):
             self.notify(_BROWSER_FAIL, severity=_WARN)
 
-    def action_presets(self) -> None:
+    def action_presets(self) -> None:  # noqa: V105  # Textual binds the action by name
         presets = query.presets()
         options = [(p.label, str(i)) for i, p in enumerate(presets)]
 
@@ -239,5 +246,5 @@ class QueryScreen(AskScreen):
     def _apply_preset(self, sparql: str) -> None:
         self._editor.text = sparql
 
-    def action_close(self) -> None:
+    def action_close(self) -> None:  # noqa: V105  # Textual binds the action by name
         self.dismiss()

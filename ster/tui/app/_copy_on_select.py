@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from textual.widgets import Static
 
+from .. import view_actions
 from ._state import _AppState
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ class CopiedFlash(Static):
     mouse was released near an edge.
     """
 
-    DEFAULT_CSS = """  # noqa: V101
+    DEFAULT_CSS = """  # noqa: V107  # Textual reads it
     CopiedFlash {
         overlay: screen;
         position: absolute;
@@ -52,7 +53,7 @@ class CopiedFlash(Static):
     """
 
 
-class _CopyOnSelectMixin(_AppState):
+class _CopyOnSelectMixin(_AppState):  # noqa: V102  # the app mixes it in
     """Mixin: copy a mouse selection as soon as it is made, and say so beside it."""
 
     _flash_timer: Timer | None = None
@@ -77,7 +78,7 @@ class _CopyOnSelectMixin(_AppState):
         """Put the message just right of *at*, replacing any still showing."""
         self._hide_copied_flash()
         flash = CopiedFlash(COPIED_MESSAGE)
-        flash.styles.offset = (at.x + 1, at.y)
+        flash.styles.offset = (at.x + 1, at.y)  # noqa: V101  # Textual reads it
         self.screen.mount(flash)
         self._flash_timer = self.set_timer(FLASH_SECONDS, self._hide_copied_flash)
 
@@ -101,6 +102,9 @@ class _CopyOnSelectMixin(_AppState):
         """
         if action == "clear_text_selection":
             return bool(self.screen.selections) or bool(self.screen.query(CopiedFlash))
+        offered = view_actions.is_offered(action)
+        if offered is not None:  # a view key exists only while the catalog offers that view
+            return offered
         if action == "open_agent":  # the key exists only while the talk-to-graph plugin is on
             from ster.plugins import talk_to_graph  # noqa: PLC0415
 
