@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import api_server
+from .core.ports import PortClaim
 
 
 class ApiServerViewer:
@@ -32,6 +33,15 @@ class ApiServerViewer:
     ) -> bool:
         """Pass the caller's options through as given: what it did not ask for is not added."""
         return api_server.start_background(taxonomy, file_path, **options)
+
+    def claim(
+        self, file_path: Path | None, confirm: Callable[[str], bool] | None = None
+    ) -> PortClaim:
+        """The decision :func:`ster.viz_vowl.claim_port` makes, in the port's own terms."""
+        from . import viz_vowl  # noqa: PLC0415
+
+        claim = viz_vowl.claim_port(file_path, confirm=confirm)
+        return PortClaim(claim.outcome, claim.message, claim.url)
 
     def page_renderer(self, file_path: Path | None) -> Callable[..., str]:
         """The graph page renderer for *file_path*; the visualisation loads on its first call."""

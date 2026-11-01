@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ..core.ports import ViewerServer
+from ..core.ports import PORT_FREE, PortClaim, ViewerServer
 from ..server_settings import configured_server
 
 
@@ -33,6 +33,9 @@ class NoViewerServer:
     # allows rather than naming parameters they would never read.
     def start_background(self, *_args: Any, **_options: Any) -> bool:
         return False
+
+    def claim(self, *_args: Any, **_options: Any) -> PortClaim:
+        return PortClaim(PORT_FREE)
 
     def page_renderer(self, *_args: Any) -> Callable[..., str]:
         return lambda *_a, **_k: ""

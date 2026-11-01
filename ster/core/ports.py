@@ -11,8 +11,9 @@ Only :class:`Persistence` is needed for the first slice; ``VersionControl`` and
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from ..model import Taxonomy
 from ..validator import ValidationIssue
@@ -34,6 +35,20 @@ class Workspace(Protocol):  # noqa: V102  # adapters implement it
     """The minimal authority the service reads/swaps taxonomies through."""
 
     taxonomies: dict[Path, Taxonomy]  # noqa: V107  # the service reads it
+
+
+PORT_FREE: Final = "free"  # the port is usable (it was free, or the old server was closed)
+PORT_REUSE: Final = "reuse"  # a suitable server is already up at ``PortClaim.url``
+PORT_BLOCKED: Final = "blocked"  # not ours to free, or declined; ``PortClaim.message`` says why
+
+
+@dataclass(frozen=True)
+class PortClaim:
+    """What claiming the server's port came to. *message* is a clause: the caller adds the framing."""
+
+    outcome: str
+    message: str = ""
+    url: str = ""
 
 
 class ViewerServer(Protocol):
@@ -65,6 +80,15 @@ class ViewerServer(Protocol):
         fallback_ports: int = 0,  # noqa: V107  # the port's signature
     ) -> bool:
         """Start the server on a daemon thread; True once it is serving."""
+
+    def claim(
+        self, file_path: Path | None, confirm: Callable[[str], bool] | None = None
+    ) -> PortClaim:
+        """Make the server's port usable for *file_path*, if it is ours to: free, reuse the server there, or blocked.
+
+        *confirm* is asked before an existing ``ster serve`` is closed; None closes it without asking. An
+        interactive session or a foreign process is never closed either way.
+        """
 
     def page_renderer(self, file_path: Path | None) -> Callable[..., str]:  # noqa: V105  # adapters implement it
         """The renderer of the graph page the server serves at ``/`` for *file_path*, loaded on its first call."""

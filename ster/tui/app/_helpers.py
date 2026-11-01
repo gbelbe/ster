@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ster.core.ports import PORT_BLOCKED, PORT_REUSE
 from ster.model import Taxonomy
 
 from ._constants import _ACTION_SUFFIX, _ADD_PROP_PREFIX, _CTA_PREFIX, _NAV_HINTS
@@ -47,10 +48,9 @@ def _start_context_server(taxonomy: Taxonomy, path: Path | None) -> bool:
 def _served_by_same_file(path: Path | None) -> bool:
     """True when a ``ster serve`` of *path* (same build) already holds the port: the claim that would reuse it."""
     try:
-        from ...viz_vowl import claim_port  # noqa: PLC0415
-        from ...viz_vowl._claim import REUSE  # noqa: PLC0415
+        from ..viewer_server import current  # noqa: PLC0415
 
-        return bool(claim_port(path, confirm=lambda _question: False).outcome == REUSE)
+        return current().claim(path, confirm=lambda _question: False).outcome == PORT_REUSE
     except Exception:  # noqa: BLE001 — a probe must never be the thing that fails
         return False
 
@@ -84,18 +84,17 @@ def _context_server_notice(started: bool, path: Path | None) -> tuple[str, str] 
     if started:
         return _moved_notice()
     try:
-        from ...viz_vowl import claim_port  # noqa: PLC0415
-        from ...viz_vowl._claim import BLOCKED, REUSE  # noqa: PLC0415
+        from ..viewer_server import current  # noqa: PLC0415
 
-        claim = claim_port(path, confirm=lambda _question: False)
+        claim = current().claim(path, confirm=lambda _question: False)
     except Exception:  # noqa: BLE001 — a notice must never be the thing that fails
         return None
-    if claim.outcome == REUSE:
+    if claim.outcome == PORT_REUSE:
         return (
             f"MCP and the graph are served by another ster process at {claim.url}.",
             "information",
         )
-    if claim.outcome == BLOCKED:
+    if claim.outcome == PORT_BLOCKED:
         return (f"MCP is off: {claim.message}", "warning")
     return None
 
