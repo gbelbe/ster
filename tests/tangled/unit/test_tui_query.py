@@ -12,14 +12,15 @@ from ster.model import Label, RDFClass, Taxonomy
 from ster.tui import query
 from ster.tui.query_screen import QueryScreen
 
-pytestmark = pytest.mark.tui
+pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 
 BASE = "https://example.org/onto/"
+CLASSES_IN_TAXONOMY = 2  # Person and Animal
 
 
 def _tax() -> Taxonomy:
     t = Taxonomy()
-    t.ontology_uri = BASE.rstrip("/")
+    t.ontology_uri = BASE.rstrip("/")  # noqa: V101  # the model reads it when it serialises
     t.owl_classes[BASE + "Person"] = RDFClass(uri=BASE + "Person", labels=[Label("en", "Person")])
     t.owl_classes[BASE + "Animal"] = RDFClass(uri=BASE + "Animal", labels=[Label("en", "Animal")])
     return t
@@ -68,7 +69,7 @@ def _tax_with_bindings() -> Taxonomy:
     from ster.model import OWLIndividual, OWLProperty
 
     t = Taxonomy()
-    t.ontology_uri = BASE.rstrip("/")
+    t.ontology_uri = BASE.rstrip("/")  # noqa: V101  # the model reads it when it serialises
     t.namespace_bindings = {"kai": BASE, "skos": "http://www.w3.org/2004/02/skos/core#"}
     t.owl_classes[BASE + "Person"] = RDFClass(uri=BASE + "Person", labels=[Label("en", "Person")])
     t.owl_individuals[BASE + "alice"] = OWLIndividual(uri=BASE + "alice")
@@ -127,7 +128,7 @@ def test_engine_graph_cache_still_hits(tmp_path) -> None:
 
 
 class _Host(App):
-    def compose(self):  # type: ignore[no-untyped-def]
+    def compose(self):  # type: ignore[no-untyped-def]  # noqa: V105  # Textual calls it
         return iter(())
 
 
@@ -187,7 +188,7 @@ def test_running_a_select_populates_the_results_table() -> None:
             await pilot.pause()
             table = app.screen.query_one("#query-results", DataTable)
             assert len(table.columns) == 1
-            assert len(table.rows) == 2  # Person + Animal
+            assert len(table.rows) == CLASSES_IN_TAXONOMY
             assert app.screen._last_result.error == ""
 
     _run(scenario)
@@ -280,6 +281,12 @@ def _geo_graph():
     return g
 
 
+def _wire(screen, opened: list[str], server_ok: bool = True) -> None:
+    """Stand in for the browser and the server check, so an action's reach is what the test reads."""
+    screen._open = opened.append  # noqa: V101  # QueryScreen calls it when an action opens a page
+    screen._server_ok = lambda: server_ok  # noqa: V101  # QueryScreen asks it before opening a page
+
+
 def _run_screen(sparql, geo, after=None):
     """Push a QueryScreen, run *sparql*, and hand the screen to *after*."""
     captured: list[str] = []
@@ -325,8 +332,7 @@ def test_map_binding_opens_url_with_current_query() -> None:
     opened: list[str] = []
 
     def press_map(screen) -> None:
-        screen._open = opened.append
-        screen._server_ok = lambda: True
+        _wire(screen, opened)
         screen.action_map()
 
     _run_screen(GEO_QUERY, geo=True, after=press_map)
@@ -342,14 +348,13 @@ def test_graph_binding_opens_url_with_current_query() -> None:
     opened: list[str] = []
 
     def press_graph(screen) -> None:
-        screen._open = opened.append
-        screen._server_ok = lambda: True
+        _wire(screen, opened)
         screen.action_graph()
 
     _run_screen(CONSTRUCT_QUERY, geo=False, after=press_graph)
 
     assert opened, "expected a browser to be opened"
-    assert "/viz" in opened[0]
+    assert "/views/graph/" in opened[0]
     assert "CONSTRUCT" in opened[0]  # the query travelled with it
 
 
@@ -359,8 +364,7 @@ def test_graph_action_declines_a_select() -> None:
     opened: list[str] = []
 
     def press_graph(screen) -> None:
-        screen._open = opened.append
-        screen._server_ok = lambda: True
+        _wire(screen, opened)
         screen.action_graph()
 
     _run_screen(PLAIN_QUERY, geo=False, after=press_graph)
@@ -442,8 +446,7 @@ def test_map_keypress_reaches_the_action_with_the_editor_focused() -> None:
             screen.query_one("#query-editor", TextArea).text = GEO_QUERY
             screen.action_run()
             await pilot.pause()
-            screen._open = opened.append
-            screen._server_ok = lambda: True
+            _wire(screen, opened)
             screen.query_one("#query-editor", TextArea).focus()
             await pilot.pause()
             await pilot.press("ctrl+g")
@@ -469,8 +472,7 @@ def _drive_map(*, server_ok: bool) -> tuple[list[str], list[str]]:
             screen.query_one("#query-editor", TextArea).text = GEO_QUERY
             screen.action_run()
             await pilot.pause()
-            screen._open = opened.append
-            screen._server_ok = lambda: server_ok
+            _wire(screen, opened, server_ok)
             screen.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]
             screen.action_map()
             await pilot.pause()

@@ -23,6 +23,10 @@ from ster.sparql_query import QueryResult
 TOKEN = "test-token"
 CONSTRUCT = "CONSTRUCT { ?s a ?t } WHERE { ?s a ?t }"
 
+GRAPH_LINK = (
+    "http://127.0.0.1:9123/views/graph/?q="  # the graph tool's page, on the port serve gave
+)
+
 
 def _taxonomy() -> Taxonomy:
     t = Taxonomy()
@@ -54,7 +58,7 @@ def test_view_links_rest_graph_link_under_serve_regression(client) -> None:
     ).json()
 
     assert body["view_unavailable"] is None
-    assert body["view_url"].startswith("http://127.0.0.1:9123/viz?q=")
+    assert body["view_url"].startswith(GRAPH_LINK)
 
 
 def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -> None:
@@ -73,7 +77,7 @@ def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -
 
     payload = json.loads(reply["result"]["content"][0]["text"])
 
-    assert payload["url"].startswith("http://127.0.0.1:9123/viz?q=")
+    assert payload["url"].startswith(GRAPH_LINK)
     assert payload["opened"] is True
 
 
@@ -84,7 +88,7 @@ def test_view_links_explicit_base_wins_over_saved_config() -> None:
     )
 
     assert reason is None
-    assert url is not None and url.startswith("http://127.0.0.1:9123/viz?q=")
+    assert url is not None and url.startswith(GRAPH_LINK)
 
 
 def test_view_links_trailing_slash_in_base_is_not_doubled() -> None:
@@ -93,7 +97,7 @@ def test_view_links_trailing_slash_in_base_is_not_doubled() -> None:
         _taxonomy(), result, CONSTRUCT, "graph", base="http://127.0.0.1:9123/"
     )
 
-    assert url is not None and url.startswith("http://127.0.0.1:9123/viz?q=")
+    assert url is not None and url.startswith(GRAPH_LINK)
 
 
 def test_view_links_without_base_still_needs_the_background_server() -> None:

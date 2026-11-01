@@ -60,7 +60,7 @@ def _recording_client(tmp_path) -> tuple[TestClient, list[tuple[str, bool]]]:
     app = create_app(load_places_and_dates(tmp_path), TOKEN, SSEBroadcaster(), lambda _t: None)
     seen: list[tuple[str, bool]] = []
 
-    @app.middleware("http")
+    @app.middleware("http")  # noqa: V103  # the framework calls it
     async def record(request, call_next):
         auth = request.headers.get("authorization", "")
         seen.append((request.url.path, auth == f"Bearer {TOKEN}"))
@@ -93,7 +93,7 @@ def test_map_timeline_and_graph_open_their_own_pages(tmp_path, opened):
     for view, query, page in (
         ("map", PLACES, "/views/map/?q="),
         ("timeline", DATED, "/views/timeline/?q="),
-        ("graph", CONSTRUCT, "/viz?q="),
+        ("graph", CONSTRUCT, "/views/graph/?q="),
     ):
         result = _open_view(client, view=view, query=query)
         assert result["url"].startswith("http://127.0.0.1:9123" + page), view

@@ -41,6 +41,7 @@ class DateRange:
 _NO_RANGE: Final = DateRange()
 _TIMELINE_PAGE: Final = "/views/timeline/"  # where the timeline tool serves its page
 _MAP_PAGE: Final = "/views/map/"  # where the map tool serves its page
+_GRAPH_PAGE: Final = "/views/graph/"  # where the graph tool serves its page
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def graph_url(sparql: str, base: str | None = None) -> str:
     """Address of the running server's graph page, drawing *sparql*'s triples."""
     from urllib.parse import quote  # noqa: PLC0415
 
-    return f"{_base(base)}/viz?q={quote(sparql)}"
+    return f"{_base(base)}{_GRAPH_PAGE}?q={quote(sparql)}"
 
 
 def timeline_url(

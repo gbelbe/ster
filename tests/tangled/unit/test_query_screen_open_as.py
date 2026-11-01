@@ -52,7 +52,7 @@ def test_the_graph_url_carries_the_query_and_not_the_token():
     the page, so it stays out of browser history."""
     url = query.graph_url("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }")
 
-    assert "/viz?q=" in url
+    assert "/views/graph/?q=" in url
     assert "CONSTRUCT" in url
     assert "token" not in url
 

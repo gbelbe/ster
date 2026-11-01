@@ -47,7 +47,7 @@ def test_a_construct_gets_a_graph_link(tax):
     url, reason = view_links.link_for(tax, _result("CONSTRUCT"), "CONSTRUCT {}", "graph")
 
     assert reason is None
-    assert "/viz?q=" in url
+    assert "/views/graph/?q=" in url
 
 
 def test_a_select_is_refused_a_graph_with_the_fix_in_the_message(tax):

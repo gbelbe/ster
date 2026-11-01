@@ -1009,7 +1009,7 @@ async def ster_map(conv: str, turn: str, tool: str, full: bool = False):
 @app.get("/ster-graph")  # noqa: V103
 async def ster_graph_view(conv: str, turn: str, tool: str, full: bool = False):
     """Send the caller to ster's graph for the query a tool call ran (embedded unless *full*)."""
-    return await _redirect_to_ster("viz", _query_of_call(conv, turn, tool), full)
+    return await _redirect_to_ster("views/graph/", _query_of_call(conv, turn, tool), full)
 
 
 @app.get("/ster-timeline")  # noqa: V103

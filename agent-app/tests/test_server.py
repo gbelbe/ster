@@ -836,7 +836,7 @@ class FollowingSter(BridgeCase):  # noqa: V102
         self.ster = FakeSter()
         bridge = self.start()
         first = self.status(bridge)["graph"]["fingerprint"]
-        self.ster.fingerprint = "ffffffffffffffff"
+        self.ster.fingerprint = "ffffffffffffffff"  # noqa: V101  # the fake ster reads it when it answers /api/overview
         self.assertNotEqual(self.status(bridge)["graph"]["fingerprint"], first)
 
     def test_a_question_is_never_refused_for_the_graph_ster_serves(self):
@@ -1002,7 +1002,9 @@ class EmbeddedMap(BridgeCase):  # noqa: V102
         url = "/ster-graph?conv=abcdef012345&turn=aaaaaaaaaaaa&tool=t1"
         code, location = bridge.redirect_of(url)
         self.assertEqual(code, 302)
-        self.assertTrue(location.startswith(f"http://127.0.0.1:{self.ster.port}/viz?q="), location)
+        self.assertTrue(
+            location.startswith(f"http://127.0.0.1:{self.ster.port}/views/graph/?q="), location
+        )
         self.assertTrue(location.endswith("&embed=1"))
         self.assertNotIn("embed", bridge.redirect_of(url + "&full=1")[1])
 
