@@ -445,6 +445,21 @@ type = "forbidden"
 source_modules = ["ster.core"]
 forbidden_modules = ["ster.nav", "ster.cli", "ster.api"]
 
+# The editor's application (model, domain, operations, the core service) does no file or graph I/O and names no
+# adapter: it reads and writes taxonomies through the TaxonomyRepository port (ster/core/ports.py), whose file
+# adapter lives in ster.store. Direct imports only: the composition root wires the adapter in.
+[[tool.importlinter.contracts]]
+name = "the editor core imports no store and no adapter"
+type = "forbidden"
+source_modules = ["ster.core", "ster.model", "ster.domain", "ster.operations"]
+forbidden_modules = [
+    "ster.store", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.git",
+    "ster.graph_http", "ster.mcp_server", "ster.mcp_context",
+]
+# One indirect path is known and left open: ster.core.validation builds a TaxonomyWorkspace, whose loaders import
+# ster.store. It goes when the workspace takes its repository instead of importing the file adapter.
+allow_indirect_imports = true
+
 [[tool.importlinter.contracts]]
 name = "domain does not depend on the core"
 type = "forbidden"

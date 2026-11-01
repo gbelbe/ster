@@ -600,13 +600,13 @@ def _mutation_backend(_st: dict[str, Any]) -> tuple[Any, Any, Path] | None:
         return cached  # type: ignore[return-value]
 
     from . import graph_layout
-    from .core.adapters import StorePersistence
     from .core.service import TaxonomyService
     from .core.validation import SkosValidatorAdapter
+    from .store.repository import FileRepository
     from .workspace import TaxonomyWorkspace
 
     workspace = TaxonomyWorkspace.from_taxonomy(_st[_LIT_TAXONOMY], path)
-    service = TaxonomyService(workspace, StorePersistence(), SkosValidatorAdapter())
+    service = TaxonomyService(workspace, FileRepository(), SkosValidatorAdapter())
     service.add_rename_listener(graph_layout.rename_nodes)  # positions follow renames
     backend = (service, workspace, path)
     _st["_mutation_backend"] = backend

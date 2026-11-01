@@ -144,15 +144,15 @@ def test_a_second_edit_is_also_visible(client):
 def test_a_tui_style_edit_invalidates_too(onto):
     """The TUI runs the same service with persist=False, so it must behave the
     same — the in-memory authority is swapped either way."""
-    from ster.core.adapters import StorePersistence
     from ster.core.commands.owl import OwlSetLabel
     from ster.core.service import TaxonomyService
     from ster.core.validation import SkosValidatorAdapter
+    from ster.store.repository import FileRepository
     from ster.workspace import TaxonomyWorkspace
 
     taxonomy = store.load(onto)
     workspace = TaxonomyWorkspace.from_taxonomy(taxonomy, onto)
-    service = TaxonomyService(workspace, StorePersistence(), SkosValidatorAdapter())
+    service = TaxonomyService(workspace, FileRepository(), SkosValidatorAdapter())
     assert _labels(taxonomy) == ["Shop"]  # prime the cache
 
     service.execute(OwlSetLabel(onto, E + "Shop", "en", "FROM THE TUI"), persist=False)

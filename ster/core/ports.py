@@ -25,6 +25,22 @@ class Persistence(Protocol):  # noqa: V102  # adapters implement it
     def save(self, taxonomy: Taxonomy, path: Path) -> None: ...  # noqa: V105  # adapters implement it
 
 
+class TaxonomyRepository(Persistence, Protocol):  # noqa: V102  # adapters implement it
+    """Where taxonomies are read from and written to: the core never names a file, a format or a cache.
+
+    It extends :class:`Persistence`, so one repository serves both the service that writes and the front-end that
+    opens. The file adapter lives in ``ster.store``; an in-memory one stands in for it in tests.
+    """
+
+    def load(  # noqa: V105  # adapters implement it
+        self,
+        path: Path,  # noqa: V107  # adapters implement it
+        progress: Callable[[int, str], None] | None = None,  # noqa: V107  # adapters implement it
+        context: list[Path] | None = None,  # noqa: V107  # adapters implement it
+    ) -> Taxonomy:
+        """The taxonomy at *path*, with the *context* files merged in read-only; *progress* hears (percent, step)."""
+
+
 class Validator(Protocol):  # noqa: V102  # adapters implement it
     """Return the consistency issues found in *taxonomy* (read-only)."""
 
@@ -37,36 +53,42 @@ class Workspace(Protocol):  # noqa: V102  # adapters implement it
     taxonomies: dict[Path, Taxonomy]  # noqa: V107  # the service reads it
 
 
-PORT_FREE: Final = "free"  # the port is usable (it was free, or the old server was closed)
-PORT_REUSE: Final = "reuse"  # a suitable server is already up at ``PortClaim.url``
-PORT_BLOCKED: Final = "blocked"  # not ours to free, or declined; ``PortClaim.message`` says why
+PORT_FREE: Final = "free"  # the port is usable (it was free, or the old server was closed)  # noqa: V107  # adapters implement it
+PORT_REUSE: Final = "reuse"  # a suitable server is already up at ``PortClaim.url``  # noqa: V107  # adapters implement it
+PORT_BLOCKED: Final = "blocked"  # not ours to free, or declined; ``PortClaim.message`` says why  # noqa: V107  # adapters implement it
 
 
-HOLDER_SERVER: Final = "server"  # a ``ster serve``: a view, safe to replace
-HOLDER_EDITOR: Final = "editor"  # an interactive ster session: someone is working in it
-HOLDER_FOREIGN: Final = "foreign"  # not ster at all: never ours to close
+HOLDER_SERVER: Final = (
+    "server"  # a ``ster serve``: a view, safe to replace  # noqa: V107  # adapters implement it
+)
+HOLDER_EDITOR: Final = "editor"  # an interactive ster session: someone is working in it  # noqa: V107  # adapters implement it
+HOLDER_FOREIGN: Final = (
+    "foreign"  # not ster at all: never ours to close  # noqa: V107  # adapters implement it
+)
 
 
 @dataclass(frozen=True)
 class PortHolder:
     """The process sitting on the server's port: who it is, what it is, and what to tell the reader about it."""
 
-    pid: int
-    command: str
-    kind: str  # HOLDER_SERVER, HOLDER_EDITOR or HOLDER_FOREIGN
-    message: str  # a clause, read after a caller's own prefix such as "Couldn't open the graph: "
+    pid: int  # noqa: V107  # adapters implement it
+    command: str  # noqa: V107  # adapters implement it
+    kind: (
+        str  # HOLDER_SERVER, HOLDER_EDITOR or HOLDER_FOREIGN  # noqa: V107  # adapters implement it
+    )
+    message: str  # a clause, read after a caller's own prefix such as "Couldn't open the graph: "  # noqa: V107  # adapters implement it
 
 
 @dataclass(frozen=True)
 class PortClaim:
     """What claiming the server's port came to. *message* is a clause: the caller adds the framing."""
 
-    outcome: str
-    message: str = ""
-    url: str = ""
+    outcome: str  # noqa: V107  # adapters implement it
+    message: str = ""  # noqa: V107  # adapters implement it
+    url: str = ""  # noqa: V107  # adapters implement it
 
 
-class ViewerServer(Protocol):
+class ViewerServer(Protocol):  # noqa: V102  # adapters implement it
     """The local server that serves the graph, map and timeline pages beside a front-end.
 
     A front-end asks it where it listens, whether it is up, starts it, and hands it a model to
@@ -79,10 +101,10 @@ class ViewerServer(Protocol):
     def bound_port(self) -> int | None:  # noqa: V105  # adapters implement it
         """The port the background server listens on, None when it has none."""
 
-    def is_running(self) -> bool:
+    def is_running(self) -> bool:  # noqa: V105  # adapters implement it
         """True while this process's background server exists, serving or still starting."""
 
-    def is_serving(self) -> bool:
+    def is_serving(self) -> bool:  # noqa: V105  # adapters implement it
         """True once the server is bound and answering."""
 
     def start_background(  # noqa: V105  # adapters implement it
@@ -96,22 +118,22 @@ class ViewerServer(Protocol):
     ) -> bool:
         """Start the server on a daemon thread; True once it is serving."""
 
-    def holder(self) -> PortHolder | None:
+    def holder(self) -> PortHolder | None:  # noqa: V105  # adapters implement it
         """The process holding the configured port, None when it is free or the holder cannot be named."""
 
-    def release(self, holder: PortHolder) -> bool:
+    def release(self, holder: PortHolder) -> bool:  # noqa: V105  # adapters implement it
         """Close *holder* and wait for the port to free; True once it can be bound."""
 
-    def ensure_running(self, taxonomy: Any, file_path: Path | None) -> str:
+    def ensure_running(self, taxonomy: Any, file_path: Path | None) -> str:  # noqa: V105  # adapters implement it
         """Make sure a server shows *taxonomy*, resolving a held port if it is ours to; "" on success, else why not."""
 
-    def open_graph(self, taxonomy: Any, file_path: Path | None, focus: str | None = None) -> str:
+    def open_graph(self, taxonomy: Any, file_path: Path | None, focus: str | None = None) -> str:  # noqa: V105  # adapters implement it
         """Open the graph page in the browser, focused on *focus* when given; its address.
 
         Raises RuntimeError, with the reason, when no server can be had.
         """
 
-    def claim(
+    def claim(  # noqa: V105  # adapters implement it
         self, file_path: Path | None, confirm: Callable[[str], bool] | None = None
     ) -> PortClaim:
         """Make the server's port usable for *file_path*, if it is ours to: free, reuse the server there, or blocked.

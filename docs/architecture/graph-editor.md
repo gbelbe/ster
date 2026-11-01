@@ -153,7 +153,7 @@ discovered to be a smaller lift than expected:
   reusing the tested `Command` classes already in `ster/core/commands/`
   rather than reimplementing equivalent logic ad hoc.
 - The persistence port is genuinely shared, not just conceptually: it moved
-  to `ster/core/adapters.py` (`StorePersistence`, wrapping `ster.store.save`)
+  to `ster/store/repository.py` (`FileRepository`, wrapping `ster.store.save`, the file adapter of the core's `TaxonomyRepository` port)
   so the HTTP API doesn't reach into `ster.tui.app._persistence` for it;
   `ster/tui/app/_persistence.py` now re-exports the same class under its
   historical `_StorePersistence` name so no TUI call site changed.
@@ -287,7 +287,7 @@ editing story of its own — see §1.
 ## 6. Decisions & open questions
 
 - **`TaxonomyService` wiring** (Phase 3/4) — **done**: routed through it,
-  via a shared `StorePersistence` adapter (moved to `ster/core/adapters.py`)
+  via a shared `FileRepository` adapter (`ster/store/repository.py`)
   and the existing `SkosValidatorAdapter` / `Command` classes. See Phase 3.
 - **OCC (`base_version`) on the mutation endpoints** — **done**: wired at
   the API level (`GET /api/version` + `base_version` on all five mutation

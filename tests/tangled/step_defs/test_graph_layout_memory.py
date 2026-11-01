@@ -8,6 +8,7 @@ way it does in the TUI.
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -16,9 +17,9 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import graph_layout, store
 from ster.api import SSEBroadcaster, create_app
-from ster.core.adapters import StorePersistence
 from ster.core.commands import OwlDeleteClass, OwlMoveClass, RenameEntity
 from ster.core.service import TaxonomyService
+from ster.store.repository import FileRepository
 from ster.workspace import TaxonomyWorkspace
 
 scenarios("../../features/ui/graph_layout_memory.feature")
@@ -30,7 +31,7 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch) -> dict:
-    monkeypatch.setattr("ster.graph_layout._git_root", lambda cwd: None)
+    monkeypatch.setattr("ster.graph_layout._git_root", lambda cwd: None)  # noqa: V107  # the stand-in takes the call's own argument
     return {"source": tmp_path / "zoo.ttl"}
 
 
@@ -43,12 +44,12 @@ def _client(ctx: dict) -> TestClient:
 
 def _service(ctx: dict) -> TaxonomyService:
     workspace = TaxonomyWorkspace.from_taxonomy(store.load(ctx["source"]), ctx["source"])
-    service = TaxonomyService(workspace, StorePersistence())
+    service = TaxonomyService(workspace, FileRepository())
     service.add_rename_listener(graph_layout.rename_nodes)
     return service
 
 
-@given(parsers.parse('an ontology with the classes "{a}", "{b}" and "{c}"'))
+@given(parsers.parse('an ontology with the classes "{a}", "{b}" and "{c}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def given_ontology(ctx, a, b, c):
     lines = ["@prefix owl: <http://www.w3.org/2002/07/owl#> .", f"@prefix ex: <{NS}> ."]
     lines += [f"ex:{name} a owl:Class ." for name in (a, b, c)]
@@ -61,59 +62,59 @@ def leave(ctx, name, x, y):
     response = _client(ctx).put(
         "/api/layout", json={"positions": {NS + name: [x, y]}}, headers=AUTH
     )
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
 
 
-@given("the layout file has been corrupted")
+@given("the layout file has been corrupted")  # noqa: V103  # pytest-bdd step, collected by decorator
 def given_corrupted(ctx):
     graph_layout.layout_path(ctx["source"]).write_text("{ <<<<<<< HEAD", encoding="utf-8")
 
 
-@when("ster is reopened on the same project")
+@when("ster is reopened on the same project")  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_reopened(ctx):
     pass  # every step builds a fresh app from the files on disk, as a restart does
 
 
-@when(parsers.parse('"{name}" is deleted from the ontology'))
+@when(parsers.parse('"{name}" is deleted from the ontology'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_deleted(ctx, name):
     assert (
         _service(ctx).execute(OwlDeleteClass(ctx["source"], NS + name, "keep_all")).status == "ok"
     )
 
 
-@when("the graph saves any position")
+@when("the graph saves any position")  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_saves(ctx):
     leave(ctx, "Cat", 1, 1)
 
 
-@when(parsers.parse('"{old}" is renamed to "{new}"'))
+@when(parsers.parse('"{old}" is renamed to "{new}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_renamed(ctx, old, new):
     assert _service(ctx).execute(RenameEntity(ctx["source"], NS + old, NS + new)).status == "ok"
 
 
-@when(parsers.parse('"{child}" becomes a subclass of "{parent}"'))
+@when(parsers.parse('"{child}" becomes a subclass of "{parent}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_subclassed(ctx, child, parent):
     assert (
         _service(ctx).execute(OwlMoveClass(ctx["source"], NS + child, NS + parent)).status == "ok"
     )
 
 
-@when("I reset the layout")
+@when("I reset the layout")  # noqa: V103  # pytest-bdd step, collected by decorator
 def when_reset(ctx):
-    assert _client(ctx).delete("/api/layout", headers=AUTH).status_code == 200
+    assert _client(ctx).delete("/api/layout", headers=AUTH).status_code == HTTPStatus.OK
 
 
-@then(parsers.parse('the graph places "{name}" at {x:d}, {y:d}'))
+@then(parsers.parse('the graph places "{name}" at {x:d}, {y:d}'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def then_placed(ctx, name, x, y):
     positions = _client(ctx).get("/api/layout", headers=AUTH).json()["positions"]
     assert positions.get(NS + name) == [x, y]
 
 
-@then(parsers.parse('the layout file no longer mentions "{name}"'))
+@then(parsers.parse('the layout file no longer mentions "{name}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def then_not_mentioned(ctx, name):
     assert NS + name not in graph_layout.layout_path(ctx["source"]).read_text()
 
 
-@then("the graph has no remembered positions")
+@then("the graph has no remembered positions")  # noqa: V103  # pytest-bdd step, collected by decorator
 def then_nothing(ctx):
     assert _client(ctx).get("/api/layout", headers=AUTH).json() == {"positions": {}}
