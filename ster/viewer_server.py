@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import api_server
-from .core.ports import PortClaim
+from .core.ports import PortClaim, PortHolder
 
 
 class ApiServerViewer:
@@ -33,6 +33,41 @@ class ApiServerViewer:
     ) -> bool:
         """Pass the caller's options through as given: what it did not ask for is not added."""
         return api_server.start_background(taxonomy, file_path, **options)
+
+    def holder(self) -> PortHolder | None:
+        """Who holds the configured port, named for the reader; None when nothing nameable does."""
+        from . import viz_vowl  # noqa: PLC0415
+
+        port = self.address()[1]
+        found = viz_vowl.port_holder(port=port)
+        if found is None:
+            return None
+        pid, command = found
+        return PortHolder(
+            pid, command, viz_vowl.holder_kind(command), viz_vowl.holder_message(pid, command, port)
+        )
+
+    def release(self, holder: PortHolder) -> bool:
+        from . import viz_vowl  # noqa: PLC0415
+
+        return viz_vowl.free_port(holder.pid)
+
+    def ensure_running(self, taxonomy: Any, file_path: Path | None) -> str:
+        """The reason no server can be had, or "" once one is up."""
+        from . import viz_vowl  # noqa: PLC0415
+
+        try:
+            viz_vowl.ensure_live_server(taxonomy, file_path)
+        except RuntimeError as exc:
+            return str(exc)
+        return ""
+
+    def open_graph(self, taxonomy: Any, file_path: Path | None, focus: str | None = None) -> str:
+        from . import viz_vowl  # noqa: PLC0415
+
+        if focus is not None:
+            return viz_vowl.open_focused_in_browser(taxonomy, focus, file_path)
+        return viz_vowl.open_in_browser(taxonomy, file_path)
 
     def claim(
         self, file_path: Path | None, confirm: Callable[[str], bool] | None = None

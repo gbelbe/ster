@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ..core.ports import PORT_FREE, PortClaim, ViewerServer
+from ..core.ports import PORT_FREE, PortClaim, PortHolder, ViewerServer
 from ..server_settings import configured_server
 
 
@@ -33,6 +33,18 @@ class NoViewerServer:
     # allows rather than naming parameters they would never read.
     def start_background(self, *_args: Any, **_options: Any) -> bool:
         return False
+
+    def holder(self) -> PortHolder | None:
+        return None
+
+    def release(self, *_args: Any) -> bool:
+        return False
+
+    def ensure_running(self, *_args: Any) -> str:
+        return "ster's server is not available here."
+
+    def open_graph(self, *_args: Any, **_options: Any) -> str:
+        raise RuntimeError("ster's server is not available here.")
 
     def claim(self, *_args: Any, **_options: Any) -> PortClaim:
         return PortClaim(PORT_FREE)

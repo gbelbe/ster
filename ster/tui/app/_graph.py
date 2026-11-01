@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
+from ster.core.ports import HOLDER_SERVER
 from ster.nav.logic import DetailField
 
 from ._state import _AppState
@@ -17,7 +18,7 @@ _WARN: Literal["warning"] = "warning"
 class _GraphMixin(_AppState):
     """Mixin: opening the VOWL graph viewer in the browser, including reclaiming a stuck port."""
 
-    def _open_graph(self, action: str, field: DetailField) -> None:
+    def _open_graph(self, action: str, field: DetailField) -> None:  # noqa: V105  # the detail pane and the context menu call it
         """Detail-pane / context-menu graph action → the shared graph opener."""
         if action == "view_focused_graph":
             target = field.meta.get("uri") or self._detail_uri
@@ -28,7 +29,7 @@ class _GraphMixin(_AppState):
         else:
             self._show_graph(None)
 
-    def action_open_graph(self) -> None:
+    def action_open_graph(self) -> None:  # noqa: V105  # Textual binds the action by name
         """The 'g' shortcut: open (or update) the graph from the tree selection —
         focused on the selected OWL class/individual, else the whole-ontology graph."""
         self._show_graph(self._graph_focus_target())
@@ -53,10 +54,11 @@ class _GraphMixin(_AppState):
         :meth:`_reclaim_port_and_open`. (``fastapi``/``uvicorn`` are core deps, so the live
         server itself is always available; the only blocker is a busy port.)
         """
-        from ster import viz_vowl
+        from ster.tui.viewer_server import current
 
-        if not viz_vowl.is_live_server():
-            holder = viz_vowl.port_holder()
+        server = current()
+        if not server.is_running():
+            holder = server.holder()
             if holder is not None:
                 self._reclaim_port_and_open(holder, target)
                 return
@@ -65,18 +67,19 @@ class _GraphMixin(_AppState):
     def _open_graph_now(self, target: str | None) -> None:
         """Open the graph browser tab now, reporting the URL — or, when the live
         server cannot start, the reason why, via the notification below."""
-        from ster import viz_vowl
+        from ster.tui.viewer_server import current
 
         try:
-            if target is not None:
-                url = viz_vowl.open_focused_in_browser(self.tax, target, self._path)
-            else:
-                url = viz_vowl.open_in_browser(self.tax, self._path)
+            url = current().open_graph(self.tax, self._path, target)
             self.notify(f"Graph opened in your browser — {url}")
         except Exception as exc:  # surfacing beats crashing the UI for a view action
             self.notify(f"Couldn't open the graph: {exc}", severity="error")
 
-    def _reclaim_port_and_open(self, holder: tuple[int, str], target: str | None) -> None:
+    def _reclaim_port_and_open(
+        self,
+        holder: Any,  # the port's PortHolder; the app state's stub of this method still types it as a tuple
+        target: str | None,
+    ) -> None:
         """Something holds the live-server port. Close it only if it is ours to close.
 
         A previous `ster serve` is a view of an ontology, and replacing it costs
@@ -95,25 +98,17 @@ class _GraphMixin(_AppState):
         reports that the graph could not open — there is no snapshot to fall
         back to, since the graph view requires the live server.
         """
-        from ster import viz_vowl
+        from ster.tui.viewer_server import current
 
-        pid, command = holder
-        kind = viz_vowl.holder_kind(command)
-        if kind != viz_vowl.SERVER:
-            from ster.tui.viewer_server import current
-
-            port = current().address()[1]
-            self.notify(
-                f"Couldn't open the graph: {viz_vowl.holder_message(pid, command, port)}",
-                severity=_WARN,
-            )
+        if holder.kind != HOLDER_SERVER:
+            self.notify(f"Couldn't open the graph: {holder.message}", severity=_WARN)
             return
-        if viz_vowl.free_port(pid):
-            self.notify(f"Closed the previous graph window (PID {pid}).")
+        if current().release(holder):
+            self.notify(f"Closed the previous graph window (PID {holder.pid}).")
             self._open_graph_now(target)
         else:
             self.notify(
-                f"Couldn't close the previous graph process (PID {pid}) — "
+                f"Couldn't close the previous graph process (PID {holder.pid}) — "
                 "the graph can't open until that port is free.",
                 severity=_WARN,
             )

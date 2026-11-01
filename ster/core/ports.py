@@ -42,6 +42,21 @@ PORT_REUSE: Final = "reuse"  # a suitable server is already up at ``PortClaim.ur
 PORT_BLOCKED: Final = "blocked"  # not ours to free, or declined; ``PortClaim.message`` says why
 
 
+HOLDER_SERVER: Final = "server"  # a ``ster serve``: a view, safe to replace
+HOLDER_EDITOR: Final = "editor"  # an interactive ster session: someone is working in it
+HOLDER_FOREIGN: Final = "foreign"  # not ster at all: never ours to close
+
+
+@dataclass(frozen=True)
+class PortHolder:
+    """The process sitting on the server's port: who it is, what it is, and what to tell the reader about it."""
+
+    pid: int
+    command: str
+    kind: str  # HOLDER_SERVER, HOLDER_EDITOR or HOLDER_FOREIGN
+    message: str  # a clause, read after a caller's own prefix such as "Couldn't open the graph: "
+
+
 @dataclass(frozen=True)
 class PortClaim:
     """What claiming the server's port came to. *message* is a clause: the caller adds the framing."""
@@ -81,6 +96,21 @@ class ViewerServer(Protocol):
     ) -> bool:
         """Start the server on a daemon thread; True once it is serving."""
 
+    def holder(self) -> PortHolder | None:
+        """The process holding the configured port, None when it is free or the holder cannot be named."""
+
+    def release(self, holder: PortHolder) -> bool:
+        """Close *holder* and wait for the port to free; True once it can be bound."""
+
+    def ensure_running(self, taxonomy: Any, file_path: Path | None) -> str:
+        """Make sure a server shows *taxonomy*, resolving a held port if it is ours to; "" on success, else why not."""
+
+    def open_graph(self, taxonomy: Any, file_path: Path | None, focus: str | None = None) -> str:
+        """Open the graph page in the browser, focused on *focus* when given; its address.
+
+        Raises RuntimeError, with the reason, when no server can be had.
+        """
+
     def claim(
         self, file_path: Path | None, confirm: Callable[[str], bool] | None = None
     ) -> PortClaim:
@@ -100,7 +130,7 @@ class ViewerServer(Protocol):
         """Tell the running server which working file, and which context files, it now serves."""
 
 
-class ViewCatalog(Protocol):
+class ViewCatalog(Protocol):  # noqa: V102  # adapters implement it
     """The views a front-end may offer beside the editor: what each can show, and where it opens.
 
     A view is named (``map``, ``timeline``, ``graph``). The front-end asks whether a view has anything to draw
@@ -109,17 +139,17 @@ class ViewCatalog(Protocol):
     installed that is one with no views, so the editor offers none.
     """
 
-    def names(self) -> list[str]:
+    def names(self) -> list[str]:  # noqa: V105  # adapters implement it
         """The views on offer, empty when none is installed."""
 
-    def count(self, view: str, graph: Any, result: Any) -> int:
+    def count(self, view: str, graph: Any, result: Any) -> int:  # noqa: V105  # adapters implement it
         """How many rows of *result* *view* can draw: 0 when it cannot draw it."""
 
-    def has_any(self, view: str, graph: Any) -> bool:
+    def has_any(self, view: str, graph: Any) -> bool:  # noqa: V105  # adapters implement it
         """True when the session's *graph* holds anything *view* could draw."""
 
-    def reaches(self, view: str, graph: Any, uri: str) -> bool:
+    def reaches(self, view: str, graph: Any, uri: str) -> bool:  # noqa: V105  # adapters implement it
         """True when *uri*, or what stands over it, is something *view* could draw."""
 
-    def url(self, view: str, sparql: str, focus: str | None = None) -> str:
+    def url(self, view: str, sparql: str, focus: str | None = None) -> str:  # noqa: V105  # adapters implement it
         """Where *view* opens on the running server, carrying *sparql* and, when given, the entity to focus."""

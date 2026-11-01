@@ -17,7 +17,13 @@ from __future__ import annotations
 
 import pytest
 
+from ster.core.ports import HOLDER_EDITOR, HOLDER_FOREIGN, HOLDER_SERVER, PortHolder
 from ster.viz_vowl import EDITOR, FOREIGN, SERVER, holder_kind
+
+PID = 4242
+COMMAND = "uv run ster serve onto.ttl"
+WHY = "port 8765 is held by that process, so ster's server could not start."
+TARGET = "https://example.org/onto#Thing"
 
 
 @pytest.mark.parametrize(
@@ -60,15 +66,68 @@ def test_a_word_merely_containing_ster_is_not_ster():
     assert holder_kind("/usr/bin/booster --port 8765") == FOREIGN
 
 
-def test_the_reclaim_only_fires_for_a_server():
+class _Host:
+    """Just enough of the app for the reclaim: what it said and what it opened."""
+
+    def __init__(self) -> None:
+        self.notices: list[str] = []
+        self.opened: list[str | None] = []
+
+    def notify(self, message: str, **_options) -> None:
+        self.notices.append(message)
+
+    def _open_graph_now(self, target: str | None) -> None:
+        self.opened.append(target)
+
+
+class _Server:
+    """A viewer server that frees the port when it is asked to, and remembers it was."""
+
+    def __init__(self, frees: bool) -> None:
+        self.frees = frees
+        self.released: list[PortHolder] = []
+
+    def release(self, holder: PortHolder) -> bool:
+        self.released.append(holder)
+        return self.frees
+
+
+def _reclaim(monkeypatch, holder: PortHolder, *, frees: bool = True) -> tuple[_Host, _Server]:
+    from ster.tui import viewer_server
+    from ster.tui.app import _graph
+
+    server, host = _Server(frees), _Host()
+    monkeypatch.setattr(viewer_server, "current", lambda: server)
+    _graph._GraphMixin._reclaim_port_and_open(host, holder, TARGET)  # type: ignore[arg-type]
+    return host, server
+
+
+@pytest.mark.parametrize("kind", [HOLDER_EDITOR, HOLDER_FOREIGN])
+def test_the_reclaim_leaves_anything_that_is_not_a_server_running(monkeypatch, kind):
     """The behavioural half: anything that is not a `ster serve` is left running,
     and the graph reports that it could not open rather than touching a process
     that was never ster's to close."""
-    import inspect
+    host, server = _reclaim(monkeypatch, PortHolder(PID, COMMAND, kind, WHY))
 
-    from ster.tui.app import _graph
+    assert server.released == []
+    assert host.opened == []
+    assert host.notices == [f"Couldn't open the graph: {WHY}"]
 
-    source = inspect.getsource(_graph._GraphMixin._reclaim_port_and_open)
 
-    assert "if kind != viz_vowl.SERVER:" in source
-    assert source.index("if kind != viz_vowl.SERVER:") < source.index("viz_vowl.free_port(pid)")
+def test_the_reclaim_closes_a_server_and_opens_the_graph(monkeypatch):
+    holder = PortHolder(PID, COMMAND, HOLDER_SERVER, WHY)
+
+    host, server = _reclaim(monkeypatch, holder)
+
+    assert server.released == [holder]
+    assert host.opened == [TARGET]
+    assert host.notices == [f"Closed the previous graph window (PID {PID})."]
+
+
+def test_a_server_that_will_not_close_keeps_the_graph_closed_and_says_so(monkeypatch):
+    host, _server = _reclaim(monkeypatch, PortHolder(PID, COMMAND, HOLDER_SERVER, WHY), frees=False)
+
+    assert host.opened == []
+    assert host.notices == [
+        f"Couldn't close the previous graph process (PID {PID}) — the graph can't open until that port is free."
+    ]

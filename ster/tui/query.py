@@ -82,7 +82,7 @@ def build_graph(tax: Taxonomy) -> rdflib.Graph:  # noqa: V103  # the query scree
     return taxonomy_to_graph(tax)
 
 
-def run(tax: Taxonomy, sparql: str) -> QueryResult:
+def run(tax: Taxonomy, sparql: str) -> QueryResult:  # noqa: V103  # the query screen and the app call it through the module
     """Run *sparql* against *tax* in memory, returning a normalised ``QueryResult``."""
     return run_query_on_graph(taxonomy_to_graph(tax), sparql)
 
@@ -167,7 +167,7 @@ def _merge_standard(index: EntityIndex) -> None:
             buckets[kind].setdefault(prefix, []).extend(locals_)
 
 
-def located_count(graph: rdflib.Graph, result: QueryResult) -> int:
+def located_count(graph: rdflib.Graph, result: QueryResult) -> int:  # noqa: V103  # the query screen and the app call it through the module
     """How many result rows carry geographic coordinates.
 
     Asked of the view catalog, whose map knows only WGS84, so this works for any ontology rather than one vocabulary.
@@ -177,7 +177,7 @@ def located_count(graph: rdflib.Graph, result: QueryResult) -> int:
     return current().count("map", graph, result)
 
 
-def dated_count(graph: rdflib.Graph, result: QueryResult) -> int:
+def dated_count(graph: rdflib.Graph, result: QueryResult) -> int:  # noqa: V103  # the query screen and the app call it through the module
     """How many result rows can be put on a time axis.
 
     Asked of the view catalog, whose timeline keys on literal datatypes, so it works for any ontology rather than one
@@ -188,28 +188,28 @@ def dated_count(graph: rdflib.Graph, result: QueryResult) -> int:
     return current().count("timeline", graph, result)
 
 
-def timeline_url(sparql: str, focus: str | None = None) -> str:
+def timeline_url(sparql: str, focus: str | None = None) -> str:  # noqa: V103  # the query screen and the app call it through the module
     """Address of the running server's timeline page, carrying *sparql* ("" when there is no timeline)."""
     from ster.tui.view_catalog import current  # noqa: PLC0415
 
     return current().url("timeline", sparql, focus)
 
 
-def map_url(sparql: str, focus: str | None = None) -> str:
+def map_url(sparql: str, focus: str | None = None) -> str:  # noqa: V103  # the query screen and the app call it through the module
     """Address of the running server's map page, carrying *sparql* to run there ("" when there is no map)."""
     from ster.tui.view_catalog import current  # noqa: PLC0415
 
     return current().url("map", sparql, focus)
 
 
-def graph_url(sparql: str) -> str:
+def graph_url(sparql: str) -> str:  # noqa: V103  # the query screen and the app call it through the module
     """Address of the running server's graph page, drawing *sparql*'s triples ("" when there is no graph view)."""
     from ster.tui.view_catalog import current  # noqa: PLC0415
 
     return current().url("graph", sparql)
 
 
-def is_graphable(result: QueryResult) -> bool:
+def is_graphable(result: QueryResult) -> bool:  # noqa: V103  # the query screen and the app call it through the module
     """True when *result* is triples the graph view can draw."""
     from ster.tui.view_catalog import current  # noqa: PLC0415
 
@@ -228,7 +228,7 @@ def server_is_running() -> bool:
     return current().is_running()
 
 
-def ensure_server(tax: Taxonomy, path: Path | None) -> str:
+def ensure_server(tax: Taxonomy, path: Path | None) -> str:  # noqa: V103  # the query screen and the app call it through the module
     """Make sure a server is up for the map/timeline pages; "" on success, else why not.
 
     The TUI starts its server at launch, but that is best-effort: a port held then
@@ -239,16 +239,13 @@ def ensure_server(tax: Taxonomy, path: Path | None) -> str:
     """
     if server_is_running():
         return ""
-    from ster.viz_vowl import ensure_live_server  # noqa: PLC0415
+    from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    try:
-        ensure_live_server(tax, path)
-    except RuntimeError as exc:
-        return f"Couldn't open the map: {exc}"
-    return ""
+    reason = current().ensure_running(tax, path)
+    return f"Couldn't open the map: {reason}" if reason else ""
 
 
-def server_unavailable_reason(what: str = "the map") -> str:
+def server_unavailable_reason(what: str = "the map") -> str:  # noqa: V103  # the query screen and the app call it through the module
     """Why *what* (the map, by default) cannot open, in terms the reader can act on.
 
     "The server isn't running" leaves someone staring at a working TUI with no
@@ -261,17 +258,12 @@ def server_unavailable_reason(what: str = "the map") -> str:
     """
     from ster.tui.viewer_server import current  # noqa: PLC0415
 
-    _url, port = current().address()
     try:
-        from ster.viz_vowl import port_holder  # noqa: PLC0415
-
-        holder = port_holder(port=port)
+        holder = current().holder()
     except Exception:  # noqa: BLE001 — a diagnostic must never be the thing that fails
         holder = None
     if holder is not None:
-        from ster.viz_vowl import holder_message  # noqa: PLC0415
-
-        return f"Couldn't open {what}: {holder_message(holder[0], holder[1], port)}"
+        return f"Couldn't open {what}: {holder.message}"
     return f"Couldn't open {what}: the ster server isn't running."
 
 
@@ -282,7 +274,7 @@ def server_is_serving() -> bool:
     return current().is_serving()
 
 
-def wait_for_server(seconds: float, every: float = 0.2) -> bool:
+def wait_for_server(seconds: float, every: float = 0.2) -> bool:  # noqa: V103  # the query screen and the app call it through the module
     """True once ster's own server is bound and answering, waiting up to *seconds* for it.
 
     The TUI starts its server on a thread beside the browser it is building, so for the first moments after the loader
@@ -298,7 +290,7 @@ def wait_for_server(seconds: float, every: float = 0.2) -> bool:
     return True
 
 
-def open_browser(url: str) -> bool:
+def open_browser(url: str) -> bool:  # noqa: V103  # the query screen and the app call it through the module
     """Open *url* in the user's browser, reporting whether anything opened.
 
     ``webbrowser.open`` rather than ``App.open_url``: the latter's driver
