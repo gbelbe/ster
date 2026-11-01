@@ -5,15 +5,11 @@ from __future__ import annotations
 import html
 from urllib.parse import urlsplit
 
-import pytest
-from fastapi.testclient import TestClient
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import parsers, scenarios, then, when
 
-from ster.api import SSEBroadcaster, create_app
 from ster.result_profile import profile_of
-from ster.viz_discovery import build_registry
 from ster.viz_tool import ViewRequest
-from tests.support.places_and_dates import NS, load_places_and_dates
+from tests.support.places_and_dates import NS
 
 scenarios("../../features/viz/map_tool.feature")
 
@@ -25,25 +21,6 @@ RESPONSE = "response"
 CLIENT = "client"
 NANTES = NS + "Nantes"
 LOCATE_ROUTE = "/views/map/api/locate"
-
-
-@pytest.fixture
-def ctx() -> dict:
-    return {}
-
-
-@given("a server with the viz tools it ships")  # noqa: V103  # pytest-bdd step, collected by decorator
-def given_server(ctx: dict) -> None:
-    ctx["registry"] = build_registry()
-
-
-@given("a server over an ontology with a located place")  # noqa: V103  # pytest-bdd step, collected by decorator
-def given_located(ctx: dict, tmp_path) -> None:
-    taxonomy = load_places_and_dates(tmp_path)
-    app = create_app(
-        taxonomy, TOKEN, SSEBroadcaster(), lambda _t: None, viz_registry=build_registry()
-    )
-    ctx[CLIENT] = TestClient(app)
 
 
 def _ask(ctx: dict, columns: list[str], rows: list[list[str]]) -> None:

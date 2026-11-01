@@ -254,6 +254,7 @@ ster-trace = "ster.query_trace.cli:main"
 charts = "ster.viz_charts.tool:ChartsTool"
 timeline = "ster.viz_timeline.tool:TimelineTool"
 map = "ster.viz_map.tool:MapTool"
+graph = "ster.viz_graph.tool:GraphTool"
 
 [tool.hatch.build.targets.wheel]
 # agent_app is its own package in its own folder (agent-app/), shipped in the same download as ster so enabling
@@ -425,6 +426,14 @@ name = "viz-charts imports only the viz contract and the result profile"
 type = "forbidden"
 source_modules = ["ster.viz_charts"]
 forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.viz_map.geo_map_html", "ster.viz_timeline.timeline_html"]
+
+# viz-graph reads triples from the query route and names nodes from the graph it is handed: no model, no store,
+# no adapter, no other tool, and not the editor's graph page it replaces.
+[[tool.importlinter.contracts]]
+name = "viz-graph imports only the viz contract and the result profile"
+type = "forbidden"
+source_modules = ["ster.viz_graph"]
+forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.viz_map", "ster.viz_timeline", "ster.viz_charts"]
 
 # ── Layering (core-service refactor) ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.

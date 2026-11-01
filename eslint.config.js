@@ -21,6 +21,8 @@ export default [
       "eslint.config.js",
       // Chart.js, vendored as shipped by its authors (ster/viz_charts/assets/vendored.json records its hash).
       "ster/viz_charts/assets/chart.umd.min.js",
+      // Cytoscape, vendored the same way (ster/viz_graph/assets/vendored.json records its hash).
+      "ster/viz_graph/assets/cytoscape.min.js",
     ],
   },
   js.configs.recommended,

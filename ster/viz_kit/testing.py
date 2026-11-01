@@ -286,7 +286,8 @@ class VizToolConformance:
             "from ster.viz_registry import VizRegistry\n"
             "from ster.viz_tool import ViewRequest\n"
             "registry = VizRegistry([make()])\n"
-            f"profile = profile_of({list(sample.columns)!r}, {[list(r) for r in sample.rows]!r})\n"
+            f"profile = profile_of({list(sample.columns)!r}, {[list(r) for r in sample.rows]!r}, "
+            f"{sample.query_type!r})\n"
             f"offer = registry.offers(profile, ViewRequest('SELECT 1', {PUBLIC_BASE_URL!r}))\n"
             "print(json.dumps([o.url for o in offer.values()]))"
         )

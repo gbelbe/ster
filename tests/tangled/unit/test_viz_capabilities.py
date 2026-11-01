@@ -19,7 +19,12 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 ROUTE = "/api/capabilities"
 MAP, GRAPH = "map", "graph"
 DEFAULT, ENABLED, TOOLS = "default", "enabled", "viz_tools"
-SHIPPED = ["charts", "map", "timeline"]  # the viz tools ster installs itself, by entry point
+SHIPPED = [
+    "charts",
+    "graph",
+    "map",
+    "timeline",
+]  # the viz tools ster installs itself, by entry point
 
 
 @pytest.fixture
