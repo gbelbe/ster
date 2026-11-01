@@ -17,7 +17,9 @@ from rich.console import Console
 from .._version import NO_UPDATE_CHECK_ENV
 from .._version import __version__ as _VERSION
 from ..display import console
+from ..tui.view_catalog import install as install_view_catalog
 from ..tui.viewer_server import install as install_viewer_server
+from ..view_catalog import ApiViews
 from ..viewer_server import ApiServerViewer
 
 app = typer.Typer(
@@ -26,11 +28,13 @@ app = typer.Typer(
     no_args_is_help=False,
     invoke_without_command=True,
 )
-err = Console(stderr=True)
+err = Console(stderr=True)  # noqa: V107  # the commands print their errors with it
 
 # The composition root: the front-ends talk to the viewer server through a port, and this is
 # where the real one is chosen.
-install_viewer_server(ApiServerViewer())
+_viewer = ApiServerViewer()
+install_viewer_server(_viewer)
+install_view_catalog(ApiViews(_viewer))
 
 
 def _version_callback(value: bool) -> None:
@@ -39,7 +43,7 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback(invoke_without_command=True)
+@app.callback(invoke_without_command=True)  # noqa: V103  # Typer calls it
 def _app_callback(
     ctx: typer.Context,
     version: bool = typer.Option(  # noqa: ARG001
@@ -50,7 +54,7 @@ def _app_callback(
         is_eager=True,
         help="Show version and exit.",
     ),
-    ask_again: bool = typer.Option(  # noqa: ARG001
+    ask_again: bool = typer.Option(  # noqa: ARG001, V107  # declared so --help lists it
         False,
         "--ask-again",
         help="Forget the remembered subfolder answer and context-file choices, then ask afresh.",
@@ -180,7 +184,7 @@ def _check_new_version() -> tuple[str, str] | None:
     return None
 
 
-def _print_welcome() -> None:
+def _print_welcome() -> None:  # noqa: V103  # main() prints it at start-up
     from rich.panel import Panel
 
     update_info = _check_new_version()

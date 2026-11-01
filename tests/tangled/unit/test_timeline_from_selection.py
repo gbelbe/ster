@@ -22,6 +22,8 @@ from ster.viz_timeline.focus import focused_timeline_query
 from ster.viz_timeline.timeline_html import DEFAULT_TIMELINE_QUERY
 
 NS = "https://ex.org/t#"
+TIMELINE = "timeline"
+NO_DATES = "has no dates"
 
 TURTLE = """
 @prefix ex:   <https://ex.org/t#> .
@@ -92,11 +94,11 @@ def test_timeline_url_omits_the_focus_when_absent(monkeypatch) -> None:  # noqa:
 
 @dataclass
 class _Result:
-    columns: list[str]
+    columns: list[str]  # noqa: V107  # the screen under test reads it
     rows: list[list[str]]
-    error: str = ""
-    query_type: str = "SELECT"
-    extra: dict = field(default_factory=dict)
+    error: str = ""  # noqa: V107  # the screen under test reads it
+    query_type: str = "SELECT"  # noqa: V107  # the screen under test reads it
+    extra: dict = field(default_factory=dict)  # noqa: V107  # the screen under test reads it
 
 
 def test_dated_count_counts_rows_that_can_be_placed() -> None:
@@ -115,14 +117,14 @@ class _Host(App):
 def _tax() -> Taxonomy:
     base = "https://example.org/onto/"
     t = Taxonomy()
-    t.ontology_uri = base.rstrip("/")
+    t.ontology_uri = base.rstrip("/")  # noqa: V101  # the model reads it when it serialises
     t.owl_classes[base + "Person"] = RDFClass(uri=base + "Person", labels=[Label("en", "Person")])
     return t
 
 
 def test_the_hint_names_the_timeline_only_when_something_can_be_dated() -> None:
     screen = QueryScreen(_tax())
-    screen._graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
+    screen._graph = rdflib.Graph().parse(data=TURTLE, format="turtle")  # noqa: V101  # the screen reads it
 
     dated = screen._time_hint(_Result(columns=["thing"], rows=[[NS + "deposit"]]))
     assert "ctrl+t" in dated and "1 datable" in dated
@@ -140,19 +142,19 @@ def test_the_shortcut_says_so_rather_than_opening_an_empty_frieze() -> None:
             screen = QueryScreen(_tax())
             app.push_screen(screen)
             await pilot.pause()
-            screen.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]
+            screen.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]  # noqa: V101  # the screen's notify is replaced
             # The screen binds both seams in __init__, which is what makes them
             # injectable: patching the module here would come too late.
-            screen._server_ok = lambda: True
-            screen._open = lambda url: bool(opened.append(url) or True)
+            screen._server_ok = lambda: True  # noqa: V101  # the screen asks it
+            screen._open = lambda url: bool(opened.append(url) or True)  # noqa: V101  # the screen calls it
 
             screen.action_timeline()  # nothing has been run yet
             assert opened == []
             assert "temporal" in notices[-1].lower()
 
-            screen._graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
-            screen._last_result = _Result(columns=["thing"], rows=[[NS + "deposit"]])
-            screen._dated = 1
+            screen._graph = rdflib.Graph().parse(data=TURTLE, format="turtle")  # noqa: V101  # the screen reads it
+            screen._last_result = _Result(columns=["thing"], rows=[[NS + "deposit"]])  # noqa: V101  # the screen reads it
+            screen._dated = 1  # noqa: V101  # the screen reads it
             screen.query_one("#query-editor", TextArea).text = DEFAULT_TIMELINE_QUERY
             screen.action_timeline()
             await pilot.pause()
@@ -170,10 +172,10 @@ def test_the_shortcut_reports_a_server_that_is_not_running() -> None:
             screen = QueryScreen(_tax())
             app.push_screen(screen)
             await pilot.pause()
-            screen.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]
-            screen._server_ok = lambda: False
-            screen._last_result = _Result(columns=["thing"], rows=[[NS + "deposit"]])
-            screen._dated = 1
+            screen.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]  # noqa: V101  # the screen's notify is replaced
+            screen._server_ok = lambda: False  # noqa: V101  # the screen asks it
+            screen._last_result = _Result(columns=["thing"], rows=[[NS + "deposit"]])  # noqa: V101  # the screen reads it
+            screen._dated = 1  # noqa: V101  # the screen reads it
             screen.action_timeline()
             await pilot.pause()
 
@@ -186,32 +188,29 @@ def test_the_shortcut_reports_a_server_that_is_not_running() -> None:
 
 def test_a_selection_that_reaches_dates_becomes_the_focus() -> None:
     from ster.tui.app import OntologyApp
-    from ster.viz_timeline.time_shapes import dated_from
 
     graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
     app = OntologyApp(_tax(), source="demo.ttl")
     app._detail_uri = NS + "procedure"
-    assert app._timeline_focus_target(graph, dated_from) == NS + "procedure"
+    assert app._focus_target(TIMELINE, graph, NO_DATES) == NS + "procedure"
 
 
 def test_a_selection_that_reaches_nothing_says_so_and_shows_everything() -> None:
     from ster.tui.app import OntologyApp
-    from ster.viz_timeline.time_shapes import dated_from
 
     notices: list[str] = []
     graph = rdflib.Graph().parse(data=TURTLE, format="turtle")
     app = OntologyApp(_tax(), source="demo.ttl")
-    app.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]
+    app.notify = lambda msg, **kw: notices.append(str(msg))  # type: ignore[method-assign]  # noqa: V101  # the app's notify is replaced
     app._detail_uri = NS + "colour"
 
-    assert app._timeline_focus_target(graph, dated_from) is None
+    assert app._focus_target(TIMELINE, graph, NO_DATES) is None
     assert notices and "whole file" in notices[-1]
 
 
 def test_no_selection_means_no_focus() -> None:
     from ster.tui.app import OntologyApp
-    from ster.viz_timeline.time_shapes import dated_from
 
     app = OntologyApp(_tax(), source="demo.ttl")
     app._detail_uri = ""
-    assert app._timeline_focus_target(rdflib.Graph(), dated_from) is None
+    assert app._focus_target(TIMELINE, rdflib.Graph(), NO_DATES) is None

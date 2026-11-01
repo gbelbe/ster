@@ -16,7 +16,6 @@ from ._tree_widget import OntologyTree
 if TYPE_CHECKING:  # pragma: no cover - typing only
     import rdflib
 
-    from ...viz_shared import ReachFn
 
 # Textual's own severity name, spelled once: three notifications in this module
 # use it and the duplicate-literal rule counts the third as drift. Typed as the
@@ -31,10 +30,10 @@ AGENT_SERVER_WAIT_S: Final = (
 _COPIED_PREVIEW = 60  # characters of the copied text echoed in the toast
 
 
-class _ActionsMixin(_AppState):
+class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
     """Mixin: miscellaneous top-level key bindings: help screen, copy-to-clipboard, opening the map/query views, and expand/collapse-all."""
 
-    def action_open_query(self) -> None:
+    def action_open_query(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Open the SPARQL query workspace over the live taxonomy. On close, make sure the
         browser behind it is painted (it may have been deferred when we opened into query)."""
         from ..query_screen import QueryScreen
@@ -66,7 +65,7 @@ class _ActionsMixin(_AppState):
 
         copy_to_system_clipboard(text)
 
-    @property
+    @property  # noqa: V106  # the actions read it
     def clipboard(self) -> str:
         """What a paste should insert: the OS clipboard, else what Textual holds.
 
@@ -80,7 +79,7 @@ class _ActionsMixin(_AppState):
         system = paste_from_system_clipboard()
         return system if system is not None else str(self._clipboard)
 
-    def action_copy(self) -> None:
+    def action_copy(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Ctrl+C / Cmd+C: copy the current text selection, or — with nothing selected — the
         value under the focus (a tree node's URI, or a detail row's value). Copies to the
         system clipboard (OSC 52, so it works over SSH too) and confirms with a toast."""
@@ -116,7 +115,7 @@ class _ActionsMixin(_AppState):
                 return data
         return None
 
-    def action_open_map(self) -> None:
+    def action_open_map(self) -> None:  # noqa: V105  # Textual binds the action by name
         """The 'm' shortcut: map the selection, or everything that carries coordinates.
 
         A view, not a mutation. Three answers, in order.
@@ -134,7 +133,7 @@ class _ActionsMixin(_AppState):
         for, and the file does have something to show.
         """
         from ster.store import full_graph_rdflib  # noqa: PLC0415
-        from ster.viz_map.geo_shapes import anything_located, located_from  # noqa: PLC0415
+        from ster.tui.view_catalog import current as views  # noqa: PLC0415
 
         from .. import query as _query
 
@@ -146,21 +145,21 @@ class _ActionsMixin(_AppState):
         # The session as one graph, not the file on disk: the same view the map
         # itself is built from, so what the reader is told matches what opens.
         graph = full_graph_rdflib(self.tax)
-        if not anything_located(graph):
+        if not views().has_any("map", graph):
             self.notify(
                 "Nothing in this file can be put on a map — no coordinates and no shapes.",
                 severity=_WARNING,
             )
             return
 
-        focus = self._map_focus_target(graph, located_from)
+        focus = self._focus_target("map", graph, "has nothing on the map")
         url = _query.map_url("", focus)  # empty query → the server builds one
         if not _query.open_browser(url):
             self.notify("Couldn't open a browser for the map.", severity=_WARNING)
             return
         self.notify(f"Map opened in your browser — {url}")
 
-    def action_open_timeline(self) -> None:
+    def action_open_timeline(self) -> None:  # noqa: V105  # Textual binds the action by name
         """The 't' shortcut: put the selection on a time axis, or the whole file.
 
         The same three answers as :meth:`action_open_map`, and deliberately the
@@ -173,7 +172,7 @@ class _ActionsMixin(_AppState):
         all.
         """
         from ster.store import full_graph_rdflib  # noqa: PLC0415
-        from ster.viz_timeline.time_shapes import anything_dated, dated_from  # noqa: PLC0415
+        from ster.tui.view_catalog import current as views  # noqa: PLC0415
 
         from .. import query as _query
 
@@ -183,14 +182,14 @@ class _ActionsMixin(_AppState):
             return
 
         graph = full_graph_rdflib(self.tax)
-        if not anything_dated(graph):
+        if not views().has_any("timeline", graph):
             self.notify(
                 "Nothing in this file can be put on a timeline — no dates.",
                 severity=_WARNING,
             )
             return
 
-        focus = self._timeline_focus_target(graph, dated_from)
+        focus = self._focus_target("timeline", graph, "has no dates")
         url = _query.timeline_url("", focus)  # empty query → the server builds one
         if not _query.open_browser(url):
             self.notify("Couldn't open a browser for the timeline.", severity=_WARNING)
@@ -246,32 +245,20 @@ class _ActionsMixin(_AppState):
             return "Couldn't open a browser for the agent page.", _WARNING
         return f"Agent page opened in your browser — {address}", None
 
-    def _timeline_focus_target(self, graph: rdflib.Graph, dated_from: ReachFn) -> str | None:
-        """The selected entity, when it can put anything on a time axis."""
-        import rdflib  # noqa: PLC0415
+    def _focus_target(self, view: str, graph: rdflib.Graph, why_not: str) -> str | None:
+        """The selected entity, when it can put anything on *view*.
 
-        uri = self._detail_uri
-        if not uri:
-            return None
-        if dated_from(graph, rdflib.URIRef(uri)):
-            return uri
-        self.notify(f"{uri.rsplit('#', 1)[-1]} has no dates — showing the whole file.")
-        return None
-
-    def _map_focus_target(self, graph: rdflib.Graph, located_from: ReachFn) -> str | None:
-        """The selected entity, when it can put anything on a map.
-
-        Returns None — and says why — when the selection reaches nothing
-        placeable, so the caller opens the whole map rather than a blank one.
+        Returns None, and says why, when the selection reaches nothing the view could draw, so the caller opens
+        the whole view rather than a blank one.
         """
-        import rdflib  # noqa: PLC0415
+        from ster.tui.view_catalog import current  # noqa: PLC0415
 
         uri = self._detail_uri
         if not uri:
             return None
-        if located_from(graph, rdflib.URIRef(uri)):
+        if current().reaches(view, graph, uri):
             return uri
-        self.notify(f"{uri.rsplit('#', 1)[-1]} has nothing on the map — showing the whole file.")
+        self.notify(f"{uri.rsplit('#', 1)[-1]} {why_not} — showing the whole file.")
         return None
 
     def _active_tree(self) -> Tree:
@@ -283,14 +270,14 @@ class _ActionsMixin(_AppState):
                 return focused  # type: ignore[return-value]
         return self.query_one(_TREE_SELECTOR, Tree)
 
-    def _focus_main_tree(self) -> None:
+    def _focus_main_tree(self) -> None:  # noqa: V105  # the context menu calls it
         """Return focus to the main pane the user was last in (unified or ontology) —
         e.g. after closing the context menu or stepping left out of the detail pane."""
         self.query_one(f"#{self._active_main_tree_id}", Tree).focus()
 
-    def action_expand_all(self) -> None:
+    def action_expand_all(self) -> None:  # noqa: V105  # Textual binds the action by name
         self._active_tree().root.expand_all()
 
-    def action_collapse_all(self) -> None:
+    def action_collapse_all(self) -> None:  # noqa: V105  # Textual binds the action by name
         for child in self._active_tree().root.children:
             child.collapse_all()

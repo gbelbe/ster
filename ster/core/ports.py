@@ -18,22 +18,22 @@ from ..model import Taxonomy
 from ..validator import ValidationIssue
 
 
-class Persistence(Protocol):
+class Persistence(Protocol):  # noqa: V102  # adapters implement it
     """Durably write a taxonomy to a file (implementations must be atomic)."""
 
-    def save(self, taxonomy: Taxonomy, path: Path) -> None: ...
+    def save(self, taxonomy: Taxonomy, path: Path) -> None: ...  # noqa: V105  # adapters implement it
 
 
-class Validator(Protocol):
+class Validator(Protocol):  # noqa: V102  # adapters implement it
     """Return the consistency issues found in *taxonomy* (read-only)."""
 
-    def check(self, taxonomy: Taxonomy) -> tuple[ValidationIssue, ...]: ...
+    def check(self, taxonomy: Taxonomy) -> tuple[ValidationIssue, ...]: ...  # noqa: V105  # adapters implement it
 
 
-class Workspace(Protocol):
+class Workspace(Protocol):  # noqa: V102  # adapters implement it
     """The minimal authority the service reads/swaps taxonomies through."""
 
-    taxonomies: dict[Path, Taxonomy]
+    taxonomies: dict[Path, Taxonomy]  # noqa: V107  # the service reads it
 
 
 class ViewerServer(Protocol):
@@ -46,7 +46,7 @@ class ViewerServer(Protocol):
     def address(self) -> tuple[str, int]:
         """The (url, port) this process's server answers on: the port actually bound, once started."""
 
-    def bound_port(self) -> int | None:
+    def bound_port(self) -> int | None:  # noqa: V105  # adapters implement it
         """The port the background server listens on, None when it has none."""
 
     def is_running(self) -> bool:
@@ -55,19 +55,44 @@ class ViewerServer(Protocol):
     def is_serving(self) -> bool:
         """True once the server is bound and answering."""
 
-    def start_background(
+    def start_background(  # noqa: V105  # adapters implement it
         self,
-        taxonomy: Any,
-        file_path: Path | None = None,
+        taxonomy: Any,  # noqa: V107  # the port's signature
+        file_path: Path | None = None,  # noqa: V107  # the port's signature
         *,
-        html_renderer: Callable[..., str] | None = None,
-        on_change: Callable[[], None] | None = None,
-        fallback_ports: int = 0,
+        html_renderer: Callable[..., str] | None = None,  # noqa: V107  # the port's signature
+        on_change: Callable[[], None] | None = None,  # noqa: V107  # the port's signature
+        fallback_ports: int = 0,  # noqa: V107  # the port's signature
     ) -> bool:
         """Start the server on a daemon thread; True once it is serving."""
 
-    def push_taxonomy(self, taxonomy: Any) -> None:
+    def push_taxonomy(self, taxonomy: Any) -> None:  # noqa: V105  # adapters implement it
         """Replace the model the open pages show."""
 
-    def publish_working_file(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:
+    def publish_working_file(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:  # noqa: V105  # adapters implement it
         """Tell the running server which working file, and which context files, it now serves."""
+
+
+class ViewCatalog(Protocol):
+    """The views a front-end may offer beside the editor: what each can show, and where it opens.
+
+    A view is named (``map``, ``timeline``, ``graph``). The front-end asks whether a view has anything to draw
+    for the session or a result, whether a selection reaches something it can draw, and where the view opens; it
+    never names the module that draws it. The composition root installs the catalog it has: with no viz
+    installed that is one with no views, so the editor offers none.
+    """
+
+    def names(self) -> list[str]:
+        """The views on offer, empty when none is installed."""
+
+    def count(self, view: str, graph: Any, result: Any) -> int:
+        """How many rows of *result* *view* can draw: 0 when it cannot draw it."""
+
+    def has_any(self, view: str, graph: Any) -> bool:
+        """True when the session's *graph* holds anything *view* could draw."""
+
+    def reaches(self, view: str, graph: Any, uri: str) -> bool:
+        """True when *uri*, or what stands over it, is something *view* could draw."""
+
+    def url(self, view: str, sparql: str, focus: str | None = None) -> str:
+        """Where *view* opens on the running server, carrying *sparql* and, when given, the entity to focus."""

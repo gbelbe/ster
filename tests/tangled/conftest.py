@@ -71,7 +71,7 @@ def _no_background_api_server(request, monkeypatch):
 
     from ster import api_server
 
-    monkeypatch.setattr(api_server, "start_background", lambda *args, **kwargs: False)
+    monkeypatch.setattr(api_server, "start_background", lambda *args, **kwargs: False)  # noqa: V107  # the stand-in takes the call's own arguments
 
 
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
@@ -85,7 +85,7 @@ def _the_update_check_is_off(request, monkeypatch):
         monkeypatch.delenv("STER_NO_UPDATE_CHECK")
 
 
-@pytest.fixture
+@pytest.fixture  # noqa: V103  # pytest finds it by name
 def settle():
     """Wait for a Textual condition on a wall clock, not a turn count.
 
@@ -127,7 +127,7 @@ def settle():
     return _settle
 
 
-@pytest.fixture
+@pytest.fixture  # noqa: V103  # pytest finds it by name
 def ontology_repo(tmp_path):
     """A throw-away git repository with a tracked ontology file (semanticdiff)."""
     from tests.support.ontology_repo import RepoBuilder
@@ -168,17 +168,22 @@ def _the_viewer_server_is_installed(request):
     server on a daemon thread that can outlive the test, and a thread that looks the function up
     late would find the unpatched one and bind a real port.
     """
+    from ster.tui import view_catalog as views
     from ster.tui import viewer_server as front_end
+    from ster.view_catalog import ApiViews
     from ster.viewer_server import ApiServerViewer
 
     class QuietViewer(ApiServerViewer):
-        def start_background(self, _taxonomy, file_path=None, **options):
+        def start_background(self, _taxonomy, file_path=None, **options):  # noqa: V105  # it keeps the port's signature
             return False
 
     about_a_server = "integration" in request.keywords or "server_own" in request.keywords
-    front_end.install(ApiServerViewer() if about_a_server else QuietViewer())
+    viewer = ApiServerViewer() if about_a_server else QuietViewer()
+    front_end.install(viewer)
+    views.install(ApiViews(viewer))
     yield
     front_end.install(None)
+    views.install(None)
 
 
 @pytest.fixture
@@ -219,7 +224,7 @@ def servers():
         server.close()
 
 
-@pytest.fixture
+@pytest.fixture  # noqa: V103  # pytest finds it by name
 def live_knowledge(live_endpoint):
     """``start(reply) -> (server, knowledge)``: the same, asked through the knowledge interface."""
 

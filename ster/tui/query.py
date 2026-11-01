@@ -29,7 +29,7 @@ _STANDARD: dict[str, dict[str, list[str]]] = {
 }
 
 
-def presets() -> list[PresetQuery]:
+def presets() -> list[PresetQuery]:  # noqa: V103  # the query screen calls it through the module
     """The built-in preset queries (label · description · sparql)."""
     return list(PRESET_QUERIES)
 
@@ -55,7 +55,7 @@ def main_prefix(index: EntityIndex) -> str:
     return best if score(best) else ""
 
 
-def starter_query(index: EntityIndex) -> str:
+def starter_query(index: EntityIndex) -> str:  # noqa: V103  # the query screen calls it through the module
     """A starter query: PREFIX lines for the file's namespaces + a sample query listing
     instances of the file's first few classes (so it is useful and runnable out of the box),
     falling back to ``SELECT ?s ?p ?o`` when the file declares no classes."""
@@ -76,7 +76,7 @@ def starter_query(index: EntityIndex) -> str:
     )
 
 
-def build_graph(tax: Taxonomy) -> rdflib.Graph:
+def build_graph(tax: Taxonomy) -> rdflib.Graph:  # noqa: V103  # the query screen calls it through the module
     """The rdflib graph for *tax* — built once per query session and reused for the entity
     index and every run, so a large ontology isn't re-serialised on each query."""
     return taxonomy_to_graph(tax)
@@ -87,7 +87,7 @@ def run(tax: Taxonomy, sparql: str) -> QueryResult:
     return run_query_on_graph(taxonomy_to_graph(tax), sparql)
 
 
-def run_on_graph(graph: rdflib.Graph, sparql: str) -> QueryResult:
+def run_on_graph(graph: rdflib.Graph, sparql: str) -> QueryResult:  # noqa: V103  # the query screen calls it through the module
     """Run *sparql* against an already-built *graph* (reuses the session graph)."""
     return run_query_on_graph(graph, sparql)
 
@@ -112,7 +112,7 @@ def _primary_namespace(tax: Taxonomy, bound: set[str]) -> str | None:
     return counts.most_common(1)[0][0] if counts else None
 
 
-def build_entity_index(tax: Taxonomy, graph: rdflib.Graph | None = None) -> EntityIndex:
+def build_entity_index(tax: Taxonomy, graph: rdflib.Graph | None = None) -> EntityIndex:  # noqa: V103  # the query screen calls it through the module
     """Build the autocomplete index from *tax* via rdflib: the graph's namespace manager
     splits each entity URI into ``prefix:local`` (rdflib's qname logic), and the model
     classifies it (class / individual / property / concept). Reuses *graph* when given."""
@@ -170,64 +170,50 @@ def _merge_standard(index: EntityIndex) -> None:
 def located_count(graph: rdflib.Graph, result: QueryResult) -> int:
     """How many result rows carry geographic coordinates.
 
-    Detection lives in :mod:`ster.viz_map.geo_results` and knows only WGS84, so this
-    works for any ontology rather than one vocabulary.
+    Asked of the view catalog, whose map knows only WGS84, so this works for any ontology rather than one vocabulary.
     """
-    from ster.viz_map.geo_results import located_count as _located_count  # noqa: PLC0415
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    return _located_count(graph, result)
+    return current().count("map", graph, result)
 
 
 def dated_count(graph: rdflib.Graph, result: QueryResult) -> int:
     """How many result rows can be put on a time axis.
 
-    Detection lives in :mod:`ster.viz_timeline.time_results` and keys on literal datatypes,
-    so it works for any ontology rather than one vocabulary — the counterpart of
-    :func:`located_count` for the timeline.
+    Asked of the view catalog, whose timeline keys on literal datatypes, so it works for any ontology rather than one
+    vocabulary: the counterpart of :func:`located_count` for the timeline.
     """
-    from ster.viz_timeline.time_results import dated_count as _dated_count  # noqa: PLC0415
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    return _dated_count(graph, result)
+    return current().count("timeline", graph, result)
 
 
 def timeline_url(sparql: str, focus: str | None = None) -> str:
-    """Address of the running server's timeline page, carrying *sparql*.
+    """Address of the running server's timeline page, carrying *sparql* ("" when there is no timeline)."""
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    Same shape as :func:`map_url`, and for the same reasons: served by ster so
-    the page's own calls are same-origin, and the token stays out of the URL.
-    """
-    from urllib.parse import quote  # noqa: PLC0415
-
-    from ster.tui.viewer_server import current  # noqa: PLC0415
-
-    url, port = current().address()
-    page = f"{url}:{port}/views/timeline/?q={quote(sparql)}"
-    return page + (f"&focus={quote(focus)}" if focus else "")
+    return current().url("timeline", sparql, focus)
 
 
 def map_url(sparql: str, focus: str | None = None) -> str:
-    """Address of the running server's map page, carrying *sparql* to run there.
+    """Address of the running server's map page, carrying *sparql* to run there ("" when there is no map)."""
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    Delegates to :mod:`ster.view_links`, which MCP uses too — one place that
-    knows the port, the URL shape and the encoding.
-    """
-    from ster.view_links import map_url as _map_url  # noqa: PLC0415
-
-    return _map_url(sparql, focus)
+    return current().url("map", sparql, focus)
 
 
 def graph_url(sparql: str) -> str:
-    """Address of the running server's graph page, drawing *sparql*'s triples."""
-    from ster.view_links import graph_url as _graph_url  # noqa: PLC0415
+    """Address of the running server's graph page, drawing *sparql*'s triples ("" when there is no graph view)."""
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    return _graph_url(sparql)
+    return current().url("graph", sparql)
 
 
 def is_graphable(result: QueryResult) -> bool:
     """True when *result* is triples the graph view can draw."""
-    from ster.view_links import is_graphable as _is_graphable  # noqa: PLC0415
+    from ster.tui.view_catalog import current  # noqa: PLC0415
 
-    return _is_graphable(result)
+    return current().count("graph", None, result) > 0
 
 
 def server_is_running() -> bool:
