@@ -47,7 +47,6 @@ CLASSES = (
     "CONSTRUCT { ?s a owl:Class ; rdfs:label ?l } "
     "WHERE { ?s a owl:Class OPTIONAL { ?s rdfs:label ?l } }"
 )
-COMPETITORS = ("alpha", "Rival")  # the two ends of the one competesWith in the fixtures
 COMPETES = (
     "PREFIX ex: <https://example.org/#> "
     "CONSTRUCT { ?a ex:competesWith ?b } WHERE { ?a ex:competesWith ?b }"
@@ -137,31 +136,6 @@ def test_without_a_query_the_model_walk_still_answers(client):
 
     assert body["nodes"]
     assert "error" not in body
-
-
-def test_a_query_replaces_the_model_walk(client):
-    from_model = client.get("/api/graph", headers=AUTH).json()
-    from_query = client.get("/api/graph", params={"q": COMPETES}, headers=AUTH).json()
-
-    assert len(from_query["nodes"]) == len(COMPETITORS)
-    assert len(from_query["nodes"]) != len(from_model["nodes"])
-
-
-def test_a_broken_query_returns_an_empty_graph_and_the_reason(client):
-    """Not a 500 and not a blank page: the page needs something to show."""
-    body = client.get("/api/graph", params={"q": "CONSTRUCT {{{"}, headers=AUTH).json()
-
-    assert body["nodes"] == []
-    assert "error" in body
-
-
-def test_a_write_query_is_refused_here_too(client):
-    """The graph endpoint reaches the same executor, so the read-only guard
-    covers it without being remembered a second time."""
-    body = client.get("/api/graph", params={"q": "DELETE WHERE { ?s ?p ?o }"}, headers=AUTH).json()
-
-    assert body["nodes"] == []
-    assert "error" in body
 
 
 # ── naming what the model does not hold ─────────────────────────────────────

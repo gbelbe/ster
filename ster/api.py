@@ -322,39 +322,18 @@ def create_app(  # noqa: V103  # api_server and the tests call it
 # it, so what each group touches is visible in its signature.
 
 
-# What the graph page shows around the drawing itself; hidden when it is embedded in another page.
-_GRAPH_EMBED_HIDDEN = (
-    "#app-toolbar",
-    "#detail-panel",
-    "#panel-close",
-    "#hint",
-    "#explore-btn",
-    "#individuals-btn",
-)
-
-
 def _graph_html_response(
-    _st: dict[str, Any],
-    root_uri: str | None,
-    full: bool = False,
-    sparql: str = "",
-    embed: bool = False,
+    _st: dict[str, Any], root_uri: str | None, full: bool = False
 ) -> HTMLResponse:
-    """Render a graph page while refusing requests before a renderer is attached.
-
-    *embed* hides the page's toolbar, details panel and hints, for showing the graph inside another page.
-    """
+    """Render the model's graph page while refusing requests before a renderer is attached."""
     # no-store: the page inlines its JS, so caching it served stale builds
     # until a manual hard-reload.
     render = _st.get(_LIT_HTML_FN)
     if render is None:
         raise HTTPException(status_code=501, detail="No HTML renderer configured")
-    html = render(root_uri, full, sparql)
-    if embed:
-        from .viz_shared import embed_style  # noqa: PLC0415
-
-        html = html.replace("</head>", embed_style(_GRAPH_EMBED_HIDDEN) + "</head>", 1)
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+    return HTMLResponse(
+        render(root_uri, full, ""), headers={"Cache-Control": "no-cache, no-store, must-revalidate"}
+    )
 
 
 def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
@@ -371,17 +350,9 @@ def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
     def viz(
         root_uri: str | None = Query(default=None, alias="root"),
         full: bool = False,
-        sparql: str = Query(default="", alias="q"),
-        embed: bool = Query(default=False, alias="embed"),
     ) -> HTMLResponse:
-        """The graph page, optionally drawing a CONSTRUCT instead of the model.
-
-        ``?q=`` mirrors ``/views/map/?q=``: the query travels in the URL, the token does
-        not — the page embeds it, so it stays out of browser history.
-        ``?embed=1`` hides the page's toolbar, details panel and hints, for showing the
-        graph inside another page, as the map tool does.
-        """
-        return _graph_html_response(_st, root_uri, full, sparql, embed)
+        """The model's graph page. A query result is drawn by the graph tool, at ``/views/graph/``."""
+        return _graph_html_response(_st, root_uri, full)
 
     @app.get("/onto", response_class=Response, include_in_schema=False)  # noqa: V103  # called by the framework
     def serve_ontology() -> Response:
@@ -453,16 +424,8 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
     )
     def get_graph(
         full: bool = False,
-        q: str = Query(default="", description="SPARQL CONSTRUCT to draw instead of the model"),
         _: None = Depends(_check_auth),
     ) -> dict[str, Any]:
-        from .viz_vowl import (
-            build_default_vowl_graph,
-            build_vowl_graph,
-            collapse_individuals,
-            strip_detail,
-        )
-
         # Detail is fetched per node from /api/node-detail; sending it here would
         # put the whole side-panel corpus on every live-refresh tick.
         # Individuals are collapsed for the same reason detail is stripped: on a
@@ -476,16 +439,13 @@ def _register_graph_routes(app: FastAPI, _tax: Any, _check_auth: Any) -> None:
         # rest is revealed on click through /api/class-links and
         # /api/concept-relations, already used for that. ?full=true opts back
         # into the unscoped graph.
-        # A query, when given, replaces the model walk entirely. The walk shows
-        # what ster *understands*; a query shows what the graph *contains* —
-        # including statements a context file makes, anything a reasoner added,
-        # and relations no dataclass has a field for. Same payload either way,
-        # so the page renders both without knowing which produced it.
-        if q.strip():
-            from .viz_vowl import graph_from_query  # noqa: PLC0415
-
-            return graph_from_query(_tax(), q)  # type: ignore[return-value]
         from .server_settings import load_graph_viz_config  # noqa: PLC0415
+        from .viz_vowl import (
+            build_default_vowl_graph,
+            build_vowl_graph,
+            collapse_individuals,
+            strip_detail,
+        )
 
         limits = load_graph_viz_config()
         graph = (

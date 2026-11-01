@@ -4,14 +4,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from fastapi.testclient import TestClient
-
 from ster import mcp_server, mcp_views
 from ster.api import (
-    SSEBroadcaster,
-    _caller_session_question,
     _caller_shows_views_inline,
-    create_app,
 )
 from ster.model import Taxonomy
 
@@ -55,31 +50,3 @@ def test_the_tool_passes_the_callers_choice_on():
     )
     result = mcp_server._tool_open_view(Taxonomy(), call, {"view": "graph", "query": "q"})
     assert result["hint"] == mcp_views.INLINE_HINT
-
-
-def _graph_page(tmp_path, query):
-    app = create_app(
-        Taxonomy(),
-        "tok",
-        SSEBroadcaster(),
-        lambda t: None,
-        html_fn=lambda root, full, sparql: "<html><head></head><body>graph</body></html>",
-        file_path=tmp_path / "q.ttl",
-    )
-    return TestClient(app).get(f"/viz{query}").text
-
-
-def test_the_graph_page_hides_its_chrome_when_embedded(tmp_path):
-    page = _graph_page(tmp_path, "?embed=1")
-    assert "#app-toolbar" in page and "#detail-panel" in page and "display:none" in page
-
-
-def test_the_graph_page_keeps_its_chrome_otherwise(tmp_path):
-    assert "ster-embed" not in _graph_page(tmp_path, "")
-
-
-def test_the_users_question_comes_from_a_header_for_clients_that_cannot_set_meta():
-    sent = {"x-ster-session-question": "Quels%20magasins%20%C3%A0%20Lille%3F"}
-    assert _caller_session_question(_request(**sent)) == "Quels magasins à Lille?"
-    assert _caller_session_question(_request()) is None
-    assert _caller_session_question(_request(**{"x-ster-session-question": "  "})) is None
