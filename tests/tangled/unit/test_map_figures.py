@@ -19,7 +19,7 @@ NODE = shutil.which("node")
 
 
 def _page() -> str:
-    return render_map_html(DEFAULT_MAP_QUERY, "tok")
+    return render_map_html(DEFAULT_MAP_QUERY)
 
 
 def _figure_of(total: float, measured: bool) -> str | None:

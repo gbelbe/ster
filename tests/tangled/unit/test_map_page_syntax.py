@@ -39,7 +39,7 @@ def test_the_map_page_script_parses(tmp_path, show_all: bool) -> None:
         pytest.skip("node is not installed; the syntax check needs a JS parser")
 
     script = tmp_path / "page.js"
-    script.write_text(_inline_script(render_map_html(DEFAULT_MAP_QUERY, "tok", show_all=show_all)))
+    script.write_text(_inline_script(render_map_html(DEFAULT_MAP_QUERY, show_all=show_all)))
 
     done = subprocess.run(  # noqa: S603
         [node, "--check", str(script)], capture_output=True, text=True, check=False
@@ -51,7 +51,7 @@ def test_the_map_page_script_parses(tmp_path, show_all: bool) -> None:
 def test_every_comment_block_in_the_page_is_closed() -> None:
     """The specific trap, named so it fails with a useful message rather than as
     a parse error a hundred lines further down."""
-    script = _inline_script(render_map_html(DEFAULT_MAP_QUERY, "tok"))
+    script = _inline_script(render_map_html(DEFAULT_MAP_QUERY))
     stripped = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
 
     assert "*/" not in stripped, "a stray */ — some comment block was closed twice"

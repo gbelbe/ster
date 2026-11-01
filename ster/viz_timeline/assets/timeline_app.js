@@ -9,11 +9,11 @@
   'use strict';
 
   var CFG = window.__STER_TIMELINE__ || {};
-  /* The token is baked into the data blob by the legacy /timeline page, and put in a <meta> tag by the host that
-     serves the tool's page (/views/timeline/); the data route differs the same way. */
+  /* The host that serves the tool's page (/views/timeline/) puts the token in a <meta> tag and the page names its
+     own data route. */
   var META = document.querySelector('meta[name="ster-api-token"]');
-  var TOKEN = CFG.token || (META && META.content) || '';
-  var ITEMS_URL = CFG.itemsUrl || '/api/timeline';
+  var TOKEN = (META && META.content) || '';
+  var ITEMS_URL = CFG.itemsUrl;
   /* `chosen` holds the lanes the reader picked, never the ones they dropped —
      the map's model, and the reason its filter strip can be unclicked. An
      opt-out set cannot: the lane leaves the view, the button is rebuilt from
@@ -441,7 +441,7 @@
     }
   }
 
-  /* Re-asks /api/timeline for the same entities under the current after/before,
+  /* Re-asks the items route for the same entities under the current after/before,
      without re-running the SPARQL query — the query decided *which* entities;
      the range decides which of their moments, so only the second needs redoing
      when a date input changes. */

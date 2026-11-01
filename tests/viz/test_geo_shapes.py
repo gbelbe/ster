@@ -287,7 +287,7 @@ class _Result:
 
     def __init__(self, columns, rows):
         self.columns, self.rows = columns, rows
-        self.error, self.query_type = "", "SELECT"
+        self.error, self.query_type = "", "SELECT"  # noqa: V101  # the code under test reads them
 
 
 def test_a_located_shape_carries_its_geojson_to_the_map():
@@ -346,7 +346,7 @@ def test_a_result_mixing_points_and_shapes_locates_both():
 def _map_js() -> str:
     from ster.viz_map.geo_map_html import render_map_html
 
-    return render_map_html("SELECT * WHERE {?s ?p ?o}", "tok")
+    return render_map_html("SELECT * WHERE {?s ?p ?o}")
 
 
 def test_the_map_draws_geometry_with_leaflets_geojson_layer():

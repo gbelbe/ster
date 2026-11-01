@@ -75,7 +75,7 @@ def test_the_map_draws_a_picture_instead_of_a_dot_when_there_is_one() -> None:
     """The branch must be reachable: a point with an icon, drawn as a marker."""
     from ster.viz_map.geo_map_html import render_map_html
 
-    js = render_map_html("", "")
+    js = render_map_html("")
 
     assert "only.icon" in js
     assert "L.divIcon" in js
@@ -85,7 +85,7 @@ def test_the_point_carries_its_icon_to_the_page() -> None:
     """The field-by-field copy is where such things get silently dropped."""
     from ster.viz_map.geo_map_html import render_map_html
 
-    js = render_map_html("", "")
+    js = render_map_html("")
 
     assert js.count("icon:found.icon") == 1
     assert js.count("icon:p.icon") == 1

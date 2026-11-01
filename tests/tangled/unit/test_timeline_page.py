@@ -136,7 +136,7 @@ def test_the_timeline_page_script_parses(tmp_path) -> None:
     if node is None:
         pytest.skip("node is not installed; the syntax check needs a JS parser")
     script = tmp_path / "page.js"
-    script.write_text(_inline_script(render_timeline_html(DEFAULT_TIMELINE_QUERY, "tok")))
+    script.write_text(_inline_script(render_timeline_html(DEFAULT_TIMELINE_QUERY, ITEMS)))
     done = subprocess.run(  # noqa: S603
         [node, "--check", str(script)], capture_output=True, text=True, check=False
     )
@@ -252,7 +252,7 @@ def test_render_timeline_html_never_lets_a_bound_break_out_of_its_script_tag() -
     inline `<script>` tag it is embedded in, so a second caller with no such
     guard cannot reopen the same reflected-XSS hole."""
     hostile = '"; </script><script>alert(document.cookie)</script>'
-    page = render_timeline_html(DEFAULT_TIMELINE_QUERY, "tok", after=hostile)
+    page = render_timeline_html(DEFAULT_TIMELINE_QUERY, ITEMS, after=hostile)
 
     assert "</script><script>alert" not in page
     assert "\\u003c/script\\u003e" in page
@@ -334,8 +334,8 @@ def test_timeline_embed_does_not_loosen_the_date_validation() -> None:
 
 
 def test_the_timeline_renderer_takes_embed_directly() -> None:
-    assert _hidden_by_embed(render_timeline_html("SELECT 1", TOKEN, embed=True)) is not None
-    assert _hidden_by_embed(render_timeline_html("SELECT 1", TOKEN)) is None
+    assert _hidden_by_embed(render_timeline_html("SELECT 1", ITEMS, embed=True)) is not None
+    assert _hidden_by_embed(render_timeline_html("SELECT 1", ITEMS)) is None
 
 
 # ── swimlanes: the items route groups by a link, the page folds the groups ─────
@@ -410,14 +410,14 @@ def test_a_group_by_that_is_not_an_iri_is_refused(tmp_path, bad) -> None:
 
 
 def test_the_page_offers_grouping_and_folding() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
 
     for control in ('id="group-by"', 'id="fold-all"', 'id="unfold-all"'):
         assert control in page
 
 
 def test_the_page_script_nests_class_lanes_under_a_foldable_swimlane() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
 
     # ster's own layer, not the vendored library (which also knows these names): the
     # page must ask for the grouping and hand the library nested groups to fold.
@@ -488,7 +488,7 @@ def test_a_fold_list_of_swimlane_keys_is_accepted() -> None:
 
 
 def test_the_page_can_pick_the_lanes_and_copy_its_own_link() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
 
     for control in ('id="lane-by"', 'id="copy-link"'):
         assert control in page
@@ -498,7 +498,7 @@ def test_the_page_can_pick_the_lanes_and_copy_its_own_link() -> None:
 
 
 def test_the_cover_is_in_the_markup_so_it_shows_before_any_script_runs() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
 
     cover = page[page.index('<div id="loading"') : page.index('<div id="panel"')]
     assert "hidden" not in cover.split(">", 1)[0]  # visible from the first paint
@@ -508,18 +508,18 @@ def test_the_cover_is_in_the_markup_so_it_shows_before_any_script_runs() -> None
 
 
 def test_the_cover_sits_over_the_frieze_not_beside_it() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
 
     assert "#main{" in page and "position:relative" in page.split("#main{", 1)[1].split("}", 1)[0]
     assert "#loading{position:absolute;inset:0" in page
 
 
 def test_the_cover_respects_reduced_motion() -> None:
-    assert "prefers-reduced-motion" in render_timeline_html("SELECT 1", TOKEN)
+    assert "prefers-reduced-motion" in render_timeline_html("SELECT 1", ITEMS)
 
 
 def test_every_step_of_loading_reports_progress_and_every_exit_clears_the_cover() -> None:
-    page = render_timeline_html("SELECT 1", TOKEN)
+    page = render_timeline_html("SELECT 1", ITEMS)
     app_layer = page[page.index("__STER_TIMELINE__") :]
 
     for step in ("Running the query", "looking up their moments", "Drawing "):
@@ -531,7 +531,7 @@ def test_every_step_of_loading_reports_progress_and_every_exit_clears_the_cover(
 
 def test_drawing_does_not_wait_on_an_animation_frame_a_background_tab_never_runs() -> None:
     """A link opened in a new background tab got stuck on its cover: no frame ever fired."""
-    app_layer = render_timeline_html("SELECT 1", TOKEN)
+    app_layer = render_timeline_html("SELECT 1", ITEMS)
     app_layer = app_layer[app_layer.index("__STER_TIMELINE__") :]
     paint = app_layer[app_layer.index("function paint()") :].split("\n  }\n", 1)[0]
 

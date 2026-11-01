@@ -1,11 +1,10 @@
-"""The map page ster serves at ``/map`` — a live view of a SPARQL result.
+"""The map page the map tool serves at ``/views/map/`` — a live view of a SPARQL result.
 
 The page is deliberately ontology-neutral: it asks the server to run whatever
 SPARQL is in its editor, then places any row that carries WGS84 coordinates.
-Editing the query and re-running happens in the browser, against ``/mcp``'s
-``run_sparql`` tool — same origin as this page, so no CORS, and the bearer
-token is embedded here rather than travelling in the URL, exactly as the VOWL
-graph viewer does.
+Editing the query and re-running happens in the browser, against the server's
+query route — same origin as this page, so no CORS, and the bearer token is put
+in a ``<meta>`` tag by the host rather than travelling in the URL.
 
 Layout follows the clustering prototype: query panel under the header (open by
 default, since editing it is the point), map centre, groups table right, and a
@@ -279,8 +278,8 @@ __EMBED__
 <div class="hint" id="hint"></div>
 
 <script>
-/* The token is baked in by the legacy /map page, and put in a <meta> tag by the host that serves the tool's page. */
-const TOKEN = __TOKEN__ || (document.querySelector('meta[name="ster-api-token"]') || {}).content || '';
+/* The host that serves the tool's page puts the token in a <meta> tag. */
+const TOKEN = (document.querySelector('meta[name="ster-api-token"]') || {}).content || '';
 const LOCATE_URL = __LOCATE_URL__;
 // RDF namespace IRI, not a URL this page fetches. NOSONAR
 const WGS = "http://www.w3.org/2003/01/geo/wgs84_pos#";
@@ -1575,12 +1574,11 @@ _EMBED_HIDDEN = ("header", "#query-panel", "aside")
 
 def render_map_html(
     query: str,
-    token: str,
     show_all: bool = False,
     embed: bool = False,
     locate_url: str = DEFAULT_LOCATE_URL,
 ) -> str:
-    """The ``/map`` page, primed with *query* and able to re-run it via *token*.
+    """The map page, primed with *query* and able to re-run it; the host that serves it supplies the token.
 
     *show_all* opens the page drawing every result beneath the focus rather than
     one tier of the hierarchy, so a link can be shared in either mode.
@@ -1592,7 +1590,6 @@ def render_map_html(
     """
     return (
         _PAGE.replace("__QUERY__", _escape(query))
-        .replace("__TOKEN__", json.dumps(token))
         .replace("__LOCATE_URL__", json.dumps(locate_url))
         .replace("__SHOW_ALL__", "true" if show_all else "false")
         .replace("__EMBED__", embed_style(_EMBED_HIDDEN) if embed else "")

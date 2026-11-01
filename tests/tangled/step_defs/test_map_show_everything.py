@@ -30,7 +30,7 @@ def asked_for_everything(ctx: dict) -> None:
 @when("the map page is rendered")  # noqa: V103  # pytest-bdd step, collected by decorator
 @when("the map page is rendered for that request")  # noqa: V103  # pytest-bdd step, collected by decorator
 def render(ctx: dict) -> None:
-    ctx["page"] = render_map_html(QUERY, "tok", show_all=ctx["show_all"])
+    ctx["page"] = render_map_html(QUERY, show_all=ctx["show_all"])
 
 
 def _tight(page: str) -> str:

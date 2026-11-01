@@ -26,7 +26,7 @@ def _locate(
     columns: list[str], rows: list[list[str]], known: list[dict]
 ) -> tuple[list[dict], list[list[str]]]:
     """Run the page's own `locate` against a stubbed server that knows *known*; also say what it was asked."""
-    page = render_map_html(DEFAULT_MAP_QUERY, "tok")
+    page = render_map_html(DEFAULT_MAP_QUERY)
     source = re.search(
         r"async function locate\(cols, data\) \{.*?\n\}\n(?=\nlet overlayLayers)", page, flags=re.S
     )

@@ -123,25 +123,21 @@ class PageOptions(TypedDict, total=False):
     embed: bool
     group: str | None
     lane: str | None
-    fold: str | None
+    fold: str | None  # noqa: V107  # read through the page options
 
 
-def render_timeline_html(
-    query: str, token: str, items_url: str | None = None, **options: Unpack[PageOptions]
-) -> str:
-    """The ``/timeline`` page, primed with *query* and able to re-run it.
+def render_timeline_html(query: str, items_url: str, **options: Unpack[PageOptions]) -> str:
+    """The timeline page, primed with *query* and able to re-run it.
 
-    The token is embedded rather than put in the URL, exactly as the map does:
-    it keeps credentials out of browser history while letting the page call the
-    server's own endpoints.
+    The host that serves the page puts the token in a ``<meta>`` tag, so it stays out of browser
+    history while letting the page call the server's own endpoints.
 
     *after*/*before* go into the same data blob rather than into the two
     ``<input>`` values directly: the app layer owns reading them from
-    ``window.__STER_TIMELINE__``, the same source it reads the token from, so
-    there is one place — not two markup spots plus the JSON — that can drift
-    from what the page actually does with them.
+    ``window.__STER_TIMELINE__``, so there is one place — not two markup spots
+    plus the JSON — that can drift from what the page actually does with them.
 
-    *items_url* is where the page asks for its dated items (``/api/timeline`` when omitted).
+    *items_url* is where the page asks for its dated items.
 
     *embed* hides the header and the query box, for showing the frieze inside another page: the
     frieze, its lanes and its item panel are unchanged.
@@ -160,7 +156,6 @@ def render_timeline_html(
             "<script>window.__STER_TIMELINE__="
             + _safe_json_for_script(
                 {
-                    "token": token,
                     "after": options.get("after"),
                     "before": options.get("before"),
                     "group": options.get("group"),

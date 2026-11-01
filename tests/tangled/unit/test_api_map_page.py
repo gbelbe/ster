@@ -100,7 +100,7 @@ def test_a_query_containing_markup_cannot_break_out_of_the_page():
     """
     from ster.viz_map.geo_map_html import render_map_html
 
-    page = render_map_html("</textarea><script>alert(1)</script>", "tok")
+    page = render_map_html("</textarea><script>alert(1)</script>")
 
     assert "</textarea><script>" not in page
     assert "&lt;/textarea&gt;" in page
@@ -110,7 +110,7 @@ def test_quotes_in_a_query_are_escaped_too():
     """SPARQL is full of quoted literals; an attribute context must stay safe."""
     from ster.viz_map.geo_map_html import render_map_html
 
-    page = render_map_html('SELECT ?s WHERE { ?s ?p "x" }', "tok")
+    page = render_map_html('SELECT ?s WHERE { ?s ?p "x" }')
 
     assert "&quot;x&quot;" in page
 

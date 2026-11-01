@@ -53,7 +53,7 @@ _OPTION_HELP: Final = {
 class TimelineTool:
     """Puts the dated entities of a result on a time axis, grouped into swimlanes on request."""
 
-    descriptor = ViewDescriptor(
+    descriptor = ViewDescriptor(  # noqa: V107  # the registry reads it
         name=NAME,
         kind="timeline",
         label="Timeline",
@@ -81,7 +81,7 @@ class TimelineTool:
             f"{request.base_url.rstrip('/')}/views/{NAME}/?{query}", profile.row_count
         )
 
-    def mount(self, host: PageHost) -> None:
+    def mount(self, host: PageHost) -> None:  # noqa: V105  # the page host calls it
         host.page("/", self._page)
         host.api(ITEMS, self._items)
 
@@ -101,7 +101,6 @@ class TimelineTool:
         )
         return render_timeline_html(
             query or DEFAULT_TIMELINE_QUERY,
-            "",
             after=after,
             before=before,
             embed=request.embed,

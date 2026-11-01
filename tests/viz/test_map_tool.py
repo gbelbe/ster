@@ -25,7 +25,7 @@ FOCUS = "focus"
 
 
 class TestMap(VizToolConformance):
-    tool = "map"
+    tool = "map"  # noqa: V107  # the conformance suite reads it
 
 
 def _offer(columns, rows, **options):
@@ -119,7 +119,7 @@ def test_the_page_asks_its_own_tool_for_the_places_and_carries_no_token() -> Non
     page = _page()
 
     assert f'const LOCATE_URL = "{LOCATE_URL}"' in page
-    assert 'const TOKEN = ""' in page
+    assert "const TOKEN = (document.querySelector('meta[name=\"ster-api-token\"]')" in page
 
 
 def test_an_embedded_page_hides_its_chrome() -> None:

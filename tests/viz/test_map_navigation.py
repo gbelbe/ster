@@ -18,7 +18,7 @@ MEDIA_KINDS = 2  # images and video
 
 
 def _page() -> str:
-    return render_map_html("SELECT * WHERE {?s ?p ?o}", "tok")
+    return render_map_html("SELECT * WHERE {?s ?p ?o}")
 
 
 # ── the level drill ───────────────────────────────────────────────────────────

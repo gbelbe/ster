@@ -26,7 +26,7 @@ from ster.viz_map.geo_map_html import DEFAULT_MAP_QUERY, render_map_html
 
 
 def _page() -> str:
-    return render_map_html(DEFAULT_MAP_QUERY, "tok")
+    return render_map_html(DEFAULT_MAP_QUERY)
 
 
 def _tight(page: str) -> str:

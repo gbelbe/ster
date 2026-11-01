@@ -28,7 +28,7 @@ SPARQL = "SELECT ?month ?n WHERE { ?s ?p ?o }"
 
 
 class TestTimeline(VizToolConformance):
-    tool = "timeline"
+    tool = "timeline"  # noqa: V107  # the conformance suite reads it
 
 
 def _offer(columns, rows, **options):
@@ -139,7 +139,7 @@ def test_the_page_asks_its_own_tool_for_the_dated_items_and_carries_no_token() -
     blob = _blob(_page())
 
     assert blob["itemsUrl"] == "/views/timeline/api/items"
-    assert blob["token"] == ""
+    assert "token" not in blob
 
 
 def test_an_embedded_page_hides_its_chrome() -> None:

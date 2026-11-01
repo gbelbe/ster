@@ -44,7 +44,7 @@ _OPTION_HELP: Final = {
 class MapTool:
     """Puts the located entities of a result on a map, one tier of the place hierarchy at a time."""
 
-    descriptor = ViewDescriptor(
+    descriptor = ViewDescriptor(  # noqa: V107  # the registry reads it
         name=NAME,
         kind="map",
         label="Map",
@@ -72,7 +72,7 @@ class MapTool:
             f"{request.base_url.rstrip('/')}/views/{NAME}/?{query}", profile.row_count
         )
 
-    def mount(self, host: PageHost) -> None:
+    def mount(self, host: PageHost) -> None:  # noqa: V105  # the page host calls it
         host.page("/", self._page)
         host.api(LOCATE, self._locate)
 
@@ -86,7 +86,6 @@ class MapTool:
             query = focused_map_query(request.data.graph(), focus)
         return render_map_html(
             query or DEFAULT_MAP_QUERY,
-            "",
             show_all=asked.get(SHOW) == SHOW_ALL,
             embed=request.embed,
             locate_url=f"/views/{NAME}/api{LOCATE}",
