@@ -757,27 +757,6 @@ def _ontology_activity_fields(activity: dict | None) -> list[_fields.DetailField
     ]
 
 
-def build_tui_ontology_overview_fields(
-    taxonomy: Taxonomy,
-    lang: str,
-    activity: dict | None = None,
-    lint: dict | None = None,
-    configured_langs: list[str] | None = None,
-    metadata: dict | None = None,
-) -> list[_fields.DetailField]:
-    """The ontology overview's detail fields.
-
-    Thin wrapper over :class:`OntologyOverviewPresenter` (the live render path);
-    kept so existing callers/tests reach the same presenter-produced fields.
-    Imported lazily to avoid a tui→logic import cycle.
-    """
-    from ster.tui.presenters.context import PresenterContext
-    from ster.tui.presenters.overview import OntologyOverviewPresenter
-
-    ctx = PresenterContext(taxonomy, lang, configured_langs, activity, lint, metadata)
-    return OntologyOverviewPresenter(ctx, "").render()
-
-
 def build_tui_taxonomy_overview_fields(taxonomy: Taxonomy, lang: str) -> list[_fields.DetailField]:
     """Detail panel for the Taxonomy (SKOS) overview node — New-TUI only.
 

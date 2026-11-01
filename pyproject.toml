@@ -498,6 +498,15 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 
+# The navigation logic (what the detail pane and the trees are built from) sits below the terminal editor that
+# draws it: it imports nothing of the TUI, so the two do not form one cycle. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "nav imports no TUI module"
+type = "forbidden"
+source_modules = ["ster.nav"]
+forbidden_modules = ["ster.tui"]
+allow_indirect_imports = true
+
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
 # composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which
