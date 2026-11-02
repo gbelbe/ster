@@ -39,7 +39,7 @@ def launched(monkeypatch):
     seen: list[tuple[ep.EndpointSource, str]] = []
     monkeypatch.setattr("ster.cli._viewer._is_interactive_terminal", lambda: True)
     monkeypatch.setattr(
-        "ster.tui.launch_endpoint", lambda source, lang="en": seen.append((source, lang))
+        "ster.tui._launch.launch_endpoint", lambda source, lang="en": seen.append((source, lang))
     )
     return seen
 

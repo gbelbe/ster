@@ -505,6 +505,14 @@ name = "nav imports no TUI module"
 type = "forbidden"
 source_modules = ["ster.nav"]
 forbidden_modules = ["ster.tui"]
+
+# The TUI's entry points (ster/tui/_launch.py) build the app; the app and its screens never import them back,
+# and ster/tui/__init__.py imports nothing of its own, so the package is not one import cycle.
+[[tool.importlinter.contracts]]
+name = "the TUI app imports no entry point"
+type = "forbidden"
+source_modules = ["ster.tui.app", "ster.tui.config_modal", "ster.tui.presenters", "ster.tui.data"]
+forbidden_modules = ["ster.tui._launch"]
 allow_indirect_imports = true
 
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the

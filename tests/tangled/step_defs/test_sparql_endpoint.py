@@ -192,7 +192,7 @@ def home_menu(ctx, monkeypatch):
     monkeypatch.setattr("ster.ask.text", lambda *_a, **_k: answers.pop(0))
     monkeypatch.setattr("ster.cli._viewer._is_interactive_terminal", lambda: True)
     monkeypatch.setattr(
-        "ster.tui.launch_endpoint", lambda source, lang="en": launched.append(source)
+        "ster.tui._launch.launch_endpoint", lambda source, lang="en": launched.append(source)
     )
     cli_endpoint.run_endpoint_interactive()
     ctx["launched"] = launched

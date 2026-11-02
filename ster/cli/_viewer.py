@@ -142,7 +142,7 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     """
     from ..git.manager import GitManager
     from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
-    from ..tui import launch_file
+    from ..tui._launch import launch_file
 
     # Without a terminal the Textual _app.app spins its event loop at ~100% CPU and
     # never exits: the input driver selects on a non-tty stdin that stays readable

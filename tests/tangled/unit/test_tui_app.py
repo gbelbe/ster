@@ -21,10 +21,10 @@ from ster.tui.app import EntitySearch, OntologyApp
 
 from .test_tui_data import DEMO, ZOO
 
-pytestmark = pytest.mark.tui
+pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _isolate_prefs(tmp_path, monkeypatch):
     """Keep the app independent of the developer's real prefs (theme, language) so
     snapshots and theme-default assertions are deterministic."""
@@ -59,7 +59,7 @@ async def _settle(pilot, predicate: Callable[[], bool], *, tries: int = 60) -> N
     await pilot.pause()  # one more so a failing assert sees the latest state
 
 
-@pytest.fixture
+@pytest.fixture  # noqa: V103  # pytest hands it to the tests that name it
 def semanticlint_enabled(tmp_path, monkeypatch):
     """Enable the semanticlint plugin against isolated prefs + quality.json so lint UI
     is active (semanticlint is installed in the test env)."""
@@ -2460,7 +2460,7 @@ def test_search_provider_fuzzy_matches() -> None:
 def test_launch_constructs_and_runs_the_app() -> None:
     from unittest.mock import patch
 
-    from ster import tui
+    from ster.tui import _launch as tui
 
     with patch.object(OntologyApp, "run", autospec=True) as run:
         tui.launch(store.load(DEMO), source="demo.ttl")
@@ -2811,7 +2811,7 @@ def test_context_server_start_does_not_block_the_ui_thread(monkeypatch) -> None:
 def test_dunder_main_launches(monkeypatch) -> None:
     from unittest.mock import patch
 
-    with patch("ster.tui.launch_file") as launch_file:
+    with patch("ster.tui._launch.launch_file") as launch_file:
         import ster.tui.__main__ as entry
 
         entry.main([str(DEMO)])

@@ -1,5 +1,5 @@
 """CLI wiring for the New-TUI — the ``ster show`` command, the home-menu
- dispatch, and the non-interactive picker. ``ster.tui.launch_file`` is patched so the
+ dispatch, and the non-interactive picker. ``ster.tui._launch.launch_file`` is patched so the
 Textual app never actually starts.
 """
 
@@ -46,7 +46,7 @@ DEMO = Path(__file__).resolve().parents[3] / "ster" / "tui" / "demo.ttl"
 def test_launch_file_starts_the_progressive_app(monkeypatch):
     """The file entry point delegates loading to the Textual app."""
     from ster.model import Taxonomy
-    from ster.tui import launch_file
+    from ster.tui._launch import launch_file
 
     app = MagicMock()
     app.tax = Taxonomy()
@@ -71,7 +71,7 @@ def test_launch_file_starts_the_progressive_app(monkeypatch):
 
 def test_launch_file_returns_none_when_the_app_does_not_load(monkeypatch):
     """A failed load leaves the caller with no taxonomy to persist."""
-    from ster.tui import launch_file
+    from ster.tui._launch import launch_file
 
     app = MagicMock()
     app._loaded_successfully = False
@@ -87,7 +87,7 @@ def test_open_viewer_launches_the_new_tui():
     from ster.cli import _open_viewer
 
     with (
-        patch("ster.tui.launch_file", return_value=store.load(DEMO)) as launch_file,
+        patch("ster.tui._launch.launch_file", return_value=store.load(DEMO)) as launch_file,
         patch("ster.git.manager.GitManager") as gm,
     ):
         gm.return_value.is_enabled.return_value = False
@@ -104,7 +104,7 @@ def test_open_viewer_returns_early_when_the_file_fails_to_load():
 
     with (
         patch("ster.cli._viewer._prewarm_lint"),
-        patch("ster.tui.launch_file", return_value=None) as launch_file,
+        patch("ster.tui._launch.launch_file", return_value=None) as launch_file,
         patch("ster.git.manager.GitManager") as gm,
     ):
         gm.return_value.is_enabled.return_value = False
@@ -117,7 +117,7 @@ def test_open_viewer_pulls_and_pushes_when_git_is_enabled():
     from ster.cli import _open_viewer
 
     with (
-        patch("ster.tui.launch_file", return_value=store.load(DEMO)) as launch_file,
+        patch("ster.tui._launch.launch_file", return_value=store.load(DEMO)) as launch_file,
         patch("ster.git.manager.GitManager") as gm_cls,
     ):
         gm = gm_cls.return_value
@@ -136,7 +136,7 @@ def test_open_viewer_backconverts_after_a_rdfxml_session(monkeypatch):
 
     original = DEMO.with_suffix(".rdf")
     with (
-        patch("ster.tui.launch_file", return_value=store.load(DEMO)),
+        patch("ster.tui._launch.launch_file", return_value=store.load(DEMO)),
         patch("ster.git.manager.GitManager") as gm,
         patch("ster.cli._state.converted_from", original),
         patch("ster.cli.store.file_hash", return_value="before"),
@@ -354,7 +354,7 @@ def test_select_home_file_quit_returns_none(tmp_path, monkeypatch):
 def test_show_command_opens_the_new_tui():
     """`ster show <file>` opens the New-TUI (via _open_viewer) with git disabled."""
     with (
-        patch("ster.tui.launch_file") as launch_file,
+        patch("ster.tui._launch.launch_file") as launch_file,
         patch("ster.git.manager.GitManager") as gm,
     ):
         gm.return_value.is_enabled.return_value = False

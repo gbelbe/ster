@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from . import launch_file
+from ._launch import launch_file
 
 
 def main(argv: list[str] | None = None) -> None:

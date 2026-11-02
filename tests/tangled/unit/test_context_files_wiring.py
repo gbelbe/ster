@@ -125,7 +125,7 @@ def test_the_chosen_files_reach_the_viewer(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(cli._viewer, "_prewarm_lint", lambda p: None)
     monkeypatch.setattr(cli._viewer, "_start_git_fetch", lambda gm: None)
 
-    import ster.tui as tui
+    import ster.tui._launch as tui
 
     def fake_launch(path, source=None, lang="en", context=None):
         seen["context"] = context
@@ -156,7 +156,7 @@ def test_the_viewer_passes_context_into_store_load() -> None:
 def test_launch_file_accepts_context() -> None:
     import inspect
 
-    from ster.tui import launch_file
+    from ster.tui._launch import launch_file
 
     assert "context" in inspect.signature(launch_file).parameters
 

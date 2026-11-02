@@ -68,7 +68,7 @@ def query_text(arg: str | None) -> str | None:
     return arg
 
 
-def build_source(
+def build_source(  # noqa: PLR0913  # one parameter per endpoint option the commands take
     url: str,
     graph: str | None,
     query: str | None,
@@ -91,7 +91,9 @@ def build_source(
         raise typer.Exit(ExitCode.USAGE) from None
 
 
-def with_login(source: EndpointSource, user: str | None, *, password_stdin: bool) -> EndpointSource:
+def with_login(  # noqa: V103  # the commands reach it as _endpoint.with_login
+    source: EndpointSource, user: str | None, *, password_stdin: bool
+) -> EndpointSource:
     """*source* signed in as ``--user`` asks, or as ster remembered; a login that cannot be had is a usage error."""
     try:
         login, password = resolve_login(source.shown, user, password_stdin=password_stdin)
@@ -121,7 +123,7 @@ def show(
             "Use --plain to print the tree instead."
         )
         raise SystemExit(ExitCode.USAGE)
-    from ..tui import launch_endpoint
+    from ..tui._launch import launch_endpoint
 
     launch_endpoint(source, lang=lang)
 
@@ -287,7 +289,7 @@ def _what_to_read(
     return probed, info
 
 
-def inspect_endpoint(source: EndpointSource) -> None:
+def inspect_endpoint(source: EndpointSource) -> None:  # noqa: V103  # reached as _endpoint.inspect_endpoint
     """``ster inspect URL``: say what the endpoint holds and what reading it costs, read nothing."""
     try:
         inspect(source)

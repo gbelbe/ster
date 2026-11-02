@@ -14,7 +14,7 @@ from ster import store
 from ster.model import Concept, ConceptScheme, Definition, Label, LabelType, Taxonomy
 from ster.tui.app import OntologyApp
 
-pytestmark = pytest.mark.tui
+pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
 
 scenarios("../../features/tui/new_tui.feature")
 
@@ -55,13 +55,13 @@ def _session(ctx, action: Callable[..., Awaitable[None]] | None = None) -> None:
 # ── Given ───────────────────────────────────────────────────────────────────--
 
 
-@given("the zoo ontology is open in the New-TUI")
+@given("the zoo ontology is open in the New-TUI")  # noqa: V103  # pytest-bdd reads it
 def given_zoo_open(ctx):
     ctx["taxonomy"] = store.load(DEMO)
     _session(ctx)  # capture the initial tree
 
 
-@given(
+@given(  # noqa: V103  # pytest-bdd reads it
     parsers.parse('a SKOS scheme "{scheme}" with concepts "{a}" and "{b}" is open in the New-TUI')
 )
 def given_skos_open(ctx, scheme, a, b):
@@ -84,7 +84,7 @@ def given_skos_open(ctx, scheme, a, b):
 # ── When ──────────────────────────────────────────────────────────────────────
 
 
-@when(parsers.parse('I move the cursor down to the class "{name}"'))
+@when(parsers.parse('I move the cursor down to the class "{name}"'))  # noqa: V103  # pytest-bdd reads it
 def when_cursor_down_to(ctx, name):
     target = ZOO + name
 
@@ -103,7 +103,7 @@ def when_cursor_down_to(ctx, name):
     _session(ctx, act)
 
 
-@when(parsers.parse('I search for "{query}"'))
+@when(parsers.parse('I search for "{query}"'))  # noqa: V103  # pytest-bdd reads it
 def when_search(ctx, query):
     async def act(app, pilot):
         if query.startswith("http"):  # a URI → exercise jump_to directly (incl. not-found)
@@ -119,7 +119,7 @@ def when_search(ctx, query):
     _session(ctx, act)
 
 
-@when(parsers.parse('I select the class "{name}"'))
+@when(parsers.parse('I select the class "{name}"'))  # noqa: V103  # pytest-bdd reads it
 def when_select_class(ctx, name):
     async def act(app, pilot):
         app.jump_to(ZOO + name)
@@ -127,7 +127,7 @@ def when_select_class(ctx, name):
     _session(ctx, act)
 
 
-@when("I expand the whole tree")
+@when("I expand the whole tree")  # noqa: V103  # pytest-bdd reads it
 def when_expand_all(ctx):
     from textual.widgets import Tree
 
@@ -140,7 +140,7 @@ def when_expand_all(ctx):
     _session(ctx, act)
 
 
-@when("I step right into the detail panel, down a row, then Escape back to the tree")
+@when("I step right into the detail panel, down a row, then Escape back to the tree")  # noqa: V103  # pytest-bdd reads it
 def when_arrow_navigate(ctx):
     from textual.widgets import Tree
 
@@ -163,14 +163,14 @@ def when_arrow_navigate(ctx):
     _session(ctx, act)
 
 
-@when(parsers.parse('I run "ster show" on the zoo ontology'))
+@when(parsers.parse('I run "ster show" on the zoo ontology'))  # noqa: V103  # pytest-bdd reads it
 def when_run_cli(ctx):
     from typer.testing import CliRunner
 
     from ster.cli import app as cli_app
 
     with (
-        patch("ster.tui.launch_file", return_value=store.load(DEMO)) as launch,
+        patch("ster.tui._launch.launch_file", return_value=store.load(DEMO)) as launch,
         patch("ster.git.manager.GitManager") as gm,
         # _open_viewer refuses to start the Textual app without a tty (it spins the
         # event loop forever there). CliRunner gives us neither stream as a
@@ -183,7 +183,7 @@ def when_run_cli(ctx):
     ctx["launch"] = launch
 
 
-@when("I click the URL in an individual's comment")
+@when("I click the URL in an individual's comment")  # noqa: V103  # pytest-bdd reads it
 def when_click_url_in_comment(ctx):
     url = "https://example.org/zoo/handbook"
 
@@ -232,7 +232,7 @@ def when_click_url_in_comment(ctx):
 # ── Then ──────────────────────────────────────────────────────────────────────
 
 
-@when("I inspect the navigation panes")
+@when("I inspect the navigation panes")  # noqa: V103  # pytest-bdd reads it
 def when_inspect_panes(ctx):
     from textual.widgets import Tree
 
@@ -258,64 +258,64 @@ def when_inspect_panes(ctx):
     _session(ctx, act)
 
 
-@then(parsers.parse('the property "{label}" is in the properties pane'))
+@then(parsers.parse('the property "{label}" is in the properties pane'))  # noqa: V103  # pytest-bdd reads it
 def then_property_in_pane(ctx, label):  # noqa: ARG001
     assert ZOO + "hasOwner" in ctx["prop_uris"]
     assert ZOO + "hasOwner" not in ctx["main_uris"]
 
 
-@then(parsers.parse('the class "{name}" stays in the main tree, not the properties pane'))
+@then(parsers.parse('the class "{name}" stays in the main tree, not the properties pane'))  # noqa: V103  # pytest-bdd reads it
 def then_class_in_main_only(ctx, name):
     assert ZOO + name in ctx["main_uris"]
     assert ZOO + name not in ctx["prop_uris"]
 
 
-@then("a detail row was focused along the way")
+@then("a detail row was focused along the way")  # noqa: V103  # pytest-bdd reads it
 def then_row_focused(ctx):
     assert ctx["row_focused"]
 
 
-@then("the tree is focused at the end")
+@then("the tree is focused at the end")  # noqa: V103  # pytest-bdd reads it
 def then_tree_focused(ctx):
     assert ctx["tree_focused"]
 
 
-@then(parsers.parse('the tree contains the class "{name}"'))
+@then(parsers.parse('the tree contains the class "{name}"'))  # noqa: V103  # pytest-bdd reads it
 def then_tree_has_class(ctx, name):
     assert ZOO + name in ctx["nodes"]
 
 
-@then(parsers.parse('the tree contains the property "{label}"'))
+@then(parsers.parse('the tree contains the property "{label}"'))  # noqa: V103  # pytest-bdd reads it
 def then_tree_has_property(ctx, label):  # noqa: ARG001
     assert ZOO + "hasOwner" in ctx["nodes"]
 
 
-@then(parsers.parse('the individual "{ind}" is nested under the class "{cls}"'))
+@then(parsers.parse('the individual "{ind}" is nested under the class "{cls}"'))  # noqa: V103  # pytest-bdd reads it
 def then_individual_nested(ctx, ind, cls):
     assert ctx["parent_data"][ZOO + ind] == ZOO + cls
 
 
-@then(parsers.parse('the detail panel shows "{text}"'))
+@then(parsers.parse('the detail panel shows "{text}"'))  # noqa: V103  # pytest-bdd reads it
 def then_detail_shows(ctx, text):
     assert text in ctx["detail"]
 
 
-@then(parsers.parse('the detail panel shows its owner "{owner}"'))
+@then(parsers.parse('the detail panel shows its owner "{owner}"'))  # noqa: V103  # pytest-bdd reads it
 def then_detail_owner(ctx, owner):
     assert owner in ctx["detail"]
 
 
-@then(parsers.parse('the detail panel shows the comment "{comment}"'))
+@then(parsers.parse('the detail panel shows the comment "{comment}"'))  # noqa: V103  # pytest-bdd reads it
 def then_detail_comment(ctx, comment):
     assert comment in ctx["detail"]
 
 
-@then(parsers.parse('the class "{name}" is visible in the tree'))
+@then(parsers.parse('the class "{name}" is visible in the tree'))  # noqa: V103  # pytest-bdd reads it
 def then_class_visible(ctx, name):
     assert ctx["visible"][ZOO + name]
 
 
-@then("the detail panel still shows the overview")
+@then("the detail panel still shows the overview")  # noqa: V103  # pytest-bdd reads it
 def then_detail_overview(ctx):
     # An unknown jump leaves the detail unchanged — and the view now opens on the
     # ontology overview (no Overview leaf), whose Identity row carries the base URI.
@@ -323,12 +323,12 @@ def then_detail_overview(ctx):
     assert PLACEHOLDER not in ctx["detail"]
 
 
-@then(parsers.parse('the tree contains the scheme "{scheme}"'))
+@then(parsers.parse('the tree contains the scheme "{scheme}"'))  # noqa: V103  # pytest-bdd reads it
 def then_tree_has_scheme(ctx, scheme):
     assert SKOS_NS + scheme in ctx["nodes"]
 
 
-@then(parsers.parse('selecting the concept "{name}" shows its definition "{defn}"'))
+@then(parsers.parse('selecting the concept "{name}" shows its definition "{defn}"'))  # noqa: V103  # pytest-bdd reads it
 def then_concept_definition(ctx, name, defn):
     async def act(app, pilot):
         app.jump_to(SKOS_NS + name)
@@ -337,12 +337,12 @@ def then_concept_definition(ctx, name, defn):
     assert defn in ctx["detail"]
 
 
-@then("that URL is opened in the system browser")
+@then("that URL is opened in the system browser")  # noqa: V103  # pytest-bdd reads it
 def then_url_opened(ctx):
     assert ctx["opened"] == ["https://example.org/zoo/handbook"]
 
 
-@then("the browser is launched with that ontology")
+@then("the browser is launched with that ontology")  # noqa: V103  # pytest-bdd reads it
 def then_cli_launched(ctx):
     assert ctx["cli_result"].exit_code == 0, ctx["cli_result"].output
     ctx["launch"].assert_called_once()

@@ -12,11 +12,15 @@ import pytest
 
 from ster import cli
 
+USAGE_EXIT = (
+    2  # a CI step running the viewer by mistake must fail, not succeed having shown nothing
+)
+
 
 def test_the_viewer_is_skipped_without_a_terminal(tmp_path, monkeypatch, capsys):
     launched: list[object] = []
     monkeypatch.setattr(cli._viewer, "_is_interactive_terminal", lambda: False)
-    monkeypatch.setattr("ster.tui.launch_file", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr("ster.tui._launch.launch_file", lambda *a, **k: launched.append(a))
 
     src = tmp_path / "o.ttl"
     src.write_text("", encoding="utf-8")
@@ -24,7 +28,7 @@ def test_the_viewer_is_skipped_without_a_terminal(tmp_path, monkeypatch, capsys)
         cli._viewer._open_viewer(src)
     # Exit 2, not 0: a CI step running the viewer by mistake must fail, not
     # "succeed" having shown nothing.
-    assert exited.value.code == 2
+    assert exited.value.code == USAGE_EXIT
 
     assert not launched, "the TUI must not run its event loop without a tty"
     assert "terminal" in capsys.readouterr().err.lower()  # a refusal belongs on stderr
@@ -36,7 +40,7 @@ def test_a_real_terminal_still_opens_the_viewer(tmp_path, monkeypatch):
     monkeypatch.setattr(cli._viewer, "_is_interactive_terminal", lambda: True)
     monkeypatch.setattr(cli._viewer, "_prewarm_lint", lambda _p: None)
     monkeypatch.setattr(cli._viewer, "_start_git_fetch", lambda _gm: None)
-    monkeypatch.setattr("ster.tui.launch_file", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr("ster.tui._launch.launch_file", lambda *a, **k: launched.append(a))
 
     src = tmp_path / "o.ttl"
     src.write_text("", encoding="utf-8")

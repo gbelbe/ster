@@ -150,7 +150,7 @@ def test_a_stuck_tui_is_still_stopped_and_the_terminal_reset(tmp_path) -> None:
 
 def test_every_tui_entry_point_runs_through_run_app() -> None:
     """A new entry point calling `App.run()` directly would reopen the bug."""
-    from ster import tui
+    from ster.tui import _launch as tui
     from ster.tui.plugins.semanticdiff_ui import screen
 
     for function in (tui.launch, tui.launch_file, screen.run_history):
