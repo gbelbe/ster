@@ -137,35 +137,45 @@ def _slug(value: str) -> str:
 def _link_artifacts(graph, step_uri: URIRef, payload: dict) -> None:
     query_id = payload.get("query_id")
     if query_id:
-        query_uri = _uri("query", query_id)
-        graph.add((query_uri, RDF.type, PROV.Entity))
-        graph.add((query_uri, RDF.type, KAIQ.SPARQLQuery))
-        if payload.get("query"):
-            graph.add((query_uri, KAIQ.queryText, Literal(payload["query"])))
-        graph.add((step_uri, PROV.used, query_uri))
+        _add_query(graph, step_uri, query_id, payload.get("query"))
     result_id = payload.get("result_id")
     if result_id:
-        result_uri = _uri("result", result_id)
-        graph.add((result_uri, RDF.type, PROV.Entity))
-        graph.add((result_uri, RDF.type, KAIQ.QueryResult))
-        if "row_count" in payload:
-            graph.add(
-                (result_uri, KAIQ.rowCount, Literal(payload["row_count"], datatype=XSD.integer))
-            )
-        for index, binding in enumerate(payload.get("domain_bindings", [])):
-            binding_uri = _uri("binding", f"{result_id}:{index}")
-            graph.add((binding_uri, RDF.type, KAIQ.Binding))
-            graph.add((binding_uri, KAIQ.variable, Literal(binding["variable"])))
-            resource = URIRef(binding["value"])
-            graph.add((binding_uri, KAIQ.referencesResource, resource))
-            if binding.get("label"):
-                graph.add((binding_uri, KAIQ.label, Literal(binding["label"])))
-            if binding.get("kind"):
-                graph.add((binding_uri, KAIQ.entityKind, Literal(binding["kind"])))
-            for rdf_type in binding.get("rdf_types", []):
-                graph.add((resource, RDF.type, URIRef(rdf_type)))
-            graph.add((result_uri, KAIQ.hasBinding, binding_uri))
-        graph.add((step_uri, PROV.generated, result_uri))
+        _add_result(graph, step_uri, result_id, payload)
+
+
+def _add_query(graph, step_uri: URIRef, query_id: str, query_text: str | None) -> None:
+    query_uri = _uri("query", query_id)
+    graph.add((query_uri, RDF.type, PROV.Entity))
+    graph.add((query_uri, RDF.type, KAIQ.SPARQLQuery))
+    if query_text:
+        graph.add((query_uri, KAIQ.queryText, Literal(query_text)))
+    graph.add((step_uri, PROV.used, query_uri))
+
+
+def _add_result(graph, step_uri: URIRef, result_id: str, payload: dict) -> None:
+    result_uri = _uri("result", result_id)
+    graph.add((result_uri, RDF.type, PROV.Entity))
+    graph.add((result_uri, RDF.type, KAIQ.QueryResult))
+    if "row_count" in payload:
+        graph.add((result_uri, KAIQ.rowCount, Literal(payload["row_count"], datatype=XSD.integer)))
+    for index, binding in enumerate(payload.get("domain_bindings", [])):
+        _add_binding(graph, result_uri, f"{result_id}:{index}", binding)
+    graph.add((step_uri, PROV.generated, result_uri))
+
+
+def _add_binding(graph, result_uri: URIRef, binding_id: str, binding: Mapping[str, Any]) -> None:
+    binding_uri = _uri("binding", binding_id)
+    graph.add((binding_uri, RDF.type, KAIQ.Binding))
+    graph.add((binding_uri, KAIQ.variable, Literal(binding["variable"])))
+    resource = URIRef(binding["value"])
+    graph.add((binding_uri, KAIQ.referencesResource, resource))
+    if binding.get("label"):
+        graph.add((binding_uri, KAIQ.label, Literal(binding["label"])))
+    if binding.get("kind"):
+        graph.add((binding_uri, KAIQ.entityKind, Literal(binding["kind"])))
+    for rdf_type in binding.get("rdf_types", []):
+        graph.add((resource, RDF.type, URIRef(rdf_type)))
+    graph.add((result_uri, KAIQ.hasBinding, binding_uri))
 
 
 def _uri(kind: str, value: str) -> URIRef:

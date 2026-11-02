@@ -7,8 +7,8 @@ import runpy
 import sys
 
 import pytest
-from rdflib import Literal, URIRef
-from rdflib.namespace import PROV
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import OWL, PROV, RDF
 
 from ster.query_trace.jsonl import JsonlTraceRecorder, read_events
 from ster.query_trace.materialize import KAIQ, materialize_events
@@ -158,6 +158,69 @@ def test_trace_materializes_each_step_state_with_its_own_status():
     step_two = next(graph.subjects(KAIQ.stepId, Literal(STEP_2)))
     assert set(graph.objects(step_two, KAIQ.status)) == {KAIQ.failed}
     assert (step_two, PROV.startedAtTime, None) not in graph
+
+
+def _materialize_completed_step(payload: dict) -> Graph:
+    events = [
+        Event("run_started", "run-1", "trace-1", 1, payload={"question": "Q"}),
+        Event(
+            STEP_COMPLETED,
+            "run-1",
+            "trace-1",
+            2,
+            step_id=STEP_1,
+            payload={STATUS: COMPLETED, **payload},
+        ),
+        Event("run_completed", "run-1", "trace-1", 3, payload={STATUS: COMPLETED}),
+    ]
+    return materialize_events(events).graph(URIRef("urn:kaiq:trace:run-1"))
+
+
+def test_trace_materializes_each_binding_with_its_kind_types_and_optional_label():
+    graph = _materialize_completed_step(
+        {
+            "result_id": "result-1",
+            "domain_bindings": [
+                {
+                    "variable": "entity",
+                    "value": "https://example.org/Ontology",
+                    "label": "Ontology",
+                    "kind": "class",
+                    "rdf_types": [str(OWL.Class)],
+                },
+                {"variable": "other", "value": "https://example.org/Other"},
+            ],
+        }
+    )
+
+    result = URIRef("urn:kaiq:result:result-1")
+    first = URIRef("urn:kaiq:binding:result-1:0")
+    second = URIRef("urn:kaiq:binding:result-1:1")
+    ontology = URIRef("https://example.org/Ontology")
+    assert (result, KAIQ.hasBinding, first) in graph
+    assert (result, KAIQ.hasBinding, second) in graph
+    assert (first, KAIQ.variable, Literal("entity")) in graph
+    assert (first, KAIQ.referencesResource, ontology) in graph
+    assert (first, KAIQ.label, Literal("Ontology")) in graph
+    assert (first, KAIQ.entityKind, Literal("class")) in graph
+    assert (ontology, RDF.type, OWL.Class) in graph
+    assert (second, KAIQ.variable, Literal("other")) in graph
+    assert set(graph.objects(second, KAIQ.label)) == set()
+    assert set(graph.objects(second, KAIQ.entityKind)) == set()
+
+
+def test_trace_links_a_query_without_text_and_a_result_without_row_count():
+    graph = _materialize_completed_step({"query_id": "query-1", "result_id": "result-1"})
+
+    step = next(graph.subjects(KAIQ.stepId, Literal(STEP_1)))
+    query = URIRef("urn:kaiq:query:query-1")
+    result = URIRef("urn:kaiq:result:result-1")
+    assert (step, PROV.used, query) in graph
+    assert (query, RDF.type, KAIQ.SPARQLQuery) in graph
+    assert set(graph.objects(query, KAIQ.queryText)) == set()
+    assert (step, PROV.generated, result) in graph
+    assert (result, RDF.type, KAIQ.QueryResult) in graph
+    assert set(graph.objects(result, KAIQ.rowCount)) == set()
 
 
 def test_trace_configuration_can_enable_and_disable_recording(tmp_path):
