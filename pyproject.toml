@@ -643,6 +643,12 @@ source = "ster"
 [tool.craft-gate.mutation]
 # a bumped dependency (a certifi security release) re-ran all 3444 mutants for ~19 min; the nightly campaign rebuilds the cache
 dependency-change = "keep"
+# a change to a module mutmut does not mutate staled ~90% of the cached verdicts (one diff: 3,947 of ~4,400 mutants,
+# ~3.9 h of CI); the nightly campaign re-tests what such a change reaches, a pull request judges the functions it
+# touches and those whose tests it changes
+unmutated-change = "defer"
+# a test change that leaves a function it covers at 90% or more passes, though the ratchet recorded it higher
+regression-floor = 90
 
 [tool.craft-gate.bdd]
 # the scenarios are bound to their steps in tests/tangled/step_defs; tests/features holds the .feature files

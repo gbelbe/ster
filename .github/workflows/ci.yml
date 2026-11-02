@@ -193,6 +193,7 @@ jobs:
           --base "origin/${{ github.base_ref || 'main' }}"
           --threshold ${{ steps.gate.outputs.threshold }}
           --improvement ${{ steps.gate.outputs.improvement }}
+          --regression-floor ${{ steps.gate.outputs.regression-floor }}
 
       - name: Nothing mutated was touched
         if: steps.scope.outputs.touched != 'true'
