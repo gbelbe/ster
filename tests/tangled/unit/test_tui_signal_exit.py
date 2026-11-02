@@ -343,13 +343,13 @@ def test_dying_of_a_signal_restores_its_default_action_first(monkeypatch) -> Non
     monkeypatch.setattr(
         _run.signal, "signal", lambda signum, handler: calls.append(("signal", signum, handler))
     )
-    monkeypatch.setattr(_run.os, "kill", lambda pid, signum: calls.append(("kill", pid, signum)))
+    monkeypatch.setattr(_run.signal, "raise_signal", lambda signum: calls.append(("raise", signum)))
 
     _run._die_of(signal.SIGTERM)
 
     assert calls == [
         ("signal", signal.SIGTERM, signal.SIG_DFL),
-        ("kill", os.getpid(), signal.SIGTERM),
+        ("raise", signal.SIGTERM),
     ]
 
 

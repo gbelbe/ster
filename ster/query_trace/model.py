@@ -36,7 +36,7 @@ class Event:
     stable while step-specific payloads can evolve independently.
     """
 
-    event: str
+    kind: str
     run_id: str
     trace_id: str
     sequence: int
@@ -48,7 +48,7 @@ class Event:
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
-            "event": self.event,
+            "event": self.kind,
             "event_id": self.event_id,
             "run_id": self.run_id,
             "trace_id": self.trace_id,

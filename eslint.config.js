@@ -18,6 +18,8 @@ export default [
       ".venv*/**",
       ".uv_cache/**",
       "dist/**",
+      // mutmut's generated copies of the sources, including vendored minified JS.
+      "mutants/**",
       "eslint.config.js",
       // Chart.js, vendored as shipped by its authors (ster/viz_charts/assets/vendored.json records its hash).
       "ster/viz_charts/assets/chart.umd.min.js",

@@ -150,7 +150,7 @@ class SparqlRun:
         self._sequence += 1
         self._recorder.record(
             Event(
-                event=event,
+                kind=event,
                 run_id=self._trace.run_id,
                 trace_id=self._trace.trace_id,
                 sequence=self._sequence,

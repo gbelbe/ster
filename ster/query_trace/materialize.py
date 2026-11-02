@@ -13,7 +13,7 @@ from .agent import MODEL, NAME, VERSION, with_answer
 from .model import Event
 from .validation import validate_events
 
-PROV = Namespace("http://www.w3.org/ns/prov#")
+PROV = Namespace("http://www.w3.org/ns/prov#")  # NOSONAR - RDF namespace IRI, not a clear-text URL
 KAIQ = Namespace("https://www.adeo.com/ontology/kai-query#")
 
 
@@ -47,39 +47,58 @@ def materialize_events(events: Iterable[Event], answer: Mapping[str, Any] | None
     return dataset
 
 
+_RUN_ENDED_EVENTS = frozenset({"run_completed", "run_failed"})
+_STEP_ENDED_EVENTS = frozenset({"step_completed", "step_empty", "step_failed"})
+
+
 def _materialize_event(
     graph, event: Event, run_uri: URIRef, trace_uri: URIRef, steps: dict[str, URIRef]
 ) -> None:
+    if event.kind == "run_started":
+        _materialize_run_started(graph, run_uri, event)
+    elif event.kind in _RUN_ENDED_EVENTS:
+        _materialize_run_ended(graph, run_uri, event)
+    elif event.step_id is not None:
+        _materialize_step(graph, event, event.step_id, trace_uri, steps)
+
+
+def _materialize_run_started(graph, run_uri: URIRef, event: Event) -> None:
+    graph.add((run_uri, KAIQ.question, Literal(event.payload.get("question", ""))))
+    graph.add((run_uri, PROV.startedAtTime, _timestamp(event.timestamp)))
+
+
+def _materialize_run_ended(graph, run_uri: URIRef, event: Event) -> None:
+    graph.add((run_uri, KAIQ.status, KAIQ[event.payload.get("status", "failed")]))
+    graph.add((run_uri, PROV.endedAtTime, _timestamp(event.timestamp)))
+
+
+def _materialize_step(
+    graph, event: Event, step_id: str, trace_uri: URIRef, steps: dict[str, URIRef]
+) -> None:
     payload = event.payload
-    if event.event == "run_started":
-        graph.add((run_uri, KAIQ.question, Literal(payload.get("question", ""))))
-        graph.add((run_uri, PROV.startedAtTime, _timestamp(event.timestamp)))
-        return
-    if event.event in {"run_completed", "run_failed"}:
-        graph.add((run_uri, KAIQ.status, KAIQ[payload.get("status", "failed")]))
-        graph.add((run_uri, PROV.endedAtTime, _timestamp(event.timestamp)))
-        return
-    if event.step_id is None:
-        return
-    step_uri = steps.setdefault(event.step_id, _uri("step", f"{event.run_id}:{event.step_id}"))
+    step_uri = steps.setdefault(step_id, _uri("step", f"{event.run_id}:{step_id}"))
     graph.add((trace_uri, PROV.hadMember, step_uri))
     graph.add((step_uri, RDF.type, PROV.Activity))
     graph.add((step_uri, RDF.type, KAIQ.QueryStep))
-    graph.add((step_uri, KAIQ.stepId, Literal(event.step_id)))
+    graph.add((step_uri, KAIQ.stepId, Literal(step_id)))
     if payload.get("objective"):
         graph.add((step_uri, KAIQ.objective, Literal(payload["objective"])))
     if payload.get("natural_language"):
         graph.add((step_uri, KAIQ.naturalLanguageEquivalent, Literal(payload["natural_language"])))
-    if event.event == "step_planned":
+    _add_step_state(graph, step_uri, event)
+
+
+def _add_step_state(graph, step_uri: URIRef, event: Event) -> None:
+    if event.kind == "step_planned":
         graph.add((step_uri, KAIQ.status, KAIQ.Planned))
-    elif event.event == "step_started":
+    elif event.kind == "step_started":
         graph.add((step_uri, KAIQ.status, KAIQ.Running))
         graph.add((step_uri, PROV.startedAtTime, _timestamp(event.timestamp)))
-    elif event.event in {"step_completed", "step_empty", "step_failed"}:
-        status = payload.get("status", event.event.removeprefix("step_"))
+    elif event.kind in _STEP_ENDED_EVENTS:
+        status = event.payload.get("status", event.kind.removeprefix("step_"))
         graph.add((step_uri, KAIQ.status, KAIQ[status]))
         graph.add((step_uri, PROV.endedAtTime, _timestamp(event.timestamp)))
-        _link_artifacts(graph, step_uri, payload)
+        _link_artifacts(graph, step_uri, event.payload)
 
 
 def _add_agent(graph, run_uri: URIRef, agent: Mapping[str, str] | None) -> None:

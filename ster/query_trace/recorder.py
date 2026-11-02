@@ -24,14 +24,18 @@ class QueryTraceRecorder(Protocol):
 class NoOpTraceRecorder:
     """Disabled recorder; it never creates files or changes query behaviour."""
 
-    def start_run(self, question: str, **context: Any) -> TraceRef:
+    def start_run(
+        self, question: str, **context: Any
+    ) -> TraceRef:  # NOSONAR - interface, no-op ignores the question
         return TraceRef(new_id("run"), new_id("trace"))
 
     def record(self, event: Event) -> None:
-        return None
+        """Discard the event."""
 
-    def finish(self, ref: TraceRef, status: str = "completed", **payload: Any) -> None:
-        return None
+    def finish(
+        self, ref: TraceRef, status: str = "completed", **payload: Any
+    ) -> None:  # NOSONAR - interface, no-op ignores ref, status and payload
+        """Discard the run outcome."""
 
     def enabled(self) -> bool:
         return False

@@ -45,7 +45,7 @@ def test_a_run_that_crosses_midnight_stays_in_one_file(tmp_path, monkeypatch):
     ref = recorder.start_run("q")
     recorder.finish(ref)
     assert len(layout.run_files(tmp_path)) == 1
-    assert [e.event for e in read_events(layout.run_files(tmp_path)[0])] == [
+    assert [e.kind for e in read_events(layout.run_files(tmp_path)[0])] == [
         "run_started",
         "run_completed",
     ]

@@ -293,7 +293,7 @@ def create_app(  # noqa: V103  # api_server and the tests call it
 
     # ── Endpoints ─────────────────────────────────────────────────────────────
 
-    _register_pages(app, _st, token)
+    _register_pages(app, _st)
     from .knowledge import knowledge_of  # noqa: PLC0415
     from .view_payload import payload_with_view  # noqa: PLC0415
 
@@ -336,7 +336,7 @@ def _graph_html_response(
     )
 
 
-def _register_pages(app: FastAPI, _st: dict[str, Any], token: str) -> None:
+def _register_pages(app: FastAPI, _st: dict[str, Any]) -> None:
     """HTML landing pages and the raw-ontology endpoint (no auth: read-only views)."""
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)  # noqa: V103  # FastAPI calls it

@@ -59,7 +59,7 @@ class SpyRecorder:
         return True
 
     def shape(self) -> list[tuple[str, int | None, str | None]]:
-        return [(e.event, e.sequence, e.step_id) for e in self.events]
+        return [(e.kind, e.sequence, e.step_id) for e in self.events]
 
 
 @pytest.fixture

@@ -941,9 +941,10 @@ function _refreshLodButtons(){
     if(!btn)continue;
     const shown=!_quiet(mode,n,threshold);
     btn.classList[shown?'add':'remove']('active');
+    const forced=mode==='on'?'on':'off';
     btn.title=mode==='auto'
       ?'Automatic — hidden above '+threshold+' nodes (ster setup → Graph Viz). Click to force.'
-      :'Forced '+(mode==='on'?'on':'off')+'. Click to cycle.';
+      :'Forced '+forced+'. Click to cycle.';
   }
 }
 // auto → off → on → auto. Starting with 'off' because the reason to touch this

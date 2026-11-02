@@ -138,4 +138,4 @@ def _force_exit(signum: int, tty: tuple[int, list[Any]] | None) -> None:
 def _die_of(signum: int) -> None:
     """End the process by *signum*'s default action, as if it had never been caught."""
     signal.signal(signum, signal.SIG_DFL)
-    os.kill(os.getpid(), signum)
+    signal.raise_signal(signum)

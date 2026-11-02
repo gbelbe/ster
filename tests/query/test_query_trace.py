@@ -7,9 +7,11 @@ import runpy
 import sys
 
 import pytest
+from rdflib import Literal, URIRef
+from rdflib.namespace import PROV
 
 from ster.query_trace.jsonl import JsonlTraceRecorder, read_events
-from ster.query_trace.materialize import materialize_events
+from ster.query_trace.materialize import KAIQ, materialize_events
 from ster.query_trace.model import Event
 from ster.query_trace.recorder import (
     NoOpTraceRecorder,
@@ -25,6 +27,7 @@ JSONL = "*.jsonl"
 STEP_COMPLETED = "step_completed"
 STATUS = "status"
 STEP_1 = "step-1"
+STEP_2 = "step-2"
 RESOLVE_THE_ENTITY = "Resolve the entity"
 SELECT_WHERE = "SELECT * WHERE {}"
 
@@ -34,7 +37,7 @@ def test_jsonl_recorder_writes_one_journal_with_ordered_events(tmp_path):
     ref = recorder.start_run("What is Ontology?", graph_id="kai")
     recorder.record(
         Event(
-            event=STEP_COMPLETED,
+            kind=STEP_COMPLETED,
             run_id=ref.run_id,
             trace_id=ref.trace_id,
             sequence=2,
@@ -46,7 +49,7 @@ def test_jsonl_recorder_writes_one_journal_with_ordered_events(tmp_path):
 
     path = next(tmp_path.rglob(JSONL))
     events = list(read_events(path))
-    assert [event.event for event in events] == [
+    assert [event.kind for event in events] == [
         "run_started",
         STEP_COMPLETED,
         "run_completed",
@@ -134,6 +137,27 @@ def test_trace_materializes_steps_queries_and_results_as_prov_dataset(tmp_path):
     assert any(str(value) == RESOLVE_THE_ENTITY for _, _, value in graph)
     assert any(str(value) == SELECT_WHERE for _, _, value in graph)
     assert any(str(value) == "1" for _, _, value in graph)
+
+
+def test_trace_materializes_each_step_state_with_its_own_status():
+    events = [
+        Event("run_started", "run-1", "trace-1", 1, payload={"question": "Q"}),
+        Event("step_planned", "run-1", "trace-1", 2, step_id=STEP_1),
+        Event("step_started", "run-1", "trace-1", 3, step_id=STEP_1),
+        Event(STEP_COMPLETED, "run-1", "trace-1", 4, step_id=STEP_1, payload={STATUS: COMPLETED}),
+        Event("step_failed", "run-1", "trace-1", 5, step_id=STEP_2),
+        Event("run_failed", "run-1", "trace-1", 6, payload={STATUS: "failed"}),
+    ]
+
+    graph = materialize_events(events).graph(URIRef("urn:kaiq:trace:run-1"))
+
+    step_one = next(graph.subjects(KAIQ.stepId, Literal(STEP_1)))
+    assert set(graph.objects(step_one, KAIQ.status)) == {KAIQ.Planned, KAIQ.Running, KAIQ.completed}
+    assert (step_one, PROV.startedAtTime, None) in graph
+    assert (step_one, PROV.endedAtTime, None) in graph
+    step_two = next(graph.subjects(KAIQ.stepId, Literal(STEP_2)))
+    assert set(graph.objects(step_two, KAIQ.status)) == {KAIQ.failed}
+    assert (step_two, PROV.startedAtTime, None) not in graph
 
 
 def test_trace_configuration_can_enable_and_disable_recording(tmp_path):

@@ -45,7 +45,7 @@ def _broken(_tax, _call, _args):
 def test_a_successful_call_is_planned_started_and_completed_in_order(journal):
     ms._traced_tool_call(TOOL, _impl, Taxonomy(), HOW, ARGS)
     events = _events(journal)
-    assert [e.event for e in events] == [
+    assert [e.kind for e in events] == [
         "run_started",
         "step_planned",
         "step_started",
@@ -84,7 +84,7 @@ def test_the_completed_step_carries_the_tool_result_and_the_token_use(journal):
 def test_the_run_ends_completed_with_the_row_count(journal):
     ms._traced_tool_call(TOOL, _impl, Taxonomy(), HOW, ARGS)
     last = _events(journal)[-1]
-    assert (last.event, last.payload[STATUS], last.payload["row_count"]) == (
+    assert (last.kind, last.payload[STATUS], last.payload["row_count"]) == (
         "run_completed",
         "completed",
         ROWS,
@@ -100,7 +100,7 @@ def test_a_tool_that_fails_is_journalled_as_a_failed_step_and_a_failed_run(journ
     with pytest.raises(RuntimeError, match=GONE):
         ms._traced_tool_call(TOOL, _broken, Taxonomy(), HOW, ARGS)
     events = _events(journal)
-    assert [e.event for e in events] == [
+    assert [e.kind for e in events] == [
         "run_started",
         "step_planned",
         "step_started",

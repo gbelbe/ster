@@ -78,7 +78,9 @@ class LiveSource:
     def __repr__(self) -> str:
         return f"LiveSource({self._source.shown})"
 
-    def run(self, query: str, window: Window | None, timeout: float | None) -> Answer:
+    def run(
+        self, query: str, window: Window | None, timeout: float | None
+    ) -> Answer:  # NOSONAR - interface, the port imposes timeout
         form = query_form(query)
         if form not in _FORWARDED:
             return _failed(

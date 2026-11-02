@@ -68,7 +68,7 @@ def test_a_fault_while_running_is_handed_back_as_the_error_the_agent_reads(journ
 
 def test_a_fault_leaves_a_failed_step_with_every_detail(journal, monkeypatch):
     _run(monkeypatch, _spawn_refused)
-    step = next(e for e in _events(journal) if e.event == STEP_FAILED)
+    step = next(e for e in _events(journal) if e.kind == STEP_FAILED)
     assert step.step_id == "raw-sparql"
     assert step.sequence == 5  # noqa: PLR2004
     assert (step.payload[STATUS], step.payload[CODE]) == (FAILED, QUERY_FAILED)
@@ -83,7 +83,7 @@ def test_a_fault_ends_the_run_failed_with_the_same_details_and_never_leaves_it_o
 ):
     _run(monkeypatch, _spawn_refused)
     events = _events(journal)
-    assert [e.event for e in events][-2:] == [STEP_FAILED, RUN_FAILED]
+    assert [e.kind for e in events][-2:] == [STEP_FAILED, RUN_FAILED]
     final = events[-1].payload
     assert (final[STATUS], final[CODE], final[MESSAGE]) == (
         FAILED,
@@ -99,7 +99,7 @@ def test_a_fault_ends_the_run_failed_with_the_same_details_and_never_leaves_it_o
 def test_a_query_the_engine_rejects_is_a_failed_step_with_its_message(journal, monkeypatch):
     out = _run(monkeypatch, _answers(QueryResult(columns=[], rows=[], error=SYNTAX)))
     assert (out[ERR], out[MSG]) == ("query_error", SYNTAX)
-    step = next(e for e in _events(journal) if e.event == STEP_FAILED)
+    step = next(e for e in _events(journal) if e.kind == STEP_FAILED)
     assert (step.payload[CODE], step.payload[MESSAGE]) == ("query_error", SYNTAX)
     assert step.payload["duration_ms"] >= 0
     assert _events(journal)[-1].payload[MESSAGE] == SYNTAX
@@ -115,7 +115,7 @@ def test_a_query_that_ran_too_long_says_so_with_its_own_code(journal, monkeypatc
 def test_an_update_is_refused_and_the_refusal_is_recorded_with_its_reason(journal):
     out = ctx.sparql_payload(Taxonomy(), "DELETE WHERE { ?s ?p ?o }")
     assert out[ERR] == "read_only"
-    step = next(e for e in _events(journal) if e.event == STEP_FAILED)
+    step = next(e for e in _events(journal) if e.kind == STEP_FAILED)
     assert step.sequence == 3  # noqa: PLR2004
     assert step.payload[MESSAGE] == "This server accepts SELECT/ASK queries only."
     assert _events(journal)[-1].payload[CODE] == "read_only"

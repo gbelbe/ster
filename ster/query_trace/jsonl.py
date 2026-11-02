@@ -34,7 +34,7 @@ class JsonlTraceRecorder:
         self.record(
             Event(
                 timestamp=started,
-                event="run_started",
+                kind="run_started",
                 run_id=ref.run_id,
                 trace_id=ref.trace_id,
                 sequence=self._next(ref.run_id),
@@ -75,7 +75,7 @@ class JsonlTraceRecorder:
     def finish(self, ref: TraceRef, status: str = "completed", **payload: Any) -> None:
         self.record(
             Event(
-                event="run_completed" if status == "completed" else "run_failed",
+                kind="run_completed" if status == "completed" else "run_failed",
                 run_id=ref.run_id,
                 trace_id=ref.trace_id,
                 sequence=self._next(ref.run_id),
@@ -111,7 +111,7 @@ def read_events(path: str | Path) -> Iterator[Event]:
             try:
                 data = json.loads(line)
                 yield Event(
-                    event=data["event"],
+                    kind=data["event"],
                     event_id=data["event_id"],
                     run_id=data["run_id"],
                     trace_id=data["trace_id"],
@@ -121,5 +121,5 @@ def read_events(path: str | Path) -> Iterator[Event]:
                     step_id=data.get("step_id"),
                     payload=data.get("payload", {}),
                 )
-            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"invalid event at line {line_number}: {exc}") from exc

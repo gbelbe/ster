@@ -720,7 +720,7 @@ def _trace_bindings(taxonomy: Taxonomy, result: Any) -> list[dict[str, Any]]:
 
 
 def _is_uri(value: str) -> bool:
-    return value.startswith(("http://", "https://", "urn:"))
+    return value.startswith(("http://", "https://", "urn:"))  # NOSONAR - scheme prefix, not a URL
 
 
 def query_trace(run_id: str, export: bool = False) -> dict[str, Any]:
