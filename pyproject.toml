@@ -514,6 +514,16 @@ source_modules = ["ster.tui.app", "ster.tui.config_modal", "ster.tui.presenters"
 forbidden_modules = ["ster.tui._launch"]
 allow_indirect_imports = true
 
+# The server's lifecycle starts the web app through the seam in ster/server_app.py; the CLI is the composition
+# root that installs it. Importing the app from the lifecycle tied every module that starts a server to the
+# whole web layer (it put 139 modules in the reach of the viz tools and of about 290 test files).
+[[tool.importlinter.contracts]]
+name = "the server's lifecycle imports no web app"
+type = "forbidden"
+source_modules = ["ster.api_server", "ster.server_app"]
+forbidden_modules = ["ster.api"]
+allow_indirect_imports = true
+
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
 # composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which

@@ -16,7 +16,7 @@ import pytest
 import tests
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     """Redirect the on-disk analysis cache to a per-test tmp dir and disable binary cache.
 
@@ -36,7 +36,7 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     monkeypatch.setattr("ster.warmup._DURATIONS_FILE", bin_cache_dir / "warmup_durations.json")
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _forbid_real_config_writes(monkeypatch):
     """Fail loudly if a test reaches the developer's real ~/.config/ster.
 

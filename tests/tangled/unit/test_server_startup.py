@@ -11,12 +11,13 @@ import pytest
 
 from ster import server_settings
 from ster.model import RDFClass, Taxonomy
+from tests.support.web_app import web_app  # noqa: F401  # fixture, see the pytestmark below
 
 CONFIGURED_PORT = 9111  # the port the saved configuration names
 SAVED_PORT = 9333  # the port the saved configuration names, for the serve tests
 EXPLICIT_PORT = 9444  # the port --port asks for
 
-pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.server_own, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
 
 NS = "https://example.org/onto#"
 
@@ -77,7 +78,7 @@ def _mock_uvicorn_start(monkeypatch, tmp_path, url: str, port: int) -> dict:
     config_ready = threading.Event()
 
     class FakeConfig:
-        def __init__(self, app, host, port, log_level="info"):  # noqa: A002
+        def __init__(self, app, host, port, log_level="info"):  # noqa: A002, V107  # the fake takes what uvicorn.Config takes
             captured["host"] = host
             captured["port"] = port
             config_ready.set()
@@ -135,7 +136,7 @@ def _mock_serve(monkeypatch, tmp_path, cfg_port: int, explicit_port: int | None 
 
     captured: dict = {}
 
-    def fake_run(app, host, port, log_level="info"):  # noqa: A002
+    def fake_run(app, host, port, log_level="info"):  # noqa: A002, V107  # the fake takes what uvicorn.run takes
         captured["host"] = host
         captured["port"] = port
 
@@ -206,7 +207,7 @@ def test_start_api_server_reports_failure_when_uvicorn_cannot_bind(monkeypatch, 
     _setup_globals(monkeypatch, tmp_path, "http://127.0.0.1", 9555)
 
     class FailingConfig:
-        def __init__(self, app, host, port, log_level="info"):  # noqa: A002
+        def __init__(self, app, host, port, log_level="info"):  # noqa: A002, V107  # the fake takes what uvicorn.Config takes
             pass
 
     class FailingServer:

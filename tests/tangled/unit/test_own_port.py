@@ -10,8 +10,9 @@ import ster.api_server as srv
 from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 from ster.tui.app import _helpers
+from tests.support.web_app import web_app  # noqa: F401  # fixture, see the pytestmark below
 
-pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.server_own, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
 
 ONTOLOGY = "https://example.org/onto#"
 BASE = 9611

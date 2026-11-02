@@ -17,6 +17,8 @@ from rich.console import Console
 from .._version import NO_UPDATE_CHECK_ENV
 from .._version import __version__ as _VERSION
 from ..display import console
+from ..server_app import ServerApp
+from ..server_app import install as install_server_app
 from ..store.repository import FileRepository
 from ..tui.repository import install as install_repository
 from ..tui.view_catalog import install as install_view_catalog
@@ -38,6 +40,16 @@ _viewer = ApiServerViewer()
 install_viewer_server(_viewer)
 install_view_catalog(ApiViews(_viewer))
 install_repository(FileRepository())
+
+
+def load_server_app() -> ServerApp:
+    """The web app, imported when a server is started rather than when the CLI is."""
+    from ..api import SSEBroadcaster, create_app
+
+    return ServerApp(create_app, SSEBroadcaster)
+
+
+install_server_app(load_server_app)
 
 
 def _version_callback(value: bool) -> None:

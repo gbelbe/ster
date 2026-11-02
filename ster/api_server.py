@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import warmup
+from . import server_app, warmup
 from .server_settings import (
     _load_or_create_token,
     configured_server,
@@ -73,10 +73,9 @@ def _start_file_watcher(
     """
     import watchfiles  # deferred — only available when ster[api] is installed
 
-    from .api import SSEBroadcaster
     from .store import load
 
-    broadcaster: SSEBroadcaster = app.state._ster["broadcaster"]  # type: ignore[attr-defined]
+    broadcaster = app.state._ster["broadcaster"]  # type: ignore[attr-defined]
 
     def _watch() -> None:
         for _ in watchfiles.watch(file_path):
@@ -229,11 +228,12 @@ def _server_deps() -> tuple[Any, Any, Any] | None:
     """Return ``(uvicorn, SSEBroadcaster, create_app)``, or None when unavailable."""
     try:
         import uvicorn  # noqa: PLC0415
-
-        from .api import SSEBroadcaster, create_app  # noqa: PLC0415
     except ImportError:
         return None
-    return uvicorn, SSEBroadcaster, create_app
+    app = server_app.current()
+    if app is None:
+        return None
+    return uvicorn, app.broadcaster, app.create_app
 
 
 def _make_html_fn(app: Any, renderer: HtmlRenderer, token: str) -> Callable[..., str]:
@@ -391,7 +391,9 @@ def serve_target(target: ServeTarget, host: str | None = None, port: int | None 
     """Start the server on *target*: the one start-up that a file and an endpoint share."""
     import uvicorn  # deferred — only available when ster[api] is installed
 
-    from .api import SSEBroadcaster, create_app
+    web = server_app.current()
+    if web is None:
+        raise RuntimeError("ster's server app is not available here (is ster[api] installed?).")
 
     cfg_url, cfg_port = configured_server()
     _host = host if host is not None else cfg_url.split("://", 1)[-1]
@@ -399,7 +401,7 @@ def serve_target(target: ServeTarget, host: str | None = None, port: int | None 
 
     token = _load_or_create_token()
     taxonomy = target.load()
-    broadcaster = SSEBroadcaster()
+    broadcaster = web.broadcaster()
 
     # Bound through _make_html_fn, the same seam the background server uses,
     # rather than a second hand-written landing-page callable. The duplicate
@@ -410,7 +412,7 @@ def serve_target(target: ServeTarget, host: str | None = None, port: int | None 
     # itself.
     _renderer = target.renderer()
 
-    app = create_app(
+    app = web.create_app(
         taxonomy,
         token,
         broadcaster,

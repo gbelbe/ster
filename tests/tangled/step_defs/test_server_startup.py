@@ -5,14 +5,16 @@ from __future__ import annotations
 import threading
 import types
 import urllib.request
+from http import HTTPStatus
 from unittest.mock import patch
 
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from ster import server_settings
+from tests.support.web_app import web_app  # noqa: F401  # fixture, see the pytestmark below
 
-pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.server_own, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
 
 scenarios("../../features/api/server_startup.feature")
 
@@ -104,7 +106,7 @@ def when_start_api_server(ctx):
     captured: dict = {}
     config_ready = threading.Event()
 
-    class FakeConfig:
+    class FakeConfig:  # noqa: V102  # uvicorn.Server builds it from the patched uvicorn.Config
         def __init__(self, app, host, port, log_level="info"):  # noqa: A002
             captured["host"] = host
             captured["port"] = port
@@ -215,4 +217,4 @@ def then_real_server_200(ctx):
         headers={"Authorization": "Bearer test-token"},
     )
     with urllib.request.urlopen(req, timeout=5) as resp:
-        assert resp.status == 200
+        assert resp.status == HTTPStatus.OK

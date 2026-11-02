@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from ster import knowledge, live_vocabulary
+from ster import knowledge, live_vocabulary, server_app
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
@@ -237,3 +237,14 @@ def live_knowledge(live_endpoint):
         return server, knowledge.knowledge_of(live)
 
     return start
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _no_web_app_unless_asked():
+    """A test starts a server only on an app it asked for (``tests/support/web_app.py``).
+
+    The composition root installs the app when ``ster.cli`` is imported, and that import is shared by
+    every test in a process: without this reset a test that starts a server would pass only when
+    another test had imported the CLI first.
+    """
+    server_app._loader = None

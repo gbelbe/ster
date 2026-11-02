@@ -14,8 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from ster import server_settings, warmup
+from ster import server_app, server_settings, warmup
 from ster.cli import app as cli
+from ster.cli._app import load_server_app
 
 TOKEN = "test-token"
 
@@ -63,6 +64,7 @@ def serve_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, args: list[str]) 
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
     monkeypatch.setattr("ster.cli._serve._claim_serve_port", lambda *_a, **_k: None)
     monkeypatch.setattr("ster.cli._serve._warn_about_other_servers", lambda: None)
+    server_app.install(load_server_app)
     served = Served()
 
     def fake_run(app: Any, host: str, port: int, **_options: Any) -> None:

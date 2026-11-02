@@ -16,8 +16,9 @@ import pytest
 import ster.api_server as srv
 from ster import server_settings
 from ster.model import RDFClass, Taxonomy
+from tests.support.web_app import web_app  # noqa: F401  # fixture, see the pytestmark below
 
-pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.server_own, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
 
 NS = "https://example.org/onto#"
 
@@ -131,14 +132,18 @@ def test_push_taxonomy_updates_state_and_notifies(monkeypatch):
 
 def test_server_deps_returns_triple_when_available():
     deps = srv._server_deps()
-    assert deps is not None and len(deps) == 3
+    assert deps is not None
+    uvicorn, broadcaster, create_app = deps
+    assert callable(broadcaster)
+    assert callable(create_app)
+    assert uvicorn.__name__ == "uvicorn"
 
 
 # ── start_background ──────────────────────────────────────────────────────────
 
 
 def _fake_uvicorn(captured: dict, ready: threading.Event, *, bind_ok: bool = True):
-    class FakeConfig:
+    class FakeConfig:  # noqa: V102  # uvicorn.Server builds it from the patched uvicorn.Config
         def __init__(self, app, host, port, log_level="info"):  # noqa: A002
             captured.update(host=host, port=port, app=app)
             ready.set()
