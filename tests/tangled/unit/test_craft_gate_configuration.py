@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+PR_AUTHOR_GUARDED_JOBS = 5
 
 
 def test_local_ci_enforces_mutation_and_local_craftcov_reports() -> None:
@@ -43,6 +44,14 @@ def test_github_ci_keeps_mutation_and_reporting_jobs() -> None:
         "github.base_ref || 'main'",
     ):
         assert required in workflow
+
+
+def test_github_ci_skips_bot_prs_by_author_not_pushing_actor() -> None:
+    # Regression: a human "Update branch" on a Dependabot PR made github.actor non-bot, so the tidy gate ran on the bot commit.
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+
+    assert "github.actor" not in workflow
+    assert workflow.count("github.event.pull_request.user.login") == PR_AUTHOR_GUARDED_JOBS
 
 
 def test_local_ci_supports_a_fresh_mutation_campaign() -> None:
