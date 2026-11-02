@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from ster import store
 from ster.api import SSEBroadcaster, create_app
-from ster.viz_vowl import graph_from_query
+from tests.support.graph_of_query import graph_from_query
 
 E = "https://example.org/#"
 AUTH = {"Authorization": "Bearer t"}
@@ -79,18 +79,6 @@ def test_a_relation_the_model_does_not_type_is_drawn(tax):
 
     assert {n["label"] for n in g["nodes"]} == {"Alpha", "Rival"}
     assert [e["type"] for e in g["edges"]] == ["competesWith"]
-
-
-def test_a_context_entity_is_marked_read_only(tax):
-    """Dimmed for the same reason the model builder dims it: a node you cannot
-    edit must not look like one you can, whichever path drew it."""
-    loaded, _m, _c = tax
-
-    g = graph_from_query(loaded, CLASSES)
-    rival = next(n for n in g["nodes"] if n["label"] == "Rival")
-
-    assert rival["readOnly"] == 1
-    assert next(n for n in g["nodes"] if n["label"] == "Shop")["readOnly"] == 0
 
 
 def test_a_label_is_shown_as_a_name_not_a_literal(tax):

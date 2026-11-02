@@ -12,36 +12,11 @@ from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
 from ster.graph_api.naming import slugify, unique_uri
-from ster.model import Label, LabelType, OWLIndividual, OWLProperty, RDFClass, Taxonomy
+from ster.model import OWLIndividual, Taxonomy
+from tests.support.api_taxonomy import NS, make_taxonomy, uri
 
-NS = "https://example.org/onto#"
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
-
-
-def uri(name: str) -> str:
-    return NS + name
-
-
-def make_taxonomy() -> Taxonomy:
-    t = Taxonomy()
-    t.namespace_bindings[""] = NS
-    for name in ("Animal", "Dog", "Cat", "Tool", "Hammer"):
-        t.owl_classes[uri(name)] = RDFClass(
-            uri=uri(name),
-            labels=[Label(lang="en", value=name, type=LabelType.PREF)],
-        )
-    t.owl_classes[uri("Dog")].sub_class_of = [uri("Animal")]
-    t.owl_classes[uri("Cat")].sub_class_of = [uri("Animal")]
-    t.owl_classes[uri("Hammer")].sub_class_of = [uri("Tool")]
-    t.owl_properties[uri("uses")] = OWLProperty(
-        uri=uri("uses"),
-        prop_type="ObjectProperty",
-        labels=[Label(lang="en", value="uses", type=LabelType.PREF)],
-        domains=[uri("Dog")],
-        ranges=[uri("Hammer")],
-    )
-    return t
 
 
 @pytest.fixture
@@ -422,7 +397,7 @@ def test_root_with_root_param_calls_html_fn_with_uri():
     html_fn = MagicMock(return_value="<html/>")
     app = create_app(make_taxonomy(), TOKEN, SSEBroadcaster(), lambda _: None, html_fn=html_fn)
     TestClient(app).get("/", params={"root": uri("Dog")})
-    html_fn.assert_called_once_with(uri("Dog"), False, "")
+    html_fn.assert_called_once_with(uri("Dog"), False)
 
 
 def test_root_without_root_param_calls_html_fn_with_none():
@@ -431,7 +406,7 @@ def test_root_without_root_param_calls_html_fn_with_none():
     html_fn = MagicMock(return_value="<html/>")
     app = create_app(make_taxonomy(), TOKEN, SSEBroadcaster(), lambda _: None, html_fn=html_fn)
     TestClient(app).get("/")
-    html_fn.assert_called_once_with(None, False, "")
+    html_fn.assert_called_once_with(None, False)
 
 
 # ── graph page caching ─────────────────────────────────────────────────────────
@@ -446,7 +421,7 @@ def test_root_graph_page_is_not_cached():
         TOKEN,
         bc,
         lambda t: None,
-        html_fn=lambda root=None, full=False, sparql="": "<html>g</html>",
+        html_fn=lambda *_args: "<html>g</html>",
     )
     client = TestClient(app)
     r = client.get("/")

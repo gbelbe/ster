@@ -123,9 +123,5 @@ def test_a_graph_focused_on_one_entity_does_not() -> None:
     assert _remembers(api_token="t", root_uri="https://ex.org/A") is False
 
 
-def test_a_query_result_does_not() -> None:
-    assert _remembers(api_token="t", sparql="SELECT * WHERE { ?s ?p ?o }") is False
-
-
 def test_a_static_page_has_no_server_to_remember_with() -> None:
     assert _remembers() is False

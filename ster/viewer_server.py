@@ -81,13 +81,11 @@ class ApiServerViewer:
     def page_renderer(self, file_path: Path | None) -> Callable[..., str]:
         """The graph page renderer for *file_path*; the visualisation loads on its first call."""
 
-        def render(
-            taxonomy: Any, root_uri: str | None, token: str, full: bool = False, sparql: str = ""
-        ) -> str:
+        def render(taxonomy: Any, root_uri: str | None, token: str, full: bool = False) -> str:
             from .viz_vowl._render import render_vowl_html  # noqa: PLC0415
 
             return render_vowl_html(
-                taxonomy, file_path, api_token=token, root_uri=root_uri, full=full, sparql=sparql
+                taxonomy, file_path, api_token=token, root_uri=root_uri, full=full
             )
 
         return render

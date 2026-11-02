@@ -15,7 +15,7 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import run_query_on_taxonomy
-from ster.viz_vowl import graph_from_query
+from tests.support.graph_of_query import graph_from_query
 from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -229,12 +229,3 @@ def test_an_answer_that_is_not_rdf_is_the_graphs_error(servers):
 
     assert graph["nodes"] == []
     assert "RDF" in graph["error"]
-
-
-def test_a_select_asked_of_the_graph_view_on_a_live_session_is_told_it_is_not_a_graph(servers):
-    _server, taxonomy = _live(servers, _turtle(""))
-
-    graph = graph_from_query(taxonomy, "SELECT ?s WHERE { ?s ?p ?o } LIMIT 1")
-
-    assert graph["error"] == "The graph view draws a CONSTRUCT or DESCRIBE query."
-    assert graph["code"] == "query_error"

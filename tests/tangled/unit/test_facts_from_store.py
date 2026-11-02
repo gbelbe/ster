@@ -68,3 +68,44 @@ def test_the_prefixes_are_the_bindings_the_graph_was_given_and_names_are_written
 
     assert (("ex"), EX) in facts.prefixes
     assert facts.normalize(EX + "thing") == "ex:thing"
+
+
+SHAPE = (
+    PREFIX
+    + "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+    + "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+    + "ex:owns rdfs:domain ex:Person ; rdfs:range ex:Pet .\n"
+    + "ex:age rdfs:domain ex:Person ; rdfs:range xsd:integer .\n"
+    + "ex:orphan rdfs:domain ex:Person .\n"
+    + "ex:ann a ex:Person ; ex:owns ex:rex .\n"
+    + "ex:rex a ex:Pet .\n"
+)
+SHAPE_EXTRAS = {
+    "links": [{"predicate": "ex:owns", "from": "ex:Person", "to": "ex:Pet"}],
+    "attributes": [{"predicate": "ex:age", "from": "ex:Person", "to": "xsd:integer"}],
+    "examples": {"ex:Person": EX + "ann", "ex:Pet": EX + "rex"},
+    "not_read": [],
+}
+
+
+def test_a_store_tells_where_each_property_goes_and_an_example_of_each_type():
+    assert facts_of(SHAPE).extras == SHAPE_EXTRAS
+
+
+def test_a_graph_tells_the_same_shape_as_a_store():
+    from rdflib import Graph
+
+    graph = Graph()
+    graph.parse(data=SHAPE, format="turtle")
+
+    assert mc._facts_from_graph(graph).extras == SHAPE_EXTRAS
+
+
+def test_a_domain_or_range_that_is_a_text_is_no_shape():
+    facts = facts_of(
+        PREFIX
+        + "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+        + "ex:p rdfs:domain 'text' ; rdfs:range 'text' .\n"
+    )
+
+    assert facts.extras["links"] == [] and facts.extras["attributes"] == []

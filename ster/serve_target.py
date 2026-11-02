@@ -75,16 +75,9 @@ class FileTarget:
 
         file_path = self.file_path
 
-        def render(
-            taxonomy: Any, root_uri: str | None, api_token: str, full: bool, sparql: str
-        ) -> str:
+        def render(taxonomy: Any, root_uri: str | None, api_token: str, full: bool) -> str:
             return render_vowl_html(
-                taxonomy,
-                file_path,
-                api_token=api_token,
-                root_uri=root_uri,
-                full=full,
-                sparql=sparql,
+                taxonomy, file_path, api_token=api_token, root_uri=root_uri, full=full
             )
 
         return render

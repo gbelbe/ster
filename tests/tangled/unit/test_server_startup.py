@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import threading
 import urllib.request
+from http import HTTPStatus
 from unittest.mock import patch
 
 import pytest
 
 from ster import server_settings
 from ster.model import RDFClass, Taxonomy
+
+CONFIGURED_PORT = 9111  # the port the saved configuration names
+SAVED_PORT = 9333  # the port the saved configuration names, for the serve tests
+EXPLICIT_PORT = 9444  # the port --port asks for
 
 pytestmark = pytest.mark.server_own  # noqa: V107  # pytest reads it
 
@@ -101,8 +106,8 @@ def _mock_uvicorn_start(monkeypatch, tmp_path, url: str, port: int) -> dict:
 
 
 def test_start_api_server_uses_configured_port(monkeypatch, tmp_path):
-    captured = _mock_uvicorn_start(monkeypatch, tmp_path, "http://127.0.0.1", 9111)
-    assert captured["port"] == 9111
+    captured = _mock_uvicorn_start(monkeypatch, tmp_path, "http://127.0.0.1", CONFIGURED_PORT)
+    assert captured["port"] == CONFIGURED_PORT
 
 
 def test_start_api_server_uses_configured_host(monkeypatch, tmp_path):
@@ -148,18 +153,18 @@ def _mock_serve(monkeypatch, tmp_path, cfg_port: int, explicit_port: int | None 
 
 
 def test_serve_uses_configured_port(monkeypatch, tmp_path):
-    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=9333)
-    assert captured["port"] == 9333
+    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=SAVED_PORT)
+    assert captured["port"] == SAVED_PORT
 
 
 def test_serve_uses_configured_host(monkeypatch, tmp_path):
-    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=9333)
+    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=SAVED_PORT)
     assert captured["host"] == "127.0.0.1"
 
 
 def test_serve_explicit_port_overrides_config(monkeypatch, tmp_path):
-    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=9333, explicit_port=9444)
-    assert captured["port"] == 9444
+    captured = _mock_serve(monkeypatch, tmp_path, cfg_port=SAVED_PORT, explicit_port=EXPLICIT_PORT)
+    assert captured["port"] == EXPLICIT_PORT
 
 
 # ── real server integration test ──────────────────────────────────────────────
@@ -181,7 +186,7 @@ def test_real_server_responds_on_configured_port(monkeypatch, tmp_path):
         headers={"Authorization": "Bearer test-token"},
     )
     with urllib.request.urlopen(req, timeout=5) as resp:
-        assert resp.status == 200
+        assert resp.status == HTTPStatus.OK
 
 
 def test_start_api_server_reports_failure_when_uvicorn_cannot_bind(monkeypatch, tmp_path):
@@ -242,8 +247,8 @@ def test_serve_binds_a_landing_page_that_matches_how_it_is_called() -> None:
     assert "def html_fn(" not in source
 
 
-def test_the_shared_landing_page_binding_takes_root_full_and_query() -> None:
-    """The three arguments _graph_html_response passes, positionally."""
+def test_the_shared_landing_page_binding_takes_root_and_full() -> None:
+    """The two arguments _graph_html_response passes, positionally."""
     import inspect
 
     from ster.api_server import _make_html_fn
@@ -254,13 +259,13 @@ def test_the_shared_landing_page_binding_takes_root_full_and_query() -> None:
 
     seen: list[tuple] = []
 
-    def renderer(tax, root_uri, token, full, sparql):  # noqa: ANN001, ANN202
-        seen.append((root_uri, token, full, sparql))
+    def renderer(tax, root_uri, token, full):  # noqa: ANN001, ANN202
+        seen.append((root_uri, token, full))
         return "<html/>"
 
     html_fn = _make_html_fn(_App, renderer, "tok")
-    assert html_fn("some:uri", True, "SELECT *") == "<html/>"
-    assert seen == [("some:uri", "tok", True, "SELECT *")]
+    assert html_fn("some:uri", True) == "<html/>"
+    assert seen == [("some:uri", "tok", True)]
     # and the defaults the route relies on
     params = inspect.signature(html_fn).parameters
-    assert list(params) == ["root_uri", "full", "sparql"]
+    assert list(params) == ["root_uri", "full"]

@@ -180,7 +180,6 @@ only_mutate = [
     "ster/live_source.py",
     "ster/query_fault.py",
     "ster/live_guard.py",
-    "ster/query_graph.py",
     "ster/live_vocabulary.py",
     "ster/live_schema.py",
 ]
@@ -538,8 +537,8 @@ allow_indirect_imports = true
 # The visualisations (graph, map, timeline) sit below the query side: nothing in them reaches the SPARQL
 # sources, the shaping or the MCP layer. Measured at 1 import when this contract was added (below), so it only keeps
 # it true while the viz tools are moved behind their own contract (docs/architecture/implementation-plan.md,
-# phase 0). Direct imports only, as for the contracts above. One import is known and ignored: the graph view
-# builds its graph by running a query (viz_vowl/_from_query.py); it goes when the graph tool moves (phase 4).
+# phase 0). Direct imports only, as for the contracts above. The graph tool took over the one import the graph
+# view needed (it asks the server's own query route), so nothing is ignored any more.
 [[tool.importlinter.contracts]]
 name = "the visualisations import no query or MCP module"
 type = "forbidden"
@@ -552,7 +551,6 @@ forbidden_modules = [
     "ster.live_source", "ster.live_schema", "ster.live_vocabulary", "ster.sparql_endpoint",
     "ster.sparql_run", "ster.sparql_query", "ster.query_shaping", "ster.agent_view", "ster.query_trace",
 ]
-ignore_imports = ["ster.viz_vowl._from_query -> ster.sparql_query"]
 allow_indirect_imports = true
 
 # The MCP layer names no view and loads no viz adapter: a query service runs with none installed, and the

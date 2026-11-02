@@ -32,9 +32,8 @@ if TYPE_CHECKING:
 # A renderer for the server's HTML landing pages: (taxonomy, root_uri, token) -> html.
 # Injected by the caller so this module stays free of any front-end feature
 # (the VOWL graph passes ``render_vowl_html``; the MCP server passes nothing).
-# (taxonomy, root_uri, token, full, sparql) — the last is a CONSTRUCT to draw
-# instead of walking the model, as /viz?q= and /map?q= both take.
-HtmlRenderer = Callable[[Any, str | None, str, bool, str], str]
+# (taxonomy, root_uri, token, full): the model's graph page; a query result is drawn by the graph tool.
+HtmlRenderer = Callable[[Any, str | None, str, bool], str]
 
 # The key the published model lives under in ``app.state._ster``; named once
 # so the six places that read or republish it cannot drift apart.
@@ -244,8 +243,8 @@ def _make_html_fn(app: Any, renderer: HtmlRenderer, token: str) -> Callable[...,
     ``push_taxonomy`` updates rather than freezing the one it started with.
     """
 
-    def html_fn(root_uri: str | None = None, full: bool = False, sparql: str = "") -> str:
-        return renderer(app.state._ster[_LIT_TAXONOMY], root_uri, token, full, sparql)
+    def html_fn(root_uri: str | None = None, full: bool = False) -> str:
+        return renderer(app.state._ster[_LIT_TAXONOMY], root_uri, token, full)
 
     return html_fn
 

@@ -332,7 +332,7 @@ def _graph_html_response(
     if render is None:
         raise HTTPException(status_code=501, detail="No HTML renderer configured")
     return HTMLResponse(
-        render(root_uri, full, ""), headers={"Cache-Control": "no-cache, no-store, must-revalidate"}
+        render(root_uri, full), headers={"Cache-Control": "no-cache, no-store, must-revalidate"}
     )
 
 

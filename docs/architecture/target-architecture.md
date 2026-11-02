@@ -39,7 +39,7 @@ A measurement of the static imports between groups of `ster/` modules (imports i
 | From to | Imports | What it tells us |
 |---|---|---|
 | query / MCP to viz | **4** | A very small seam: `view_links` and `time_shapes`, used by `mcp_context`, `mcp_server`, `mcp_views`. This is what stops query-graph from running without the viz. |
-| viz to query / MCP | **1** | Nearly clean: only `viz_vowl/_from_query.py` imports `sparql_query` (the graph view runs a query to build its graph). An import contract now keeps it at that one. |
+| viz to query / MCP | **0** | Clean: the graph view no longer runs a query; the graph tool asks the server's own query route. An import contract keeps it at zero. |
 | TUI to viz | **11** | `geo_shapes`, `time_shapes`, `viz_shared`, `viz_vowl` (and its `_claim`, `_render`) used by the TUI's actions and query screen. |
 | viz to `api` / `api_server` | **5** | The pages reach into the server's lifecycle and settings. |
 | `api` to viz | **8** | `api.py` serves the pages itself and imports their renderers. |

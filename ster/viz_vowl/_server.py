@@ -258,11 +258,10 @@ def _vowl_html(
     root_uri: str | None,
     token: str,
     full: bool = False,
-    sparql: str = "",
 ) -> str:
     """Render the VOWL landing page for the background server."""
     return _render.render_vowl_html(
-        taxonomy, _api_file_path, api_token=token, root_uri=root_uri, full=full, sparql=sparql
+        taxonomy, _api_file_path, api_token=token, root_uri=root_uri, full=full
     )
 
 

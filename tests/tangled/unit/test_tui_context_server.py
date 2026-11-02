@@ -68,9 +68,9 @@ def test_the_graph_page_renderer_loads_the_visualisation_only_when_called(monkey
     import ster.viz_vowl._render as vowl_render
 
     monkeypatch.setattr(vowl_render, "render_vowl_html", fake_render)
-    assert render("TAX", "urn:root", "tok", True, "SELECT 1") == "<html>g</html>"
+    assert render("TAX", "urn:root", "tok", True) == "<html>g</html>"
     assert seen["api_token"] == "tok" and seen["root_uri"] == "urn:root"
-    assert seen["full"] is True and seen["sparql"] == "SELECT 1"
+    assert seen["full"] is True
 
 
 def test_start_context_server_reports_failure_without_raising(monkeypatch):

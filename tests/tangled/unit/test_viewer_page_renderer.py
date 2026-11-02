@@ -11,13 +11,12 @@ from ster.viewer_server import ApiServerViewer
 FILE = Path("zoo.ttl")
 ROOT = "https://example.org/zoo#Animal"
 TOKEN = "tok"
-SPARQL = "SELECT 1"
 
 
 def test_a_server_that_is_not_there_renders_an_empty_page() -> None:
     render = NoViewerServer().page_renderer(FILE)
 
-    assert render("TAX", ROOT, TOKEN, True, SPARQL) == ""
+    assert render("TAX", ROOT, TOKEN, True) == ""
 
 
 def test_the_real_server_renders_the_page_for_its_file_with_what_it_was_asked(monkeypatch) -> None:
@@ -29,7 +28,7 @@ def test_the_real_server_renders_the_page_for_its_file_with_what_it_was_asked(mo
 
     monkeypatch.setattr(vowl_render, "render_vowl_html", fake)
 
-    page = ApiServerViewer().page_renderer(FILE)("TAX", ROOT, TOKEN, True, SPARQL)
+    page = ApiServerViewer().page_renderer(FILE)("TAX", ROOT, TOKEN, True)
 
     assert page == "<html>zoo</html>"
     assert seen == {
@@ -38,11 +37,10 @@ def test_the_real_server_renders_the_page_for_its_file_with_what_it_was_asked(mo
         "api_token": TOKEN,
         "root_uri": ROOT,
         "full": True,
-        "sparql": SPARQL,
     }
 
 
-def test_the_page_defaults_to_the_whole_graph_with_no_query(monkeypatch) -> None:
+def test_the_page_defaults_to_the_whole_graph(monkeypatch) -> None:
     seen: dict = {}
     monkeypatch.setattr(
         vowl_render, "render_vowl_html", lambda taxonomy, path, **kwargs: seen.update(kwargs) or ""
@@ -50,4 +48,4 @@ def test_the_page_defaults_to_the_whole_graph_with_no_query(monkeypatch) -> None
 
     ApiServerViewer().page_renderer(None)("TAX", None, TOKEN)
 
-    assert (seen["full"], seen["sparql"], seen["root_uri"]) == (False, "", None)
+    assert (seen["full"], seen["root_uri"]) == (False, None)

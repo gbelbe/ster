@@ -61,39 +61,3 @@ def test_the_graph_url_percent_encodes_the_query():
     url = query.graph_url("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }")
 
     assert " " not in url.split("?q=", 1)[1]
-
-
-def test_a_query_replaces_the_model_walk_in_the_rendered_page():
-    """The page renders whichever payload it is given without knowing which
-    produced it — the same property /api/graph?q relies on."""
-    import json
-    import re
-
-    from ster import store
-    from ster.viz_vowl import render_vowl_html
-
-    taxonomy = store.load("ster/tui/demo.ttl")
-
-    def _payload(page: str) -> dict:
-        match = re.search(r"__STER_GRAPH__\s*=\s*(\{)", page)
-        start, depth = match.start(1), 0
-        for end in range(start, len(page)):
-            if page[end] == "{":
-                depth += 1
-            elif page[end] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-        return json.loads(page[start : end + 1])["data"]
-
-    model = _payload(render_vowl_html(taxonomy, "demo.ttl", api_token="t"))
-    queried = _payload(
-        render_vowl_html(
-            taxonomy,
-            "demo.ttl",
-            api_token="t",
-            sparql="CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 5",
-        )
-    )
-
-    assert model["nodes"] != queried["nodes"], "the query drove the page"
