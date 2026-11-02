@@ -4,26 +4,34 @@ Measured on `main` at `c8dc365` (2026-10-20) with `python scripts/import_footpri
 CI prints the same report on every PR (job "Static checks", step summary), so each step of
 [the implementation plan](implementation-plan.md) can be compared with this table.
 
-| Measure | Baseline (2026-10-20) | After phases 1 to 5 (2026-11-01, `main` at `ff18bcc`) | Target | Phase that moves it |
-|---|---|---|---|---|
-| ster modules | 306 | 364 | n/a | n/a |
-| Largest cycle group (modules that import each other) | 106 | 111 | at most 106, then falling | 2, 4, 5 |
-| Modules a test run loads through `tests/conftest.py` | 264 | 301 (the largest conftest) | far below | 3 |
-| Reach of a test file (median / max) | 264 / 301 | 301 / 341 | median under 60 | 3 |
-| Test files that reach 100 modules or fewer, without `conftest` | 176 | 213 | grows with every brick | 3 |
-| Test files | 491 | 584 | n/a | n/a |
-| Import contracts kept | 10 (with #388) | 22 | grows each phase | every phase |
-| TUI imports of a viz module (the plan counted 11; 15 import statements) | 11 | 0 (held by a contract and a clean-process test) | 0 | 5 |
-| `api.py` imports of a viz module | 8 | 1 (`viz_vowl`, the editor's own graph page) plus the contract and registry | falling | 4 |
+| Measure | Baseline (2026-10-20) | After phases 1 to 5 (2026-11-01, `main` at `ff18bcc`) | After the TUI cycle work (2026-11-02, `main` at `f1d647d`) | Target | Phase that moves it |
+|---|---|---|---|---|---|
+| ster modules | 306 | 364 | 364 | n/a | n/a |
+| Largest cycle group (modules that import each other) | 106 | 111 | **23** (all in `ster.tui.app`) | at most 106, then falling | 2, 4, 5 |
+| Modules a test run loads through `tests/conftest.py` | 264 | 301 (the largest conftest) | 168 | far below | 3 |
+| Reach of a test file (median / max) | 264 / 301 | 301 / 341 | 168 / 340 | median under 60 | 3 |
+| Test files that reach 100 modules or fewer, without `conftest` | 176 | 213 | 298 | grows with every brick | 3 |
+| Test files | 491 | 584 | 589 | n/a | n/a |
+| Import contracts kept | 10 (with #388) | 22 | 24 | grows each phase | every phase |
+| TUI imports of a viz module (the plan counted 11; 15 import statements) | 11 | 0 (held by a contract and a clean-process test) | 0 (held) | 0 | 5 |
+| `api.py` imports of a viz module | 8 | 1 (`viz_vowl`, the editor's own graph page) plus the contract and registry | 1 (unchanged) | falling | 4 |
 
 How the second column reads (an honest reading, not a pass mark). The coupling the plan set out to cut is cut where it
 was counted: no viz module is imported by the TUI or by the MCP layer, the editor core imports no store and no
 adapter, and the four viz tools plug in through one contract and can each be switched off. The measures that stand for
-*test isolation* have **not** moved yet: the median test file still reaches 301 of 364 modules, and the largest cycle
+*test isolation* had **not** moved yet in the second column: the median test file still reaches 301 of 364 modules, and the largest cycle
 group grew from 106 to 111. Both have the same cause: the TUI package is one cycle (75 of its modules, with `nav`,
 `plugins`, `viz_vowl` and a few others), and the seams added in phase 5 (`view_catalog`, `view_actions`, `repository`)
-live in it, while most tests are still the tangled ones that load everything through their conftest. Cutting the TUI
-cycle and moving the tangled tests into bricks is what moves them; neither is done.
+live in it, while most tests are still the tangled ones that load everything through their conftest.
+
+The third column: the TUI cycle has since been cut in two steps (`nav` moved below the TUI, #483; the entry points moved out of
+`ster/tui/__init__.py` into `_launch.py`, #487, which stopped every `ster.tui.X` from reaching the app). The largest
+cycle group fell from 111 to 23 modules, all inside `ster.tui.app`, the median test reach from 301 to 168, and the
+test files that stand alone from 213 to 298. What is left: most tests are still the tangled ones that load everything
+through their conftest (median 168, max 340), the TUI still imports `ster.store` directly in about eight modules, and
+the foundation modules (`ster.model`, `ster.paths`, `ster.exceptions`, `ster.domain.skos`) stay reachable from 60 to 67%
+of the tests, which is what makes a change to an unmutated module stale so many mutation verdicts. Moving the tangled
+tests into bricks is the next lever.
 
 How to read it: a median test reach of 264 of 306 means almost any change can affect almost any
 test, so none can be skipped safely. Phase 3 lowers that by giving each brick its own conftest;
