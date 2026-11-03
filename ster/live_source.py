@@ -67,6 +67,8 @@ def _failed(fault: Failure) -> Answer:
 class LiveSource:
     """Queries run on the endpoint itself, each waiting up to :data:`LIVE_TIMEOUT_S` whatever the caller's *timeout*."""
 
+    live = True
+
     def __init__(self, source: EndpointSource, wait: float | None = None) -> None:
         self._source = source
         self._wait = LIVE_TIMEOUT_S if wait is None else wait

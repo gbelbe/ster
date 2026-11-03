@@ -31,7 +31,13 @@ class Answer:
 
 
 class GraphSource(Protocol):
-    """Runs a read-only query and returns one window of its rows. *window* None means every row."""
+    """Runs a read-only query and returns one window of its rows. *window* None means every row.
+
+    *live* tells whether the graph stays at an endpoint instead of being held here: the few places that answer
+    differently for the two ask the source, and do not look for the endpoint themselves.
+    """
+
+    live: bool
 
     def run(self, query: str, window: Window | None, timeout: float | None) -> Answer: ...
 
@@ -48,6 +54,8 @@ def bounded(source: GraphSource, seconds: float) -> GraphSource:
 
 class LocalSource:
     """A graph held in memory: the whole result is computed, then the window is cut from it."""
+
+    live = False
 
     def __init__(self, taxonomy: Taxonomy) -> None:
         self._taxonomy = taxonomy

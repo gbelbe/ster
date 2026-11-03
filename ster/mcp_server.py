@@ -311,7 +311,7 @@ def _run_with_prefixes(
     and helped only if it says a prefix is missing: its prefixes are read after that first run, as they always
     were, so the answer a file gives does not change.
     """
-    if live_endpoint_of(tax) is not None:
+    if source_of(tax).live:
         prefixes = _prefix_table(tax)
         declared = declare_prefixes(query, prefixes)
         payload = _sparql(tax, call, declared, window)
@@ -336,7 +336,7 @@ def _agent_answer(tax: Taxonomy, call: CallContext, args: dict) -> dict[str, Any
     if _ERROR in payload:
         return payload
     shaped = agent_view.shape_answer(payload, prefixes)
-    if live_endpoint_of(tax) is not None:
+    if source_of(tax).live:
         shaped = _with_declared_terms(shaped, tax, declared, prefixes)
     elif not shaped["rows"]:
         shaped = _with_unknown_terms(shaped, tax, declared, prefixes)
@@ -534,7 +534,7 @@ def _handle_initialize(params: dict, _tax: Taxonomy, _call: CallContext) -> dict
 
 
 def _handle_tools_list(_params: dict, tax: Taxonomy, call: CallContext) -> dict[str, Any]:
-    tools = for_endpoint(TOOLS) if live_endpoint_of(tax) is not None else TOOLS
+    tools = for_endpoint(TOOLS) if source_of(tax).live else TOOLS
     return {"tools": [*tools, *mcp_viz.show_tools(call.viz)]}
 
 

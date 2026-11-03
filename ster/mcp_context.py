@@ -275,7 +275,7 @@ def vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     answer. Same lifetime as the other per-model caches: a reload or a mutation
     builds a new Taxonomy and the count goes with the old one.
     """
-    if live_endpoint_of(taxonomy) is not None:
+    if source_of(taxonomy).live:
         return _live_vocabulary(
             taxonomy
         )  # remembered for a lifetime of its own, by live_vocabulary
@@ -545,7 +545,7 @@ def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
         "languages": facts.languages,
         **facts.extras,
     }
-    if live_endpoint_of(taxonomy) is not None:
+    if source_of(taxonomy).live:
         # an endpoint declares rdfs:subClassOf as a property whether or not its classes use it: until the
         # hierarchy is read, naming one would be a guess
         del answer["hierarchy_predicates"]
