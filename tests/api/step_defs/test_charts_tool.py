@@ -85,4 +85,4 @@ def then_vendored(ctx: dict) -> None:
     served = hashlib.sha512(ctx[RESPONSE].content).digest().hex()
     shipped = hashlib.sha512(Path(ASSETS, manifest["chart.js"]["file"]).read_bytes()).digest().hex()
     assert served == shipped
-    assert manifest["chart.js"]["version"] == "4.4.1"
+    assert manifest["chart.js"]["version"] == "4.6.1"

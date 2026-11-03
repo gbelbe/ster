@@ -55,7 +55,7 @@ def _cytoscape_script_tag() -> str:
     return f"{_LIT_SCRIPT_OPEN}{cy_path.read_text()}{_LIT_SCRIPT_CLOSE}"
 
 
-_D3_HIERARCHY_VERSION = "3.1.2"
+_D3_HIERARCHY_VERSION = "3.1.3"
 
 _D3_HIERARCHY_CDN = (
     f"https://cdn.jsdelivr.net/npm/d3-hierarchy@{_D3_HIERARCHY_VERSION}/dist/d3-hierarchy.min.js"
@@ -85,7 +85,7 @@ def _d3_hierarchy_script_tag() -> str:
     return f"{_LIT_SCRIPT_OPEN}{d3_path.read_text()}{_LIT_SCRIPT_CLOSE}"
 
 
-_D3_PATH_VERSION = "3.1.0"
+_D3_PATH_VERSION = "3.1.1"
 
 _D3_PATH_CDN = f"https://cdn.jsdelivr.net/npm/d3-path@{_D3_PATH_VERSION}/dist/d3-path.min.js"
 
@@ -110,7 +110,7 @@ def _d3_path_script_tag() -> str:
     return f"{_LIT_SCRIPT_OPEN}{d3_path_path.read_text()}{_LIT_SCRIPT_CLOSE}"
 
 
-_D3_SHAPE_VERSION = "3.2.0"
+_D3_SHAPE_VERSION = "3.2.1"
 
 _D3_SHAPE_CDN = f"https://cdn.jsdelivr.net/npm/d3-shape@{_D3_SHAPE_VERSION}/dist/d3-shape.min.js"
 

@@ -66,13 +66,9 @@ PORT_REUSE: Final = "reuse"  # a suitable server is already up at ``PortClaim.ur
 PORT_BLOCKED: Final = "blocked"  # not ours to free, or declined; ``PortClaim.message`` says why  # noqa: V107  # adapters implement it
 
 
-HOLDER_SERVER: Final = (
-    "server"  # a ``ster serve``: a view, safe to replace  # noqa: V107  # adapters implement it
-)
+HOLDER_SERVER: Final = "server"  # a ``ster serve``: a view, safe to replace  # noqa: V107  # adapters implement it
 HOLDER_EDITOR: Final = "editor"  # an interactive ster session: someone is working in it  # noqa: V107  # adapters implement it
-HOLDER_FOREIGN: Final = (
-    "foreign"  # not ster at all: never ours to close  # noqa: V107  # adapters implement it
-)
+HOLDER_FOREIGN: Final = "foreign"  # not ster at all: never ours to close  # noqa: V107  # adapters implement it
 
 
 @dataclass(frozen=True)
@@ -81,9 +77,7 @@ class PortHolder:
 
     pid: int  # noqa: V107  # adapters implement it
     command: str  # noqa: V107  # adapters implement it
-    kind: (
-        str  # HOLDER_SERVER, HOLDER_EDITOR or HOLDER_FOREIGN  # noqa: V107  # adapters implement it
-    )
+    kind: str  # HOLDER_SERVER, HOLDER_EDITOR or HOLDER_FOREIGN  # noqa: V107  # adapters implement it
     message: str  # a clause, read after a caller's own prefix such as "Couldn't open the graph: "  # noqa: V107  # adapters implement it
 
 
