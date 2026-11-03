@@ -7,7 +7,7 @@
 #
 # The npm manifest is not a build input — ster has no bundler, and the libraries
 # are fetched from a CDN at first use and cached. package.json is the manifest of
-# record for them, and tests/tangled/unit/test_browser_dependencies.py fails if a version
+# record for them, and tests/tooling/unit/test_browser_dependencies.py fails if a version
 # there and the constant in the Python source ever disagree. So a Dependabot PR
 # here is a real signal: it means a library moved, and the Python constant has to
 # move with it.

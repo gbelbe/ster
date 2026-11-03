@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from ster.sparql_query import _sandbox
 from tests.support.marks import module_marks
-from tests.tangled.conftest import skips_the_sandbox
+from tests.support.query_sandbox import skips_the_sandbox
 
 
 def test_a_mutation_marked_test_skips_the_sandbox() -> None:

@@ -188,7 +188,7 @@ the pull-request checklist); see [AGENTS.md](AGENTS.md) for the full version.
    change the design, and apply **YAGNI** to cut scope to the simplest thing
    that works.
 2. **Test-first / BDD** — write the Gherkin `.feature` (`tests/features/`) and
-   unit tests (in the brick they test, `tests/<brick>/`; `tests/tangled/` when they need several) before the implementation. Changed lines must be
+   unit tests (in the brick they test, `tests/<brick>/`) before the implementation. Changed lines must be
    ≥ 90% covered *(enforced by `diff-cover`)*, and every `.feature` must be
    bound to a test *(enforced)*.
 3. **Bug fixes** — add a regression test that fails before the fix, plus the

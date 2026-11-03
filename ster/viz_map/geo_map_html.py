@@ -973,7 +973,7 @@ function findMeasure(cols, data) {
    no value in any result column. Reading rows[null] for one threw a TypeError
    out of draw(), and the whole map came back empty with nothing on screen to
    say why. Defined before its first use, and used for every row lookup. */
-/* @filters-begin: tests/tangled/unit/test_map_filter_applicability.py runs everything up to
+/* @filters-begin: tests/viz/test_map_filter_applicability.py runs everything up to
    @filters-end in node. Keep this span free of the DOM and of Leaflet. */
 /* A place passes the filter when it satisfies every *active* facet that can apply
    to it. Within one facet the chosen values are alternatives; across facets they

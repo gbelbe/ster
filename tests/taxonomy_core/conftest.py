@@ -11,3 +11,7 @@ from tests.support.taxonomies import (  # noqa: F401  # fixtures
     taxonomy,
     tmp_ttl,
 )
+from tests.support.terminal import (  # noqa: F401  # autouse fixtures
+    _a_terminal_is_present,
+    _plain_help_output,
+)

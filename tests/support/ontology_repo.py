@@ -9,6 +9,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 UTF_8 = "utf-8"
 
 ONTOLOGY = "onto.ttl"
@@ -60,3 +62,9 @@ class RepoBuilder:
 
     def tag(self, name: str) -> None:
         self._git("tag", name)
+
+
+@pytest.fixture  # noqa: V103  # pytest finds it by name
+def ontology_repo(tmp_path):
+    """A throw-away git repository with a tracked ontology file (semanticdiff)."""
+    return RepoBuilder(tmp_path / "repo")

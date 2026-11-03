@@ -2,7 +2,7 @@
 
 Like the other map tests these read the served page's source; see the note atop
 tests/tangled/unit/test_map_navigation.py for why that is a weak instrument, and
-tests/tangled/unit/test_map_page_syntax.py for the parse check that backs it up.
+tests/viz/test_map_page_syntax.py for the parse check that backs it up.
 """
 
 from __future__ import annotations

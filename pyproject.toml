@@ -186,55 +186,55 @@ only_mutate = [
 pytest_add_cli_args_test_selection = [
     "tests/taxonomy_store/test_context_files.py",
     "tests/taxonomy_store/test_context_load_cache.py",
-    "tests/tangled/unit/test_mcp_context.py",
-    "tests/tangled/unit/test_mcp_server.py",
+    "tests/mcp/unit/test_mcp_context.py",
+    "tests/api/unit/test_mcp_server.py",
     "tests/taxonomy_store/test_context_schema_graph.py",
     "tests/taxonomy_store/test_load_progress_and_cache.py",
     "tests/taxonomy_store/test_promote_residue.py",
-    "tests/tangled/unit/test_mcp_tool_journal.py",
-    "tests/tangled/unit/test_query_endpoint.py",
-    "tests/tangled/unit/test_query_failures_recorded.py",
-    "tests/tangled/unit/test_untraced_calls.py",
-    "tests/tangled/unit/test_query_trace_agent.py",
-    "tests/tangled/unit/test_sparql_view_parity.py",
-    "tests/tangled/unit/test_sparql_payload_trace.py",
-    "tests/tangled/unit/test_sparql_run.py",
-    "tests/tangled/unit/test_run_query.py",
-    "tests/tangled/unit/test_graph_source_contract.py",
-    "tests/tangled/unit/test_mcp_agent_profile.py",
-    "tests/tangled/unit/test_mcp_tools_call_errors.py",
-    "tests/tangled/unit/test_mcp_call_arguments.py",
-    "tests/tangled/unit/test_mcp_show_tools.py",
-    "tests/tangled/unit/test_mcp_protocol.py",
-    "tests/tangled/unit/test_timeline_answer.py",
-    "tests/tangled/unit/test_read_only_guard.py",
-    "tests/tangled/unit/test_tool_result_payload.py",
-    "tests/tangled/unit/test_token_usage_normalise.py",
-    "tests/tangled/unit/test_facts_from_store.py",
+    "tests/mcp/unit/test_mcp_tool_journal.py",
+    "tests/api/unit/test_query_endpoint.py",
+    "tests/mcp/unit/test_query_failures_recorded.py",
+    "tests/mcp/unit/test_untraced_calls.py",
+    "tests/mcp/unit/test_query_trace_agent.py",
+    "tests/api/unit/test_sparql_view_parity.py",
+    "tests/api/unit/test_sparql_payload_trace.py",
+    "tests/mcp/unit/test_sparql_run.py",
+    "tests/api/unit/test_run_query.py",
+    "tests/query/test_graph_source_contract.py",
+    "tests/mcp/unit/test_mcp_agent_profile.py",
+    "tests/mcp/unit/test_mcp_tools_call_errors.py",
+    "tests/mcp/unit/test_mcp_call_arguments.py",
+    "tests/mcp/unit/test_mcp_show_tools.py",
+    "tests/mcp/unit/test_mcp_protocol.py",
+    "tests/mcp/unit/test_timeline_answer.py",
+    "tests/mcp/unit/test_read_only_guard.py",
+    "tests/mcp/unit/test_tool_result_payload.py",
+    "tests/mcp/unit/test_token_usage_normalise.py",
+    "tests/mcp/unit/test_facts_from_store.py",
     "tests/query/test_query_shaping.py",
-    "tests/tangled/unit/test_schema_check.py",
+    "tests/query/test_schema_check.py",
     "tests/query/test_agent_view.py",
     "tests/live/test_live_source.py",
-    "tests/tangled/unit/test_live_breaker.py",
-    "tests/tangled/unit/test_live_engine_errors.py",
+    "tests/editor/unit/test_live_breaker.py",
+    "tests/editor/unit/test_live_engine_errors.py",
     "tests/live/test_query_fault.py",
-    "tests/tangled/unit/test_live_graph_construct.py",
-    "tests/tangled/unit/test_run_sparql_guidance.py",
-    "tests/tangled/unit/test_live_vocabulary.py",
-    "tests/tangled/unit/test_live_session.py",
+    "tests/editor/unit/test_live_graph_construct.py",
+    "tests/mcp/unit/test_run_sparql_guidance.py",
+    "tests/mcp/unit/test_live_vocabulary.py",
+    "tests/cli/unit/test_live_session.py",
     "tests/live/test_declared_terms.py",
-    "tests/tangled/unit/test_knowledge_contract.py",
-    "tests/tangled/unit/test_live_entity.py",
-    "tests/tangled/unit/test_live_overview.py",
-    "tests/tangled/unit/test_live_run_sparql.py",
-    "tests/tangled/unit/test_live_search.py",
-    "tests/tangled/unit/test_live_tool_descriptions.py",
+    "tests/editor/unit/test_knowledge_contract.py",
+    "tests/editor/unit/test_live_entity.py",
+    "tests/editor/unit/test_live_overview.py",
+    "tests/editor/unit/test_live_run_sparql.py",
+    "tests/editor/unit/test_live_search.py",
+    "tests/mcp/unit/test_live_tool_descriptions.py",
     "tests/live/test_generated_prefixes.py",
-    "tests/tangled/unit/test_live_prefixes.py",
+    "tests/editor/unit/test_live_prefixes.py",
     "tests/live/test_entity_view.py",
-    "tests/tangled/unit/test_live_hierarchy.py",
-    "tests/tangled/unit/test_type_vocabulary.py",
-    "tests/tangled/unit/test_live_schema_progress.py",
+    "tests/editor/unit/test_live_hierarchy.py",
+    "tests/editor/unit/test_type_vocabulary.py",
+    "tests/endpoint/test_live_schema_progress.py",
     "-m",
     "mutation",
 ]
@@ -597,23 +597,23 @@ allow_indirect_imports = true
 
 # Tests by brick (phase 3, step 3.2). A brick's tests import their own code, tests/support and nothing else
 # of the tests, so a change selects a brick's tests from the import graph and the brick runs alone
-# (pytest tests/<brick> --confcutdir=tests/<brick>). tests/tangled holds what cannot stand alone yet.
+# (pytest tests/<brick> --confcutdir=tests/<brick>). a brick's folder holds its tests; the heavy ones (tui, cli, api, mcp, editor) take every fixture from tests/support/all_fixtures.py.
 [[tool.importlinter.contracts]]
 name = "a brick's tests import no other brick's tests"
 type = "independence"
 modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
 ]
 
 [[tool.importlinter.contracts]]
-name = "no brick's tests import the tangled ones"
+name = "no brick's tests import the root conftest"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.support",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor", "tests.support",
 ]
-forbidden_modules = ["tests.tangled", "tests.conftest"]
+forbidden_modules = ["tests.conftest"]
 
 [[tool.importlinter.contracts]]
 name = "the shared test helpers import no brick's tests"
@@ -621,7 +621,7 @@ type = "forbidden"
 source_modules = ["tests.support"]
 forbidden_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
 ]
 
 # What a brick's tests may load of ster: no adapter, so a change in the web server, the terminal editor, the
@@ -651,5 +651,22 @@ unmutated-change = "defer"
 regression-floor = 90
 
 [tool.craft-gate.bdd]
-# the scenarios are bound to their steps in tests/tangled/step_defs; tests/features holds the .feature files
-paths = ["tests/features", "tests/tangled/step_defs"]
+# the scenarios are bound to their steps in tests/<brick>/step_defs; tests/features holds the .feature files
+paths = [
+    "tests/features",
+    "tests/api/step_defs",
+    "tests/cli/step_defs",
+    "tests/editor/step_defs",
+    "tests/git/step_defs",
+    "tests/mcp/step_defs",
+    "tests/nav/step_defs",
+    "tests/plugins/step_defs",
+    "tests/query/step_defs",
+    "tests/server/step_defs",
+    "tests/taxonomy_core/step_defs",
+    "tests/taxonomy_store/step_defs",
+    "tests/tooling/step_defs",
+    "tests/tui/step_defs",
+    "tests/tui_widgets/step_defs",
+    "tests/viz/step_defs",
+]

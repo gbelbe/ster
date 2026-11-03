@@ -65,7 +65,7 @@ beside its base class. craft-gate's `CRAFTSMANSHIP.md`, "SonarQube", lists every
 1. If a ruff rule catches it and adds **no** violation to the repo, add its code to `select` in
    `pyproject.toml`.
 2. Otherwise add a check to `scripts/check_sonar_parity.py` (judge only the lines the change added, one
-   small function, a unit test in `tests/tangled/unit/test_sonar_parity.py` that fails without it).
+   small function, a unit test in `tests/tooling/unit/test_sonar_parity.py` that fails without it).
 3. Never raise a shared ruff setting such as `max-args` to match Sonar: craftCov reads it, so the
    stricter gate would silently weaken.
 4. A false positive (an RDF namespace read as a clear-text URL, a parameter an interface imposes) gets its
@@ -96,7 +96,7 @@ This project follows strict TDD with BDD for behaviour specification.
 
 **Only after approval:**
 - Write the `pytest-bdd` step definitions and the unit tests in the brick they test (`tests/<brick>/`),
-  or under `tests/tangled/` when they need several bricks (see "Where a test goes")
+  (see "Where a test goes")
 - Write the implementation
 
 ## Bug fixes & regressions (mandatory)
@@ -186,15 +186,18 @@ with legacy code."
 
 ## Where a test goes
 
-Tests live in bricks: `tests/<brick>/` (`taxonomy_core`, `taxonomy_store`, `viz`, `query`, `endpoint`,
-`git`, `layout`, `live`, `tooling`), each with a `conftest.py` of its own, so that it runs alone with
-`pytest tests/<brick> --confcutdir=tests/<brick>`. Put a new test in the brick it tests. A test that
-needs more than one brick goes in `tests/tangled/` (`unit/`, `step_defs/`), which holds what cannot yet
-stand alone and shrinks as the import tangle is cut (see `docs/architecture/implementation-plan.md`,
-Phase 3). Fixtures and fakes used by several bricks are modules under `tests/support/`.
+Tests live in bricks: `tests/<brick>/`, each with a `conftest.py` of its own. The light bricks
+(`taxonomy_core`, `taxonomy_store`, `viz`, `query`, `endpoint`, `git`, `nav`, `plugins`, `tui_widgets`,
+`server`, `layout`, `live`, `tooling`, ...) take only the fixtures they ask for, so each runs alone with
+`pytest tests/<brick> --confcutdir=tests/<brick>`. The heavy ones (`tui`, `cli`, `api`, `mcp`, `editor`) hold
+the tests of the editor's front-ends and web layer; their conftest star-imports
+`tests/support/all_fixtures.py`, and their scenarios sit in `<brick>/step_defs/`. Put a new test in the brick it
+tests, and prefer a light brick: a test that reaches more than 100 `ster` modules on its own belongs in a heavy
+one (`python3 scripts/import_footprint.py` shows the reach of every test file). Fixtures and fakes used by
+several bricks are modules under `tests/support/`; a conftest takes only the ones its tests use.
 
 Four import contracts (`pyproject.toml`, checked by `lint-imports`) keep this true: a brick's tests import
-no other brick's tests, no test under `tests/tangled/`, and no adapter (`ster.api`, `ster.tui`, `ster.cli`,
+no other brick's tests, not the root conftest, and (the light ones) no adapter (`ster.api`, `ster.tui`, `ster.cli`,
 `ster.plugins`, ...); `tests/support` imports no brick. Share a helper by moving it to `tests/support/`,
 not by importing it from another brick.
 
@@ -214,12 +217,12 @@ before the move can bring one back without a merge conflict).
 ## BDD conventions
 
 - Feature files live in `tests/features/<domain>/` (e.g. `ci/`, `model/`)
-- Step definitions live in `tests/<brick>/test_<domain>.py` (`tests/tangled/step_defs/` when several bricks)
-- Unit tests live in `tests/<brick>/test_<module>.py` (`tests/tangled/unit/` when several bricks)
+- Step definitions live in `tests/<brick>/test_<domain>.py` (`tests/<brick>/step_defs/` for scenarios, so the `../../features/...` path they carry resolves)
+- Unit tests live in `tests/<brick>/test_<module>.py` (`tests/<brick>/unit/` in the heavy bricks)
 - One `.feature` file per feature domain
 - Scenario names must be human-readable business descriptions
 - Use `@pytest.fixture` for shared setup (avoid duplication across step files)
-- Shared `@given` / `@then` steps go in `tests/tangled/step_defs/conftest.py`
+- Shared `@given` / `@then` steps go in `tests/support/steps_common.py` (those that start the web app in `steps_web.py`); a conftest star-imports them, because a step registers itself in the module that defines it
 
 ## Writing tests mutants can't survive
 

@@ -2,7 +2,7 @@
 
 Note: _listening_pid / _process_name / _port_is_free / port_holder / free_port stay
 together in this module because tests monkeypatch them via module-attribute
-lookup (see tests/tangled/unit/test_viz_vowl_port.py) — splitting them apart would
+lookup (see tests/server/test_viz_vowl_port.py) — splitting them apart would
 silently break those patches.
 
 The graph view requires this live server: it used to fall back to a static,
