@@ -22,7 +22,7 @@ from pathlib import Path
 
 from rdflib import URIRef
 
-from ..model import Taxonomy
+from .model import Taxonomy
 
 
 @dataclass(frozen=True)

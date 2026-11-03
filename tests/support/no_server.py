@@ -42,8 +42,9 @@ def _the_viewer_server_is_installed(request):
     server on a daemon thread that can outlive the test, and a thread that looks the function up
     late would find the unpatched one and bind a real port.
     """
+    from ster.store.graphs import StoreGraphs
     from ster.store.repository import FileRepository
-    from ster.tui import repository
+    from ster.tui import graphs, repository
     from ster.tui import view_catalog as views
     from ster.tui import viewer_server as front_end
     from ster.view_catalog import ApiViews
@@ -58,7 +59,9 @@ def _the_viewer_server_is_installed(request):
     front_end.install(viewer)
     views.install(ApiViews(viewer))
     repository.install(FileRepository())
+    graphs.install(StoreGraphs())
     yield
+    graphs.install(None)
     repository.install(None)
     front_end.install(None)
     views.install(None)

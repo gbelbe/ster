@@ -19,7 +19,9 @@ from .._version import __version__ as _VERSION
 from ..display import console
 from ..server_app import ServerApp
 from ..server_app import install as install_server_app
+from ..store.graphs import StoreGraphs
 from ..store.repository import FileRepository
+from ..tui.graphs import install as install_graphs
 from ..tui.repository import install as install_repository
 from ..tui.view_catalog import install as install_view_catalog
 from ..tui.viewer_server import install as install_viewer_server
@@ -40,6 +42,7 @@ _viewer = ApiServerViewer()
 install_viewer_server(_viewer)
 install_view_catalog(ApiViews(_viewer))
 install_repository(FileRepository())
+install_graphs(StoreGraphs())
 
 
 def load_server_app() -> ServerApp:

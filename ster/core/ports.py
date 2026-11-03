@@ -41,6 +41,14 @@ class TaxonomyRepository(Persistence, Protocol):  # noqa: V102  # adapters imple
         """The taxonomy at *path*, with the *context* files merged in read-only; *progress* hears (percent, step)."""
 
 
+class TaxonomyGraphs(Protocol):  # noqa: V102  # adapters implement it
+    """The RDF graphs a front-end shows or queries, built from the taxonomy it holds in memory."""
+
+    def graph(self, taxonomy: Taxonomy) -> Any: ...  # noqa: V105  # adapters implement it
+
+    def full_graph(self, taxonomy: Taxonomy) -> Any: ...  # noqa: V105  # adapters implement it
+
+
 class Validator(Protocol):  # noqa: V102  # adapters implement it
     """Return the consistency issues found in *taxonomy* (read-only)."""
 

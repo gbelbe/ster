@@ -23,10 +23,10 @@ class _ProblemsMixin(_AppState):
         """Stand between a model with nothing in it and the empty tree it would paint.
 
         True when the modal took the screen — the caller must then leave the
-        browser alone. See :mod:`ster.store._diagnosis` for what counts as
+        browser alone. See :mod:`ster.diagnosis` for what counts as
         unreadable and why one condition covers every cause.
         """
-        from ster.store import diagnose
+        from ster.diagnosis import diagnose
         from ster.tui.unreadable_modal import UnreadableModal
 
         unreadable = diagnose(self.tax)
@@ -47,7 +47,7 @@ class _ProblemsMixin(_AppState):
     def _declare_missing_types(self) -> None:
         """Declare every undeclared type as an owl:Class, then re-read the file."""
         from ster.core.commands.owl import OwlCreateClass
-        from ster.store import diagnose
+        from ster.diagnosis import diagnose
 
         unreadable = diagnose(self.tax)
         if unreadable is None or self._path is None:

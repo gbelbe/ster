@@ -36,7 +36,7 @@ regardless of which mixin defines ``foo``, so method bodies need no special
 qualification to call across mixins. A method only needs a real import when it
 references a module-level helper/class/constant that lives in a *different*
 file after the split (the ``_constants``/``_helpers``/``_tree_widget``/
-``_persistence``/``_entity_search`` support modules below, or a sibling
+``_entity_search`` support modules below, or a sibling
 package like ``ster.tui.detail``).
 
 ``CSS``, ``BINDINGS`` and ``COMMANDS`` are genuinely
@@ -88,7 +88,6 @@ from ._lifecycle import _LifecycleMixin
 from ._lint import _LintMixin
 from ._ontology_identity import _OntologyIdentityMixin
 from ._panels import _PanelsMixin
-from ._persistence import _StorePersistence
 from ._problems import _ProblemsMixin
 from ._rebuild import _RebuildMixin
 from ._row_actions import _RowActionsMixin
@@ -104,7 +103,6 @@ __all__ = [
     "OntologyApp",
     "OntologyTree",
     "_READ_ONLY_MESSAGE",
-    "_StorePersistence",
     "_add_prop_uri",
     "_cta_uri",
     "_nav_hint",

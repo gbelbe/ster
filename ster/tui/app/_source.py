@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
     import rdflib
 
-    from ster.store import Provenance
+    from ster.provenance import Provenance
 
 
 class _SourceMixin(_AppState):
@@ -37,15 +37,15 @@ class _SourceMixin(_AppState):
 
     def _source_graph(self) -> rdflib.Graph:
         """The session as one graph, built once and kept until an edit lands."""
-        from ster.store import full_graph_rdflib  # noqa: PLC0415
+        from ster.tui.graphs import current as graphs  # noqa: PLC0415
 
         if self._source_graph_cache is None:
-            self._source_graph_cache = full_graph_rdflib(self.tax)
+            self._source_graph_cache = graphs().full_graph(self.tax)
         return self._source_graph_cache
 
     def _source_provenance(self) -> Provenance:
         """Which file each statement came from — built with the graph, dropped with it."""
-        from ster.store import provenance  # noqa: PLC0415
+        from ster.provenance import provenance  # noqa: PLC0415
 
         if self._source_provenance_cache is None:
             self._source_provenance_cache = provenance(self.tax)

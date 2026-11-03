@@ -6,7 +6,17 @@ unchanged, so `from ster.store import X` / `from ster import store; store.X`
 keeps working. See docs/architecture/module-layout.md for the split rationale.
 """
 
+from ..diagnosis import (
+    NO_RECOGNISED_TYPES,
+    NO_TRIPLES,
+    Unreadable,
+    declaration_turtle,
+    describe_unreadable,
+    diagnose,
+    type_lines,
+)
 from ..domain.skos import concept_scheme_uri as _concept_scheme_uri
+from ..provenance import Provenance, provenance
 from ._cache import (
     _bin_cache_dir,
     _cache_stem,
@@ -29,15 +39,6 @@ from ._constants import (
     VOID,
 )
 from ._convert import convert, convert_to_ttl
-from ._diagnosis import (
-    NO_RECOGNISED_TYPES,
-    NO_TRIPLES,
-    Unreadable,
-    declaration_turtle,
-    describe_unreadable,
-    diagnose,
-    type_lines,
-)
 from ._format import (
     _EXCERPT_PREFIX,
     _FORMAT_MAP,
@@ -107,7 +108,6 @@ from ._normalize import (
     _normalize_hierarchy,
     _normalize_scheme_links,
 )
-from ._provenance import Provenance, provenance
 from ._snapshot import attach_query_store, count_triples, query_store_of, taxonomy_from_bytes
 from ._to_graph import (
     _CONCEPT_LABEL_PREDS,

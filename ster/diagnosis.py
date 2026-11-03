@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from rdflib import URIRef
 from rdflib.namespace import OWL, RDF
 
-from ..model import Taxonomy, is_builtin_uri
+from .model import Taxonomy, is_builtin_uri
 
 #: The taxonomy holds no triples at all.
 NO_TRIPLES = "no_triples"

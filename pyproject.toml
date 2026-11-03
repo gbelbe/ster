@@ -535,6 +535,16 @@ source_modules = ["ster.tui", "ster.nav"]
 forbidden_modules = ["ster.api_server", "ster.api"]
 allow_indirect_imports = true
 
+# The TUI reads and writes taxonomies, and builds their graphs, through the TaxonomyRepository and TaxonomyGraphs
+# ports (ster/tui/repository.py, ster/tui/graphs.py); the CLI is the composition root that installs the store's
+# adapters. Direct imports only: the store's own pure helpers (ster.diagnosis, ster.provenance) live outside it.
+[[tool.importlinter.contracts]]
+name = "the TUI and nav import no store"
+type = "forbidden"
+source_modules = ["ster.tui", "ster.nav"]
+forbidden_modules = ["ster.store"]
+allow_indirect_imports = true
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

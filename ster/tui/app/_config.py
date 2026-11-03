@@ -9,8 +9,8 @@ from ster.model import Taxonomy
 
 from .. import data
 from ..choice_modal import ChoiceModal
+from ..repository import current as repository
 from ..theme import THEME_CYCLE
-from ._persistence import _StorePersistence
 from ._state import _AppState
 
 _LIT_CONFIGURED: Final = "configured"
@@ -292,7 +292,7 @@ class _ConfigMixin(_AppState):
         from ster.workspace import TaxonomyWorkspace
 
         self._workspace = TaxonomyWorkspace.from_taxonomy(taxonomy, path)
-        service = TaxonomyService(self._workspace, _StorePersistence(), SkosValidatorAdapter())
+        service = TaxonomyService(self._workspace, repository(), SkosValidatorAdapter())
         service.add_rename_listener(graph_layout.rename_nodes)  # positions follow renames
         return service
 

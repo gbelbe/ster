@@ -180,7 +180,7 @@ invisible precisely when the user has told ster about the other files.
 `store.source_files(taxonomy)` already returns the right list.
 
 **What already works.** The unreadable-file guard
-([`ster/store/_diagnosis.py`](../../ster/store/_diagnosis.py), PR #185) is
+([`ster/diagnosis.py`](../../ster/diagnosis.py), PR #185) is
 Layer 1 done correctly: it reports incompleteness *at the point of opening a
 file*, names the undeclared type, and offers to declare it. Loading the
 defining file with `-x` is the other half of the same answer.

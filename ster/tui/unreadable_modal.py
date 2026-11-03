@@ -14,7 +14,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Button, Static
 
-from ..store import Unreadable, declaration_turtle, describe_unreadable, type_lines
+from ..diagnosis import Unreadable, declaration_turtle, describe_unreadable, type_lines
 from .hint_bar import Hint
 from .modal import ModalBase
 

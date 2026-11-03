@@ -132,7 +132,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         saying so. Refusing there would be worse than the map the reader asked
         for, and the file does have something to show.
         """
-        from ster.store import full_graph_rdflib  # noqa: PLC0415
+        from ster.tui.graphs import current as graphs  # noqa: PLC0415
         from ster.tui.view_catalog import current as views  # noqa: PLC0415
 
         from .. import query as _query
@@ -144,7 +144,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
         # The session as one graph, not the file on disk: the same view the map
         # itself is built from, so what the reader is told matches what opens.
-        graph = full_graph_rdflib(self.tax)
+        graph = graphs().full_graph(self.tax)
         if not views().has_any("map", graph):
             self.notify(
                 "Nothing in this file can be put on a map — no coordinates and no shapes.",
@@ -171,7 +171,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         carries: a procedure holds no date of its own and its events hold them
         all.
         """
-        from ster.store import full_graph_rdflib  # noqa: PLC0415
+        from ster.tui.graphs import current as graphs  # noqa: PLC0415
         from ster.tui.view_catalog import current as views  # noqa: PLC0415
 
         from .. import query as _query
@@ -181,7 +181,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
             self.notify(problem, severity=_WARNING)
             return
 
-        graph = full_graph_rdflib(self.tax)
+        graph = graphs().full_graph(self.tax)
         if not views().has_any("timeline", graph):
             self.notify(
                 "Nothing in this file can be put on a timeline — no dates.",

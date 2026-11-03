@@ -2,7 +2,7 @@
 
 Isolates :mod:`ster.sparql_query` (and rdflib) behind one module so the screen
 imports our API, never the engine directly. Queries run against the *in-memory*
-taxonomy (``taxonomy_to_graph``) so unsaved edits are reflected.
+taxonomy (the graph port) so unsaved edits are reflected.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 
 from ster.model import Taxonomy
 from ster.sparql_query import PRESET_QUERIES, PresetQuery, QueryResult, run_query_on_graph
-from ster.store import taxonomy_to_graph
 
+from .graphs import current as graphs
 from .sparql_complete import EntityIndex
 
 if TYPE_CHECKING:
@@ -79,12 +79,12 @@ def starter_query(index: EntityIndex) -> str:  # noqa: V103  # the query screen 
 def build_graph(tax: Taxonomy) -> rdflib.Graph:  # noqa: V103  # the query screen calls it through the module
     """The rdflib graph for *tax* — built once per query session and reused for the entity
     index and every run, so a large ontology isn't re-serialised on each query."""
-    return taxonomy_to_graph(tax)
+    return graphs().graph(tax)
 
 
 def run(tax: Taxonomy, sparql: str) -> QueryResult:  # noqa: V103  # the query screen and the app call it through the module
     """Run *sparql* against *tax* in memory, returning a normalised ``QueryResult``."""
-    return run_query_on_graph(taxonomy_to_graph(tax), sparql)
+    return run_query_on_graph(graphs().graph(tax), sparql)
 
 
 def run_on_graph(graph: rdflib.Graph, sparql: str) -> QueryResult:  # noqa: V103  # the query screen calls it through the module
@@ -116,7 +116,7 @@ def build_entity_index(tax: Taxonomy, graph: rdflib.Graph | None = None) -> Enti
     """Build the autocomplete index from *tax* via rdflib: the graph's namespace manager
     splits each entity URI into ``prefix:local`` (rdflib's qname logic), and the model
     classifies it (class / individual / property / concept). Reuses *graph* when given."""
-    graph = graph if graph is not None else taxonomy_to_graph(tax)
+    graph = graph if graph is not None else graphs().graph(tax)
     _rebind_default_namespace(tax, graph)
     index = EntityIndex(prefixes={p: str(ns) for p, ns in graph.namespaces()})
     _classify_entities(tax, graph.namespace_manager, index)
