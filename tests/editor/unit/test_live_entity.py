@@ -10,7 +10,7 @@ import pytest
 
 from ster import knowledge, live_entity
 from ster import sparql_endpoint as ep
-from tests.support.live_entity import KEPT_BY, LION, _world
+from tests.support.live_entity import LION, _world
 from tests.support.live_vocabulary import ANIMAL, KEEPER, NS
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -31,7 +31,7 @@ def test_an_entity_is_told_from_its_own_triples(world):
     assert fiche["label"] == "Leo"
     assert fiche["labels"] == ["Leo"]
     assert fiche["descriptions"] == ["A big cat"]
-    assert fiche["types"] == [ANIMAL]
+    assert fiche["types"] == ["ster_zoo:Animal"]  # the sheet is written short
 
 
 def test_every_predicate_of_the_entity_comes_with_all_its_values(world):
@@ -39,8 +39,8 @@ def test_every_predicate_of_the_entity_comes_with_all_its_values(world):
 
     properties = live.entity(LION, "en")["properties"]
 
-    assert properties[f"{NS}weight"] == ["190", "191"]
-    assert properties[KEPT_BY] == [f"{NS}data/ann"]
+    assert properties["ster_zoo:weight"] == ["190", "191"]
+    assert properties["ster_zoo:keptBy"] == [f"{NS}data/ann"]
 
 
 def test_a_class_is_told_with_its_parents(world):

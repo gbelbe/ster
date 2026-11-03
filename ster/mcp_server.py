@@ -27,7 +27,6 @@ from typing import Any, Final
 
 from . import (
     agent_view,
-    entity_view,
     live_vocabulary,
     mcp_viz,
     schema_check,
@@ -154,13 +153,7 @@ def _tool_get_overview(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
 
 
 def _tool_get_entity(tax: Taxonomy, _call: CallContext, args: dict) -> Any:
-    if live_endpoint_of(tax) is None:
-        return knowledge_of(tax).entity(args["uri"], args.get("lang", "en"))
-    # a search answers in short names, so the name it gave must ask for the entity; the sheet is told the same way
-    prefixes = ctx.vocabulary(tax).get("namespaces", {})
-    uri = entity_view.expanded(args["uri"], prefixes)
-    sheet = knowledge_of(tax).entity(uri, args.get("lang", "en"))
-    return entity_view.shortened(sheet, prefixes)
+    return knowledge_of(tax).entity(args["uri"], args.get("lang", "en"))
 
 
 def _tool_search_entities(tax: Taxonomy, call: CallContext, args: dict) -> Any:

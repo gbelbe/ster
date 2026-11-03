@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Protocol
 
+from . import entity_view
 from . import mcp_context as ctx
 from .graph_source import live_endpoint_of, source_of
 from .live_entity import entity as entity_live
@@ -120,7 +121,10 @@ class LiveKnowledge:
         return search_live(self._source, query, limit, within)
 
     def entity(self, uri: str, lang: str) -> dict[str, Any]:  # NOSONAR - interface
-        return _told(entity_live(self._source, uri), LIVE)
+        # a search answers in short names, so the name it gave must ask for the entity; the sheet is told the same way
+        prefixes = ctx.vocabulary(self._taxonomy).get("namespaces", {})
+        sheet = _told(entity_live(self._source, entity_view.expanded(uri, prefixes)), LIVE)
+        return entity_view.shortened(sheet, prefixes)
 
 
 def knowledge_of(taxonomy: Taxonomy) -> Knowledge:
