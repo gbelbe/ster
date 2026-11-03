@@ -4,17 +4,17 @@ Measured on `main` at `c8dc365` (2026-10-20) with `python scripts/import_footpri
 CI prints the same report on every PR (job "Static checks", step summary), so each step of
 [the implementation plan](implementation-plan.md) can be compared with this table.
 
-| Measure | Baseline (2026-10-20) | After phases 1 to 5 (2026-11-01, `main` at `ff18bcc`) | After the TUI cycle work (2026-11-02, `main` at `f1d647d`) | Target | Phase that moves it |
-|---|---|---|---|---|---|
-| ster modules | 306 | 364 | 364 | n/a | n/a |
-| Largest cycle group (modules that import each other) | 106 | 111 | **23** (all in `ster.tui.app`) | at most 106, then falling | 2, 4, 5 |
-| Modules a test run loads through `tests/conftest.py` | 264 | 301 (the largest conftest) | 168 | far below | 3 |
-| Reach of a test file (median / max) | 264 / 301 | 301 / 341 | 168 / 340 | median under 60 | 3 |
-| Test files that reach 100 modules or fewer, without `conftest` | 176 | 213 | 298 | grows with every brick | 3 |
-| Test files | 491 | 584 | 589 | n/a | n/a |
-| Import contracts kept | 10 (with #388) | 22 | 24 | grows each phase | every phase |
-| TUI imports of a viz module (the plan counted 11; 15 import statements) | 11 | 0 (held by a contract and a clean-process test) | 0 (held) | 0 | 5 |
-| `api.py` imports of a viz module | 8 | 1 (`viz_vowl`, the editor's own graph page) plus the contract and registry | 1 (unchanged) | falling | 4 |
+| Measure | Baseline (2026-10-20) | After phases 1 to 5 (2026-11-01, `main` at `ff18bcc`) | After the TUI cycle work (2026-11-02, `main` at `f1d647d`) | After the tangled tests moved into bricks (2026-11-03, `main` at `4f75bc0`) | Target | Phase that moves it |
+|---|---|---|---|---|---|---|
+| ster modules | 306 | 364 | 364 | 365 | n/a | n/a |
+| Largest cycle group (modules that import each other) | 106 | 111 | **23** (all in `ster.tui.app`) | 23 (unchanged) | at most 106, then falling | 2, 4, 5 |
+| Modules a test run loads through `tests/conftest.py` | 264 | 301 (the largest conftest) | 168 | 162 | far below | 3 |
+| Reach of a test file (median / max) | 264 / 301 | 301 / 341 | 168 / 340 | **92** / 341 | median under 60 | 3 |
+| Test files that reach 100 modules or fewer, without `conftest` | 176 | 213 | 298 | **382** (337 counting the conftest each runs with) | grows with every brick | 3 |
+| Test files | 491 | 584 | 589 | 590 | n/a | n/a |
+| Import contracts kept | 10 (with #388) | 22 | 24 | 25 | grows each phase | every phase |
+| TUI imports of a viz module (the plan counted 11; 15 import statements) | 11 | 0 (held by a contract and a clean-process test) | 0 (held) | 0 (held) | 0 | 5 |
+| `api.py` imports of a viz module | 8 | 1 (`viz_vowl`, the editor's own graph page) plus the contract and registry | 1 (unchanged) | 1 (unchanged) | falling | 4 |
 
 How the second column reads (an honest reading, not a pass mark). The coupling the plan set out to cut is cut where it
 was counted: no viz module is imported by the TUI or by the MCP layer, the editor core imports no store and no
@@ -32,6 +32,13 @@ through their conftest (median 168, max 340), the TUI still imports `ster.store`
 the foundation modules (`ster.model`, `ster.paths`, `ster.exceptions`, `ster.domain.skos`) stay reachable from 60 to 67%
 of the tests, which is what makes a change to an unmutated module stale so many mutation verdicts. Moving the tangled
 tests into bricks is the next lever.
+
+The fourth column: `tests/tangled` is gone (#493). Its files moved into the brick of the module they test, the
+shared fixtures into `tests/support`, and the server's web app went behind a seam (`ster.server_app`, #492) so a server
+lifecycle test no longer loads 139 modules. The median test reach fell from 168 to 92 and the files that stand alone
+rose from 298 to 382. What is left: the five heavy bricks (`tui`, `cli`, `api`, `mcp`, `editor`, about 210 files) still
+carry the full fixture set and reach more than 100 modules by their own imports, and the TUI imports `ster.store`
+directly in about eight modules.
 
 How to read it: a median test reach of 264 of 306 means almost any change can affect almost any
 test, so none can be skipped safely. Phase 3 lowers that by giving each brick its own conftest;
