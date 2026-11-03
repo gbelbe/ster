@@ -3,7 +3,7 @@
 # this file to `uv run --with-requirements`, so a repo needs no extras of its own for them.
 # To bump: `uv lock --upgrade`, copy the new versions here; a test fails until the two agree.
 pyyaml==6.0.3
-ruff==0.16.9
+ruff==0.17.3
 pylint==4.0.9
 vulture==2.16
 radon==6.0.1
