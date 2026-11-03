@@ -27,14 +27,13 @@ from typing import Any, Final
 
 from . import (
     agent_view,
-    live_vocabulary,
     mcp_viz,
     schema_check,
     type_vocabulary,
     warmup,
 )
 from . import mcp_context as ctx
-from .graph_source import live_endpoint_of, source_of
+from .graph_source import source_of
 from .knowledge import knowledge_of
 from .mcp_tools import (
     ARG_AFTER,
@@ -205,7 +204,7 @@ def _optional_int(value: Any) -> int | None:
 
 def _prefix_table(tax: Taxonomy) -> dict[str, str]:
     """The prefixes this graph is written with, from its (cached) vocabulary; empty if it has none to give."""
-    return ctx.known_vocabulary(tax).get("namespaces", {})
+    return knowledge_of(tax).known_vocabulary().get("namespaces", {})
 
 
 def _sparql(
@@ -239,7 +238,7 @@ def _failed_on_a_prefix(payload: dict[str, Any]) -> bool:
 
 def _known_names(tax: Taxonomy) -> list[str]:
     """The predicates and types the graph uses, as a query writes them: the names a mistyped one is compared with."""
-    vocabulary = ctx.known_vocabulary(tax)
+    vocabulary = knowledge_of(tax).known_vocabulary()
     return [
         entry["prefixed"] for key in ("predicates", "types") for entry in vocabulary.get(key, [])
     ]
@@ -265,7 +264,7 @@ def _with_declared_terms(
     Nothing is asked to do it: the comparison is with what is already known, and it is only advice. Before the
     endpoint's names were read, the answer says so rather than staying silent.
     """
-    facts = live_vocabulary.known(live_endpoint_of(tax))
+    facts = knowledge_of(tax).declared_names()
     if facts is None:
         return {**answer, "terms_check": _NOT_COMPARED}
     return _with_check(answer, schema_check.check_declared(query, prefixes, facts))

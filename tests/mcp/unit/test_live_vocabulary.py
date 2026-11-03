@@ -9,6 +9,7 @@ import pytest
 
 from ster import live_source
 from ster import live_vocabulary as lv
+from ster.knowledge import knowledge_of
 from ster.sparql_endpoint import EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
 from tests.support.live_vocabulary import (
@@ -596,12 +597,12 @@ def test_the_known_vocabulary_of_a_live_session_is_empty_until_it_was_asked_for(
     server = endpoint()
     taxonomy = _live_taxonomy(server.url)
 
-    assert mcp_context.known_vocabulary(taxonomy) == {}
+    assert knowledge_of(taxonomy).known_vocabulary() == {}
     assert server.requests == []
 
     mcp_context.vocabulary(taxonomy)
 
-    assert mcp_context.known_vocabulary(taxonomy)["shape"] == "skos"
+    assert knowledge_of(taxonomy).known_vocabulary()["shape"] == "skos"
 
 
 def test_the_known_vocabulary_of_a_local_session_is_its_vocabulary():
@@ -610,7 +611,7 @@ def test_the_known_vocabulary_of_a_local_session_is_its_vocabulary():
 
     taxonomy = Taxonomy()
 
-    assert mcp_context.known_vocabulary(taxonomy) == mcp_context.vocabulary(taxonomy)
+    assert knowledge_of(taxonomy).known_vocabulary() == mcp_context.vocabulary(taxonomy)
 
 
 def test_remembered_names_are_forgotten_after_their_lifetime(endpoint, monkeypatch):

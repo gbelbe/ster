@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
-from .graph_source import Answer, GraphSource, live_endpoint_of, source_of
+from .graph_source import Answer, GraphSource, source_of
 from .model import Taxonomy, is_builtin_uri
 from .query_fault import Failure, fault_of_result
 from .query_shaping import Window, paged
@@ -276,37 +276,15 @@ def vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     builds a new Taxonomy and the count goes with the old one.
     """
     if source_of(taxonomy).live:
-        return _live_vocabulary(
-            taxonomy
-        )  # remembered for a lifetime of its own, by live_vocabulary
+        # an endpoint's vocabulary is remembered for a lifetime of its own, by live_vocabulary; its knowledge asks
+        from .knowledge import knowledge_of  # noqa: PLC0415  # knowledge imports this module
+
+        return knowledge_of(taxonomy).bare_vocabulary()
     return single_flight(
         ("vocabulary", id(taxonomy)),
         lambda: getattr(taxonomy, "_ster_vocabulary", None),
         lambda: _remember_vocabulary(taxonomy),
     )
-
-
-def known_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
-    """The vocabulary when it costs nothing to give: always for a graph held here, and for a live endpoint only
-    once it has been asked for. Shaping a query's answer must not send the endpoint a round of questions."""
-    live = live_endpoint_of(taxonomy)
-    if live is not None:
-        from .live_vocabulary import known  # noqa: PLC0415
-
-        if known(live) is None:
-            return {}
-    return vocabulary(taxonomy)
-
-
-def _live_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
-    """The vocabulary of a session whose graph stays at its endpoint: named there, a failure told as an answer."""
-    from .live_vocabulary import failure  # noqa: PLC0415
-    from .sparql_endpoint import EndpointError  # noqa: PLC0415
-
-    try:
-        return _compute_vocabulary(taxonomy)
-    except EndpointError as exc:
-        return failure(exc)
 
 
 def _remember_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
@@ -457,7 +435,7 @@ def _written_by(named: Any) -> list[str]:
     ]
 
 
-def _facts_from_endpoint(source: Any) -> _Facts:
+def facts_from_endpoint(source: Any) -> _Facts:
     """What a live endpoint named for itself; it has no subjects to list, and binds the prefixes it keeps.
 
     A namespace it keeps no prefix for, and that its names write more than once, is given one chosen here.
@@ -509,9 +487,6 @@ def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
     snapshot arrived in, else the graph the model makes of itself.
     """
     # Lazy, like run_sparql: rdflib is heavy and the TUI must not pay for it.
-    live = live_endpoint_of(taxonomy)
-    if live is not None:
-        return _facts_from_endpoint(live)
     if taxonomy.file_path is not None:
         from .sparql_query import load_graph_cached  # noqa: PLC0415
         from .store import source_files  # noqa: PLC0415
@@ -527,7 +502,11 @@ def _vocabulary_facts(taxonomy: Taxonomy) -> _Facts:
 
 def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
     """The uncached walk; see :func:`vocabulary`."""
-    facts = _vocabulary_facts(taxonomy)
+    return vocabulary_from(_vocabulary_facts(taxonomy))
+
+
+def vocabulary_from(facts: _Facts) -> dict[str, Any]:
+    """The vocabulary *facts* make, whatever kind of graph they were counted from."""
     predicate_uris = {str(p) for p in facts.predicates or []}
     type_uris = {str(t) for t in facts.types}
     used = predicate_uris | type_uris | facts.subjects
@@ -545,10 +524,6 @@ def _compute_vocabulary(taxonomy: Taxonomy) -> dict[str, Any]:
         "languages": facts.languages,
         **facts.extras,
     }
-    if source_of(taxonomy).live:
-        # an endpoint declares rdfs:subClassOf as a property whether or not its classes use it: until the
-        # hierarchy is read, naming one would be a guess
-        del answer["hierarchy_predicates"]
     return answer
 
 

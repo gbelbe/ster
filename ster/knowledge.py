@@ -17,7 +17,7 @@ from .graph_source import live_endpoint_of, source_of
 from .live_entity import entity as entity_live
 from .live_overview import live_overview
 from .live_search import search as search_live
-from .live_vocabulary import facts_of, failure
+from .live_vocabulary import LiveFacts, facts_of, failure, known
 from .search_result import SearchResult
 from .sparql_endpoint import EndpointError
 
@@ -37,6 +37,16 @@ class Knowledge(Protocol):
     def overview(self, lang: str) -> dict[str, Any]: ...
 
     def vocabulary(self) -> dict[str, Any]: ...
+
+    # the vocabulary without its envelope
+    def bare_vocabulary(self) -> dict[str, Any]: ...
+
+    # the vocabulary when it costs nothing to give: shaping a query's answer must not send an endpoint a round of
+    # questions, so a graph at an endpoint is told as empty until it was asked for
+    def known_vocabulary(self) -> dict[str, Any]: ...
+
+    # the names the graph declares for itself if already read, never asking; None for a graph held here
+    def declared_names(self) -> LiveFacts | None: ...
 
     def search(self, query: str, limit: int, lang: str, within: str | None) -> SearchResult: ...
 
@@ -72,6 +82,15 @@ class LocalKnowledge:
 
     def vocabulary(self) -> dict[str, Any]:
         return _told(ctx.vocabulary(self._taxonomy), FILE)
+
+    def bare_vocabulary(self) -> dict[str, Any]:
+        return ctx.vocabulary(self._taxonomy)
+
+    def known_vocabulary(self) -> dict[str, Any]:
+        return ctx.vocabulary(self._taxonomy)
+
+    def declared_names(self) -> LiveFacts | None:
+        return None
 
     def search(
         self,
@@ -109,7 +128,23 @@ class LiveKnowledge:
         return _told({**answer, NOT_READ: answer["schema"]["missing"]}, LIVE)
 
     def vocabulary(self) -> dict[str, Any]:
-        return _told(ctx.vocabulary(self._taxonomy), LIVE)
+        return _told(self.bare_vocabulary(), LIVE)
+
+    def bare_vocabulary(self) -> dict[str, Any]:
+        try:
+            named = ctx.vocabulary_from(ctx.facts_from_endpoint(self._source))
+        except EndpointError as exc:
+            return failure(exc)
+        # an endpoint declares rdfs:subClassOf as a property whether or not its classes use it: until the
+        # hierarchy is read, naming one would be a guess
+        named.pop("hierarchy_predicates", None)
+        return named
+
+    def known_vocabulary(self) -> dict[str, Any]:
+        return {} if known(self._source) is None else self.bare_vocabulary()
+
+    def declared_names(self) -> LiveFacts | None:
+        return known(self._source)
 
     def search(
         self,
@@ -122,7 +157,7 @@ class LiveKnowledge:
 
     def entity(self, uri: str, lang: str) -> dict[str, Any]:  # NOSONAR - interface
         # a search answers in short names, so the name it gave must ask for the entity; the sheet is told the same way
-        prefixes = ctx.vocabulary(self._taxonomy).get("namespaces", {})
+        prefixes = self.bare_vocabulary().get("namespaces", {})
         sheet = _told(entity_live(self._source, entity_view.expanded(uri, prefixes)), LIVE)
         return entity_view.shortened(sheet, prefixes)
 
