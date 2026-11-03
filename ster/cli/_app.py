@@ -17,6 +17,7 @@ from rich.console import Console
 from .._version import NO_UPDATE_CHECK_ENV
 from .._version import __version__ as _VERSION
 from ..display import console
+from ..plugins import talk_to_graph
 from ..server_app import ServerApp
 from ..server_app import install as install_server_app
 from ..store.graphs import StoreGraphs
@@ -43,6 +44,16 @@ install_viewer_server(_viewer)
 install_view_catalog(ApiViews(_viewer))
 install_repository(FileRepository())
 install_graphs(StoreGraphs())
+
+
+def file_vocabulary(taxonomy):  # type: ignore[no-untyped-def]
+    """The file's real vocabulary for Talk to graph; the MCP layer is imported when a question is asked."""
+    from .. import mcp_context  # noqa: PLC0415
+
+    return mcp_context.vocabulary(taxonomy)
+
+
+talk_to_graph.install_vocabulary(file_vocabulary)
 
 
 def load_server_app() -> ServerApp:

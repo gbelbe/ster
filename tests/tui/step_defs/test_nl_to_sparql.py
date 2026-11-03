@@ -7,6 +7,7 @@ itself a tiny Python program standing in for Claude/OpenCode. Only the network a
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -17,7 +18,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from textual.app import App
 from textual.widgets import Input, Static, TextArea
 
-from ster import mcp_context, store
+from ster import mcp_context, plugins, server_settings, store
+from ster.cli._app import file_vocabulary
 from ster.plugins import talk_to_graph
 from ster.tui.query_screen import QueryScreen
 
@@ -120,6 +122,31 @@ def _project_choice(ctx: dict, recipe: str) -> None:
     choice.write(ctx["tmp"] / ".ster" / "agent-app" / "agent.json", recipe)
 
 
+@given("the MCP plugin is on")  # noqa: V103
+def _plugin_on(ctx: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", ctx["tmp"] / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", ctx["tmp"] / "server_config.json")
+    real_generate = oneshot.generate
+    monkeypatch.setattr(  # the recipes folder and a bare environment belong to the test, as in _generator
+        oneshot,
+        "generate",
+        lambda request: real_generate(
+            dataclasses.replace(request, recipes_dir=ctx["recipes"]), env={}
+        ),
+    )
+    plugins.set_enabled("mcp", True)
+
+
+@given("the vocabulary source is the CLI's")  # noqa: V103
+def _cli_vocabulary(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", file_vocabulary)
+
+
+@given("no vocabulary source is installed")  # noqa: V103
+def _no_vocabulary(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", None)
+
+
 # ── When ───────────────────────────────────────────────────────────────────────
 
 
@@ -145,6 +172,11 @@ def _ask(ctx: dict, question: str) -> None:
     asyncio.run(scenario())
 
 
+@when(parsers.parse('Talk to graph generates a query for "{question}"'))  # noqa: V103
+def _generate(ctx: dict, question: str) -> None:
+    ctx["result"] = talk_to_graph.generate_sparql(question, ctx["taxonomy"])
+
+
 @when("the agent that would answer is looked up")  # noqa: V103
 def _lookup(ctx: dict) -> None:
     ctx["result"] = _generator(ctx)("anything")
@@ -161,6 +193,16 @@ def _pick(ctx: dict, recipe: str) -> None:
 @then("the editor contains the agent's query")  # noqa: V103
 def _has_query(ctx: dict) -> None:
     assert ctx["after"] == QUERY
+
+
+@then("the query is the agent's")  # noqa: V103
+def _query_is_agents(ctx: dict) -> None:
+    assert ctx["result"].sparql == QUERY
+
+
+@then("I am told no vocabulary source is installed")  # noqa: V103
+def _told_no_vocabulary(ctx: dict) -> None:
+    assert ctx["result"].error == talk_to_graph.NO_VOCABULARY
 
 
 @then("the query has not been run")  # noqa: V103

@@ -18,6 +18,20 @@ Feature: Generate a SPARQL query from a natural-language question
     When I ask "anything"
     Then the prompt sent to the agent lists the ontology's prefixes and predicates
 
+  Scenario: Talk to graph reads the vocabulary from the source the CLI installed
+    Given a usable agent that answers with a SPARQL query
+    And the MCP plugin is on
+    And the vocabulary source is the CLI's
+    When Talk to graph generates a query for "anything"
+    Then the query is the agent's
+    And the prompt sent to the agent lists the ontology's prefixes and predicates
+
+  Scenario: Talk to graph refuses when no vocabulary source is installed
+    Given the MCP plugin is on
+    And no vocabulary source is installed
+    When Talk to graph generates a query for "anything"
+    Then I am told no vocabulary source is installed
+
   Scenario: No agent is available
     Given no usable agent
     When I ask "anything"

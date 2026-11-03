@@ -67,7 +67,7 @@ def test_generate_sparql_passes_vocabulary_and_endpoint_to_oneshot(
         return oneshot.Generated(sparql="SELECT 1", agent="fake")
 
     monkeypatch.setattr(oneshot, "generate", fake_generate)
-    monkeypatch.setattr("ster.mcp_context.vocabulary", lambda tax: {"predicates": ["ex:p"]})
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", lambda tax: {"predicates": ["ex:p"]})
     server_settings.save_token("tok")
     server_settings.save_server_config("http://127.0.0.1", 9999)
     tax = SimpleNamespace(file_path=tmp_path / "o.ttl")
@@ -88,3 +88,29 @@ def test_generate_sparql_refuses_when_the_mcp_plugin_is_off() -> None:
     result = talk_to_graph.generate_sparql("what?", tax)  # type: ignore[arg-type]
     assert result.sparql is None
     assert "MCP plugin" in (result.error or "")
+
+
+def test_install_vocabulary_chooses_where_the_vocabulary_comes_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", None)  # restored after the test
+
+    def source(_taxonomy):  # noqa: ANN001, ANN202
+        return {}
+
+    talk_to_graph.install_vocabulary(source)
+
+    assert talk_to_graph._vocabulary is source  # noqa: SLF001
+
+
+def test_generate_sparql_refuses_when_no_vocabulary_source_is_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plugins.set_enabled("mcp", True)
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", None)
+    tax = SimpleNamespace(file_path=None)
+
+    result = talk_to_graph.generate_sparql("what?", tax)  # type: ignore[arg-type]
+
+    assert result.sparql is None
+    assert result.error == talk_to_graph.NO_VOCABULARY

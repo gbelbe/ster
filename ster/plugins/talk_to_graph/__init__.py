@@ -7,8 +7,9 @@ It imports nothing of the page's web server, so a menu redraw stays cheap.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ster import plugins as _plugins
 
@@ -72,6 +73,17 @@ def set_agent_choice(recipe: str | None) -> None:
     choice.set_global(recipe or None)
 
 
+NO_VOCABULARY = "no vocabulary source is installed: the composition root installs one."
+
+_vocabulary: Callable[[Taxonomy], dict[str, Any]] | None = None
+
+
+def install_vocabulary(source: Callable[[Taxonomy], dict[str, Any]] | None) -> None:
+    """Choose where the file's vocabulary comes from: the plugin owns the question, the CLI answers it."""
+    global _vocabulary  # noqa: PLW0603  # installed once, at start-up
+    _vocabulary = source
+
+
 def generate_sparql(question: str, taxonomy: Taxonomy) -> Generated:
     """Ask the user's agent to turn *question* into a SPARQL query over *taxonomy*; the query, or why there is none.
 
@@ -80,17 +92,18 @@ def generate_sparql(question: str, taxonomy: Taxonomy) -> Generated:
     """
     from agent_app import oneshot  # noqa: PLC0415
 
-    from ster import mcp_context  # noqa: PLC0415
     from ster.api_server import load_server_config, load_token  # noqa: PLC0415
     from ster.project import session_home  # noqa: PLC0415
 
     if not is_enabled():
         return oneshot.Generated(error="Turn on the MCP plugin (config → Plugins) to ask an agent.")
+    if _vocabulary is None:
+        return oneshot.Generated(error=NO_VOCABULARY)
     url, port = load_server_config()
     return oneshot.generate(
         oneshot.Request(
             question,
-            mcp_context.vocabulary(taxonomy),
+            _vocabulary(taxonomy),
             oneshot.Endpoint(f"{url}:{port}/mcp", load_token()),
             session_home(taxonomy.file_path),
         )
@@ -103,6 +116,7 @@ __all__ = [
     "agent_options",
     "agent_ready",
     "generate_sparql",
+    "install_vocabulary",
     "is_enabled",
     "page_url",
     "set_agent_choice",

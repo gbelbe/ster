@@ -605,6 +605,20 @@ source_modules = [
 forbidden_modules = ["ster.tui", "ster.nav"]
 allow_indirect_imports = true
 
+# The plugins import no query code (sources, SPARQL, shaping, the MCP layer). The one query-side import they
+# make, the trace library (ster.query_trace), imports nothing of ster (tests/layout/test_query_trace_is_standalone.py).
+# The plan counted 12 plugin-to-query imports; they were this library and one call into the MCP layer, now a seam.
+[[tool.importlinter.contracts]]
+name = "the plugins import no query module"
+type = "forbidden"
+source_modules = ["ster.plugins"]
+forbidden_modules = [
+    "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.graph_source", "ster.live_source",
+    "ster.live_schema", "ster.live_vocabulary", "ster.sparql_endpoint", "ster.sparql_run", "ster.sparql_query",
+    "ster.query_shaping", "ster.agent_view", "ster.graph_api", "ster.graph_http",
+]
+allow_indirect_imports = true
+
 # Tests by brick (phase 3, step 3.2). A brick's tests import their own code, tests/support and nothing else
 # of the tests, so a change selects a brick's tests from the import graph and the brick runs alone
 # (pytest tests/<brick> --confcutdir=tests/<brick>). a brick's folder holds its tests; the heavy ones (tui, cli, api, mcp, editor) take every fixture from tests/support/all_fixtures.py.
