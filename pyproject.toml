@@ -636,6 +636,16 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 
+# A plugin that needs the server's address or token is handed them by the composition root (ster/compose.py),
+# so a front-end that offers the plugin does not load the web server with it: Talk to graph's import of
+# ster.api_server put about forty modules in the reach of every TUI test. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the plugins import no web server"
+type = "forbidden"
+source_modules = ["ster.plugins"]
+forbidden_modules = ["ster.api_server", "ster.api", "ster.server_app"]
+allow_indirect_imports = true
+
 # Tests by brick (phase 3, step 3.2). A brick's tests import their own code, tests/support and nothing else
 # of the tests, so a change selects a brick's tests from the import graph and the brick runs alone
 # (pytest tests/<brick> --confcutdir=tests/<brick>). a brick's folder holds its tests; the heavy ones (tui, cli, api, mcp, editor) take every fixture from tests/support/all_fixtures.py.

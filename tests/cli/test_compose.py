@@ -21,6 +21,7 @@ def _unwire(monkeypatch: pytest.MonkeyPatch) -> None:
     for module, name in (
         (server_app, "_loader"),
         (talk_to_graph, "_vocabulary"),
+        (talk_to_graph, "_endpoint"),
         (_editor, "_installed"),
         (repository, "_installed"),
         (graphs, "_installed"),
@@ -40,6 +41,7 @@ def test_wiring_installs_a_real_adapter_in_every_slot(monkeypatch) -> None:
     assert isinstance(graphs.current(), StoreGraphs)
     assert isinstance(_editor.current(), TuiEditor)
     assert talk_to_graph._vocabulary is compose.file_vocabulary  # noqa: SLF001  # what the root installed
+    assert talk_to_graph._endpoint is compose.mcp_endpoint  # noqa: SLF001
     assert server_app._loader is compose.load_server_app  # noqa: SLF001
 
 
@@ -68,3 +70,14 @@ def test_main_wires_before_it_runs_the_command_line(monkeypatch) -> None:
     compose.main()
 
     assert order == ["wire", "run"]
+
+
+def test_the_mcp_endpoint_is_the_servers_own_address_and_token(monkeypatch, tmp_path) -> None:
+    from ster import server_settings
+
+    monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
+    monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
+    server_settings.save_token("tok")
+    server_settings.save_server_config("http://127.0.0.1", 9999)
+
+    assert compose.mcp_endpoint() == ("http://127.0.0.1:9999/mcp", "tok")

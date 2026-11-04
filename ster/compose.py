@@ -30,6 +30,14 @@ def file_vocabulary(taxonomy):  # type: ignore[no-untyped-def]
     return mcp_context.vocabulary(taxonomy)
 
 
+def mcp_endpoint() -> tuple[str, str]:
+    """ster's own MCP endpoint and its token, for the agent Talk to graph asks; the server is imported when asked."""
+    from .api_server import load_server_config, load_token  # noqa: PLC0415
+
+    url, port = load_server_config()
+    return f"{url}:{port}/mcp", load_token()
+
+
 def load_server_app() -> ServerApp:
     """The web app, imported when a server is started rather than when the CLI is."""
     from .api import SSEBroadcaster, create_app
@@ -48,6 +56,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     install_graphs(StoreGraphs())
     install_editor(TuiEditor())
     talk_to_graph.install_vocabulary(file_vocabulary)
+    talk_to_graph.install_endpoint(mcp_endpoint)
     if web_app:
         install_server_app(load_server_app)
 

@@ -75,13 +75,25 @@ def set_agent_choice(recipe: str | None) -> None:
 
 NO_VOCABULARY = "no vocabulary source is installed: the composition root installs one."
 
+NO_ENDPOINT = "no MCP endpoint is installed: the composition root installs one."
+
 _vocabulary: Callable[[Taxonomy], dict[str, Any]] | None = None
+_endpoint: Callable[[], tuple[str, str]] | None = None
 
 
 def install_vocabulary(source: Callable[[Taxonomy], dict[str, Any]] | None) -> None:
     """Choose where the file's vocabulary comes from: the plugin owns the question, the CLI answers it."""
     global _vocabulary  # noqa: PLW0603  # installed once, at start-up
     _vocabulary = source
+
+
+def install_endpoint(source: Callable[[], tuple[str, str]] | None) -> None:
+    """Choose where ster's MCP endpoint comes from, as its URL and token: the plugin asks, the root answers.
+
+    The plugin never imports the web server, so a front-end that offers it does not load the server with it.
+    """
+    global _endpoint  # noqa: PLW0603  # installed once, at start-up
+    _endpoint = source
 
 
 def generate_sparql(question: str, taxonomy: Taxonomy) -> Generated:
@@ -92,19 +104,19 @@ def generate_sparql(question: str, taxonomy: Taxonomy) -> Generated:
     """
     from agent_app import oneshot  # noqa: PLC0415
 
-    from ster.api_server import load_server_config, load_token  # noqa: PLC0415
     from ster.project import session_home  # noqa: PLC0415
 
     if not is_enabled():
         return oneshot.Generated(error="Turn on the MCP plugin (config → Plugins) to ask an agent.")
     if _vocabulary is None:
         return oneshot.Generated(error=NO_VOCABULARY)
-    url, port = load_server_config()
+    if _endpoint is None:
+        return oneshot.Generated(error=NO_ENDPOINT)
     return oneshot.generate(
         oneshot.Request(
             question,
             _vocabulary(taxonomy),
-            oneshot.Endpoint(f"{url}:{port}/mcp", load_token()),
+            oneshot.Endpoint(*_endpoint()),
             session_home(taxonomy.file_path),
         )
     )
@@ -116,6 +128,7 @@ __all__ = [
     "agent_options",
     "agent_ready",
     "generate_sparql",
+    "install_endpoint",
     "install_vocabulary",
     "is_enabled",
     "page_url",

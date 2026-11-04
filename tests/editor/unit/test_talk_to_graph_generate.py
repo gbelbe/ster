@@ -68,8 +68,7 @@ def test_generate_sparql_passes_vocabulary_and_endpoint_to_oneshot(
 
     monkeypatch.setattr(oneshot, "generate", fake_generate)
     monkeypatch.setattr(talk_to_graph, "_vocabulary", lambda tax: {"predicates": ["ex:p"]})
-    server_settings.save_token("tok")
-    server_settings.save_server_config("http://127.0.0.1", 9999)
+    monkeypatch.setattr(talk_to_graph, "_endpoint", lambda: ("http://127.0.0.1:9999/mcp", "tok"))
     tax = SimpleNamespace(file_path=tmp_path / "o.ttl")
 
     result = talk_to_graph.generate_sparql("what?", tax)  # type: ignore[arg-type]
@@ -114,3 +113,30 @@ def test_generate_sparql_refuses_when_no_vocabulary_source_is_installed(
 
     assert result.sparql is None
     assert result.error == talk_to_graph.NO_VOCABULARY
+
+
+def test_install_endpoint_chooses_where_the_mcp_endpoint_comes_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(talk_to_graph, "_endpoint", None)  # restored after the test
+
+    def source():  # noqa: ANN202
+        return ("http://x/mcp", "t")
+
+    talk_to_graph.install_endpoint(source)
+
+    assert talk_to_graph._endpoint is source  # noqa: SLF001
+
+
+def test_generate_sparql_refuses_when_no_endpoint_is_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plugins.set_enabled("mcp", True)
+    monkeypatch.setattr(talk_to_graph, "_vocabulary", lambda _tax: {})
+    monkeypatch.setattr(talk_to_graph, "_endpoint", None)
+    tax = SimpleNamespace(file_path=None)
+
+    result = talk_to_graph.generate_sparql("what?", tax)  # type: ignore[arg-type]
+
+    assert result.sparql is None
+    assert result.error == talk_to_graph.NO_ENDPOINT
