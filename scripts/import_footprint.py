@@ -19,8 +19,10 @@ That makes the numbers an upper bound, the safe side for deciding what a change 
 
 ``select`` turns the same graph into an answer to "which tests can this change break?": the test files
 that can load a changed module, the tests a changed test or conftest is, a feature file's step
-definitions. A change it cannot place (a dependency pin, a script, an asset, a deleted module) selects
-every test: ``ALL``. It never selects fewer tests than a change can affect, only more.
+definitions. A script under ``scripts/`` selects the tests that name it or a script that imports it; a
+non-Python file beside a package's modules (a vendored script, a stylesheet, a page) selects the tests that load
+that package or name the file. A change it cannot place (a dependency pin, a shell script, a deleted module)
+selects every test: ``ALL``. It never selects fewer tests than a change can affect, only more.
 """
 
 from __future__ import annotations
@@ -28,19 +30,24 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import statistics
 import subprocess
 import sys
+import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+PYPROJECT = "pyproject.toml"
+CONTRACTS = "tool.importlinter"  # run by lint-imports, not by a test: a change confined to it breaks only what names it
 PACKAGE = "ster"
 TESTS = "tests"
 TEST_PREFIX = "test_"  # a test file's name starts with it
 CONFTEST = ".conftest"
 STANDS_ALONE = 100  # modules: a test file reaching no more than this can be run with its own brick
 LAYOUT = "tests.layout"  # the guard on where test files may be: it runs whenever a test file comes or goes
+SCRIPTS = "scripts"  # tooling run by hand and by CI, loaded by bare name: only the tests that name one can break
 INERT_PREFIXES = (
     "docs/",
     ".github/",
@@ -291,14 +298,27 @@ class Tree:
     known: dict[str, Path]
     reaches: dict[str, set[str]]  # test module -> every module it can load, its conftests included
     sources: dict[str, str]  # test module -> its source
+    base: str | None = None  # the ref the changes are measured from, when a file's content matters
 
     @classmethod
-    def load(cls, root: Path) -> Tree:
+    def load(cls, root: Path, base: str | None = None) -> Tree:
         known = find_modules(root)
         graph = build_graph(known)
         tests = test_modules(known)
         reaches = {t: reach(graph, [t, *conftests_above(t, graph)]) for t in tests}
-        return cls(root, known, reaches, {t: known[t].read_text(encoding="utf-8") for t in tests})
+        sources = {t: known[t].read_text(encoding="utf-8") for t in tests}
+        return cls(root, known, reaches, sources, base)
+
+    def contracts_only(self) -> bool:
+        """True when pyproject.toml differs from the base in the import contracts alone."""
+        if self.base is None:
+            return False
+        try:
+            before = tomllib.loads(git(self.root, "show", f"{self.base}:{PYPROJECT}"))
+        except SystemExit:  # the file is new: nothing says its change is confined to the contracts
+            return False
+        after = tomllib.loads((self.root / PYPROJECT).read_text(encoding="utf-8"))
+        return all(key.startswith(CONTRACTS) for key in changed_keys(before, after))
 
     def reaching(self, module: str) -> set[str]:
         return {test for test, loaded in self.reaches.items() if module in loaded}
@@ -321,6 +341,56 @@ def _test_code_changed(status: str, path: str, tree: Tree) -> set[str] | None:
     return ALL if status == "D" else picked | tree.reaching(name)
 
 
+def changed_keys(before: dict, after: dict, prefix: str = "") -> list[str]:
+    """The dotted names of the TOML values that differ, a table descended into until a value is not one."""
+    found: list[str] = []
+    for key in before.keys() | after.keys():
+        old, new = before.get(key), after.get(key)
+        if old == new:
+            continue
+        if isinstance(old, dict) and isinstance(new, dict):
+            found += changed_keys(old, new, f"{prefix}{key}.")
+        else:
+            found.append(f"{prefix}{key}")
+    return found
+
+
+def script_needles(path: str, root: Path) -> set[str]:
+    """The names that point at the script at *path*: its own, and those of every script that imports it."""
+    scripts = {
+        file.stem: file.read_text(encoding="utf-8") for file in (root / SCRIPTS).glob("*.py")
+    }
+    named = {PurePosixPath(path).stem}
+    while (
+        grown := {
+            stem
+            for stem, text in scripts.items()
+            if any(re.search(rf"\b{n}\b", text) for n in named)
+        }
+        - named
+    ):
+        named |= grown
+    return named
+
+
+def package_of(path: str, tree: Tree) -> str | None:
+    """The innermost package of ster that holds the folder of *path*, None when that is not a package."""
+    folder = PurePosixPath(path).parent
+    while folder.parts:
+        dotted = ".".join(folder.parts)
+        if dotted in tree.known:
+            return dotted
+        folder = folder.parent
+    return None
+
+
+def _file_beside_modules(path: str, tree: Tree) -> set[str] | None:
+    """The tests a non-Python file of ster/ can affect: those that load its package or write its name."""
+    package = package_of(path, tree)
+    named = tree.mentioning({PurePosixPath(path).name})
+    return ALL if package is None else tree.reaching(package) | named
+
+
 def tests_for(change: Change, tree: Tree) -> set[str] | None:
     """The test modules one change can affect; ``ALL`` when it cannot be placed."""
     status, path = change
@@ -332,6 +402,12 @@ def tests_for(change: Change, tree: Tree) -> set[str] | None:
         return tree.mentioning(feature_needles(path)) or ALL
     if path.startswith(INERT_PREFIXES) or path.endswith(".md"):
         return tree.mentioning({path, PurePosixPath(path).name})
+    if path == PYPROJECT and tree.contracts_only():
+        return tree.mentioning({"importlinter", "import-linter"})
+    if path.endswith(".py") and path.startswith(f"{SCRIPTS}/"):
+        return tree.mentioning(script_needles(path, tree.root))
+    if path.startswith(f"{PACKAGE}/"):
+        return _file_beside_modules(path, tree)
     return ALL
 
 
@@ -368,7 +444,7 @@ def select_main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     diff = git(args.root, "diff", "--name-status", "-M", "--no-color", args.base)
     untracked = git(args.root, "ls-files", "--others", "--exclude-standard")
-    tests = select(parse_changes(diff, untracked), Tree.load(args.root))
+    tests = select(parse_changes(diff, untracked), Tree.load(args.root, args.base))
     if args.json:
         print(json.dumps({"all": tests is ALL, "tests": tests or []}))
     elif tests is ALL or tests:

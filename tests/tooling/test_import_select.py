@@ -18,6 +18,9 @@ BRICK_C = "tests/brick/test_c.py"
 BRICK_STEPS = "tests/brick/test_steps.py"
 BRICK_DOCS = "tests/brick/test_docs.py"
 BRICK_FILE = "tests/brick/test_new.py"
+BRICK_SCRIPTS = "tests/brick/test_scripts.py"
+ASSET = "ster/pkg/assets/app.js"
+PKG_TEST = "tests/other/test_pkg.py"
 OTHER = "tests/other/test_d.py"
 LAYOUT_TEST = "tests/layout/test_layout.py"
 SUPPORT_HELPER = "tests/support/helper.py"
@@ -26,8 +29,10 @@ ROOT_CONFTEST = "tests/conftest.py"
 BRICK_CONFTEST = "tests/brick/conftest.py"
 STEPS_FEATURE = "tests/features/ci/build.feature"
 NOTE = "docs/note.md"
-EVERY_TEST = sorted([BRICK_A, BRICK_C, BRICK_STEPS, BRICK_DOCS, OTHER, LAYOUT_TEST])
-BRICK_TESTS = sorted([BRICK_A, BRICK_C, BRICK_STEPS, BRICK_DOCS])
+EVERY_TEST = sorted(
+    [BRICK_A, BRICK_C, BRICK_STEPS, BRICK_DOCS, BRICK_SCRIPTS, OTHER, PKG_TEST, LAYOUT_TEST]
+)
+BRICK_TESTS = sorted([BRICK_A, BRICK_C, BRICK_STEPS, BRICK_DOCS, BRICK_SCRIPTS])
 PROJECT = {
     "ster/__init__.py": "",
     "ster/a.py": "from . import b\n",
@@ -36,6 +41,12 @@ PROJECT = {
     "ster/d.py": "",
     "ster/e.py": "",
     "ster/static/app.js": "",
+    "ster/pkg/__init__.py": "",
+    "ster/pkg/page.py": "",
+    ASSET: "",
+    "scripts/alpha.py": "",
+    "scripts/beta.py": "import alpha\n",
+    "scripts/gamma.py": "",
     "tests/__init__.py": "",
     ROOT_CONFTEST: "",
     "tests/brick/__init__.py": "",
@@ -44,8 +55,11 @@ PROJECT = {
     BRICK_C: "from tests.support import helper\n",
     BRICK_STEPS: 'scenarios("../features/ci")\n',
     BRICK_DOCS: 'NOTE = "docs/note.md"\n',
+    BRICK_SCRIPTS: 'load_script("beta")\n',
+    PKG_TEST: "from ster.pkg import page\n",
     "tests/other/__init__.py": "",
-    OTHER: "from ster import d\n",
+    OTHER: "from ster import d  # the importlinter contract names it\n",
+    PYPROJECT: '[tool.importlinter]\nroot_package = "ster"\n[tool.pytest]\nx = 1\n',
     "tests/layout/__init__.py": "",
     LAYOUT_TEST: "",
     "tests/support/__init__.py": "",
@@ -185,9 +199,7 @@ def test_markdown_and_ci_definitions_select_nothing_unless_a_test_names_them(tre
     assert chosen(tree, (M, "README.md"), (M, ".github/workflows/ci.yml")) == []
 
 
-@pytest.mark.parametrize(
-    "path", [PYPROJECT, "scripts/ci.sh", "scripts/import_footprint.py", "ster/static/app.js"]
-)
+@pytest.mark.parametrize("path", [PYPROJECT, "scripts/ci.sh", "uv.lock", "package-lock.json"])
 def test_a_path_no_brick_owns_selects_everything(tree, path: str) -> None:
     assert chosen(tree, (M, path)) is footprint.ALL
 
@@ -266,3 +278,72 @@ def test_without_a_subcommand_the_numbers_are_printed(repo: Path, capsys) -> Non
     assert footprint.main(["--root", str(repo), "--json"]) == 0
 
     assert json.loads(capsys.readouterr().out)["test_files"] == len(EVERY_TEST)
+
+
+def test_a_script_selects_the_tests_that_name_it_or_a_script_that_imports_it(tree) -> None:
+    assert chosen(tree, (M, "scripts/beta.py")) == [BRICK_SCRIPTS]
+    assert chosen(tree, (M, "scripts/alpha.py")) == [BRICK_SCRIPTS]
+
+
+def test_a_script_no_test_names_selects_nothing(tree) -> None:
+    assert chosen(tree, (M, "scripts/gamma.py")) == []
+
+
+def test_a_file_beside_a_packages_modules_selects_the_tests_that_load_the_package(tree) -> None:
+    assert chosen(tree, (M, ASSET)) == [PKG_TEST]
+
+
+def test_a_file_beside_a_packages_modules_also_selects_the_tests_that_write_its_name(
+    tree, tmp_path: Path
+) -> None:
+    (tmp_path / BRICK_A).write_text('PAGE = "app.js"\n')
+    named = footprint.Tree.load(tmp_path)
+
+    assert chosen(named, (M, ASSET)) == sorted([BRICK_A, PKG_TEST])
+
+
+def test_a_file_in_a_folder_of_no_package_falls_back_to_the_tests_that_load_ster(tree) -> None:
+    assert chosen(tree, (M, "ster/nowhere/app.js")) == sorted(set(EVERY_TEST) - {LAYOUT_TEST})
+
+
+def test_a_change_to_the_import_contracts_alone_selects_the_tests_that_name_them(
+    repo: Path, capsys
+) -> None:
+    (repo / PYPROJECT).write_text(
+        '[tool.importlinter]\nroot_package = "other"\n[tool.pytest]\nx = 1\n'
+    )
+
+    assert run_select(repo, capsys).split() == [OTHER]
+
+
+def test_a_change_to_any_other_table_of_the_project_file_selects_everything(
+    repo: Path, capsys
+) -> None:
+    (repo / PYPROJECT).write_text(
+        '[tool.importlinter]\nroot_package = "ster"\n[tool.pytest]\nx = 2\n'
+    )
+
+    assert run_select(repo, capsys).strip() == "ALL"
+
+
+def test_the_project_file_changed_without_a_base_cannot_be_placed(tree) -> None:
+    assert tree.contracts_only() is False
+
+
+def test_the_values_that_differ_are_named_by_their_dotted_path() -> None:
+    before = {"a": {"b": 1, "c": {"d": 2}}, "gone": 1}
+    after = {"a": {"b": 1, "c": {"d": 3}}, "new": 1}
+
+    assert sorted(footprint.changed_keys(before, after)) == ["a.c.d", "gone", "new"]
+
+
+def test_a_project_file_that_is_new_cannot_be_placed(repo: Path, capsys) -> None:
+    subprocess.run(["git", "rm", "-q", "--cached", PYPROJECT], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "drop"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+    assert run_select(repo, capsys).strip() == "ALL"

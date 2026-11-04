@@ -110,7 +110,7 @@ def confirmed_misses(tree: Path, selected: list[str] | None, run: Runner) -> lis
 def replay_commit(root: Path, commit: str, subject: str, run: Runner | None) -> Replay:
     changes = source_changes(root, commit)
     with parent_with_source(root, commit) as tree:
-        built = footprint.Tree.load(tree)
+        built = footprint.Tree.load(tree, "HEAD")
         replay = Replay(commit, subject, footprint.select(changes, built), len(built.reaches))
         if run is not None and changes:
             replay.ran = True
