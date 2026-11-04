@@ -44,7 +44,7 @@ def _the_viewer_server_is_installed(request):
     """
     from ster.cli import _editor
     from ster.compose import wire
-    from ster.tui import graphs, repository
+    from ster.tui import file_activity, graphs, repository
     from ster.tui import view_catalog as views
     from ster.tui import viewer_server as front_end
     from ster.viewer_server import ApiServerViewer
@@ -56,6 +56,7 @@ def _the_viewer_server_is_installed(request):
     about_a_server = "integration" in request.keywords or "server_own" in request.keywords
     wire(ApiServerViewer() if about_a_server else QuietViewer(), web_app=False)
     yield
+    file_activity.install(None)
     graphs.install(None)
     repository.install(None)
     front_end.install(None)

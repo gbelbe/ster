@@ -9,11 +9,13 @@ the terminal UI, builds its own root and does not import this one.
 from __future__ import annotations
 
 from .core.ports import ViewerServer
+from .git.activity import GitActivity
 from .plugins import talk_to_graph
 from .server_app import ServerApp
 from .server_app import install as install_server_app
 from .store.graphs import StoreGraphs
 from .store.repository import FileRepository
+from .tui.file_activity import install as install_file_activity
 from .tui.graphs import install as install_graphs
 from .tui.launcher import TuiEditor
 from .tui.repository import install as install_repository
@@ -54,6 +56,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     install_view_catalog(ApiViews(server))
     install_repository(FileRepository())
     install_graphs(StoreGraphs())
+    install_file_activity(GitActivity())
     install_editor(TuiEditor())
     talk_to_graph.install_vocabulary(file_vocabulary)
     talk_to_graph.install_endpoint(mcp_endpoint)

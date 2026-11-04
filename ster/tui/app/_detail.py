@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from textual.css.query import NoMatches
 
-from .. import data, detail, edits
+from .. import data, detail, edits, file_activity
 from ..detail_view import PLACEHOLDER, DetailView
 from ._constants import _DETAIL_SELECTOR, _KIND_TITLE
 from ._state import _AppState
@@ -115,9 +115,7 @@ class _DetailMixin(_AppState):
         if self._path is None:
             return None
         if not self._activity_computed:
-            from ster.git.manager import file_activity
-
-            self._activity_cache = file_activity(self._path)
+            self._activity_cache = file_activity.current().of(self._path)
             self._activity_computed = True
         return self._activity_cache
 

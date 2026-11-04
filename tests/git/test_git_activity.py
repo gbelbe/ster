@@ -36,3 +36,12 @@ def test_file_activity_none_outside_repo(tmp_path) -> None:
     f = tmp_path / "loose.ttl"
     f.write_text("x", encoding=UTF_8)
     assert file_activity(f) is None  # not tracked in any repo
+
+
+def test_the_git_activity_port_answers_what_the_manager_does(tmp_path) -> None:
+    from ster.git.activity import GitActivity
+
+    f = tmp_path / "a.ttl"
+    f.write_text("x")
+
+    assert GitActivity().of(f) == file_activity(f)  # not in a repository: both say None

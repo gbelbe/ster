@@ -6,10 +6,11 @@ import pytest
 
 from ster import compose, server_app
 from ster.cli import _editor
+from ster.git.activity import GitActivity
 from ster.plugins import talk_to_graph
 from ster.store.graphs import StoreGraphs
 from ster.store.repository import FileRepository
-from ster.tui import graphs, repository, viewer_server
+from ster.tui import file_activity, graphs, repository, viewer_server
 from ster.tui import view_catalog as views
 from ster.tui.launcher import TuiEditor
 from ster.view_catalog import ApiViews
@@ -25,6 +26,7 @@ def _unwire(monkeypatch: pytest.MonkeyPatch) -> None:
         (_editor, "_installed"),
         (repository, "_installed"),
         (graphs, "_installed"),
+        (file_activity, "_installed"),
         (views, "_installed"),
         (viewer_server, "_installed"),
     ):
@@ -39,6 +41,7 @@ def test_wiring_installs_a_real_adapter_in_every_slot(monkeypatch) -> None:
     assert isinstance(views.current(), ApiViews)
     assert isinstance(repository.current(), FileRepository)
     assert isinstance(graphs.current(), StoreGraphs)
+    assert isinstance(file_activity.current(), GitActivity)
     assert isinstance(_editor.current(), TuiEditor)
     assert talk_to_graph._vocabulary is compose.file_vocabulary  # noqa: SLF001  # what the root installed
     assert talk_to_graph._endpoint is compose.mcp_endpoint  # noqa: SLF001

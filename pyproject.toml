@@ -562,6 +562,15 @@ source_modules = ["ster.tui", "ster.nav"]
 forbidden_modules = ["ster.store"]
 allow_indirect_imports = true
 
+# The TUI shows a file's edit activity through the FileActivity port (ster/tui/file_activity.py); ster.compose installs
+# the git-backed one. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the TUI imports no git module"
+type = "forbidden"
+source_modules = ["ster.tui"]
+forbidden_modules = ["ster.git"]
+allow_indirect_imports = true
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

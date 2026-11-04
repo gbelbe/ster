@@ -49,6 +49,12 @@ class TaxonomyGraphs(Protocol):  # noqa: V102  # adapters implement it
     def full_graph(self, taxonomy: Taxonomy) -> Any: ...  # noqa: V105  # adapters implement it
 
 
+class FileActivity(Protocol):  # noqa: V102  # adapters implement it
+    """How much a file has been edited, from its history, for a front-end's overview."""
+
+    def of(self, path: Path) -> dict[str, Any] | None: ...  # noqa: V105  # adapters implement it
+
+
 class Validator(Protocol):  # noqa: V102  # adapters implement it
     """Return the consistency issues found in *taxonomy* (read-only)."""
 
