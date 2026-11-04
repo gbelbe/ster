@@ -59,9 +59,6 @@ def clock(monkeypatch) -> Clock:
 def isolated(monkeypatch, tmp_path):
     """No settings file, no environment override, no breaker left over from another test."""
     monkeypatch.setattr(ep, "_CONFIG_FILE", tmp_path / "endpoint.json")
-    monkeypatch.setattr(
-        live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S
-    )  # a timeout is a short wait here
     for name in ("STER_LIVE_OVERLOAD_AFTER", "STER_LIVE_OVERLOAD_COOLDOWN"):
         monkeypatch.delenv(name, raising=False)
     live_breaker.reset_breakers()
