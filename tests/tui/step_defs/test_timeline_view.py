@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from ster import store
+from ster import browser, store
 from ster.tui import query
 from ster.tui.app import OntologyApp
 
@@ -61,7 +61,9 @@ def file_has_no_dates(ctx: dict[str, Any]) -> None:
 @when("the timeline shortcut is pressed in the ontology view")
 def press_timeline(ctx: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(query, "server_is_running", lambda: ctx["server_ok"])
-    monkeypatch.setattr(query, "open_browser", lambda url: bool(ctx["opened"].append(url) or True))
+    monkeypatch.setattr(
+        browser, "open_in_browser", lambda url: bool(ctx["opened"].append(url) or True)
+    )
 
     async def scenario() -> None:
         taxonomy = store.load(ctx["ttl"]) if ctx["ttl"] else store.load(DEMO)

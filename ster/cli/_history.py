@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..display import console
-from . import _app, _file_picker
+from . import _app, _editor, _file_picker
 
 
 def _run_history_interactive(files: list[Path]) -> None:  # pragma: no cover - interactive tty
@@ -15,7 +15,6 @@ def _run_history_interactive(files: list[Path]) -> None:  # pragma: no cover - i
     opening an empty screen the reader then has to interpret.
     """
     from ..plugins.semanticdiff.history import open_history
-    from ..tui.plugins.semanticdiff_ui.screen import run_history
 
     if not files:
         _app.err.print("[red]No taxonomy files found.[/red]")
@@ -34,7 +33,7 @@ def _run_history_interactive(files: list[Path]) -> None:  # pragma: no cover - i
     if not history.rows:
         console.print(f"\n  [yellow]No commit has touched {selected.name} yet.[/yellow]\n")
         return
-    run_history(history)
+    _editor.current().open_history(history)
 
 
 def _explain_missing_package(_files: list[Path]) -> None:

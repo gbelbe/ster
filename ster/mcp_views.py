@@ -15,7 +15,6 @@ this module an opener only in the first.
 
 from __future__ import annotations
 
-import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
@@ -94,15 +93,6 @@ INLINE_HINT: Final = (
     "The page the user is reading shows this view inline, under your answer, with its own button to open it in a "
     "window. Say it is shown below; do not paste the link."
 )
-
-
-def open_in_browser(url: str) -> bool:
-    """Open *url* in the system browser; False when there is none to open.
-
-    The one place ster's MCP layer touches ``webbrowser``, so tests replace it
-    and nothing else.
-    """
-    return bool(webbrowser.open(url))
 
 
 def _error(code: str, message: str) -> dict[str, Any]:

@@ -177,3 +177,30 @@ class ViewCatalog(Protocol):  # noqa: V102  # adapters implement it
 
     def url(self, view: str, sparql: str, focus: str | None = None) -> str:  # noqa: V105  # adapters implement it
         """Where *view* opens on the running server, carrying *sparql* and, when given, the entity to focus."""
+
+
+class EditorLauncher(Protocol):  # noqa: V102  # adapters implement it
+    """Opens the interactive editor on something and returns when the person quits.
+
+    The command line asks for the editor through this port and never names the terminal UI, so it can
+    run where there is no terminal UI (a web server, a script). The composition root installs one.
+    """
+
+    def open_file(  # noqa: V105  # adapters implement it
+        self,
+        path: Path,
+        source: str | None = None,  # noqa: V107  # the port's signature
+        lang: str = "en",  # noqa: V107  # the port's signature
+        context: list[Path] | None = None,  # noqa: V107  # the port's signature
+    ) -> Taxonomy | None:
+        """Edit the file at *path*; the taxonomy as left, None when the file did not load.
+
+        *context* names files merged in read-only, so the connected graph is on screen while only
+        *path* can be edited.
+        """
+
+    def open_endpoint(self, source: Any, lang: str = "en") -> None:  # noqa: V105  # adapters implement it
+        """Browse a SPARQL endpoint's snapshot, read-only."""
+
+    def open_history(self, history: Any) -> None:  # noqa: V105  # adapters implement it
+        """Show the semantic history of one file."""

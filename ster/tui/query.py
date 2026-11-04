@@ -288,14 +288,3 @@ def wait_for_server(seconds: float, every: float = 0.2) -> bool:  # noqa: V103  
             return False
         time.sleep(every)
     return True
-
-
-def open_browser(url: str) -> bool:  # noqa: V103  # the query screen and the app call it through the module
-    """Open *url* in the user's browser, reporting whether anything opened.
-
-    ``webbrowser.open`` rather than ``App.open_url``: the latter's driver
-    indirection silently no-ops in this app, as ``detail_view`` documents.
-    """
-    import webbrowser  # noqa: PLC0415
-
-    return bool(webbrowser.open(url))

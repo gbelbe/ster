@@ -13,7 +13,7 @@ from ..model import Taxonomy
 if TYPE_CHECKING:
     from ..git.manager import GitManager
 
-from . import _app, _export, _rdfxml, _state
+from . import _app, _editor, _export, _rdfxml, _state
 from ._exit import ExitCode
 
 # ──────────────────────────── viewer helper ──────────────────────────────────
@@ -142,7 +142,6 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     """
     from ..git.manager import GitManager
     from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
-    from ..tui._launch import launch_file
 
     # Without a terminal the Textual _app.app spins its event loop at ~100% CPU and
     # never exits: the input driver selects on a non-tty stdin that stays readable
@@ -162,7 +161,9 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     pre_hash = store.file_hash(taxonomy_file) if _state.converted_from else ""
     gm = GitManager(taxonomy_file, commit_check=SemanticlintCommitCheck())
     fetch_event = _start_git_fetch(gm)
-    taxonomy = launch_file(taxonomy_file, source=taxonomy_file.name, lang=lang, context=context)
+    taxonomy = _editor.current().open_file(
+        taxonomy_file, source=taxonomy_file.name, lang=lang, context=context
+    )
     if taxonomy is None:
         return
 

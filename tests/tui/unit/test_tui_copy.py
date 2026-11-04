@@ -4,7 +4,7 @@ Textual has no keyboard text-selection for read-only content, so the reliable wa
 URI (or any value) is to copy the *focused* element: Ctrl+C copies the current mouse
 selection when there is one, else the value under the focus — a tree node's URI, or a detail
 row's value. ``copy_to_clipboard`` records the text on Textual's own clipboard (and emits
-OSC 52, and writes the local OS clipboard — see ``ster.tui.clipboard``).
+OSC 52, and writes the local OS clipboard — see ``ster.clipboard``).
 
 These tests are about *what ster decided to copy*, not about the machine they run on, so
 they isolate the read side: ``app.clipboard`` now reports the real OS clipboard, which is
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from ster import clipboard as _clipboard
 from ster import store
-from ster.tui import clipboard as _clipboard
 from ster.tui.app import OntologyApp
 
 pytestmark = pytest.mark.tui
@@ -109,7 +109,7 @@ def test_ctrl_c_copies_the_focused_detail_row_value(tmp_path) -> None:
 def test_copy_to_system_clipboard_runs_the_platform_tool(monkeypatch) -> None:
     """The local-clipboard adapter shells out to the platform tool (pbcopy on darwin) with
     the text on stdin — so a copy lands even when the terminal ignores OSC 52."""
-    from ster.tui import clipboard as clip
+    from ster import clipboard as clip
 
     calls: dict = {}
     monkeypatch.setattr(clip.sys, "platform", "darwin")
@@ -126,7 +126,7 @@ def test_copy_to_system_clipboard_runs_the_platform_tool(monkeypatch) -> None:
 
 
 def test_copy_to_system_clipboard_is_false_when_no_tool_is_available(monkeypatch) -> None:
-    from ster.tui import clipboard as clip
+    from ster import clipboard as clip
 
     monkeypatch.setattr(clip.shutil, "which", lambda name: None)
     assert clip.copy_to_system_clipboard("x") is False
@@ -136,7 +136,7 @@ def test_ctrl_c_also_writes_to_the_system_clipboard(tmp_path, monkeypatch) -> No
     """Ctrl+C writes the value to the local OS clipboard (not only OSC 52)."""
     from textual.widgets import Tree
 
-    from ster.tui import clipboard as clip
+    from ster import clipboard as clip
 
     captured: dict = {}
     monkeypatch.setattr(

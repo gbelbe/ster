@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Final, Literal
 
 from textual.widgets import Tree
 
+from ... import browser
 from ..detail_view import DetailRow
 from ..help_screen import HelpScreen
 from ..source_view import SourceView
@@ -61,7 +62,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
     def copy_to_clipboard(self, text: str) -> None:
         """Textual's OSC 52, plus the local clipboard for terminals that ignore it."""
         super().copy_to_clipboard(text)  # type: ignore[misc]
-        from ..clipboard import copy_to_system_clipboard  # noqa: PLC0415
+        from ...clipboard import copy_to_system_clipboard  # noqa: PLC0415
 
         copy_to_system_clipboard(text)
 
@@ -74,7 +75,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         editor, or another terminal. Reading the real clipboard is what makes
         Ctrl+V mean the same thing here as everywhere else.
         """
-        from ..clipboard import paste_from_system_clipboard  # noqa: PLC0415
+        from ...clipboard import paste_from_system_clipboard  # noqa: PLC0415
 
         system = paste_from_system_clipboard()
         return system if system is not None else str(self._clipboard)
@@ -154,7 +155,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
         focus = self._focus_target("map", graph, "has nothing on the map")
         url = _query.map_url("", focus)  # empty query → the server builds one
-        if not _query.open_browser(url):
+        if not browser.open_in_browser(url):
             self.notify("Couldn't open a browser for the map.", severity=_WARNING)
             return
         self.notify(f"Map opened in your browser — {url}")
@@ -191,7 +192,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
         focus = self._focus_target("timeline", graph, "has no dates")
         url = _query.timeline_url("", focus)  # empty query → the server builds one
-        if not _query.open_browser(url):
+        if not browser.open_in_browser(url):
             self.notify("Couldn't open a browser for the timeline.", severity=_WARNING)
             return
         self.notify(f"Timeline opened in your browser — {url}")
@@ -241,7 +242,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         address, why = talk_to_graph.page_url(self._path, url, port)
         if address is None:
             return why or "Couldn't start the agent page.", _WARNING
-        if not _query.open_browser(address):
+        if not browser.open_in_browser(address):
             return "Couldn't open a browser for the agent page.", _WARNING
         return f"Agent page opened in your browser — {address}", None
 

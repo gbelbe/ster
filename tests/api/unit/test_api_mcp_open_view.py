@@ -34,7 +34,7 @@ def opened(monkeypatch) -> list[str]:
         urls.append(url)
         return True
 
-    monkeypatch.setattr("ster.mcp_views.open_in_browser", fake_open)
+    monkeypatch.setattr("ster.browser.open_in_browser", fake_open)
     return urls
 
 

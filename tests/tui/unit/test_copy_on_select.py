@@ -49,7 +49,7 @@ def _app(tmp_path) -> OntologyApp:
 def _clipboard(app):
     with (
         patch.object(app, "copy_to_clipboard") as terminal,
-        patch("ster.tui.clipboard.copy_to_system_clipboard", return_value=True),
+        patch("ster.clipboard.copy_to_system_clipboard", return_value=True),
     ):
         yield terminal
 

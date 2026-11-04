@@ -20,8 +20,8 @@ from __future__ import annotations
 import asyncio
 import pathlib
 
+from ster import clipboard as clip
 from ster import store
-from ster.tui import clipboard as clip
 from ster.tui.app import OntologyApp
 from ster.tui.edit_modal import EditModal
 

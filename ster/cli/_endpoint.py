@@ -25,7 +25,7 @@ from ..sparql_endpoint import (
     saved_copy,
     saved_limit,
 )
-from . import _app
+from . import _app, _editor
 from ._endpoint_plan import (
     choose_limit,
     choose_live,
@@ -123,9 +123,7 @@ def show(
             "Use --plain to print the tree instead."
         )
         raise SystemExit(ExitCode.USAGE)
-    from ..tui._launch import launch_endpoint
-
-    launch_endpoint(source, lang=lang)
+    _editor.current().open_endpoint(source, lang=lang)
 
 
 def _print_snapshot(

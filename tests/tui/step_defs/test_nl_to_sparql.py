@@ -19,7 +19,7 @@ from textual.app import App
 from textual.widgets import Input, Static, TextArea
 
 from ster import mcp_context, plugins, server_settings, store
-from ster.cli._app import file_vocabulary
+from ster.compose import file_vocabulary
 from ster.plugins import talk_to_graph
 from ster.tui.query_screen import QueryScreen
 

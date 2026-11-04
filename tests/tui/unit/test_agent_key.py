@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ster import store
+from ster import browser, store
 from ster.plugins import talk_to_graph
 from ster.tui import query
 from ster.tui.app import OntologyApp
@@ -28,7 +28,7 @@ def app(tmp_path, monkeypatch):
     opened.run_worker = lambda fn, **kw: started.append({"fn": fn, **kw})  # type: ignore[method-assign]
     opened.started = started  # type: ignore[attr-defined]
     monkeypatch.setattr(query, WAIT, lambda _s: True)
-    monkeypatch.setattr(query, "open_browser", lambda _u: True)
+    monkeypatch.setattr(browser, "open_in_browser", lambda _u: True)
     monkeypatch.setattr(talk_to_graph, "page_url", lambda *_a: (ADDRESS, None))
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
     return opened

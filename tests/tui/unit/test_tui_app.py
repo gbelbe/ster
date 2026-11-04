@@ -4034,11 +4034,12 @@ def test_m_keypress_opens_the_map_view(monkeypatch, tmp_path) -> None:
 
     On a file that has something to place — the demo taxonomy has none, and the
     map now refuses rather than opening empty."""
+    from ster import browser
     from ster.tui import query
 
     opened: list[str] = []
     monkeypatch.setattr(query, "server_is_running", lambda: True)
-    monkeypatch.setattr(query, "open_browser", lambda url: bool(opened.append(url) or True))
+    monkeypatch.setattr(browser, "open_in_browser", lambda url: bool(opened.append(url) or True))
     source = tmp_path / "located.ttl"
     source.write_text(_LOCATED_TTL, encoding="utf-8")
 
@@ -4057,12 +4058,13 @@ def test_m_keypress_opens_the_map_view(monkeypatch, tmp_path) -> None:
 def test_m_refuses_a_file_with_nothing_to_place(monkeypatch) -> None:
     """An empty map reads as a broken feature rather than as an answer, so the
     shortcut says what is wrong instead of opening a window on nothing."""
+    from ster import browser
     from ster.tui import query
 
     opened: list[str] = []
     notices: list[str] = []
     monkeypatch.setattr(query, "server_is_running", lambda: True)
-    monkeypatch.setattr(query, "open_browser", lambda url: bool(opened.append(url) or True))
+    monkeypatch.setattr(browser, "open_in_browser", lambda url: bool(opened.append(url) or True))
 
     async def scenario() -> None:
         app = _app()  # the demo taxonomy: no coordinates, no shapes

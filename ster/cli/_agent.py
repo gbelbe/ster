@@ -10,8 +10,8 @@ from . import _app
 def _run_agent_page_interactive(files: list[Path]) -> None:  # pragma: no cover - interactive tty
     """Start ster's server if needed, start the page for this file's folder, and open it in the browser."""
     from ..api_server import load_server_config
+    from ..browser import open_in_browser
     from ..plugins import talk_to_graph
-    from ..tui.query import open_browser
     from . import _publish
 
     if not files:
@@ -24,5 +24,5 @@ def _run_agent_page_interactive(files: list[Path]) -> None:  # pragma: no cover 
     if address is None:
         _app.err.print(f"[red]{why}[/red]")
         return
-    if not open_browser(address):
+    if not open_in_browser(address):
         _app.err.print(f"Open {address} in your browser.")

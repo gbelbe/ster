@@ -17,17 +17,6 @@ from rich.console import Console
 from .._version import NO_UPDATE_CHECK_ENV
 from .._version import __version__ as _VERSION
 from ..display import console
-from ..plugins import talk_to_graph
-from ..server_app import ServerApp
-from ..server_app import install as install_server_app
-from ..store.graphs import StoreGraphs
-from ..store.repository import FileRepository
-from ..tui.graphs import install as install_graphs
-from ..tui.repository import install as install_repository
-from ..tui.view_catalog import install as install_view_catalog
-from ..tui.viewer_server import install as install_viewer_server
-from ..view_catalog import ApiViews
-from ..viewer_server import ApiServerViewer
 
 app = typer.Typer(
     name="ster",
@@ -36,34 +25,6 @@ app = typer.Typer(
     invoke_without_command=True,
 )
 err = Console(stderr=True)  # noqa: V107  # the commands print their errors with it
-
-# The composition root: the front-ends talk to the viewer server through a port, and this is
-# where the real one is chosen.
-_viewer = ApiServerViewer()
-install_viewer_server(_viewer)
-install_view_catalog(ApiViews(_viewer))
-install_repository(FileRepository())
-install_graphs(StoreGraphs())
-
-
-def file_vocabulary(taxonomy):  # type: ignore[no-untyped-def]
-    """The file's real vocabulary for Talk to graph; the MCP layer is imported when a question is asked."""
-    from .. import mcp_context  # noqa: PLC0415
-
-    return mcp_context.vocabulary(taxonomy)
-
-
-talk_to_graph.install_vocabulary(file_vocabulary)
-
-
-def load_server_app() -> ServerApp:
-    """The web app, imported when a server is started rather than when the CLI is."""
-    from ..api import SSEBroadcaster, create_app
-
-    return ServerApp(create_app, SSEBroadcaster)
-
-
-install_server_app(load_server_app)
 
 
 def _version_callback(value: bool) -> None:

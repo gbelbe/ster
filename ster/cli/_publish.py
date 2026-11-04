@@ -200,8 +200,8 @@ def _run_mcp_connect_interactive(files: list[Path]) -> None:  # pragma: no cover
     The action menu has already narrowed the session to one file — this
     connects *that* file rather than asking again which one to use.
     """
+    from ..clipboard import copy_to_system_clipboard
     from ..server_settings import load_token
-    from ..tui.clipboard import copy_to_system_clipboard
 
     if not files:
         _app.err.print("[red]No taxonomy files found.[/red]")

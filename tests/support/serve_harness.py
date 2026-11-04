@@ -16,7 +16,7 @@ from typer.testing import CliRunner
 
 from ster import server_app, server_settings, warmup
 from ster.cli import app as cli
-from ster.cli._app import load_server_app
+from ster.compose import load_server_app
 
 TOKEN = "test-token"
 

@@ -65,7 +65,7 @@ def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -
     # open_view opens the view itself for a local caller (see mcp_views); stub
     # the one function ster's MCP layer touches so this stays a link-building
     # regression test rather than one that pops a real browser tab.
-    monkeypatch.setattr("ster.mcp_views.open_in_browser", lambda url: True)
+    monkeypatch.setattr("ster.browser.open_in_browser", lambda url: True)
     call = {
         "jsonrpc": "2.0",
         "id": 1,

@@ -70,7 +70,7 @@ def _play(ctx: dict) -> None:
             await pilot.pause(0.2)
             with (
                 patch.object(app, "copy_to_clipboard") as terminal,
-                patch("ster.tui.clipboard.copy_to_system_clipboard", return_value=True),
+                patch("ster.clipboard.copy_to_system_clipboard", return_value=True),
             ):
                 for step in ctx["steps"]:
                     await step(app, pilot)

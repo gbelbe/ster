@@ -317,7 +317,7 @@ def test_copy_takes_the_selection_rather_than_the_whole_entity(tmp_path) -> None
             selected = _select_all_in(app, "rdfs:subClassOf")  # the part pointing here
             with (
                 patch.object(app, "copy_to_clipboard") as copied,
-                patch("ster.tui.clipboard.copy_to_system_clipboard", return_value=True),
+                patch("ster.clipboard.copy_to_system_clipboard", return_value=True),
             ):
                 app.action_copy()
             assert copied.call_args.args[0] == selected

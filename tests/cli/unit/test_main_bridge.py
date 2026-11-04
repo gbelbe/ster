@@ -2,18 +2,19 @@ from __future__ import annotations
 
 import ster.__main__
 import ster.cli
+import ster.compose
 
 
 def test_main_imported():
-    """Ensure the __main__ entry point can be imported and refers to cli._home.main."""
-    assert ster.__main__.main is ster.cli._home.main
+    """`python -m ster` starts at the composition root, which wires the adapters and then runs cli._home.main."""
+    assert ster.__main__.main is ster.compose.main
 
 
 def test_cli_package_main_module_importable():
-    """`python -m ster.cli` resolves to the same entry point as `ster.cli.main`."""
+    """`python -m ster.cli` starts at the same composition root as `ster` and `python -m ster`."""
     import ster.cli.__main__ as cli_main_module
 
-    assert cli_main_module.main is ster.cli.main
+    assert cli_main_module.main is ster.compose.main
 
 
 # ── main() dispatch (ster/cli/_home.py) ─────────────────────────────────────

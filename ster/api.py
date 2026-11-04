@@ -1204,7 +1204,7 @@ def _register_mcp(
             )
         from fastapi.concurrency import run_in_threadpool  # noqa: PLC0415
 
-        from . import mcp_views  # noqa: PLC0415
+        from . import browser, mcp_views  # noqa: PLC0415
 
         base_url = str(request.base_url)
         # On a worker thread, not the event loop: open_view calls back into this
@@ -1218,7 +1218,7 @@ def _register_mcp(
                 base_url=base_url,
                 views=mcp_views.HttpViewOpener(
                     api_post=_in_process_api(app, token, base_url),
-                    open_browser=mcp_views.open_in_browser
+                    open_browser=browser.open_in_browser
                     if _caller_is_local(request) and not _caller_shows_views_inline(request)
                     else None,
                     inline=_caller_shows_views_inline(request),

@@ -69,7 +69,7 @@ class _CopyOnSelectMixin(_AppState):  # noqa: V102  # the app mixes it in
 
     def _copy_text(self, text: str) -> bool:
         """To the terminal's clipboard (OSC 52) and the local one; True if local worked."""
-        from ..clipboard import copy_to_system_clipboard  # noqa: PLC0415
+        from ...clipboard import copy_to_system_clipboard  # noqa: PLC0415
 
         self.copy_to_clipboard(text)
         return copy_to_system_clipboard(text)

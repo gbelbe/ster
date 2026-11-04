@@ -245,7 +245,7 @@ on_dependency_change = "warn"
 # ── Entry points ──────────────────────────────────────────────────────────────
 
 [project.scripts]
-ster = "ster.cli:main"
+ster = "ster.compose:main"
 ster-trace = "ster.query_trace.cli:main"
 
 # A viz tool declares itself here; the server loads every installed one (ster/viz_discovery.py).
@@ -486,7 +486,7 @@ forbidden_modules = ["ster.api", "ster.api_server", "ster.model", "ster.store", 
 
 # The editor shows views through the ViewCatalog and ViewerServer ports (ster/core/ports.py) and imports no viz
 # module: with no viz installed it offers no view, and what draws a view can change without the editor noticing.
-# Direct imports only: the composition root (ster.cli) installs the adapters that load the viz modules.
+# Direct imports only: the composition root (ster.compose) installs the adapters that load the viz modules.
 [[tool.importlinter.contracts]]
 name = "the TUI and nav import no viz module"
 type = "forbidden"
@@ -504,6 +504,23 @@ name = "nav imports no TUI module"
 type = "forbidden"
 source_modules = ["ster.nav"]
 forbidden_modules = ["ster.tui"]
+
+# The command line and the terminal UI are two driving adapters side by side: neither imports the other. What joins
+# them (the editor the commands open, the adapters the TUI talks to) is installed by ster/compose.py, the
+# composition root, the only module that sees both. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the command line imports no TUI module"
+type = "forbidden"
+source_modules = ["ster.cli"]
+forbidden_modules = ["ster.tui"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the TUI imports no command-line module"
+type = "forbidden"
+source_modules = ["ster.tui"]
+forbidden_modules = ["ster.cli"]
+allow_indirect_imports = true
 
 # The TUI's entry points (ster/tui/_launch.py) build the app; the app and its screens never import them back,
 # and ster/tui/__init__.py imports nothing of its own, so the package is not one import cycle.
@@ -525,7 +542,7 @@ forbidden_modules = ["ster.api"]
 allow_indirect_imports = true
 
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
-# composition root that installs the real one. See docs/architecture/decoupling-adapters.md.
+# composition root (ster.compose) that installs the real one. See docs/architecture/decoupling-adapters.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which
 # later steps of that plan take apart.
 [[tool.importlinter.contracts]]
@@ -536,7 +553,7 @@ forbidden_modules = ["ster.api_server", "ster.api"]
 allow_indirect_imports = true
 
 # The TUI reads and writes taxonomies, and builds their graphs, through the TaxonomyRepository and TaxonomyGraphs
-# ports (ster/tui/repository.py, ster/tui/graphs.py); the CLI is the composition root that installs the store's
+# ports (ster/tui/repository.py, ster/tui/graphs.py); ster.compose is the composition root that installs the store's
 # adapters. Direct imports only: the store's own pure helpers (ster.diagnosis, ster.provenance) live outside it.
 [[tool.importlinter.contracts]]
 name = "the TUI and nav import no store"
