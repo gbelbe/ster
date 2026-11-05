@@ -11,6 +11,7 @@ from ster.tui import (
     lint,
     ports,
     repository,
+    sparql,
     view_catalog,
     viewer_server,
 )
@@ -23,6 +24,7 @@ SLOTS = {
     "file_activity": file_activity,
     "lint": lint,
     "agent": agent,
+    "sparql": sparql,
 }
 
 

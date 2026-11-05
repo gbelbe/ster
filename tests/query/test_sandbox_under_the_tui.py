@@ -14,7 +14,7 @@ import textwrap
 import pytest
 
 from ster.sparql_query import _execute, _sandbox
-from ster.sparql_query._types import QueryResult
+from ster.sparql_types import QueryResult
 
 BROKEN = -1
 CHILD = textwrap.dedent(

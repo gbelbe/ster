@@ -1,4 +1,4 @@
-"""Shared value types for the SPARQL query engine.
+"""Shared value types for the SPARQL query engine, kept outside the engine so a front-end can name them without loading it.
 
 ``QueryResult`` and ``PresetQuery`` are the small data carriers every other
 submodule in this package builds on; ``UriIndex`` is the shape of the

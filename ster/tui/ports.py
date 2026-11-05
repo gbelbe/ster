@@ -10,9 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..core.ports import FileActivity, TaxonomyGraphs, TaxonomyRepository, ViewCatalog, ViewerServer
-from . import agent, file_activity, graphs, lint, repository, view_catalog, viewer_server
+from . import agent, file_activity, graphs, lint, repository, sparql, view_catalog, viewer_server
 from .agent import Agent
 from .lint import Lint
+from .sparql import SparqlRunner
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class Ports:  # noqa: V102  # a record of what the root hands the TUI
     file_activity: FileActivity
     lint: Lint
     agent: Agent
+    sparql: SparqlRunner
 
 
 def install(ports: Ports | None) -> None:
@@ -37,3 +39,4 @@ def install(ports: Ports | None) -> None:
     file_activity.install(ports.file_activity if ports else None)
     lint.install(ports.lint if ports else None)
     agent.install(ports.agent if ports else None)
+    sparql.install(ports.sparql if ports else None)

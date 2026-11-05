@@ -22,8 +22,8 @@ import threading
 from multiprocessing import resource_tracker
 from typing import Any, Final
 
+from ..sparql_types import QueryResult
 from ._caching import _trace
-from ._types import QueryResult
 
 # spawn, not fork: forking a threaded server can copy a lock held by another
 # thread into a child that will never release it, and macOS defaults to spawn.

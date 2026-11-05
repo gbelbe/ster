@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from ster.sparql_query import SPARQL_KEYWORDS
+from ster.sparql_presets import SPARQL_KEYWORDS
 
 # Every upper-cased word SPARQL_KEYWORDS names, split apart wherever it holds
 # a multi-word phrase ("GROUP BY", "NOT EXISTS", ...) — this tokeniser only

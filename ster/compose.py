@@ -13,6 +13,7 @@ from .git.activity import GitActivity
 from .plugins import talk_to_graph
 from .server_app import ServerApp
 from .server_app import install as install_server_app
+from .sparql_runner import GraphQueryRunner
 from .store.graphs import StoreGraphs
 from .store.repository import FileRepository
 from .tui.launcher import TuiEditor
@@ -60,6 +61,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             file_activity=GitActivity(),
             lint=SemanticLint(),
             agent=TalkToGraph(),
+            sparql=GraphQueryRunner(),
         )
     )
     install_editor(TuiEditor())

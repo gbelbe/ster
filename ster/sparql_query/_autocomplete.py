@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from ._types import UriIndex
+from ..sparql_types import UriIndex
 
 _LIT_CLASS: Final = "class"
 _LIT_PROPERTIES: Final = "properties"

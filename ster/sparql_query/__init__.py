@@ -22,6 +22,8 @@ docs/architecture/module-layout.md for the split rationale.
 
 from __future__ import annotations
 
+from ..sparql_presets import _PREFIXES, PRESET_QUERIES, SPARQL_KEYWORDS
+from ..sparql_types import PresetQuery, QueryResult, UriIndex
 from ._autocomplete import (
     _CLASS_PREDICATES,
     _LAST_TOKEN_RE,
@@ -62,8 +64,6 @@ from ._execute import (
     run_query_on_taxonomy,
     triple_rows,
 )
-from ._presets import _PREFIXES, PRESET_QUERIES, SPARQL_KEYWORDS
-from ._types import PresetQuery, QueryResult, UriIndex
 from ._uri_index import (
     _STANDARD_PREFIXES,
     _STANDARD_QNAMES,

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from ._types import UriIndex
+from ..sparql_types import UriIndex
 
 _LIT_CLASS: Final = "Class"
 

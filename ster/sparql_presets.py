@@ -8,7 +8,7 @@ that module for why deriving beats a second hand-copied list.
 
 from __future__ import annotations
 
-from ._types import PresetQuery
+from .sparql_types import PresetQuery
 
 _PREFIXES = """\
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>

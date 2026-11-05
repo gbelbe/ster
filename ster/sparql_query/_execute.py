@@ -15,8 +15,8 @@ from typing import Any, Final
 
 import rdflib
 
+from ..sparql_types import QueryResult
 from ._caching import _SPARQL_LOCK, _trace, load_graph_cached
-from ._types import QueryResult
 
 
 def run_query(paths: list[Path], sparql_text: str) -> QueryResult:

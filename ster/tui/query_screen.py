@@ -18,7 +18,8 @@ from textual.containers import Vertical
 from textual.widgets import DataTable, Footer, Static, TextArea
 
 from ster.model import Taxonomy
-from ster.sparql_query import SPARQL_KEYWORDS, QueryResult
+from ster.sparql_presets import SPARQL_KEYWORDS
+from ster.sparql_types import QueryResult
 
 from . import query, view_actions
 from .picker_modal import PickerModal

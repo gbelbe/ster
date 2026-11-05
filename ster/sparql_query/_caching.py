@@ -24,7 +24,7 @@ from pathlib import Path
 import rdflib
 
 from ..single_flight import single_flight
-from ._types import UriIndex
+from ..sparql_types import UriIndex
 from ._uri_index import build_uri_index
 
 
