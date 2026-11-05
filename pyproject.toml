@@ -571,6 +571,15 @@ source_modules = ["ster.tui"]
 forbidden_modules = ["ster.git"]
 allow_indirect_imports = true
 
+# The TUI's app learns what a session's loader looks like from the core's ports, not from the SPARQL endpoint
+# module that happens to build one (ster/tui/_launch.py still does, until that is a port too). Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the TUI app imports no SPARQL endpoint module"
+type = "forbidden"
+source_modules = ["ster.tui.app"]
+forbidden_modules = ["ster.sparql_endpoint"]
+allow_indirect_imports = true
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

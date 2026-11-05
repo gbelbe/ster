@@ -23,7 +23,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final, cast
@@ -32,6 +31,7 @@ from . import endpoint_cache, graph_origin, paths
 from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
 from ._version import __version__
+from .core.ports import Progress, SourceLoader
 from .dependencies import Dependency
 from .model import Taxonomy
 from .query_fault import TIMEOUT
@@ -64,11 +64,6 @@ _CONFIG_FILE = paths.config_dir() / "endpoint.json"
 # since a "#" inside an IRI such as <https://e#> is not a comment).
 _DECLARATION = re.compile(r"(?:PREFIX\s+[^\s:]*:\s*<[^>]*>|BASE\s+<[^>]*>)", re.I)
 _CONSTRUCT_FORM = re.compile(r"(?:CONSTRUCT|DESCRIBE)\b", re.I)
-
-Progress = Callable[[int, str], None]
-# What a session that is not a file hands the TUI: call it (off the UI thread, with a
-# progress callback or None) for the model and an optional notice to show once it is up.
-SourceLoader = Callable[[Progress | None], tuple[Taxonomy, str | None]]
 
 
 class EndpointError(Exception):

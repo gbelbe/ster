@@ -17,10 +17,10 @@ from textual.widgets import ContentSwitcher, Footer, Header, Static, Tree
 from textual.widgets._header import HeaderIcon, HeaderTitle
 from textual.widgets.tree import TreeNode
 
+from ster.core.ports import Progress, SourceLoader
 from ster.metadata_coverage import MetaProp
 from ster.model import Taxonomy
 from ster.nav.logic import DetailField
-from ster.sparql_endpoint import Progress, SourceLoader
 
 from .. import data, detail
 from ..context_menu import ContextMenu

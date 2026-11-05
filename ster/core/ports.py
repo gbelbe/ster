@@ -18,6 +18,11 @@ from typing import Any, Final, Protocol
 from ..model import Taxonomy
 from ..validator import ValidationIssue
 
+Progress = Callable[[int, str], None]
+# What a session that is not a file hands the front-end: call it (off the UI thread, with a
+# progress callback or None) for the model and an optional notice to show once it is up.
+SourceLoader = Callable[[Progress | None], tuple[Taxonomy, str | None]]
+
 
 class Persistence(Protocol):  # noqa: V102  # adapters implement it
     """Durably write a taxonomy to a file (implementations must be atomic)."""
