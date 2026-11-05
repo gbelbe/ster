@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final, Literal
 from textual.widgets import Tree
 
 from ... import browser
+from .. import agent
 from ..detail_view import DetailRow
 from ..help_screen import HelpScreen
 from ..source_view import SourceView
@@ -231,7 +232,6 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
     def _open_agent_page(self) -> tuple[str, str | None]:
         """Start or find the page and open it; the message to show, and its severity."""
-        from ster.plugins import talk_to_graph  # noqa: PLC0415
         from ster.tui.viewer_server import current  # noqa: PLC0415
 
         from .. import query as _query
@@ -239,7 +239,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         if not _query.wait_for_server(AGENT_SERVER_WAIT_S):
             return _query.server_unavailable_reason("the agent page"), _WARNING
         url, port = current().address()
-        address, why = talk_to_graph.page_url(self._path, url, port)
+        address, why = agent.current().page_url(self._path, url, port)
         if address is None:
             return why or "Couldn't start the agent page.", _WARNING
         if not browser.open_in_browser(address):

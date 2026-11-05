@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from textual.widgets import Static
 
-from .. import view_actions
+from .. import agent, view_actions
 from ._state import _AppState
 
 if TYPE_CHECKING:
@@ -106,7 +106,5 @@ class _CopyOnSelectMixin(_AppState):  # noqa: V102  # the app mixes it in
         if offered is not None:  # a view key exists only while the catalog offers that view
             return offered
         if action == "open_agent":  # the key exists only while the talk-to-graph plugin is on
-            from ster.plugins import talk_to_graph  # noqa: PLC0415
-
-            return talk_to_graph.is_enabled()
+            return agent.current().is_enabled()
         return super().check_action(action, parameters)  # type: ignore[misc]

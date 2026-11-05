@@ -14,6 +14,8 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Input, Static, TextArea
 
+from . import agent
+
 if TYPE_CHECKING:
     from agent_app.oneshot import Generated
 
@@ -59,9 +61,7 @@ class AskScreen(Screen[None]):
 
     def _generate_query(self, question: str) -> Generated:
         """Ask the agent; blocking, so only ever called from the worker thread (or a test)."""
-        from ster.plugins import talk_to_graph  # noqa: PLC0415
-
-        return talk_to_graph.generate_sparql(question, self._tax)
+        return agent.current().generate_sparql(question, self._tax)
 
     def on_input_submitted(self, event: Input.Submitted) -> None:  # noqa: V105
         if event.input.id != ASK_ID:

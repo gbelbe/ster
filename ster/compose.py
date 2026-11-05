@@ -15,6 +15,7 @@ from .server_app import ServerApp
 from .server_app import install as install_server_app
 from .store.graphs import StoreGraphs
 from .store.repository import FileRepository
+from .tui.agent import install as install_agent
 from .tui.file_activity import install as install_file_activity
 from .tui.graphs import install as install_graphs
 from .tui.launcher import TuiEditor
@@ -52,6 +53,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     """Install the real adapters. *viewer* stands in for the local viewer server; *web_app* installs the web app."""
     from .cli._editor import install as install_editor
     from .plugins.semanticlint.service import SemanticLint
+    from .plugins.talk_to_graph.service import TalkToGraph
 
     server = viewer if viewer is not None else ApiServerViewer()
     install_viewer_server(server)
@@ -60,6 +62,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     install_graphs(StoreGraphs())
     install_file_activity(GitActivity())
     install_lint(SemanticLint())
+    install_agent(TalkToGraph())
     install_editor(TuiEditor())
     talk_to_graph.install_vocabulary(file_vocabulary)
     talk_to_graph.install_endpoint(mcp_endpoint)

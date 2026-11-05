@@ -606,6 +606,15 @@ ignore_imports = [
     "ster.tui.plugins.query_trace_ui.** -> ster.plugins.query_trace.**",
 ]
 
+# The TUI asks the user's agent through ster/tui/agent.py (the port the composition root fills with
+# ster/plugins/talk_to_graph/service.py); it names no module of the talk-to-graph plugin. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the TUI imports no talk-to-graph module"
+type = "forbidden"
+source_modules = ["ster.tui"]
+forbidden_modules = ["ster.plugins.talk_to_graph"]
+allow_indirect_imports = true
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

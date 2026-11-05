@@ -44,7 +44,7 @@ def _the_viewer_server_is_installed(request):
     """
     from ster.cli import _editor
     from ster.compose import wire
-    from ster.tui import file_activity, graphs, lint, repository
+    from ster.tui import agent, file_activity, graphs, lint, repository
     from ster.tui import view_catalog as views
     from ster.tui import viewer_server as front_end
     from ster.viewer_server import ApiServerViewer
@@ -58,6 +58,7 @@ def _the_viewer_server_is_installed(request):
     yield
     file_activity.install(None)
     lint.install(None)
+    agent.install(None)
     graphs.install(None)
     repository.install(None)
     front_end.install(None)
