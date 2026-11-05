@@ -143,8 +143,12 @@ def test_the_package_init_selects_every_test_that_imports_ster(tree) -> None:
     assert chosen(tree, (M, "ster/__init__.py")) == sorted(set(EVERY_TEST) - {LAYOUT_TEST})
 
 
-def test_a_deleted_module_selects_everything(tree) -> None:
-    assert chosen(tree, (D, "ster/b.py")) is footprint.ALL
+def test_a_deleted_module_selects_the_tests_that_load_a_module_still_writing_its_name(tree) -> None:
+    assert chosen(tree, (D, "ster/b.py")) == [BRICK_A]
+
+
+def test_a_deleted_module_nothing_writes_selects_nothing(tree) -> None:
+    assert chosen(tree, (D, "ster/unused.py")) == []
 
 
 def test_a_test_file_selects_itself(tree) -> None:
@@ -178,8 +182,8 @@ def test_a_helper_changing_what_it_imports_reaches_the_same_tests(tree) -> None:
     assert chosen(tree, (M, "ster/e.py")) == [BRICK_C]
 
 
-def test_a_deleted_helper_selects_everything(tree) -> None:
-    assert chosen(tree, (D, SUPPORT_HELPER)) is footprint.ALL
+def test_a_deleted_helper_selects_the_tests_that_write_its_name_and_the_layout_guard(tree) -> None:
+    assert chosen(tree, (D, SUPPORT_HELPER)) == sorted([BRICK_C, LAYOUT_TEST])
 
 
 def test_a_feature_selects_the_tests_that_bind_its_folder(tree) -> None:
@@ -199,7 +203,7 @@ def test_markdown_and_ci_definitions_select_nothing_unless_a_test_names_them(tre
     assert chosen(tree, (M, "README.md"), (M, ".github/workflows/ci.yml")) == []
 
 
-@pytest.mark.parametrize("path", [PYPROJECT, "scripts/ci.sh", "uv.lock", "package-lock.json"])
+@pytest.mark.parametrize("path", [PYPROJECT, "uv.lock", "scripts/gate-requirements.txt"])
 def test_a_path_no_brick_owns_selects_everything(tree, path: str) -> None:
     assert chosen(tree, (M, path)) is footprint.ALL
 
@@ -347,3 +351,22 @@ def test_a_project_file_that_is_new_cannot_be_placed(repo: Path, capsys) -> None
     )
 
     assert run_select(repo, capsys).strip() == "ALL"
+
+
+def test_a_tooling_file_selects_the_tests_that_write_its_name(tree, tmp_path: Path) -> None:
+    (tmp_path / BRICK_A).write_text('CONFIG = "eslint.config.js"\n')
+    named = footprint.Tree.load(tmp_path)
+
+    assert chosen(named, (M, "eslint.config.js")) == [BRICK_A]
+    assert chosen(named, (M, "package.json")) == []
+
+
+def test_a_file_of_the_agent_app_selects_its_own_tests_and_those_that_write_its_name(
+    tree, tmp_path: Path
+) -> None:
+    (tmp_path / BRICK_A).write_text('PAGE = "agent-app/agent_app/server.py"\n')
+    named = footprint.Tree.load(tmp_path)
+
+    assert chosen(named, (M, "agent-app/agent_app/server.py")) == sorted(
+        [BRICK_A, "agent-app/tests"]
+    )

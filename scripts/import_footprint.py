@@ -19,7 +19,9 @@ That makes the numbers an upper bound, the safe side for deciding what a change 
 
 ``select`` turns the same graph into an answer to "which tests can this change break?": the test files
 that can load a changed module, the tests a changed test or conftest is, a feature file's step
-definitions. A script under ``scripts/`` selects the tests that name it or a script that imports it; a
+definitions. A module that is deleted selects the tests that load a module still writing its name. A file of
+the JavaScript and CI tooling selects the tests that name it, and a file of ``agent-app/`` selects that
+folder's tests and those that name it. A script under ``scripts/`` selects the tests that name it or a script that imports it; a
 non-Python file beside a package's modules (a vendored script, a stylesheet, a page) selects the tests that load
 that package or name the file. A change it cannot place (a dependency pin, a shell script, a deleted module)
 selects every test: ``ALL``. It never selects fewer tests than a change can affect, only more.
@@ -40,6 +42,17 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 PYPROJECT = "pyproject.toml"
+AGENT_APP = "agent-app"  # a package of its own, with a folder of tests that is not part of tests/
+AGENT_TESTS = f"{AGENT_APP}/tests"
+NAMED_FILES = (  # tooling that only a test which writes its name can break
+    "package.json",
+    "package-lock.json",
+    "eslint.config.js",
+    ".nvmrc",
+    "sonar-project.properties",
+    "scripts/ci.sh",
+    "scripts/local-craft-gate.sh",
+)
 CONTRACTS = "tool.importlinter"  # run by lint-imports, not by a test: a change confined to it breaks only what names it
 PACKAGE = "ster"
 TESTS = "tests"
@@ -309,6 +322,16 @@ class Tree:
         sources = {t: known[t].read_text(encoding="utf-8") for t in tests}
         return cls(root, known, reaches, sources, base)
 
+    def naming(self, module: str) -> set[str]:
+        """The tests that write the name of the (deleted) *module*, or load a module that does."""
+        word = re.compile(rf"\b{re.escape(module.rpartition('.')[2])}\b")
+        writers = {
+            name
+            for name, path in self.known.items()
+            if word.search(path.read_text(encoding="utf-8"))
+        }
+        return {test for test, loaded in self.reaches.items() if writers & loaded}
+
     def contracts_only(self) -> bool:
         """True when pyproject.toml differs from the base in the import contracts alone."""
         if self.base is None:
@@ -338,7 +361,7 @@ def _test_code_changed(status: str, path: str, tree: Tree) -> set[str] | None:
         return picked | tree.under(name.rpartition(".")[0])
     if Path(path).name.startswith(TEST_PREFIX):
         return picked | ({name} & set(tree.reaches))
-    return ALL if status == "D" else picked | tree.reaching(name)
+    return picked | (tree.naming(name) if status == "D" else tree.reaching(name))
 
 
 def changed_keys(before: dict, after: dict, prefix: str = "") -> list[str]:
@@ -397,7 +420,8 @@ def tests_for(change: Change, tree: Tree) -> set[str] | None:
     if path.endswith(".py") and path.startswith(f"{TESTS}/"):
         return _test_code_changed(status, path, tree)
     if path.endswith(".py") and path.startswith(f"{PACKAGE}/"):
-        return ALL if status == "D" else tree.reaching(module_name(Path(path)))
+        name = module_name(Path(path))
+        return tree.naming(name) if status == "D" else tree.reaching(name)
     if path.endswith(".feature"):
         return tree.mentioning(feature_needles(path)) or ALL
     if path.startswith(INERT_PREFIXES) or path.endswith(".md"):
@@ -406,6 +430,10 @@ def tests_for(change: Change, tree: Tree) -> set[str] | None:
         return tree.mentioning({"importlinter", "import-linter"})
     if path.endswith(".py") and path.startswith(f"{SCRIPTS}/"):
         return tree.mentioning(script_needles(path, tree.root))
+    if path in NAMED_FILES:
+        return tree.mentioning({path, PurePosixPath(path).name})
+    if path.startswith(f"{AGENT_APP}/"):
+        return {AGENT_TESTS} | tree.mentioning({path, PurePosixPath(path).name})
     if path.startswith(f"{PACKAGE}/"):
         return _file_beside_modules(path, tree)
     return ALL
@@ -419,7 +447,10 @@ def select(changes: list[Change], tree: Tree) -> list[str] | None:
         if placed is ALL:
             return ALL
         picked |= placed
-    return sorted(tree.known[test].relative_to(tree.root).as_posix() for test in picked)
+    return sorted(
+        tree.known[test].relative_to(tree.root).as_posix() if test in tree.known else test
+        for test in picked
+    )
 
 
 def git(root: Path, *args: str, stdin: str | None = None) -> str:
