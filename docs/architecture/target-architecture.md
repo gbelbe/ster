@@ -172,6 +172,132 @@ Two rules from the hexagonal pattern the bricks must keep: **no framework or I/O
 `fastapi`, `starlette`, `rdflib` file reading and the file system stay in adapters), and **the core never knows which
 adapter is plugged in**. Section 11 turns both into import contracts.
 
+### 3.3 As built: driving adapters, driven ports and composition roots
+
+Sections 3 and 3.2 describe where the code is going. This one shows what exists on `main` now, so a reader can tell
+a finished seam from a planned one. Solid boxes are built; dashed boxes are planned.
+
+**The rule the picture shows.** A *driving* adapter calls the application (a person at a terminal, a command, an HTTP
+client, an agent). A *driven* adapter is called by it (files, git, a SPARQL endpoint, a viewer, the viz tools). The
+application owns the port in between, so it never imports what answers. The **composition root** is the one place that
+imports both sides and joins them. The command line and the terminal UI are **peers**: neither imports the other
+(import contracts "the command line imports no TUI module" and "the TUI imports no command-line module").
+
+```mermaid
+flowchart LR
+    subgraph DRIVING["DRIVING ADAPTERS: they call the application"]
+        direction TB
+        TUI["ster.tui<br/>terminal editor"]
+        CLI["ster.cli<br/>commands"]
+        API["ster.api<br/>REST routes and pages"]
+        MCPS["ster.mcp_server<br/>read-only MCP tools"]
+        AGENT["agent-app<br/>client of MCP and HTTP"]
+    end
+
+    subgraph APPS["APPLICATIONS: each owns its ports"]
+        direction TB
+        ED["Editor application<br/>ster.core, model, operations"]
+        QRY["Query application<br/>Knowledge, GraphSource,<br/>graph_api use cases"]
+    end
+
+    subgraph PORTS["DRIVEN PORTS"]
+        direction TB
+        P1["TaxonomyRepository<br/>TaxonomyGraphs"]
+        P2["ViewerServer<br/>ViewCatalog"]
+        P3["FileActivity"]
+        P4["GraphSource<br/>Knowledge"]
+        P5["VizTool contract<br/>ViewOpener"]
+        P6["EditorLauncher<br/>(used by the CLI)"]
+        P7["Talk to graph slots:<br/>vocabulary, MCP endpoint"]
+    end
+
+    subgraph DRIVEN["DRIVEN ADAPTERS"]
+        direction TB
+        A1["ster.store<br/>files, graph I/O"]
+        A2["viewer_server, view_catalog<br/>local web server"]
+        A3["ster.git<br/>commit history"]
+        A4["graph sources<br/>local file, SPARQL endpoint"]
+        A5["viz tools<br/>graph, map, timeline, charts"]
+        A6["ster.tui.launcher<br/>opens the editor"]
+        A7["compose.file_vocabulary<br/>compose.mcp_endpoint"]
+    end
+
+    TUI --> ED
+    CLI --> ED
+    API --> QRY
+    MCPS --> QRY
+    AGENT -- "MCP, HTTP" --> MCPS
+    AGENT -- "MCP, HTTP" --> API
+    CLI --> P6
+
+    ED --> P1
+    ED --> P2
+    ED --> P3
+    ED --> P7
+    QRY --> P4
+    QRY --> P5
+
+    A1 -. implements .-> P1
+    A2 -. implements .-> P2
+    A3 -. implements .-> P3
+    A4 -. implements .-> P4
+    A5 -. implements .-> P5
+    A6 -. implements .-> P6
+    A7 -. implements .-> P7
+
+    ROOT["COMPOSITION ROOT<br/>ster.compose: wire() and main()<br/>the only module that imports both sides"]
+    ROOT == "installs the adapters" ==> PORTS
+    ROOT -. "starts" .-> DRIVING
+
+    QROOT["ster-query root<br/>(planned, phase 7)"]:::planned
+    QROOT -.-> QRY
+
+    classDef planned stroke-dasharray: 5 5
+```
+
+The TUI appears twice on purpose. Facing a person it is a driving adapter; facing the CLI it is a driven adapter,
+because `ster show` asks the `EditorLauncher` port to open an editor and `ster.tui.launcher` is what answers. That is
+how two peers meet without importing each other.
+
+#### The composition roots
+
+| Root | What it wires | State |
+|---|---|---|
+| `ster.compose` (`wire()`, `main()`) | the `ster` command: viewer server, view catalog, repository, graphs, file activity, editor launcher, Talk to graph's vocabulary and MCP endpoint, the web app. The `ster` script and `python -m ster` start here; the tests call `wire()` | built |
+| `ster.api` per request | the MCP call context: the query source of the open file, the view opener (`HttpViewOpener`) and whether the caller is local | built |
+| `agent_app.cli` | the separate agent app: its own wiring, talking to ster over MCP and HTTP only | built |
+| `ster.query_trace.cli` | the standalone trace library's own command (`ster-trace`) | built |
+| `ster-query` | only the query side, without the editor: an MCP and HTTP service with no TUI | planned (phase 7) |
+
+#### The ports
+
+| Port | Owned by | Used by | Adapter | Installed through | State |
+|---|---|---|---|---|---|
+| `TaxonomyRepository` | `ster/core/ports.py` | TUI, editor core | `store.repository.FileRepository` | `ster.tui.repository` slot | built |
+| `TaxonomyGraphs` | `ster/core/ports.py` | TUI | `store.graphs.StoreGraphs` | `ster.tui.graphs` slot | built |
+| `ViewerServer` | `ster/core/ports.py` | TUI | `viewer_server.ApiServerViewer` | `ster.tui.viewer_server` slot | built |
+| `ViewCatalog` | `ster/core/ports.py` | TUI | `view_catalog.ApiViews` | `ster.tui.view_catalog` slot | built |
+| `FileActivity` | `ster/core/ports.py` | TUI overview | `git.activity.GitActivity` | `ster.tui.file_activity` slot | built |
+| `EditorLauncher` | `ster/core/ports.py` | CLI | `tui.launcher.TuiEditor` | `ster.cli._editor` slot | built |
+| `GraphSource` | `ster/graph_source.py` | query side, MCP | `LocalSource`, `live_source.LiveSource` | `source_of(taxonomy)` | built |
+| `Knowledge` | `ster/knowledge.py` | MCP tools | `LocalKnowledge`, `LiveKnowledge` | `knowledge_of(taxonomy)` | built; the MCP does not yet own it as its own port |
+| `ViewOpener` | `ster/mcp_views.py` | MCP view tools | `HttpViewOpener` | the call context | built |
+| `VizTool` (with `PageHost`, `DataAccess`) | `ster/viz_tool.py` | the web host | graph, map, timeline, charts | entry point `ster.viz_tools` | built |
+| Talk to graph vocabulary and MCP endpoint | the plugin | the plugin | `compose.file_vocabulary`, `compose.mcp_endpoint` | `talk_to_graph.install_*` | built |
+| `ServerApp` | `ster/server_app.py` | the server lifecycle | `compose.load_server_app` | `server_app.install` | built |
+| the MCP's own query port | `mcp` | MCP tools | in-process and HTTP client | not yet | planned (phase 7) |
+
+#### What is not clean yet
+
+- The TUI still reads its ports from module-level install slots (global state). The decision is constructor
+  injection, through one `ports` object so the app's constructor does not grow a parameter per port.
+- The TUI imports the plugins by name (about fifty imports in eighteen modules). Plugins should be found by entry
+  point in the root, as the viz tools already are.
+- The TUI still reaches `store` through `entity_source`, and `query_trace` and `sparql_query` through its config and
+  query screens. Each is one import path and a small port.
+- `graph-sources` is not yet split from `graph-core`, and `Knowledge` is not yet the MCP's own port. Both are in the
+  deferred phase 7.
+
 ## 4. Profiles: five compositions of the same bricks
 
 ```mermaid
