@@ -300,6 +300,8 @@ Fable 5.1 review of the ports.
 
 ## Phase 7: The server profiles (2a and 2b)
 
+> The order of work for this phase and the next is in [ster-query-plan.md](ster-query-plan.md): a running service against a remote endpoint first, then the thin install, the deployment workflow and the views.
+
 **Goal.** `ster-query` runs on a server, reachable by a remote agent or by browsers.
 
 **How.**
