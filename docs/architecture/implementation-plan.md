@@ -50,16 +50,16 @@ Each item is one small PR, merged only under the rule above. The migration is fi
 | # | State | What landed, or why not |
 |---|---|---|
 | R0 | done | #513 (flake fix), #512 (Talk to graph endpoint), #514 (`FileActivity`), #515 (section 3.3), #518 (selector places deleted modules, tooling, `agent-app/`; 47 full replays, 0 missed), #517 and #520 (the mutation run is skipped when the diff touches no mutated file) |
-| R1 | partly | #516 (loader types out of `sparql_endpoint`). Not done, on purpose: `store` through `entity_source` and `sparql_query` through the query screen are about 4 modules of reach each |
-| R2 | done, narrower than written | lint (#519) and the agent (#522) are ports; the query-trace panel moved into the TUI (#521); a contract holds each. Not done: finding plugins by entry point; it waits for a plugin that ships apart |
-| R3 | narrowed | #525: one `Ports` object fills the seven slots. The slots stay, because tests use them as their seam |
-| R4 | first step | #523: `GraphSource` imports no adapter (`ster/sources.py` picks); `live_guard` still imports `sparql_endpoint` |
-| R5 | first step | #524: fake and contract for `FileActivity`, `Validator`, `TaxonomyGraphs` (the repository, `GraphSource`, `Knowledge`, viz tools, viewer server and view catalog already had one). Not done: `EditorLauncher`, `Lint`, `Agent` |
+| R1 | done | #516 (loader types out of `sparql_endpoint`), #530 (`SparqlRunner` port, the query types and presets in light modules, a contract: the TUI loads no SPARQL engine), #533 (the entity source's type hint that pulled in the store) |
+| R2 | done, narrower than written | lint (#519), the agent (#522) and the plugins' screens (#534) are ports; the query-trace panel moved into the TUI (#521); a contract holds each, so the TUI names no plugin module and no plugin screen. Not done: finding plugins by entry point; it waits for a plugin that ships apart |
+| R3 | narrowed | #525: one `Ports` object fills the slots (now ten fields). The slots stay, because tests use them as their seam |
+| R4 | done | #523 and #529: graph-core (the `GraphSource` port, the fault model, shaping, the schema check, the query runner) imports no graph-sources module (one contract); `ster/sources.py` picks the source, `ster/live_facts.py` holds the endpoint's plain values. `live_guard` is on the sources side, so its import of `sparql_endpoint` is right |
+| R5 | mostly done | #524 and #531: fake and contract for `FileActivity`, `Validator`, `TaxonomyGraphs`, and the null `Lint` and `Agent` against the real adapters (the repository, `GraphSource`, `Knowledge`, viz tools, viewer server and view catalog already had one). Not done: `EditorLauncher`, whose real adapter launches the TUI |
 | R6 | done as far as it holds | #527: the MCP layer imports no `graph-api` or `graph-http` module. The one web-server coupling left is `mcp_context` importing `api_server` for the address and token (phase 7) |
 | R7 | done | section 13 of the target: two adapters behind `Knowledge`, as built; a file adapter over RDF would be a third, in phase 7 |
-| R8 | done (#526) | `baseline.md` re-measured, section 3.3 refreshed |
+| R8 | done (#526, #535) | `baseline.md` re-measured with the final figures, section 3.3 refreshed |
 
-What it bought, measured: `ster.cli` reach 340 to 194, `ster.tui.app` 273 to 202, test p90 340 to 202, tests over 200 modules 117 to 78. The TUI tests still sit just over the line, so the TUI work moved the architecture more than test selection. The cost of a merge went from 93 minutes to 6 when the diff touches no mutated file.
+What it bought, measured on `main` after #534: `ster.cli` reach 340 to 195, `ster.tui.app` 273 to 164, test p90 340 to 195, tests over 200 modules 117 to 31, contracts 29 to 39. The TUI tests are now under the line. What is left in the reach is the editor itself (140 is the floor). The cost of a merge went from 93 minutes to 6 when the diff touches no mutated file.
 
 ### Progress log (newest first)
 

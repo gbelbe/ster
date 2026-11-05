@@ -292,12 +292,12 @@ how two peers meet without importing each other.
 - The TUI still reads its ports from module-level install slots, but the root now fills them all with one
   `Ports` object (`ster/tui/ports.py`). The slots stay: they are the seam the tests already use, and merging their
   storage would rewrite those tests without changing a behaviour.
-- The TUI no longer names a plugin module outside the plugin's own screens (`ster/tui/plugins/*_ui`): lint and the
-  agent are ports (`ster/tui/lint.py`, `ster/tui/agent.py`), the query-trace panel is a TUI screen, and a contract holds
-  each. Plugins are still found by name in the root, not by entry point; that is left for when a plugin ships apart.
-- The TUI still reaches `store` through `entity_source`, and `sparql_query` through its query screen. Each is one
-  import path and a small port; together with `config_modal`, `tui.detail` and `nav.logic` they hold most of what is
-  left of the app's reach (about 200 modules, 140 at best).
+- The TUI names no plugin module and no plugin screen: lint, the agent and the SPARQL engine are ports
+  (`ster/tui/lint.py`, `agent.py`, `sparql.py`), the plugins' screens are two more (`ster/tui/plugin_screens.py`), and a
+  contract holds each. The root (`ster/compose.py`) fills them through `Ports`. Plugins are still found by name in the
+  root, not by entry point; that is left for when a plugin ships apart.
+- What is left in the reach of `ster.tui.app` (164 modules) is the editor itself: its screens, the editor model and the
+  config screen. Cutting more would split the editor from its screens; 140 is the floor.
 - `graph-sources` is split from `graph-core` at the port: `ster/graph_source.py` imports no adapter (a contract) and
   `ster/sources.py` picks the source. `live_guard` still imports the endpoint module, and `Knowledge` is not yet the
   MCP's own port. The second is in the deferred phase 7.
