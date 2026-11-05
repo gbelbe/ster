@@ -1,0 +1,39 @@
+"""Everything the TUI needs from outside itself, as one object the composition root builds.
+
+The TUI depends on these ports only (see the module of each for its null object). :func:`install` fills every slot
+the TUI reads from; ``None`` empties them all, so a test can start from nothing and a root cannot forget one by
+installing seven things by hand.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..core.ports import FileActivity, TaxonomyGraphs, TaxonomyRepository, ViewCatalog, ViewerServer
+from . import agent, file_activity, graphs, lint, repository, view_catalog, viewer_server
+from .agent import Agent
+from .lint import Lint
+
+
+@dataclass(frozen=True)
+class Ports:  # noqa: V102  # a record of what the root hands the TUI
+    """The driven ports of the TUI, each filled with the adapter the root chose."""
+
+    repository: TaxonomyRepository
+    graphs: TaxonomyGraphs
+    view_catalog: ViewCatalog
+    viewer_server: ViewerServer
+    file_activity: FileActivity
+    lint: Lint
+    agent: Agent
+
+
+def install(ports: Ports | None) -> None:
+    """Fill every slot of the TUI from *ports*; None empties them all."""
+    repository.install(ports.repository if ports else None)
+    graphs.install(ports.graphs if ports else None)
+    view_catalog.install(ports.view_catalog if ports else None)
+    viewer_server.install(ports.viewer_server if ports else None)
+    file_activity.install(ports.file_activity if ports else None)
+    lint.install(ports.lint if ports else None)
+    agent.install(ports.agent if ports else None)
