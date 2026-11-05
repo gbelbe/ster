@@ -74,7 +74,7 @@ def test_sessions_are_limited_to_the_current_project(tmp_path):
 
 
 def test_trace_panel_lists_provo_session(tmp_path):
-    from ster.plugins.query_trace.panel import TracePanel
+    from ster.tui.plugins.query_trace_ui.panel import TracePanel
 
     project = tmp_path / "project"
     trace_dir = project / ".ster" / "query-traces"
@@ -91,7 +91,7 @@ def test_trace_panel_lists_provo_session(tmp_path):
 
 
 def test_trace_panel_renders_empty_project_message(tmp_path):
-    from ster.plugins.query_trace.panel import TracePanel
+    from ster.tui.plugins.query_trace_ui.panel import TracePanel
 
     project = tmp_path / "project"
     project.mkdir()
@@ -103,7 +103,7 @@ def test_trace_panel_renders_empty_project_message(tmp_path):
 def test_trace_panel_opens_a_materialized_trace(tmp_path, monkeypatch):
     from textual.app import App, ComposeResult
 
-    from ster.plugins.query_trace.panel import TracePanel
+    from ster.tui.plugins.query_trace_ui.panel import TracePanel
 
     project = tmp_path / "project"
     trace_dir = project / ".ster" / "query-traces"
@@ -134,7 +134,7 @@ def test_trace_panel_visual_snapshot(tmp_path):
     from textual.app import App, ComposeResult
     from textual.widgets import Footer
 
-    from ster.plugins.query_trace.panel import TracePanel
+    from ster.tui.plugins.query_trace_ui.panel import TracePanel
 
     project = tmp_path / "project"
     trace_dir = project / ".ster" / "query-traces"

@@ -94,6 +94,6 @@ class _PluginsMixin(_ModalState):
             self.notify(problem, severity="warning", timeout=15)
 
     def _trace_panel(self):
-        from ster.plugins.query_trace import TracePanel
+        from ster.tui.plugins.query_trace_ui import TracePanel  # noqa: PLC0415
 
         return TracePanel(self._project_path)

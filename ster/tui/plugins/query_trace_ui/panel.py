@@ -11,11 +11,10 @@ from textual.app import ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Button, Label, Static
 
+from ster.plugins.query_trace.sessions import TraceSession, materialized_path, sessions_for_project
 from ster.query_trace import retention
 from ster.query_trace.jsonl import read_events
 from ster.query_trace.materialize import materialize_events
-
-from .sessions import TraceSession, materialized_path, sessions_for_project
 
 MAX_RUNS = 50  # widgets drawn; older runs stay on disk until retention removes them
 _MB = 1024 * 1024

@@ -11,7 +11,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from textual.app import App, ComposeResult
 from textual.widgets import Button, Label, Static
 
-from ster.plugins.query_trace.panel import MAX_RUNS, TracePanel
+from ster.tui.plugins.query_trace_ui.panel import MAX_RUNS, TracePanel
 
 scenarios("../../features/mcp/trace_panel.feature")
 

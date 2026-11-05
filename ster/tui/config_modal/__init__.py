@@ -256,7 +256,7 @@ class ConfigModal(  # type: ignore[misc]
                     yield from self._semanticlint_widgets()
             if plugins.is_enabled("mcp"):
                 with TabPane("MCP", id="cfg-tab-mcp"):
-                    from ster.plugins.query_trace import TracePanel
+                    from ..plugins.query_trace_ui import TracePanel
 
                     yield AgentChoice()
                     yield TracePanel(self._project_path)

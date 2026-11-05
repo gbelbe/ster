@@ -209,15 +209,9 @@ class _ConfigMixin(_AppState):
             self.refresh_bindings()  # the 'a' key follows the talk-to-graph option
             self._invalidate_lint()  # force a recompute with the new active state
         if "mcp" in result.get("plugins", {}):
-            from ster import graph_origin
-            from ster.plugins.query_trace import trace_directory
-            from ster.project import session_home
-            from ster.query_trace import configure
+            from ..plugins import query_trace_ui
 
-            directory = (
-                trace_directory(self._path) or session_home(self._path) / ".ster" / "query-traces"
-            )
-            configure(bool(result["plugins"]["mcp"]), str(directory), graph_origin.payload)
+            query_trace_ui.set_recording(bool(result["plugins"]["mcp"]), self._path)
         return changed
 
     def _apply_theme(self, result: dict) -> None:

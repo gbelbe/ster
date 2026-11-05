@@ -12,7 +12,7 @@ import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Button, Label, Static
 
-from ster.plugins.query_trace.panel import MAX_RUNS, TracePanel
+from ster.tui.plugins.query_trace_ui.panel import MAX_RUNS, TracePanel
 
 TEXT = "utf-8"
 TODAY = date(2026, 10, 10)

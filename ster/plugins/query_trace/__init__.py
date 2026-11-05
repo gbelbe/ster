@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from .panel import TracePanel
 from .sessions import TraceSession, sessions_for_project, trace_directory
 
 
@@ -26,4 +25,4 @@ def follow_setting(file_path: Path | None) -> None:
         configure(True, str(directory), graph_origin.payload)
 
 
-__all__ = ["TracePanel", "TraceSession", "follow_setting", "sessions_for_project"]
+__all__ = ["TraceSession", "follow_setting", "sessions_for_project"]
