@@ -865,6 +865,14 @@ Order. Each step is small and measured; the first three give profile 2a its firs
 - **Hexagonal split.** `graph-api` (application) and `graph-http` (driving adapter) are separate bricks; so are
   `taxonomy-core` and `taxonomy-store`. No framework or I/O library inside a core.
 
+- **Schema and vocabulary: two adapters behind one port, as built.** The MCP tools ask `Knowledge`
+  (`ster/knowledge.py`) and shape what it gives. Its file adapter answers from the editor's `Taxonomy`
+  (`ster/mcp_context.py`); its live adapter answers from the RDF at an endpoint (`ster/live_vocabulary.py`,
+  `live_schema.py`, `live_overview.py`, `live_search.py`, `live_entity.py`), and every answer says how complete it is
+  (`mode`, `complete`, `not_read`). A third kind of graph is one class and one line in `knowledge_of`. What a server
+  profile without the editor needs is a file adapter over the RDF graph instead of the `Taxonomy`; that is the same
+  port with a third adapter, not a new question, and it waits for phase 7.
+
 **Proposed, to confirm**
 
 - **Packaging: one repository and one wheel with extras first** (`ster[viz-map,viz-graph,mcp]`), with the brick
@@ -874,9 +882,7 @@ Order. Each step is small and measured; the first three give profile 2a its firs
 
 **Still open**
 
-1. **Schema and vocabulary without the editor model.** Today the vocabulary tools read `Taxonomy`. A server profile
-   needs them from the RDF (the live-source work already does it for endpoints). One adapter or two behind a port?
-2. **Does a standalone query-graph read local files, or only endpoints?** With the adapters in `graph-sources`, an
+1. **Does a standalone query-graph read local files, or only endpoints?** With the adapters in `graph-sources`, an
    endpoint-only server can leave the file adapter (and `rdflib`) out; the question is whether that split is worth a
    second adapter package.
 3. **Remote security:** a bearer token over HTTPS is assumed. Per-client tokens, rate limits, an allow-list of
