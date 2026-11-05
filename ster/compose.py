@@ -50,6 +50,8 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     from .cli._editor import install as install_editor
     from .plugins.semanticlint.service import SemanticLint
     from .plugins.talk_to_graph.service import TalkToGraph
+    from .tui.plugins.query_trace_ui import QueryTraceScreens
+    from .tui.plugins.semanticlint_ui import SemanticLintScreens
 
     server = viewer if viewer is not None else ApiServerViewer()
     install_ports(
@@ -62,6 +64,8 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             lint=SemanticLint(),
             agent=TalkToGraph(),
             sparql=GraphQueryRunner(),
+            lint_screens=SemanticLintScreens(),
+            trace_screens=QueryTraceScreens(),
         )
     )
     install_editor(TuiEditor())

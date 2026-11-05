@@ -14,6 +14,7 @@ from textual.widgets import Checkbox, Static, TabbedContent, TabPane
 
 from ster.tui.check import Check
 
+from .. import plugin_screens
 from ..focus_group import FormGroup
 from ._agent_choice import AgentChoice
 from ._state import _ModalState
@@ -94,6 +95,4 @@ class _PluginsMixin(_ModalState):
             self.notify(problem, severity="warning", timeout=15)
 
     def _trace_panel(self):
-        from ster.tui.plugins.query_trace_ui import TracePanel  # noqa: PLC0415
-
-        return TracePanel(self._project_path)
+        return plugin_screens.trace().trace_panel(self._project_path)

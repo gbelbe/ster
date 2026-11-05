@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from textual.widgets import Tree
 
-from .. import lint
+from .. import lint, plugin_screens
 from ._constants import _DETAIL_SELECTOR, _READ_ONLY_MESSAGE, _TREE_SELECTOR
 from ._state import _AppState
 
@@ -82,10 +82,10 @@ class _ProblemsMixin(_AppState):
 
     def _open_problems(self, errors: list[dict]) -> None:
         fixes = lint.current().fixes
-        from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemsModal
-
         problems = [(issue, fixes.fix_for(issue, self.tax)) for issue in errors]
-        self.push_screen(ProblemsModal(problems, self._apply_fix), self._after_problems)
+        self.push_screen(
+            plugin_screens.lint().problems_modal(problems, self._apply_fix), self._after_problems
+        )
 
     def _apply_fix(self, issue: dict, choice: str) -> str | None:
         """Apply an inline fix from the Problems modal: build its command(s) and run them

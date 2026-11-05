@@ -10,9 +10,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..core.ports import FileActivity, TaxonomyGraphs, TaxonomyRepository, ViewCatalog, ViewerServer
-from . import agent, file_activity, graphs, lint, repository, sparql, view_catalog, viewer_server
+from . import (
+    agent,
+    file_activity,
+    graphs,
+    lint,
+    plugin_screens,
+    repository,
+    sparql,
+    view_catalog,
+    viewer_server,
+)
 from .agent import Agent
 from .lint import Lint
+from .plugin_screens import LintScreens, TraceScreens
 from .sparql import SparqlRunner
 
 
@@ -28,6 +39,8 @@ class Ports:  # noqa: V102  # a record of what the root hands the TUI
     lint: Lint
     agent: Agent
     sparql: SparqlRunner
+    lint_screens: LintScreens
+    trace_screens: TraceScreens
 
 
 def install(ports: Ports | None) -> None:
@@ -40,3 +53,6 @@ def install(ports: Ports | None) -> None:
     lint.install(ports.lint if ports else None)
     agent.install(ports.agent if ports else None)
     sparql.install(ports.sparql if ports else None)
+    plugin_screens.install(
+        ports.lint_screens if ports else None, ports.trace_screens if ports else None
+    )

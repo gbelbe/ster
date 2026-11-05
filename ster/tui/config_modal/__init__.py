@@ -31,6 +31,7 @@ from textual.widgets import TabbedContent, TabPane
 
 from ster.metadata_coverage import MetaProp
 
+from .. import plugin_screens
 from ..hint_bar import Hint
 from ..modal import ModalBase
 from ._agent_choice import AgentChoice
@@ -256,10 +257,8 @@ class ConfigModal(  # type: ignore[misc]
                     yield from self._semanticlint_widgets()
             if plugins.is_enabled("mcp"):
                 with TabPane("MCP", id="cfg-tab-mcp"):
-                    from ..plugins.query_trace_ui import TracePanel
-
                     yield AgentChoice()
-                    yield TracePanel(self._project_path)
+                    yield plugin_screens.trace().trace_panel(self._project_path)
 
     def footer_hints(self) -> list[Hint]:
         return [

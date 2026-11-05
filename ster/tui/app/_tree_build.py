@@ -9,7 +9,7 @@ from textual.widgets.tree import TreeNode
 
 from ster.nav.logic import DetailField
 
-from .. import data, detail, lint
+from .. import data, detail, lint, plugin_screens
 from ._constants import (
     _CREATABLE_PROP_KINDS,
     _LARGE_TAXONOMY_THRESHOLD,
@@ -40,9 +40,7 @@ class _TreeBuildMixin(_AppState):
         icon = data.ICON.get(kind, "")
         if not self._lint_icons_on:
             return icon
-        from ster.tui.plugins.semanticlint_ui import hooks
-
-        colour = hooks.icon_colour(self._lint_index.get(uri))
+        colour = plugin_screens.lint().icon_colour(self._lint_index.get(uri))
         return f"[{colour}]{icon}[/{colour}]"
 
     def _sync_lint_features(self) -> None:
@@ -71,10 +69,8 @@ class _TreeBuildMixin(_AppState):
         if not (self._lint_detail_on and uri and self._lint_cache):
             return []
         report = lint.current().report
-        from ster.tui.plugins.semanticlint_ui import hooks
-
         issues = report.issues_by_subject(self._lint_cache[1]).get(uri, [])
-        return hooks.issue_fields(issues)
+        return plugin_screens.lint().issue_fields(issues)
 
     def _entity_quality_fields(self, uri: str | None) -> list[DetailField]:
         """A subtree-scoped quality summary for a class / concept / individual / property
@@ -84,14 +80,12 @@ class _TreeBuildMixin(_AppState):
         if uri in (detail.OVERVIEW_URI, detail.TAXONOMY_URI, detail.PROPERTIES_URI):
             return []  # the overview already carries the global Errors/Warnings rows
         report = lint.current().report
-        from ster.tui.plugins.semanticlint_ui import hooks
-
         by_subject = report.issues_by_subject(self._lint_cache[1])
         counts: dict[str, int] = {}
         for entity_uri in self._subtree_uris(uri):
             for issue in by_subject.get(entity_uri, []):
                 counts[issue["severity"]] = counts.get(issue["severity"], 0) + 1
-        return hooks.quality_summary_fields(counts, title="Issues")
+        return plugin_screens.lint().quality_summary_fields(counts, title="Issues")
 
     def _subtree_uris(self, uri: str) -> set[str]:
         """Every entity URI in *uri*'s subtree (class / concept hierarchy), else {uri}."""

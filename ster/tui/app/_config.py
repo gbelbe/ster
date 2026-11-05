@@ -7,7 +7,7 @@ from typing import Final
 
 from ster.model import Taxonomy
 
-from .. import data, lint
+from .. import data, lint, plugin_screens
 from ..choice_modal import ChoiceModal
 from ..repository import current as repository
 from ..theme import THEME_CYCLE
@@ -209,9 +209,7 @@ class _ConfigMixin(_AppState):
             self.refresh_bindings()  # the 'a' key follows the talk-to-graph option
             self._invalidate_lint()  # force a recompute with the new active state
         if "mcp" in result.get("plugins", {}):
-            from ..plugins import query_trace_ui
-
-            query_trace_ui.set_recording(bool(result["plugins"]["mcp"]), self._path)
+            plugin_screens.trace().set_recording(bool(result["plugins"]["mcp"]), self._path)
         return changed
 
     def _apply_theme(self, result: dict) -> None:

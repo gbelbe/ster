@@ -666,6 +666,18 @@ source_modules = ["ster.entity_source"]
 forbidden_modules = ["ster.store"]
 allow_indirect_imports = true
 
+# The app and the config screen show the plugins' screens through ster/tui/plugin_screens.py (two ports the composition
+# root fills with ster/tui/plugins/*); they name no module of ster/tui/plugins. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the TUI names no plugin screen module outside the plugin screens"
+type = "forbidden"
+source_modules = ["ster.tui"]
+forbidden_modules = ["ster.tui.plugins"]
+allow_indirect_imports = true
+ignore_imports = [
+    "ster.tui.plugins.** -> ster.tui.plugins.**",
+]
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

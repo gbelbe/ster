@@ -9,6 +9,7 @@ from ster.tui import (
     file_activity,
     graphs,
     lint,
+    plugin_screens,
     ports,
     repository,
     sparql,
@@ -16,20 +17,23 @@ from ster.tui import (
     viewer_server,
 )
 
-SLOTS = {
-    "repository": repository,
-    "graphs": graphs,
-    "view_catalog": view_catalog,
-    "viewer_server": viewer_server,
-    "file_activity": file_activity,
-    "lint": lint,
-    "agent": agent,
-    "sparql": sparql,
+# For each field of Ports: how to read what the TUI would use now.
+CURRENT = {
+    "repository": repository.current,
+    "graphs": graphs.current,
+    "view_catalog": view_catalog.current,
+    "viewer_server": viewer_server.current,
+    "file_activity": file_activity.current,
+    "lint": lint.current,
+    "agent": agent.current,
+    "sparql": sparql.current,
+    "lint_screens": plugin_screens.lint,
+    "trace_screens": plugin_screens.trace,
 }
 
 
 def _everything() -> ports.Ports:
-    return ports.Ports(**{name: object() for name in SLOTS})  # type: ignore[arg-type]
+    return ports.Ports(**{name: object() for name in CURRENT})  # type: ignore[arg-type]
 
 
 @pytest.fixture
@@ -40,17 +44,17 @@ def held():
     ports.install(None)
 
 
-@pytest.mark.parametrize("name", sorted(SLOTS))
+@pytest.mark.parametrize("name", sorted(CURRENT))
 def test_installing_ports_fills_each_slot_with_its_own_adapter(held, name: str) -> None:
     ports.install(held)
 
-    assert SLOTS[name].current() is getattr(held, name)
+    assert CURRENT[name]() is getattr(held, name)
 
 
-@pytest.mark.parametrize("name", sorted(SLOTS))
+@pytest.mark.parametrize("name", sorted(CURRENT))
 def test_installing_none_empties_each_slot(held, name: str) -> None:
     ports.install(held)
 
     ports.install(None)
 
-    assert SLOTS[name].current() is not getattr(held, name)
+    assert CURRENT[name]() is not getattr(held, name)

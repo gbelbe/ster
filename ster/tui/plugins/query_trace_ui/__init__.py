@@ -21,4 +21,14 @@ def set_recording(enabled: bool, file_path: Path | None) -> None:
     configure(enabled, str(directory), graph_origin.payload)
 
 
-__all__ = ["TracePanel", "set_recording"]
+class QueryTraceScreens:
+    """The query-trace plugin's screens, as the app's :class:`~ster.tui.plugin_screens.TraceScreens`."""
+
+    def trace_panel(self, project_path: Path | None) -> TracePanel:
+        return TracePanel(project_path)
+
+    def set_recording(self, enabled: bool, file_path: Path | None) -> None:
+        set_recording(enabled, file_path)
+
+
+__all__ = ["QueryTraceScreens", "TracePanel", "set_recording"]
