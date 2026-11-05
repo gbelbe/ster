@@ -28,9 +28,16 @@ def test_an_empty_change_does_not() -> None:
     assert mn.needed([], MUTATED, SOURCE) is False
 
 
-@pytest.mark.parametrize("setting", ["pyproject.toml", "scripts/check_mutation_ratchet.py"])
-def test_a_change_to_the_mutation_settings_needs_the_run(setting: str) -> None:
-    assert mn.needed([setting], MUTATED, SOURCE) is True
+def test_a_change_to_the_ratchet_needs_the_run() -> None:
+    assert mn.needed(["scripts/check_mutation_ratchet.py"], MUTATED, SOURCE) is True
+
+
+def test_a_change_to_the_mutation_settings_needs_the_run() -> None:
+    assert mn.needed(["pyproject.toml"], MUTATED, SOURCE, settings_changed=True) is True
+
+
+def test_a_pyproject_change_outside_the_mutation_settings_does_not() -> None:
+    assert mn.needed(["pyproject.toml"], MUTATED, SOURCE, settings_changed=False) is False
 
 
 def test_without_a_list_any_python_file_under_the_source_paths_needs_it() -> None:
@@ -92,3 +99,27 @@ def test_main_says_needed_with_exit_zero_when_a_mutated_file_changed(
 
 def test_main_runs_when_git_cannot_list_the_changes(repo: Path) -> None:
     assert mn.main(["--base", "no-such-ref"]) == 0
+
+
+def test_main_skips_when_pyproject_changed_outside_the_mutation_table(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / "pyproject.toml").write_text(
+        '[tool.mutmut]\nonly_mutate = ["ster/a.py"]\nsource_paths = ["ster"]\n\n[tool.other]\nx = 1\n'
+    )
+    assert mn.main(["--base", "HEAD"]) == 1
+    assert "skipped" in capsys.readouterr().out
+
+
+def test_main_runs_when_pyproject_changed_the_mutation_table(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / "pyproject.toml").write_text(
+        '[tool.mutmut]\nonly_mutate = ["ster/a.py", "ster/b.py"]\nsource_paths = ["ster"]\n'
+    )
+    assert mn.main(["--base", "HEAD"]) == 0
+    assert "needed" in capsys.readouterr().out
+
+
+def test_settings_changed_is_true_when_the_base_has_no_pyproject(repo: Path) -> None:
+    assert mn.settings_changed("no-such-ref", repo / "pyproject.toml") is True
