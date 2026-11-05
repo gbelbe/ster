@@ -827,6 +827,9 @@ Import contracts that make the picture executable (each lands with the last fix 
 | `taxonomy-store` | `store/` (`_load_save`, `_graph_io`, `_from_graph`, `_cache`, ...), today inside the core |
 | `agent-app` | already a separate package |
 
+The phases, checkpoints and suggested models for each are in [implementation-plan.md](implementation-plan.md); the order
+below is the same cuts in short.
+
 Order. Each step is small and measured; the first three give profile 2a its first visible result.
 
 1. **`VizTool` contract in `graph-api`**, replacing the 4 imports of `view_links` / `time_shapes` in the MCP files.
