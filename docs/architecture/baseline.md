@@ -46,3 +46,33 @@ phases 2, 4 and 5 cut the cycles that keep the modules tied together.
 
 The numbers are an upper bound (static imports, including those made inside functions), which
 is the safe side for deciding which tests a change may skip.
+
+## Hexagonal migration, re-measured on 2026-11-05 (`main` after #525's parents)
+
+Measured with a second method, on the static import graph of `scripts/import_footprint.py` (function-local imports
+included), counting only the `ster` modules a test file reaches by its own imports, without the `conftest` it runs
+with. The table above counts the conftest too, so the two do not compare line by line; this section compares itself
+before and after the CLI/TUI work.
+
+| Measure | Before the CLI/TUI work | 2026-11-05 |
+|---|---|---|
+| `ster.cli` reach (modules) | 340 | **194** |
+| `ster.tui.app` reach (modules) | 273 | **202** |
+| Test files reaching more than 200 modules | 117 | **78** (the CLI ones went from 45 to 7; the rest are TUI tests at 202) |
+| Reach of a test file, p90 | 340 | **202** |
+| Reach of a test file, median | 62 | **58** |
+| Import contracts kept | 29 | **36** |
+| CLI imports of a TUI module / TUI imports of a CLI module | 16 / 0 | **0 / 0** |
+| TUI modules naming a plugin module outside the plugin's own screens | 18 | **0** (lint, query-trace and talk-to-graph, each held by a contract) |
+
+What the remaining cuts would buy for `ster.tui.app` (modules lost if the import is cut, measured before the lint and
+agent ports): all plugin modules 19, `config_modal` 21, both 40, with `tui.detail` and `nav.logic` 65. The reach cannot
+go much below about 140 because the model, the core and the editor itself stay. So the TUI tests, which sit at 202,
+stay just over the "wide" line of 200: the work moved the architecture (what the TUI names) much more than it moved
+how many tests a change selects. The selector's own gain comes from placing scripts, assets, tooling and `agent-app/`
+changes (#510, #518): over the last 50 commits the median selected fraction of the suite is 0.54, with no missed test
+across 47 full replays.
+
+Cost of a merge: the full local gate took 93 minutes while `mutmut run` mutated its 13 files whatever the diff; it
+takes 6 minutes when the diff touches none of them (`scripts/mutation_needed.py`, #517, #520) and about 24 when it
+does.
