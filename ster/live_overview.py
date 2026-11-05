@@ -10,7 +10,8 @@ from __future__ import annotations
 from typing import Any, Final
 
 from .graph_overview import SERVER_STARTED
-from .live_vocabulary import CLASS_CAP, CLASSES_PART, HEADER_PART, SCHEMES_PART, LiveFacts
+from .live_facts import CLASSES_PART, HEADER_PART, SCHEMES_PART, LiveFacts
+from .live_vocabulary import CLASS_CAP
 
 _UNMEASURED: Final = (
     "counts.concepts",

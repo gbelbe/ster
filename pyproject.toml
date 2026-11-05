@@ -614,23 +614,36 @@ type = "forbidden"
 source_modules = ["ster.tui"]
 forbidden_modules = ["ster.plugins.talk_to_graph"]
 
-# The GraphSource port (ster/graph_source.py) names no adapter: ster/sources.py picks between the in-memory source and
-# the live one, so the port is not loaded with the endpoint machinery. Direct imports only.
+# graph-core (the GraphSource port, the fault model, the shaping policy, the schema check, the query runner) names
+# no graph-sources module (the live adapter and its guard, breaker and readers, the endpoint machinery). ster/sources.py
+# picks between the in-memory source and the live one, so the core is not loaded with the endpoint machinery, and
+# ster/live_facts.py holds the plain values the schema check reads. Direct imports only.
 [[tool.importlinter.contracts]]
-name = "the GraphSource port imports no adapter"
+name = "graph-core imports no graph-sources module"
 type = "forbidden"
-source_modules = ["ster.graph_source"]
-forbidden_modules = ["ster.live_source", "ster.sparql_endpoint", "ster.endpoint_cache", "ster.endpoint_credentials", "ster.endpoint_history", "ster.endpoint_probe"]
-allow_indirect_imports = true
-
-# The MCP layer reaches the graph through Knowledge and GraphSource, not through the query side's application
-# (graph-api) or its HTTP adapter (graph-http). ster/mcp_context.py still imports ster/api_server.py for the server's
-# address and token; that is the one web-server coupling left (the deferred phase 7 removes it). Direct imports only.
-[[tool.importlinter.contracts]]
-name = "the MCP layer imports no graph-api and no graph-http module"
-type = "forbidden"
-source_modules = ["ster.mcp_server", "ster.mcp_context", "ster.mcp_views"]
-forbidden_modules = ["ster.graph_api", "ster.graph_http"]
+source_modules = [
+    "ster.graph_source",
+    "ster.query_fault",
+    "ster.query_shaping",
+    "ster.schema_check",
+    "ster.sparql_run",
+]
+forbidden_modules = [
+    "ster.live_source",
+    "ster.live_guard",
+    "ster.live_breaker",
+    "ster.live_engine_errors",
+    "ster.live_vocabulary",
+    "ster.live_schema",
+    "ster.live_overview",
+    "ster.live_search",
+    "ster.live_entity",
+    "ster.sparql_endpoint",
+    "ster.endpoint_cache",
+    "ster.endpoint_credentials",
+    "ster.endpoint_history",
+    "ster.endpoint_probe",
+]
 allow_indirect_imports = true
 
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI

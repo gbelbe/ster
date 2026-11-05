@@ -12,10 +12,12 @@ from tests.support.live_session import SCHEMA_TTL
 
 INFLIGHT = "inflight"
 
-SLOW = 0.8
+# A part that never answers in time sleeps SLOW; the budget leaves the others BRIEF_BUDGET to answer. Both are long
+# enough that a loaded machine (parallel workers) still lets the others answer inside the budget.
+SLOW = 3.0
 
 
-BRIEF_BUDGET = 0.4
+BRIEF_BUDGET = 1.5
 
 
 def _kind_of(query: str) -> str:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from ster import knowledge, live_vocabulary
+from ster import knowledge, live_facts, live_vocabulary
 from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
@@ -71,7 +71,7 @@ def test_a_complete_reading_is_told_complete(overview):
     assert answer["complete"] is True
     assert answer["schema"]["complete"] is True
     assert answer["schema"]["missing"] == []
-    assert answer["schema"]["read"] == list(live_vocabulary.PARTS)
+    assert answer["schema"]["read"] == list(live_facts.PARTS)
 
 
 def test_classes_that_could_not_be_read_are_unknown_not_zero_regression(overview):

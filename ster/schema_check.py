@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
 from .graph_source import GraphSource, bounded
-from .live_vocabulary import LiveFacts
+from .live_facts import LiveFacts
 from .query_shaping import closest, query_terms
 
 CHECK_TIMEOUT_S = 5.0

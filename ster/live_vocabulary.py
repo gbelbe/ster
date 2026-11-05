@@ -18,10 +18,19 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from dataclasses import dataclass, field
 
 from . import live_guard
 from . import sparql_endpoint as endpoint
+from .live_facts import (
+    CLASSES_PART,
+    HEADER_PART,
+    LABELS_PART,
+    LINKS_PART,
+    SCHEMES_PART,
+    Declared,
+    Link,
+    LiveFacts,
+)
 from .live_source import LIVE_TIMEOUT_S, ask
 from .query_fault import payload_of
 from .sparql_endpoint import EndpointSource
@@ -35,90 +44,17 @@ FIRST_CALL_BUDGET_S = (
     25.0  # how long a first call waits for the reading; it goes on after, and the next call has it
 )
 LIFETIME_S = 600.0  # how long names are trusted; a live graph moves, a vocabulary barely does
-LINKS_PART = "the object properties"
-CLASSES_PART = "the classes"
-HEADER_PART = "the ontology header"
-SCHEMES_PART = "the concept schemes"
 SCHEME_CAP = 50
 HEADER_CAP = 1  # the first declared ontology is the one told
-LABELS_PART = "the label predicates"
 LABEL_PROBE_S = (
     10.0  # a predicate nobody uses may cost a scan of the store: it is not waited for a minute
 )
-PARTS = (
-    "the types",
-    HEADER_PART,
-    SCHEMES_PART,
-    CLASSES_PART,
-    LINKS_PART,
-    LABELS_PART,
-)  # what is asked, in order
 CLASS_CAP = 500  # classes asked for, each kind (OWL, RDFS) on its own
 
 _IRI = re.compile(
     r"[A-Za-z][A-Za-z0-9+.-]*:[^\s<>\"{}|\\^`]*"
 )  # an absolute IRI, writable as <iri>; not a blank node
 _TYPES = f"SELECT DISTINCT ?t WHERE {{ ?s a ?t }} LIMIT {TERM_CAP}"
-
-
-@dataclass(frozen=True)
-class Link:
-    """An object property and where it goes: from the instances of *domain* to those of *range*."""
-
-    predicate: str
-    domain: str
-    range: str
-
-
-@dataclass(frozen=True)
-class Declared:
-    """The names the endpoint declares for itself; each is None, not empty, when it could not be read."""
-
-    predicates: list[str] | None = field(default_factory=list)  # the object properties
-    classes: list[str] | None = field(default_factory=list)
-    schemes: list[str] | None = field(default_factory=list)
-    ontology: str | None = (
-        None  # the first declared ontology; None when none is, or it could not be read
-    )
-
-
-@dataclass(frozen=True)
-class LiveFacts:
-    """The names a live endpoint gave, in the order it gave them, and what it could not be asked."""
-
-    types: list[str]
-    declared: Declared = field(default_factory=Declared)
-    label_predicates: list[str] = field(
-        default_factory=list
-    )  # those of the standard ones a subject carries
-    links: list[Link] = field(default_factory=list)
-    examples: dict[str, str] = field(default_factory=dict)
-    not_read: list[tuple[str, str]] = field(default_factory=list)
-    prefixes: dict[str, str] = field(
-        default_factory=dict
-    )  # those the endpoint keeps: asked, never required
-
-    @property
-    def predicates(self) -> list[str] | None:
-        return self.declared.predicates
-
-    @property
-    def classes(self) -> list[str] | None:
-        return self.declared.classes
-
-    @property
-    def schemes(self) -> list[str] | None:
-        return self.declared.schemes
-
-    @property
-    def ontology(self) -> str | None:
-        return self.declared.ontology
-
-    @property
-    def read(self) -> list[str]:
-        """The parts that answered, in the order they are asked."""
-        unread = {part for part, _reason in self.not_read}
-        return [part for part in PARTS if part not in unread]
 
 
 _MEMORY: dict[tuple[str, str | None], tuple[float, LiveFacts]] = {}
