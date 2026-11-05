@@ -6,10 +6,11 @@ import pytest
 
 from ster import graph_source, live_source
 from ster import sparql_endpoint as ep
-from ster.graph_source import LocalSource, source_of
+from ster.graph_source import LocalSource
 from ster.live_source import LIVE_ENDPOINT_ATTRIBUTE, LiveSource, attach_live_endpoint
 from ster.model import Taxonomy
 from ster.query_shaping import Window
+from ster.sources import source_of
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 

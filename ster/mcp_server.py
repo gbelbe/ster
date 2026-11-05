@@ -33,7 +33,6 @@ from . import (
     warmup,
 )
 from . import mcp_context as ctx
-from .graph_source import source_of
 from .knowledge import knowledge_of
 from .mcp_tools import (
     ARG_AFTER,
@@ -53,6 +52,7 @@ from .model import Taxonomy
 from .query_shaping import declare_prefixes
 from .query_trace import Event, get_recorder
 from .query_trace.agent import agent_of
+from .sources import source_of
 from .sparql_run import exception_details
 from .viz_registry import VizRegistry
 from .viz_tool import VizTool

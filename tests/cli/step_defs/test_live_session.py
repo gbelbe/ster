@@ -12,8 +12,8 @@ from ster import endpoint_cache
 from ster import mcp_server as ms
 from ster import sparql_endpoint as ep
 from ster.cli import _endpoint_plan as plan
-from ster.graph_source import source_of
 from ster.live_source import LiveSource
+from ster.sources import source_of
 from ster.sparql_endpoint import EndpointAuthError, EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
 from tests.support.live_session import INDIVIDUALS, _endpoint_answering

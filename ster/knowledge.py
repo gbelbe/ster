@@ -13,12 +13,13 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from . import entity_view
 from . import mcp_context as ctx
-from .graph_source import live_endpoint_of, source_of
+from .graph_source import live_endpoint_of
 from .live_entity import entity as entity_live
 from .live_overview import live_overview
 from .live_search import search as search_live
 from .live_vocabulary import LiveFacts, facts_of, failure, known
 from .search_result import SearchResult
+from .sources import source_of
 from .sparql_endpoint import EndpointError
 
 if TYPE_CHECKING:

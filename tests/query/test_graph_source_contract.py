@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from ster.graph_source import Answer, GraphSource, LocalSource, source_of
+from ster.graph_source import Answer, GraphSource, LocalSource
 from ster.live_source import LiveSource, attach_live_endpoint
 from ster.model import Taxonomy
 from ster.query_shaping import Window, trim_page
+from ster.sources import source_of
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import QueryResult
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply

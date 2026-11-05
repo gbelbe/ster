@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ster.graph_source import source_of
 from ster.query_fault import code_of
+from ster.sources import source_of
 from ster.store import full_graph_rdflib
 from ster.viz_graph.payload import graph_from_rows, no_graph
 

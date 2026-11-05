@@ -9,9 +9,10 @@ from ster import endpoint_cache, graph_origin, live_schema
 from ster import sparql_endpoint as ep
 from ster.cli import _endpoint_plan as plan
 from ster.endpoint_probe import EndpointInfo
-from ster.graph_source import LocalSource, live_endpoint_of, source_of
+from ster.graph_source import LocalSource, live_endpoint_of
 from ster.live_source import LiveSource
 from ster.query_shaping import Window
+from ster.sources import source_of
 from ster.sparql_endpoint import EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
 from tests.support.live_session import INDIVIDUALS, NS, SCHEMA_TTL, _endpoint_answering

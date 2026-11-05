@@ -78,13 +78,3 @@ LIVE_ENDPOINT_ATTRIBUTE = "_ster_live_endpoint"
 def live_endpoint_of(taxonomy: Taxonomy) -> Any:
     """The endpoint a session is live on (an ``EndpointSource``), None when its graph is held in memory."""
     return getattr(taxonomy, LIVE_ENDPOINT_ATTRIBUTE, None)
-
-
-def source_of(taxonomy: Taxonomy) -> GraphSource:
-    """The source a session's queries run on: its live endpoint when it has one, else the graph in memory."""
-    live = live_endpoint_of(taxonomy)
-    if live is None:
-        return LocalSource(taxonomy)
-    from .live_source import LiveSource  # noqa: PLC0415  # live_source imports this module
-
-    return LiveSource(live)

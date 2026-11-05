@@ -613,6 +613,14 @@ name = "the TUI imports no talk-to-graph module"
 type = "forbidden"
 source_modules = ["ster.tui"]
 forbidden_modules = ["ster.plugins.talk_to_graph"]
+
+# The GraphSource port (ster/graph_source.py) names no adapter: ster/sources.py picks between the in-memory source and
+# the live one, so the port is not loaded with the endpoint machinery. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the GraphSource port imports no adapter"
+type = "forbidden"
+source_modules = ["ster.graph_source"]
+forbidden_modules = ["ster.live_source", "ster.sparql_endpoint", "ster.endpoint_cache", "ster.endpoint_credentials", "ster.endpoint_history", "ster.endpoint_probe"]
 allow_indirect_imports = true
 
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI

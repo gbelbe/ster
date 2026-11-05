@@ -17,12 +17,13 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Final, TypedDict, Unpack
 
-from .graph_source import Answer, GraphSource, source_of
+from .graph_source import Answer, GraphSource
 from .model import Taxonomy, is_builtin_uri
 from .query_fault import Failure, fault_of_result
 from .query_shaping import Window, paged
 from .query_trace.layout import trace_root
 from .single_flight import single_flight
+from .sources import source_of
 from .sparql_run import SparqlRun, exception_details
 from .viz_offers import links_for
 from .viz_registry import VizRegistry
