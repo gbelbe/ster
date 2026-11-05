@@ -11,6 +11,7 @@ from textual.widgets import Button, Checkbox, Input, Static
 
 from ster.tui.check import Check
 
+from .. import lint
 from ..focus_group import FormGroup
 from ._percent import _pct_display, _pct_parse
 from ._state import _ModalState
@@ -105,7 +106,8 @@ class _SemanticLintMixin(_ModalState):
         Yields a single FormGroup so this also works standalone when the tab is added
         dynamically via TabbedContent.add_pane (no `with` compose-context needed)."""
         from ster import plugins
-        from ster.plugins.semanticlint import config
+
+        config = lint.current().config
 
         cfg = config.load_config()
         sections: list = []

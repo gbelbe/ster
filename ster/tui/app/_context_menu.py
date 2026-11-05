@@ -8,7 +8,7 @@ from textual.widgets import Tree
 
 from ster.nav.logic import DetailField
 
-from .. import data, detail, edits, uri_edit
+from .. import data, detail, edits, lint, uri_edit
 from ..context_menu import ContextMenu
 from ..picker_modal import PickerModal
 from ..uri_modal import UriModal
@@ -78,9 +78,8 @@ class _ContextMenuMixin(_AppState):
     def _filter_plugin_actions(self, items: list[tuple[str, str]]) -> list[tuple[str, str]]:
         """Hide plugin-gated actions when their feature is off — the SHACL enforce/remove
         items only appear when semanticlint's ``enforce`` feature is active."""
-        from ster.plugins import semanticlint
 
-        if semanticlint.enforce_active():
+        if lint.current().enforce_active():
             return items
         return [(lbl, act) for lbl, act in items if act not in self._ENFORCE_ACTIONS]
 

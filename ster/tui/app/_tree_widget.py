@@ -15,6 +15,7 @@ from textual.widgets.tree import TreeNode
 
 from ster.nav.logic import prop_comment
 
+from .. import lint
 from ._constants import _DETAIL_SELECTOR
 
 _RIGHT_BUTTON = 3  # the mouse button Textual numbers 3
@@ -235,7 +236,7 @@ class OntologyTree(Tree):
         """A one-line count of the entity's error/warning lint issues (the red/orange ones),
         e.g. "⊘ 2 errors · ⚠ 1 warning" — click the node to see the full list. None when the
         node has no such issues (or the plugin is off)."""
-        from ster.plugins.semanticlint import report
+        report = lint.current().report
 
         issues = self.app._lint_issues.get(uri, [])  # type: ignore[attr-defined]
         return report.issue_summary(issues)

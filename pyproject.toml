@@ -580,6 +580,19 @@ source_modules = ["ster.tui.app"]
 forbidden_modules = ["ster.sparql_endpoint"]
 allow_indirect_imports = true
 
+# The TUI reaches the lint through ster/tui/lint.py (the port the composition root fills with
+# ster/plugins/semanticlint/service.py). Only the plugin's own screens, ster/tui/plugins/semanticlint_ui, name its
+# modules. Direct imports only.
+[[tool.importlinter.contracts]]
+name = "the TUI imports no semanticlint module outside the plugin's own screens"
+type = "forbidden"
+source_modules = ["ster.tui"]
+forbidden_modules = ["ster.plugins.semanticlint"]
+allow_indirect_imports = true
+ignore_imports = [
+    "ster.tui.plugins.semanticlint_ui.** -> ster.plugins.semanticlint.**",
+]
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

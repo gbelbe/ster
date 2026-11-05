@@ -9,7 +9,7 @@ from textual.widgets.tree import TreeNode
 
 from ster.nav.logic import DetailField
 
-from .. import data, detail
+from .. import data, detail, lint
 from ._constants import (
     _CREATABLE_PROP_KINDS,
     _LARGE_TAXONOMY_THRESHOLD,
@@ -48,10 +48,9 @@ class _TreeBuildMixin(_AppState):
     def _sync_lint_features(self) -> None:
         """Refresh cached lint-feature flags before a tree build (one config read,
         rather than one per node)."""
-        from ster.plugins import semanticlint
-        from ster.plugins.semanticlint import config
+        config = lint.current().config
 
-        active = semanticlint.is_active()
+        active = lint.current().is_active()
         self._lint_icons_on = active and config.feature_enabled("icons")
         self._lint_detail_on = active and config.feature_enabled("detail")
         self._lint_quality_on = active and config.feature_enabled("quality_block")
@@ -71,7 +70,7 @@ class _TreeBuildMixin(_AppState):
         detail feature is on and the entity has issues)."""
         if not (self._lint_detail_on and uri and self._lint_cache):
             return []
-        from ster.plugins.semanticlint import report
+        report = lint.current().report
         from ster.tui.plugins.semanticlint_ui import hooks
 
         issues = report.issues_by_subject(self._lint_cache[1]).get(uri, [])
@@ -84,7 +83,7 @@ class _TreeBuildMixin(_AppState):
             return []
         if uri in (detail.OVERVIEW_URI, detail.TAXONOMY_URI, detail.PROPERTIES_URI):
             return []  # the overview already carries the global Errors/Warnings rows
-        from ster.plugins.semanticlint import report
+        report = lint.current().report
         from ster.tui.plugins.semanticlint_ui import hooks
 
         by_subject = report.issues_by_subject(self._lint_cache[1])

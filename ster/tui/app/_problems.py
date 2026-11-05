@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from textual.widgets import Tree
 
+from .. import lint
 from ._constants import _DETAIL_SELECTOR, _READ_ONLY_MESSAGE, _TREE_SELECTOR
 from ._state import _AppState
 
@@ -14,7 +15,7 @@ class _ProblemsMixin(_AppState):
     def _blocking_errors(self) -> list[dict]:
         """The current ERROR-severity semanticlint issues (empty when the plugin is off
         or the file is clean)."""
-        from ster.plugins.semanticlint import fixes
+        fixes = lint.current().fixes
 
         result = self._ontology_lint()
         return fixes.blocking_errors(result[1]) if result else []
@@ -62,7 +63,7 @@ class _ProblemsMixin(_AppState):
     def _maybe_scan_on_open(self) -> None:
         """First-paint hook: surface blocking errors in the Problems modal, but only when
         the plugin's 'check on open' feature is on. Silent when the file is clean."""
-        from ster.plugins.semanticlint import config
+        config = lint.current().config
 
         if config.feature_enabled("check_on_open"):
             errors = self._blocking_errors()
@@ -80,7 +81,7 @@ class _ProblemsMixin(_AppState):
             self.notify("No blocking errors.", severity="information")
 
     def _open_problems(self, errors: list[dict]) -> None:
-        from ster.plugins.semanticlint import fixes
+        fixes = lint.current().fixes
         from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemsModal
 
         problems = [(issue, fixes.fix_for(issue, self.tax)) for issue in errors]
@@ -90,7 +91,7 @@ class _ProblemsMixin(_AppState):
         """Apply an inline fix from the Problems modal: build its command(s) and run them
         through the service. None on success (the modal then drops the row); otherwise the
         reason it did not apply, which the modal shows on the row."""
-        from ster.plugins.semanticlint import fixes
+        fixes = lint.current().fixes
 
         if self._path is None:
             return _READ_ONLY_MESSAGE

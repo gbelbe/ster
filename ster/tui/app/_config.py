@@ -7,7 +7,7 @@ from typing import Final
 
 from ster.model import Taxonomy
 
-from .. import data
+from .. import data, lint
 from ..choice_modal import ChoiceModal
 from ..repository import current as repository
 from ..theme import THEME_CYCLE
@@ -64,7 +64,7 @@ class _ConfigMixin(_AppState):
         if self._path is None:
             self.notify("No file open — can't locate the repo.", severity=_LIT_WARNING)
             return
-        from ster.plugins.semanticlint import config
+        config = lint.current().config
 
         path = config.write_onto_ci(self._path.parent)
         self.notify(f"Wrote {path.name} (aligned with quality.json).")
@@ -102,7 +102,7 @@ class _ConfigMixin(_AppState):
         making an annotation property mandatory, then re-lint."""
         import datetime
 
-        from ster.plugins.semanticlint import shapes_author as shacl
+        shacl = lint.current().shapes
 
         if self._path is None:
             self.notify("Read-only session — open the ontology first.", severity=_LIT_WARNING)
@@ -140,7 +140,7 @@ class _ConfigMixin(_AppState):
     ):  # type: ignore[no-untyped-def]
         """Build the mandatory rule for *predicate* on *target* — a node rule for the
         ontology, else a class rule."""
-        from ster.plugins.semanticlint import shapes_author as shacl
+        shacl = lint.current().shapes
 
         if target == self.tax.ontology_uri:
             return shacl.mandatory_on_node_rule(
@@ -252,7 +252,7 @@ class _ConfigMixin(_AppState):
             self.entity_metadata_props = list(result[_LIT_ENTITY_METADATA_PROPS])
             save_entity_metadata_props(self.entity_metadata_props)
         if _LIT_SEMANTICLINT in result:  # the plugin's global quality config
-            from ster.plugins.semanticlint import config
+            config = lint.current().config
 
             config.save_config(result[_LIT_SEMANTICLINT])
         if self._path is not None:

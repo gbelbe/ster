@@ -12,6 +12,7 @@ from textual.widgets import Button
 
 from ster.tui.check import Check
 
+from .. import lint
 from ._labels import suggest_label
 
 # CSS selectors reused across several handlers in the catalog widget (S1192).
@@ -65,9 +66,8 @@ class _MetaRow(Horizontal):
     def __init__(self, predicate: str, label: str, enforce: bool = False) -> None:
         super().__init__(classes="cfg-mp-row")
         self._predicate, self._label, self._enforce = predicate, label, enforce
-        from ster.plugins import semanticlint
 
-        self._show_enforce = semanticlint.enforce_active()
+        self._show_enforce = lint.current().enforce_active()
         if self._show_enforce:
             self.add_class("has-enforce")  # taller row + centred checkbox to match the button
 

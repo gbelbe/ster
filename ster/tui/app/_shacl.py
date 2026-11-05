@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
-from .. import data
+from .. import data, lint
 from ._state import _AppState
 
 _LIT_WARNING: Final = "warning"
@@ -20,7 +20,7 @@ class _ShaclMixin(_AppState):
         rule is enforced live. Warns when the property has no domain to attach it to."""
         import datetime
 
-        from ster.plugins.semanticlint import shapes_author as shacl
+        shacl = lint.current().shapes
 
         prop = self.tax.owl_properties.get(prop_uri)
         if prop is None:
@@ -55,7 +55,7 @@ class _ShaclMixin(_AppState):
     def _unenforce_shacl(self, prop_uri: str, path: Path) -> None:
         """Remove the SHACL rule(s) that make *prop_uri* mandatory (one per domain) from
         the sibling ``<stem>.shapes.ttl``, then refresh the lint."""
-        from ster.plugins.semanticlint import shapes_author as shacl
+        shacl = lint.current().shapes
 
         prop = self.tax.owl_properties.get(prop_uri)
         if prop is None:

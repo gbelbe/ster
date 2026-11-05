@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .. import lint
 from ..detail_view import DetailRow
 from ._constants import _TREE_SELECTOR
 from ._state import _AppState
@@ -15,9 +16,7 @@ class _LintMixin(_AppState):
 
         ``None`` when the semanticlint plugin is disabled / not installed, so no lint
         colours, rows or modal appear — ster behaves as standard."""
-        from ster.plugins import semanticlint
-
-        if self._path is None or not semanticlint.is_active():
+        if self._path is None or not lint.current().is_active():
             return None
         if not self._lint_computed:
             self._set_lint(self._compute_lint())
@@ -31,22 +30,16 @@ class _LintMixin(_AppState):
         if path is None:
             return None
         try:
-            # Imported inside the try: a present-but-broken semanticlint (import raises)
-            # must degrade to "no lint", never crash the view — the import itself can
-            # fail, not just the computation.
-            from ster.plugins.semanticlint import config, lint_cache
-            from ster.plugins.semanticlint.runner import lint_overview
-
-            cfg_hash = lint_cache.config_hash(config.load_config())
-            return lint_cache.get_or_compute(path, cfg_hash, compute=lambda: lint_overview(path))
+            # Inside the try: a present-but-broken lint must degrade to "no lint", never
+            # crash the view — it can fail on the way in, not just in the computation.
+            return lint.current().overview(path)
         except Exception:  # noqa: BLE001
             return None
 
     def _set_lint(self, result: tuple[dict, list] | None) -> None:
         """Store a fresh lint result + rebuild the uri→worst-severity index and the
         uri→issues index (the latter drives the hover tooltip, O(1) per hover)."""
-        from ster.plugins.semanticlint import report
-
+        report = lint.current().report
         self._lint_cache = result
         self._lint_computed = True
         self._lint_index = report.worst_by_subject(result[1]) if result else {}
@@ -66,9 +59,7 @@ class _LintMixin(_AppState):
     def _refresh_lint_async(self) -> None:
         """Recompute lint off the UI thread (when the plugin is active), then recolour
         the tree and refresh the open detail. No-op otherwise."""
-        from ster.plugins import semanticlint
-
-        if self._path is None or not semanticlint.is_active():
+        if self._path is None or not lint.current().is_active():
             self._set_lint(None)
             return
         self._begin_activity("lint", "Checking")  # spinner while the background check runs
