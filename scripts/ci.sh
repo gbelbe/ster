@@ -278,9 +278,15 @@ if [[ $FAST -eq 0 ]]; then
     rm -rf mutants
     step "Mutation cache cleared"
   fi
-  uv run mutmut run
-  uv run python scripts/check_mutation_ratchet.py --base origin/main --threshold 80
-  ok "mutation ratchet (touched functions ≥ 80%)"
+  # mutmut mutates only the files in [tool.mutmut] only_mutate and the ratchet scores only the functions the
+  # diff touches: a diff that touches none of those files leaves the ratchet nothing to score.
+  if uv run python scripts/mutation_needed.py --base origin/main; then
+    uv run mutmut run
+    uv run python scripts/check_mutation_ratchet.py --base origin/main --threshold 80
+    ok "mutation ratchet (touched functions ≥ 80%)"
+  else
+    ok "mutation ratchet (no mutated file touched: nothing to score)"
+  fi
 fi
 
 # ── 6. Local craftCov reports ─────────────────────────────────────────────────
