@@ -656,6 +656,16 @@ source_modules = ["ster.tui"]
 forbidden_modules = ["ster.sparql_query"]
 allow_indirect_imports = true
 
+# The entity source pane reads where a statement came from through ster/provenance.py, not through the store: the
+# store is the file adapter, and the pane (and so the whole TUI) must not load it for a type. Direct imports only,
+# type-checking imports included.
+[[tool.importlinter.contracts]]
+name = "the entity source imports no store module"
+type = "forbidden"
+source_modules = ["ster.entity_source"]
+forbidden_modules = ["ster.store"]
+allow_indirect_imports = true
+
 # The git manager is given the check it runs before a commit (ster/git/manager/_commit_check.py); the CLI
 # hands it the semanticlint plugin's. Direct imports only, as for the TUI contract above.
 [[tool.importlinter.contracts]]

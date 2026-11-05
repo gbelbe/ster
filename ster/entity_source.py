@@ -15,7 +15,7 @@ is capped, and the cap is counted rather than trailing off.
 
 **One block per file.** A session can merge read-only context files into the
 editable one, and the merged graph no longer says which file said what. Given a
-:class:`~ster.store.Provenance`, each half is split into one block per file,
+:class:`~ster.provenance.Provenance`, each half is split into one block per file,
 editable file first. A block holds only statements that are really in that
 file: headings, counts and notes are the pane's to draw, in its own style,
 never Turtle comments that would read as if the file contained them. The
@@ -45,7 +45,7 @@ import rdflib
 from .source_lines import subject_iri
 
 if TYPE_CHECKING:
-    from .store import Provenance
+    from .provenance import Provenance
 
 # How many inbound triples the pane will print. Past this it is no longer
 # context, it is a second document: nobody reads the four-hundredth thing that
