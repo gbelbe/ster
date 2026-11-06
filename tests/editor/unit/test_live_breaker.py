@@ -22,6 +22,7 @@ pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 AFTER = 2
 COOLDOWN_S = 60.0
 SHORT_WAIT_S = 0.5
+GENEROUS_WAIT_S = 10.0  # for an answer that must come: load must not turn it into a timeout
 SLOW_ANSWER_S = 1.5
 HEALTHY_RUN = 50
 FILE_AFTER = 3
@@ -229,16 +230,17 @@ def test_two_timeouts_then_the_third_query_is_not_sent(servers):
     outcomes = [_outcome(server) for _ in range(3)]
 
     assert outcomes == ["timeout", "timeout", "refused"]
-    assert len(server.requests) == AFTER
+    assert server.wait_for_requests(AFTER) == AFTER
 
 
 @pytest.mark.usefixtures("short_wait")
-def test_after_the_cooldown_an_answering_endpoint_is_used_again(servers, clock):
+def test_after_the_cooldown_an_answering_endpoint_is_used_again(servers, clock, monkeypatch):
     server = servers(_silent)
     for _ in range(2):
         _outcome(server)
     server.reply = ANSWER
     clock.advance(COOLDOWN_S)
+    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", GENEROUS_WAIT_S)
 
     assert [_outcome(server) for _ in range(3)] == ["answered"] * 3
 

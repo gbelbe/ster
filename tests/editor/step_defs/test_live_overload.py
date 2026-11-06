@@ -94,7 +94,7 @@ def given_up_on(ctx: dict[str, Any]) -> None:
     _start(ctx, _silent, times_out=True)
     _run(ctx, 2)
     ctx["answers"].clear()
-    ctx["sent_when_open"] = len(ctx["server"].requests)
+    ctx["sent_when_open"] = ctx["server"].wait_for_requests(2)  # the two that timed out
 
 
 @given("overload protection is switched off in the settings")  # noqa: V103
@@ -121,7 +121,7 @@ def cooled_and_answers(ctx: dict[str, Any]) -> None:
 def cooled_and_still_silent(ctx: dict[str, Any]) -> None:
     ctx["clock"].now += COOLDOWN_S
     _run(ctx)  # the probe, which times out
-    ctx["sent_after_probe"] = len(ctx["server"].requests)
+    ctx["sent_after_probe"] = ctx["server"].wait_for_requests(ctx["sent_when_open"] + 1)
 
 
 # ── thens ─────────────────────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ def cooled_and_still_silent(ctx: dict[str, Any]) -> None:
 
 @then("every query was sent to the endpoint")  # noqa: V103
 def all_sent(ctx: dict[str, Any]) -> None:
-    assert len(ctx["server"].requests) == len(ctx["answers"])
+    assert ctx["server"].wait_for_requests(len(ctx["answers"])) == len(ctx["answers"])
 
 
 @then("none was refused as overloaded")  # noqa: V103
@@ -139,12 +139,12 @@ def none_refused(ctx: dict[str, Any]) -> None:
 
 @then(parsers.parse("all {count:d} were sent to the endpoint"))  # noqa: V103
 def n_sent(ctx: dict[str, Any], count: int) -> None:
-    assert len(ctx["server"].requests) == count
+    assert ctx["server"].wait_for_requests(count) == count
 
 
 @then(parsers.parse("only {count:d} were sent to the endpoint"))  # noqa: V103
 def only_n_sent(ctx: dict[str, Any], count: int) -> None:
-    assert len(ctx["server"].requests) == count
+    assert ctx["server"].wait_for_requests(count) == count
 
 
 @then("the third answer says the endpoint is overloaded and not to retry")  # noqa: V103
@@ -164,7 +164,7 @@ def answered_normally(ctx: dict[str, Any]) -> None:
 def later_sent(ctx: dict[str, Any]) -> None:
     before = len(ctx["server"].requests)
     _run(ctx, 3)
-    assert len(ctx["server"].requests) == before + 3
+    assert ctx["server"].wait_for_requests(before + 3) == before + 3
 
 
 @then("the next query is refused again without being sent")  # noqa: V103

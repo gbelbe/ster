@@ -8,9 +8,33 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
+
+
+class _GaveUp:
+    """A server that does not report a client that went away.
+
+    A handler that answers slowly writes after its test is over, and the client has gone: the default
+    ``handle_error`` then prints a traceback to whatever ``sys.stderr`` is active when the thread wakes, which
+    is another test's capture, or one already closed.
+    """
+
+    def handle_error(self, request, client_address):  # noqa: V105  # socketserver calls it
+        if not isinstance(sys.exc_info()[1], OSError):
+            super().handle_error(request, client_address)  # type: ignore[misc]
+
+
+class QuietServer(_GaveUp, HTTPServer):  # noqa: V102  # the servers of these fakes
+    pass
+
+
+class QuietThreadingServer(_GaveUp, ThreadingHTTPServer):  # noqa: V102  # the servers of these fakes
+    pass
+
 
 QUERY = "query"
 CONTENT_LENGTH = "Content-Length"
@@ -66,12 +90,23 @@ class FakeEndpoint:
             def log_message(self, *_args):  # noqa: V105
                 pass
 
-        server_class = ThreadingHTTPServer if threaded else HTTPServer
+        server_class = QuietThreadingServer if threaded else QuietServer
         self.server = server_class(("127.0.0.1", 0), Handler)
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
         threading.Thread(
             target=self.server.serve_forever, kwargs={"poll_interval": POLL_S}, daemon=True
         ).start()
+
+    def wait_for_requests(self, count: int, timeout: float = 5.0) -> int:
+        """How many requests were logged once *count* are (or *timeout* passes).
+
+        A client that gave up on a slow answer is ahead of the server thread that logs its request:
+        counting right after the timeout races that thread, and loses when the machine is busy.
+        """
+        deadline = time.monotonic() + timeout
+        while len(self.requests) < count and time.monotonic() < deadline:
+            time.sleep(POLL_S)
+        return len(self.requests)
 
     def close(self):
         self.server.shutdown()
@@ -112,7 +147,7 @@ class MisbehavingEndpoint:
             def log_message(self, *_args):  # noqa: V105
                 pass
 
-        self.server = ThreadingHTTPServer(
+        self.server = QuietThreadingServer(
             ("127.0.0.1", 0), Handler
         )  # its request threads are daemons
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"

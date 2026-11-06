@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import threading
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 import pyoxigraph as ox
+
+from tests.support.fake_endpoint import QuietThreadingServer
 
 CONTENT_LENGTH = "Content-Length"
 RESULTS_JSON = "application/sparql-results+json"
@@ -68,7 +70,7 @@ class OxigraphEndpoint:
             def log_message(self, *_args) -> None:  # noqa: V105
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = QuietThreadingServer(("127.0.0.1", 0), Handler)
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
