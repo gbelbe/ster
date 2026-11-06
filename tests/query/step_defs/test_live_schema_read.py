@@ -12,7 +12,7 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.support.live_schema_parts import BRIEF_BUDGET, _serve
+from tests.support.live_schema_parts import BRIEF_BUDGET, MOMENT, _serve
 
 scenarios("../../features/mcp/live_schema_read.feature")
 
@@ -56,7 +56,7 @@ def object_properties_hang(ctx: dict[str, Any]) -> None:
 def everything_slow(ctx: dict[str, Any]) -> None:
     ctx["tracker"] = {"inflight": 0, "peak": 0}
     slow = [str(OWL.Class), str(OWL.ObjectProperty), str(RDF.Property), ""]
-    _keep(ctx, _serve(slow_for=slow, tracker=ctx["tracker"]))
+    _keep(ctx, _serve(slow_for=slow, tracker=ctx["tracker"], lag=MOMENT))
 
 
 @given("an endpoint that refuses the login on the schema question")  # noqa: V103

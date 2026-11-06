@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 QUERY = "query"
 CONTENT_LENGTH = "Content-Length"
 HEADERS = "headers"
+POLL_S = 0.005  # serve_forever looks for a shutdown this often; its default of 0.5 s is the cost of every close()
 
 TTL = (
     b"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
@@ -68,7 +69,9 @@ class FakeEndpoint:
         server_class = ThreadingHTTPServer if threaded else HTTPServer
         self.server = server_class(("127.0.0.1", 0), Handler)
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": POLL_S}, daemon=True
+        ).start()
 
     def close(self):
         self.server.shutdown()
@@ -113,7 +116,9 @@ class MisbehavingEndpoint:
             ("127.0.0.1", 0), Handler
         )  # its request threads are daemons
         self.url = f"{'http'}://127.0.0.1:{self.server.server_port}/sparql"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": POLL_S}, daemon=True
+        ).start()
 
     def close(self):
         self.server.shutdown()

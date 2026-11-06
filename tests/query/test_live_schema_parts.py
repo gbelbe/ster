@@ -11,7 +11,7 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.support.live_schema_parts import BRIEF_BUDGET, _serve
+from tests.support.live_schema_parts import BRIEF_BUDGET, MOMENT, _serve
 from tests.support.live_session import SCHEMA_TTL
 
 BLANK_NODES_KEPT_APART = 2  # one per document merged
@@ -43,7 +43,7 @@ def test_the_light_questions_come_first_and_rdf_property_last():
 
 def test_no_more_parts_are_in_flight_than_the_workers_allow(served):
     tracker = {"inflight": 0, "peak": 0}
-    server = served(slow_for=[str(OWL.Class), str(OWL.ObjectProperty)], tracker=tracker)
+    server = served(slow_for=[str(OWL.Class), str(OWL.ObjectProperty)], tracker=tracker, lag=MOMENT)
 
     ep.load(_live(server.url))
 

@@ -36,6 +36,39 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     monkeypatch.setattr("ster.warmup._DURATIONS_FILE", bin_cache_dir / "warmup_durations.json")
 
 
+class _StubLibraryReply:
+    """What the CDN answers a fetch of a vendored library with: a small script, instantly."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def read(self) -> bytes:
+        return b"/* vendored library stub */"
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _no_real_cdn_fetch(monkeypatch):
+    """A page that inlines its vendored libraries must not go to the network to do it.
+
+    Rendering a graph or treemap page downloads eight libraries on a cache miss, and the suite's cache
+    starts empty: eight TLS handshakes (about two seconds) in every such test, and a suite that depends on
+    the CDN. Only the vendored-library fetch is replaced, not ``urllib.request`` itself, so the tests that
+    talk to a local fake server keep their real client.
+    """
+    import urllib.parse  # noqa: PLC0415
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from ster.viz_vowl import _js_assets  # noqa: PLC0415
+
+    stub = SimpleNamespace(
+        request=SimpleNamespace(urlopen=lambda *_a, **_k: _StubLibraryReply()), parse=urllib.parse
+    )
+    monkeypatch.setattr(_js_assets, "urllib", stub)
+
+
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
 def _forbid_real_config_writes(monkeypatch):
     """Fail loudly if a test reaches the developer's real ~/.config/ster.

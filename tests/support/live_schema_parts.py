@@ -14,10 +14,11 @@ INFLIGHT = "inflight"
 
 # A part that never answers in time sleeps SLOW; the budget leaves the others BRIEF_BUDGET to answer. Both are long
 # enough that a loaded machine (parallel workers) still lets the others answer inside the budget.
-SLOW = 3.0
+SLOW = 1.5
+MOMENT = 0.1  # "takes a moment": long enough for questions to overlap, no longer
 
 
-BRIEF_BUDGET = 1.5
+BRIEF_BUDGET = 0.6
 
 
 def _kind_of(query: str) -> str:
@@ -27,8 +28,8 @@ def _kind_of(query: str) -> str:
     return ""
 
 
-def _serve(reply=None, *, slow_for=(), refuse_for=(), tracker=None) -> FakeEndpoint:
-    """An endpoint answering every part with the schema, but slow or refusing for the kinds named."""
+def _serve(reply=None, *, slow_for=(), refuse_for=(), tracker=None, lag=SLOW) -> FakeEndpoint:
+    """An endpoint answering every part with the schema, but slow (by *lag*) or refusing for the kinds named."""
     lock = threading.Lock()
 
     def answer(query: str):
@@ -39,7 +40,7 @@ def _serve(reply=None, *, slow_for=(), refuse_for=(), tracker=None) -> FakeEndpo
                 tracker["peak"] = max(tracker["peak"], tracker[INFLIGHT])
         try:
             if kind in slow_for:
-                time.sleep(SLOW)
+                time.sleep(lag)
             if kind in refuse_for:
                 return 401, "text/plain", b"no"
             return 200, "text/turtle", SCHEMA_TTL

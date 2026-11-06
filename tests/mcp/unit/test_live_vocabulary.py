@@ -37,6 +37,7 @@ from tests.support.live_vocabulary import (
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 FIRST_MOMENT = 1000.0
+TEST_FIRST_CALL_BUDGET_S = 5.0
 MANY_TYPES = 12
 
 
@@ -46,6 +47,13 @@ OWN_TYPE_COUNT = 12
 KINDS_OF_CLASS = 2  # owl:Class and rdfs:Class
 HEADER_AND_SCHEMES = 2
 SUBJECT_WRITTEN_TWICE = 2  # ?s in the select and in the pattern, nothing else
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _short_first_call_budget(monkeypatch):
+    # The fakes answer in milliseconds, so a first call that is still waiting after this is a bug;
+    # without it a mutant that stops the reading from finishing costs the production budget (25 s) to kill.
+    monkeypatch.setattr(lv, "FIRST_CALL_BUDGET_S", TEST_FIRST_CALL_BUDGET_S)
 
 
 @pytest.fixture

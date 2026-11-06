@@ -20,8 +20,8 @@ from tests.support.mcp_calls import call_tool
 scenarios("../../features/mcp/live_overload.feature")
 
 QUERY = "SELECT ?s WHERE { ?s ?p ?o } LIMIT 5"
-SHORT_WAIT_S = 0.5
-SLOW_ANSWER_S = 1.5
+SHORT_WAIT_S = 0.2
+SLOW_ANSWER_S = 0.6
 COOLDOWN_S = 60.0
 ANSWER = paged_reply(["s"], [["https://example.org/zoo#A"]])
 
