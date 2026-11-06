@@ -404,18 +404,30 @@ jobs:
         run: uv sync --extra dev
 
       # ── Test impact (docs/design/test-impact.md in craft-gate) ───────────────────────────────────────
+      # The merge queue runs the whole suite on the change about to land, with per-test coverage
+      # contexts, and keeps the map (which test ran which line) and the coverage reports under the name
+      # of the tree it tested. The push to main that follows finds them by that tree and runs nothing
+      # more (a push past the queue finds none and runs the whole suite itself).
       # A pull request runs only the test files its diff can affect, when the repository variable
-      # TEST_IMPACT_ON_PR is 'true' AND the merge queue is on for main (the queue is what runs the whole
-      # suite before a change lands). Until then every pull request runs the full suite as before.
-      # The map comes from the last run on main, which records it below.
-      - name: Restore the map of the last full run
+      # TEST_IMPACT_ON_PR is 'true' AND the merge queue is on for main. Until then every pull request
+      # runs the full suite as before.
+      - name: Find the map of the last full run
         if: github.event_name == 'pull_request' && vars.TEST_IMPACT_ON_PR == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh run list --workflow ci.yml --branch "${{ github.event.repository.default_branch }}" \
-            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          if [ -n "$run_id" ]; then gh run download "$run_id" --name test-impact-map --dir . || true; fi
+          read -r run_id name < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq \
+            '[.artifacts[] | select((.name | startswith("test-impact-map-")) and (.expired | not))][0]
+             | select(. != null) | "\(.workflow_run.id) \(.name)"')
+          if [ -z "${run_id:-}" ]; then
+            echo "No map found: every test runs." >> "$GITHUB_STEP_SUMMARY"
+          elif ! gh run download "$run_id" --name "$name" --dir .; then
+            echo "::warning::The map $name of run $run_id could not be downloaded: every test runs."
+          fi
+
+      - name: Name the content under test
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
 
       - name: Choose the test files this change can affect
         id: pick
@@ -435,7 +447,22 @@ jobs:
             echo "Selected $(echo "$picked" | wc -l | tr -d ' ') test file(s)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Reuse the merge queue's run when it tested this very tree
+        id: queued
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ steps.tree.outputs.tree }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=coverage-$TREE" --jq \
+            '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty') || run_id=
+          if [ -n "$run_id" ] && gh run download "$run_id" --name "coverage-$TREE" --dir .; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "The merge queue (run $run_id) already ran every test on this tree." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Run tests with coverage
+        if: steps.queued.outputs.reused != 'true'
         # -n auto: parallel across the runner's cores (safe now that SPARQL
         # parsing is serialised — sparql_query._SPARQL_LOCK).
         # COVERAGE_CORE=sysmon uses Python 3.12+'s low-overhead sys.monitoring
@@ -449,8 +476,8 @@ jobs:
           COVERAGE_CORE: sysmon
           RUN_TUI: ${{ needs.changes.outputs.run_tui }}
           TARGETS: ${{ steps.pick.outputs.targets }}
-          # a push to main records which test ran which line (scripts/test_impact.py record)
-          CONTEXTS: ${{ github.event_name == 'push' && '--cov-context=test' || '' }}
+          # a run that lets a change land records which test ran which line (scripts/test_impact.py record)
+          CONTEXTS: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && '--cov-context=test' || '' }}
         run: |
           COVER="--cov=. --cov-report=xml --cov-report=term-missing --junitxml=pytest-report.xml $CONTEXTS"
           if [ "$TARGETS" = "none" ]; then
@@ -465,15 +492,26 @@ jobs:
           fi
 
       - name: Record which test ran which line
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        if: (github.event_name == 'merge_group' || github.event_name == 'push') && steps.queued.outputs.reused != 'true'
         run: uv run python scripts/test_impact.py record
 
       - name: Keep the map for the pull requests that follow
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        if: (github.event_name == 'merge_group' || github.event_name == 'push') && steps.queued.outputs.reused != 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: test-impact-map
+          name: test-impact-map-${{ steps.tree.outputs.tree }}
           path: .test-impact.json
+          include-hidden-files: true   # the map's name starts with a dot; upload-artifact skips such files
+          retention-days: 14
+
+      - name: Keep the coverage reports for the push that follows
+        if: (github.event_name == 'merge_group' || github.event_name == 'push') && steps.queued.outputs.reused != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ steps.tree.outputs.tree }}
+          path: |
+            coverage.xml
+            pytest-report.xml
           retention-days: 14
 
       - name: 📤 Archive coverage reports

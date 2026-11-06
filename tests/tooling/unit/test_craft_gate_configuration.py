@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -72,7 +74,7 @@ def test_the_merge_queue_runs_the_whole_suite_and_skips_what_needs_a_pull_reques
 
 def test_a_pull_request_runs_a_selection_only_when_the_repository_variable_says_so() -> None:
     steps = _test_steps()
-    restore = steps["Restore the map of the last full run"]
+    restore = steps["Find the map of the last full run"]
     pick = steps["Choose the test files this change can affect"]
 
     assert (
@@ -83,16 +85,70 @@ def test_a_pull_request_runs_a_selection_only_when_the_repository_variable_says_
     assert "scripts/test_impact.py select" in pick["run"]
 
 
-def test_only_a_push_to_the_default_branch_records_and_keeps_the_map() -> None:
+def test_the_merge_queue_and_a_push_that_ran_the_suite_record_the_map_by_tree() -> None:
     steps = _test_steps()
-    on_default = (
-        "github.event_name == 'push' && github.ref_name == github.event.repository.default_branch"
+    full_run = (
+        "(github.event_name == 'merge_group' || github.event_name == 'push')"
+        " && steps.queued.outputs.reused != 'true'"
     )
 
-    assert steps["Record which test ran which line"]["if"] == on_default
-    assert steps["Keep the map for the pull requests that follow"]["if"] == on_default
+    assert steps["Record which test ran which line"]["if"] == full_run
+    for name in (
+        "Keep the map for the pull requests that follow",
+        "Keep the coverage reports for the push that follows",
+    ):
+        assert steps[name]["if"] == full_run
+    keep = steps["Keep the map for the pull requests that follow"]["with"]
+    assert keep["name"] == "test-impact-map-${{ steps.tree.outputs.tree }}"
+    assert keep["include-hidden-files"] is True  # upload-artifact skips dot files otherwise
+    reports = steps["Keep the coverage reports for the push that follows"]["with"]
+    assert reports["name"] == "coverage-${{ steps.tree.outputs.tree }}"
     env = steps["Run tests with coverage"]["env"]
-    assert env["CONTEXTS"] == "${{ github.event_name == 'push' && '--cov-context=test' || '' }}"
+    assert "--cov-context=test" in env["CONTEXTS"]
+    assert "github.event_name == 'merge_group'" in env["CONTEXTS"]
+
+
+def _run_reuse_step(tmp_path: Path, lookup: str, download: str) -> str:
+    """Run the reuse step's script against a stub `gh`; what it wrote to the outputs file."""
+    stub = tmp_path / "gh"
+    stub.write_text(f'#!/bin/bash\nif [ "$1" = api ]; then {lookup}; else {download}; fi\n')
+    stub.chmod(0o755)
+    outputs = tmp_path / "outputs"
+    outputs.touch()
+    script = _test_steps()["Reuse the merge queue's run when it tested this very tree"]["run"]
+    subprocess.run(
+        ["bash", "-e", "-c", script],
+        check=True,
+        cwd=tmp_path,
+        env={
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "GITHUB_OUTPUT": str(outputs),
+            "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+            "GITHUB_REPOSITORY": "o/r",
+            "TREE": "abc123",
+        },
+    )
+    return outputs.read_text()
+
+
+def test_a_push_reuses_the_queue_run_when_its_reports_were_downloaded(tmp_path: Path) -> None:
+    assert _run_reuse_step(tmp_path, "echo 42", "exit 0") == "reused=true\n"
+
+
+def test_a_push_runs_the_suite_when_no_artifact_names_its_tree(tmp_path: Path) -> None:
+    assert _run_reuse_step(tmp_path, "echo ''", "exit 0") == ""
+
+
+def test_a_push_runs_the_suite_when_the_lookup_fails(tmp_path: Path) -> None:
+    assert _run_reuse_step(tmp_path, "exit 1", "exit 0") == ""
+
+
+def test_a_push_runs_the_suite_when_the_download_fails(tmp_path: Path) -> None:
+    assert _run_reuse_step(tmp_path, "echo 42", "exit 1") == ""
+
+
+def test_a_push_runs_the_suite_unless_the_queue_run_was_reused() -> None:
+    assert _test_steps()["Run tests with coverage"]["if"] == "steps.queued.outputs.reused != 'true'"
 
 
 def test_the_test_job_may_read_the_artifacts_of_other_runs() -> None:
