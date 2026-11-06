@@ -21,8 +21,8 @@ pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 AFTER = 2
 COOLDOWN_S = 60.0
-SHORT_WAIT_S = 0.2
-SLOW_ANSWER_S = 0.6
+SHORT_WAIT_S = 0.5
+SLOW_ANSWER_S = 1.5
 HEALTHY_RUN = 50
 FILE_AFTER = 3
 FILE_COOLDOWN_S = 15

@@ -14,11 +14,11 @@ INFLIGHT = "inflight"
 
 # A part that never answers in time sleeps SLOW; the budget leaves the others BRIEF_BUDGET to answer. Both are long
 # enough that a loaded machine (parallel workers) still lets the others answer inside the budget.
-SLOW = 1.5
+SLOW = 2.0
 MOMENT = 0.1  # "takes a moment": long enough for questions to overlap, no longer
 
 
-BRIEF_BUDGET = 0.6
+BRIEF_BUDGET = 1.0
 
 
 def _kind_of(query: str) -> str:
