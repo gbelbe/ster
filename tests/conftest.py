@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,24 @@ import pytest
 import tests
 
 
+@pytest.fixture(scope="session")
+def _scratch_root(tmp_path_factory) -> Path:
+    """One folder for the whole run, in which each test makes its own cache folders.
+
+    ``tmp_path_factory.mktemp`` numbers its folders by listing every folder already made, so two calls
+    per test made a run quadratic: in one process, at 8,000 tests, that listing was a fifth of the time.
+    """
+    return tmp_path_factory.mktemp("ster-scratch")
+
+
+def _scratch_dir(root: Path) -> Path:
+    folder = root / uuid.uuid4().hex
+    folder.mkdir()
+    return folder
+
+
 @pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
-def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
+def _isolate_analysis_cache(_scratch_root, monkeypatch):
     """Redirect the on-disk analysis cache to a per-test tmp dir and disable binary cache.
 
     Without this, tests read/write the developer's real
@@ -27,10 +44,10 @@ def _isolate_analysis_cache(tmp_path_factory, monkeypatch):
     See tests/taxonomy_store/test_analysis_cache_isolation.py.
     """
     monkeypatch.setenv("STER_NO_CACHE", "1")
-    cache = tmp_path_factory.mktemp("ster-analysis-cache") / "analysis_cache.json"
+    cache = _scratch_dir(_scratch_root) / "analysis_cache.json"
     monkeypatch.setattr("ster.analysis_cache._cache_path", lambda: cache)
     # Also isolate the binary cache directory
-    bin_cache_dir = tmp_path_factory.mktemp("ster-bin-cache")
+    bin_cache_dir = _scratch_dir(_scratch_root)
     monkeypatch.setattr("ster.store._cache._bin_cache_dir", lambda: bin_cache_dir)
     # ...and the remembered warm-up durations, which a warm-up of any file with a path writes
     monkeypatch.setattr("ster.warmup._DURATIONS_FILE", bin_cache_dir / "warmup_durations.json")
