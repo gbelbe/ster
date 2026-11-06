@@ -263,11 +263,10 @@ to prove.
 
 ## Design the tests before the code
 
-The mutation gate scores each function you touch, on the first push, against
-80%. A function with no recorded score has no second chance (there is no
-"improve 20% over your first run" path for it), and *touching* a legacy
-function with no recorded score makes the whole function yours to cover. So
-the design of the tests is where a pushed branch is won or lost — decide it
+The mutation gate scores the mutants on the lines you change against 80%, on the
+first push. There is one bar and no second chance (nothing is compared with an
+earlier score), and *touching* a legacy function makes its changed lines yours to
+cover. So the design of the tests is where a pushed branch is won or lost — decide it
 *before* writing the code, not after the gate refuses it.
 
 1. **Count what has to be killed.** For every function you will add or edit,
@@ -316,13 +315,13 @@ this loop:
 1. Map changed lines to changed functions.
 2. Map each function to the smallest focused behavioral test files.
 3. Mark those tests with `@pytest.mark.mutation` when the repository uses it.
-4. Run mutmut on the configured source/test scope (`scripts/mutation_plan.py run` re-tests only
-   what your change can have affected, a full campaign only on first initialisation).
+4. Run mutmut on the configured source/test scope (`scripts/mutation_run.py` tests only the
+   mutants on the lines your change touched, from a clean slate).
 5. Read survivors for changed functions and add the missing boundary/error
    assertion.
-6. Repeat until the function reaches 80%. (A function that already has a
-   recorded score may instead improve on it by 20%; a function with no recorded
-   score must reach 80%.)
+6. Repeat until the mutants on your changed lines reach 80%. (There is one bar:
+   new code and old code are judged the same way, and nothing is compared with an
+   earlier score.)
 
 Do not add duplicate assertions only to increase a number. Prefer one test
 that kills a specific survivor and names the business rule it protects.

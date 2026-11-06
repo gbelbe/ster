@@ -79,5 +79,6 @@ gain comes from placing scripts, assets, tooling and `agent-app/` changes (#510,
 median selected fraction of the suite is 0.54, with no missed test across 47 full replays.
 
 Cost of a merge: the full local gate took 93 minutes while `mutmut run` mutated its 13 files whatever the diff; it
-takes 6 minutes when the diff touches none of them (`scripts/mutation_needed.py`, #517, #520) and about 24 when it
-does.
+takes 6 minutes when the diff touches none of them (the guard of #517 and #520) and about 24 when it
+does. Since the move to craft-gate v0.38.0 a mutation run starts from an empty `mutants/` and tests only the mutants
+on the lines the diff changed, so what it costs is mutmut's fixed start-up plus those mutants.

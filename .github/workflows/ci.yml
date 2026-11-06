@@ -133,11 +133,14 @@ jobs:
       - name: Sonar parity — what SonarQube rejects and ruff cannot see
         run: python3 scripts/check_sonar_parity.py --base "origin/${{ github.base_ref }}"
 
-  # Mutation ratchet runs on pull requests plus scheduled/manual fresh campaigns.
+  # Mutation ratchet: the mutants on the lines the pull request changed, from an empty `mutants/` every time.
+  # mutmut's fixed start-up plus those few mutants; nothing is cached, so a verdict cannot be stale, and a
+  # pull request that changes no line a mutation touches starts no mutmut. See craft-gate's DESIGN.md,
+  # "Mutation runs on changed lines".
   mutation-ratchet:
     name: Mutation ratchet
     runs-on: ubuntu-latest
-    if: (github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')) || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
     env:
       CRAFT_GATE_TIMINGS: gate-timings.jsonl   # scripts/gate_timing.py appends each stage's duration here
     steps:
@@ -145,72 +148,41 @@ jobs:
         with:
           fetch-depth: 0   # need the base branch for the diff
 
-      # A pull request that touches no mutated file, none of the tests selected for them and not the mutmut
-      # configuration cannot move the score, and a campaign takes tens of minutes (a new dependency alone
-      # makes mutmut rerun every mutant). Scheduled and manual runs always run it.
-      - name: Does this change touch what mutmut mutates?
-        id: scope
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "touched=$(python3 scripts/mutation_scope.py --base "origin/${{ github.base_ref }}")" >> "$GITHUB_OUTPUT"
-          else
-            echo "touched=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Is the mutation ratchet on for this repo?
         id: gate
         run: python3 scripts/gate_config.py mutation
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
+        if: steps.gate.outputs.status == 'run'
 
       - name: uv sync --extra mutation --extra dev
-        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
+        if: steps.gate.outputs.status == 'run'
         run: uv sync --extra mutation --extra dev
 
-      - name: Cache mutmut results
-        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: mutants
-          key: mutmut-${{ runner.os }}-${{ hashFiles('**/*.py', 'pyproject.toml', 'uv.lock') }}
-          restore-keys: mutmut-${{ runner.os }}-
+      - name: mutmut run (the mutants on changed lines)
+        if: steps.gate.outputs.status == 'run'
+        run: uv run python3 scripts/mutation_run.py --base "origin/${{ github.base_ref }}"
 
-      - name: Force fresh mutation campaign on scheduled/manual runs
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: rm -rf mutants
-
-      # A full campaign on first initialisation and on the few cache-wide causes (a lock file, the dependency
-      # list, pytest's arguments, the root conftest); otherwise only what the diff can have changed.
-      - name: mutmut run (diff-scoped)
-        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
-        run: uv run python3 scripts/mutation_plan.py run --base "origin/${{ github.base_ref || 'main' }}"
-
-      - name: "Mutation ratchet: touched functions' mutation score"
-        if: steps.scope.outputs.touched == 'true' && steps.gate.outputs.status == 'run'
+      - name: "Mutation ratchet: the changed lines' mutation score"
+        if: steps.gate.outputs.status == 'run'
         run: >
           uv run python3 scripts/check_mutation_ratchet.py
-          --base "origin/${{ github.base_ref || 'main' }}"
+          --base "origin/${{ github.base_ref }}"
           --threshold ${{ steps.gate.outputs.threshold }}
-          --improvement ${{ steps.gate.outputs.improvement }}
-          --regression-floor ${{ steps.gate.outputs.regression-floor }}
 
-      - name: Nothing mutated was touched
-        if: steps.scope.outputs.touched != 'true'
-        run: echo "No mutated file, selected test or mutmut setting changed - the mutation score cannot have moved."
-
-  # ── 1c-bis. Behaviour coverage (Gherkin) ────────────────────────────────────
-  # Runs only the scenarios and applies diff-cover to that report: every line the diff changed must be
-  # exercised by a scenario, not only by a unit test. On unless declared off in pyproject.toml's
-  # [tool.craft-gate.bdd] (see CRAFTSMANSHIP.md, "Test gates").
-
-      # Where the time went: the planner's stages, then the tests that make every mutant slow.
+      # Where the time went: the run's stages, then the tests that make every mutant slow.
       - name: Where the mutation time went
         if: always() && steps.gate.outputs.status == 'run'
         run: |
           { python3 scripts/gate_timing.py report "$CRAFT_GATE_TIMINGS"
             echo
             python3 scripts/gate_timing.py mutants; } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── 1c-bis. Behaviour coverage (Gherkin) ────────────────────────────────────
+  # Runs only the scenarios and applies diff-cover to that report: every line the diff changed must be
+  # exercised by a scenario, not only by a unit test. On unless declared off in pyproject.toml's
+  # [tool.craft-gate.bdd] (see CRAFTSMANSHIP.md, "Test gates").
+
   behaviour-coverage:
     name: Behaviour coverage (Gherkin)
     runs-on: ubuntu-latest

@@ -12,7 +12,6 @@
 #                            # affect (import_footprint.py select --base origin/main; every test when it
 #                            # cannot narrow). The full gate below still runs every test.
 #   scripts/ci.sh --fast --all-tests   # the quick check, with every test
-#   scripts/ci.sh --fresh    # discard cached mutants before the full mutation gate
 #   scripts/ci.sh --fix      # let prek's hooks auto-fix, then re-run to verify
 #   scripts/ci.sh --no-tui   # skip the `tui`-marked tests (462 Textual-pilot
 #                            # tests, 78% of runtime) — only safe when your
@@ -29,14 +28,12 @@ rm -f "$SENTINEL"
 FAST=0
 FIX=0
 NO_TUI=0
-FRESH=0
 ALL_TESTS=0
 for arg in "$@"; do
   case "$arg" in
     --fast)   FAST=1 ;;
     --fix)    FIX=1 ;;
     --no-tui) NO_TUI=1 ;;
-    --fresh)  FRESH=1 ;;
     --all-tests) ALL_TESTS=1 ;;
   esac
 done
@@ -273,20 +270,12 @@ fi
 
 # ── 5. Mutation ratchet — full mode only ──────────────────────────────────────
 if [[ $FAST -eq 0 ]]; then
-  step "Mutation testing (cached mutants)"
-  if [[ $FRESH -eq 1 ]]; then
-    rm -rf mutants
-    step "Mutation cache cleared"
-  fi
-  # mutmut mutates only the files in [tool.mutmut] only_mutate and the ratchet scores only the functions the
-  # diff touches: a diff that touches none of those files leaves the ratchet nothing to score.
-  if uv run python scripts/mutation_needed.py --base origin/main; then
-    uv run mutmut run
-    uv run python scripts/check_mutation_ratchet.py --base origin/main --threshold 80
-    ok "mutation ratchet (touched functions ≥ 80%)"
-  else
-    ok "mutation ratchet (no mutated file touched: nothing to score)"
-  fi
+  step "Mutation testing (the mutants on the lines this change touches)"
+  # Always from an empty mutants/: nothing is cached, so no verdict can be stale. A diff that changes no line
+  # a mutation touches starts no mutmut at all.
+  uv run python scripts/mutation_run.py --base origin/main
+  uv run python scripts/check_mutation_ratchet.py --base origin/main --threshold 80
+  ok "mutation ratchet (the changed lines' mutants ≥ 80%)"
 fi
 
 # ── 6. Local craftCov reports ─────────────────────────────────────────────────
