@@ -5,6 +5,9 @@ on:
     branches: ["master", "main"]
   pull_request:
     branches: ["master", "main"]
+  # The merge queue tests the commit about to land: the whole suite, whatever the pull request ran
+  # (test impact, below). The jobs that read a pull request's base ref are `pull_request`-only and skip.
+  merge_group:
   # Backstop for the TUI-tier path-filter in the 'changes' job below: a PR
   # that skips the tui tier is validated again here regardless, so a wrong
   # skip decision can't go unnoticed just because main stays quiet between
@@ -374,6 +377,9 @@ jobs:
     name: Test (Python ${{ matrix.python-version }})
     needs: [changes]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # to download the test-impact map from the last run on main
     strategy:
       fail-fast: false
       matrix:
@@ -397,6 +403,38 @@ jobs:
       - name: Install deps
         run: uv sync --extra dev
 
+      # ── Test impact (docs/design/test-impact.md in craft-gate) ───────────────────────────────────────
+      # A pull request runs only the test files its diff can affect, when the repository variable
+      # TEST_IMPACT_ON_PR is 'true' AND the merge queue is on for main (the queue is what runs the whole
+      # suite before a change lands). Until then every pull request runs the full suite as before.
+      # The map comes from the last run on main, which records it below.
+      - name: Restore the map of the last full run
+        if: github.event_name == 'pull_request' && vars.TEST_IMPACT_ON_PR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow ci.yml --branch "${{ github.event.repository.default_branch }}" \
+            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$run_id" ]; then gh run download "$run_id" --name test-impact-map --dir . || true; fi
+
+      - name: Choose the test files this change can affect
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ vars.TEST_IMPACT_ON_PR }}" != "true" ]; then
+            echo "targets=" >> "$GITHUB_OUTPUT"   # not a selected run: the whole suite
+            exit 0
+          fi
+          picked=$(python3 scripts/test_impact.py select)
+          if [ "$picked" = "ALL" ]; then
+            echo "targets=" >> "$GITHUB_OUTPUT"
+          elif [ -z "$picked" ]; then
+            echo "targets=none" >> "$GITHUB_OUTPUT"
+            echo "No test can be affected by this change." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "targets=$(echo "$picked" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+            echo "Selected $(echo "$picked" | wc -l | tr -d ' ') test file(s)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Run tests with coverage
         # -n auto: parallel across the runner's cores (safe now that SPARQL
         # parsing is serialised — sparql_query._SPARQL_LOCK).
@@ -410,12 +448,33 @@ jobs:
         env:
           COVERAGE_CORE: sysmon
           RUN_TUI: ${{ needs.changes.outputs.run_tui }}
+          TARGETS: ${{ steps.pick.outputs.targets }}
+          # a push to main records which test ran which line (scripts/test_impact.py record)
+          CONTEXTS: ${{ github.event_name == 'push' && '--cov-context=test' || '' }}
         run: |
-          if [ "$RUN_TUI" = "false" ]; then
-            uv run pytest --tb=short -q -n auto -m "not tui" --cov=. --cov-report=xml --cov-report=term-missing --junitxml=pytest-report.xml
+          COVER="--cov=. --cov-report=xml --cov-report=term-missing --junitxml=pytest-report.xml $CONTEXTS"
+          if [ "$TARGETS" = "none" ]; then
+            echo "No test can be affected by this change; nothing to run."
+            echo '<coverage/>' > coverage.xml   # nothing ran, nothing measured
+          elif [ -n "$TARGETS" ]; then
+            uv run pytest --tb=short -q -n auto $TARGETS $COVER
+          elif [ "$RUN_TUI" = "false" ]; then
+            uv run pytest --tb=short -q -n auto -m "not tui" $COVER
           else
-            uv run pytest --tb=short -q -n auto --cov=. --cov-report=xml --cov-report=term-missing --junitxml=pytest-report.xml
+            uv run pytest --tb=short -q -n auto $COVER
           fi
+
+      - name: Record which test ran which line
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        run: uv run python scripts/test_impact.py record
+
+      - name: Keep the map for the pull requests that follow
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-impact-map
+          path: .test-impact.json
+          retention-days: 14
 
       - name: 📤 Archive coverage reports
         if: matrix.python-version == '3.13'
@@ -461,7 +520,7 @@ jobs:
   sonar:
     name: "📡 Code Quality: Sonar push"
     needs: [test]
-    if: github.repository == 'adeo/kai-ster'
+    if: github.repository == 'adeo/kai-ster' && github.event_name != 'merge_group'
     runs-on: [self-hosted, Linux, standard]
     # Fail in minutes, not a day, if no self-hosted runner picks this up.
     timeout-minutes: 20
