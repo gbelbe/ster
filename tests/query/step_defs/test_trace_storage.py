@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -53,11 +53,14 @@ def _starts(ctx):
 @given("trace files written before day folders existed")
 def _flat(ctx):
     ctx["dir"].mkdir(parents=True)
-    written = datetime(2026, 10, 8, 9, tzinfo=UTC)
+    # recording starts with the real date and the default retention: a fixed day would age out one day
+    written = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(
+        days=3
+    )
     path = ctx["dir"] / "run-a.jsonl"
     path.write_text("{}\n", encoding=TEXT)
     os.utime(path, (written.timestamp(), written.timestamp()))
-    ctx["flat"] = {"run-a.jsonl": "2026/10/08"}
+    ctx["flat"] = {"run-a.jsonl": written.strftime("%Y/%m/%d")}
 
 
 @given("traces from 40 days ago and from today")
