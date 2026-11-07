@@ -20,6 +20,21 @@ files a diff can affect from what the last full run saw each test execute.
   lock file, a workflow, a `conftest.py`, a map that is missing, old, or of a tree this checkout lacks) runs
   everything. Without the variable, a pull request runs the whole suite as before.
 
+## The settings it relies on
+
+Checked on `main` on 2026-11-07. The workflow is only as safe as these:
+
+| Setting | Value | Why |
+|---|---|---|
+| Branch rule: Require merge queue | on, Squash, "Only merge non-failing pull requests", group size 1 (up to 5 entries build in parallel) | the queue is what runs the whole suite before a change lands; a group of one means a flaky run ejects one pull request, not several |
+| Required checks | Lint JS, Test (Python 3.13), Complexity ratchet, Static checks (prek) | all report on the queue's run (`merge_group`); Complexity ratchet is skipped there, which counts as passing |
+| Approving reviews | 0 | an approval nobody can give would force a merge past the queue |
+| Signed commits | required | GitHub signs the squash commit the queue creates |
+| Repository variable `TEST_IMPACT_ON_PR` | `true` only once the queue is on | without the queue nothing runs the whole suite before a merge |
+
+Merge through the queue (`gh pr merge --squash`, or the button), never with administrator privileges: that
+skips the queue, so a change that ran only a selection would land with no full run before it merged.
+
 ## Turning it on
 
 1. Settings > Branches > the rule for `main` > **Require merge queue** (keep "Test (Python 3.13)" and the
