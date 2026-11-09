@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final, cast
 
-from . import endpoint_cache, graph_origin, paths
+from . import endpoint_advice, endpoint_cache, graph_origin, paths
 from . import endpoint_credentials as _credentials
 from . import endpoint_history as _history_rules
 from ._version import __version__
@@ -88,6 +88,14 @@ class EndpointServerError(EndpointError):
     def __init__(self, message: str, status: int) -> None:
         super().__init__(message)
         self.status = status
+
+
+class EndpointUnreachable(EndpointError):
+    """No connection could be made to the endpoint (unknown host, refused, no route, or no answer to the connect).
+
+    Not :class:`EndpointTimeout`: a slow endpoint is there and answers late, while here nothing answers at all, so
+    waiting longer or trying a smaller question will not help; the network, the VPN or the address is what to check.
+    """
 
 
 class EndpointAuthError(EndpointError):
@@ -152,17 +160,23 @@ def _check_header(name: str, value: str) -> None:
 
 
 @dataclass(frozen=True)
-class EndpointSource:
-    """Where to read from and what to ask for.
-
-    *headers* (e.g. an Authorization header) are sent as given and never stored,
-    logged or repeated in an error message.
-    """
+class EndpointTarget:
+    """What is asked of an endpoint: its address, the graph or the query, and how many rows at most."""
 
     url: str
     graph: str | None = None
     query: str | None = None
     limit: int = DEFAULT_LIMIT
+
+
+@dataclass(frozen=True)
+class EndpointSource(EndpointTarget):
+    """Where to read from and what to ask for: the target, and how to reach it.
+
+    *headers* (e.g. an Authorization header) are sent as given and never stored,
+    logged or repeated in an error message.
+    """
+
     headers: tuple[tuple[str, str], ...] = field(default=(), repr=False)
     timeout: float = DEFAULT_TIMEOUT
     login: str | None = None
@@ -356,16 +370,30 @@ def _endpoint_error(
     if isinstance(exc, http.client.HTTPException):
         return EndpointError(
             f"{source.shown} closed the connection before the answer was complete "
-            f"({type(exc).__name__})."
+            f"({type(exc).__name__}). {endpoint_advice.dropped()}"
         )
     reason = getattr(exc, "reason", exc)  # URLError is an OSError
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return EndpointError(_could_not_reach(source, f"{reason}. {_certificate_advice()}"))
+    waited = source.timeout if timeout is None else timeout
+    if isinstance(exc, urllib.error.URLError):  # urllib wraps what went wrong while connecting
+        return _unreachable(source, reason, waited)
     if isinstance(reason, TimeoutError):
         return EndpointTimeout(
-            f"{source.shown} did not answer within {source.timeout if timeout is None else timeout:g} s."
+            f"{source.shown} did not answer within {waited:g} s. {endpoint_advice.slow()}"
         )
-    if isinstance(reason, ssl.SSLCertVerificationError):
-        return EndpointError(f"Could not reach {source.shown}: {reason}. {_certificate_advice()}")
-    return EndpointError(f"Could not reach {source.shown}: {reason}")
+    return EndpointError(_could_not_reach(source, reason))
+
+
+def _unreachable(source: EndpointSource, reason: object, waited: float) -> EndpointUnreachable:
+    """No connection was made to *source*: what happened, and what to check."""
+    return EndpointUnreachable(
+        _could_not_reach(source, endpoint_advice.unreachable(reason, waited))
+    )
+
+
+def _could_not_reach(source: EndpointSource, why: object) -> str:
+    return f"Could not reach {source.shown}: {why}"
 
 
 def _not_results(source: EndpointSource) -> NotRdfError:
@@ -507,9 +535,8 @@ def _http_message(source: EndpointSource, exc: urllib.error.HTTPError) -> str:
     message = f"{message}: {detail}" if detail else message
     if not message.endswith("."):
         message += "."
-    if exc.code in _AUTH_CODES:
-        message += " Send credentials with --header 'Authorization: …'."
-    return message
+    advice = endpoint_advice.refused(exc.code)
+    return f"{message} {advice}" if advice else message
 
 
 def _error_detail(exc: urllib.error.HTTPError) -> str:
@@ -594,6 +621,21 @@ def _read(
 
     read = live_schema.read_schema(source, progress)
     return read.data, read.status.note(), read.status
+
+
+def _confirm_reachable(source: EndpointSource, progress: Progress | None) -> None:
+    """Fail within seconds, naming the cause, when *source* cannot be reached or refuses the login.
+
+    Without it a host that never answers holds the load at its first step for the whole timeout. A slow endpoint
+    is not refused here: only unreachable, refused or erroring ones raise, like a read would.
+    """
+    from .endpoint_probe import (  # noqa: PLC0415  # it imports this module
+        PROBE_TIMEOUT_S,
+        check_connection,
+    )
+
+    _say(progress, 2, f"Checking that the endpoint answers (up to {PROBE_TIMEOUT_S:g} s)")
+    check_connection(source)
 
 
 def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:
@@ -690,6 +732,8 @@ def loader_for(source: EndpointSource) -> SourceLoader:
     def _load(progress: Progress | None) -> tuple[Taxonomy, str | None]:
         used = current[0]
         current[0] = replace(source, saved=None)
+        if used.saved is None:  # a saved copy is read from disk: no endpoint to wait for
+            _confirm_reachable(used, progress)
         snapshot = load(used, progress)
         graph_origin.set_origin(_origin_of(used, snapshot))
         return snapshot.taxonomy, _notice_for(snapshot, used)

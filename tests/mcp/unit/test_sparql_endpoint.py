@@ -498,14 +498,15 @@ def test_an_html_error_page_is_not_quoted(fake):
     with pytest.raises(EndpointError) as raised:
         ep.fetch(EndpointSource(server.url))
 
-    assert str(raised.value).endswith("answered 404 Not Found.")
+    assert " answered 404 Not Found. Check the path" in str(raised.value)
+    assert "DOCTYPE" not in str(raised.value)
 
 
 def test_an_error_with_no_body_reads_cleanly(fake):
     with pytest.raises(EndpointError) as raised:
         ep.fetch(EndpointSource(fake((404, "text/plain", b"")).url))
 
-    assert str(raised.value).endswith("answered 404 Not Found.")
+    assert " answered 404 Not Found. Check the path" in str(raised.value)
 
 
 def test_a_reply_that_is_not_rdf_is_distinguishable_from_one_that_did_not_arrive(fake):
