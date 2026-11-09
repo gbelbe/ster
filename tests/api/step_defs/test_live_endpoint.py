@@ -18,6 +18,7 @@ from ster.live_source import attach_live_endpoint
 from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.live_waits import short_live_waits
 
 scenarios("../../features/mcp/live_endpoint.feature")
 
@@ -105,7 +106,7 @@ def answers_error(ctx: dict[str, Any]) -> None:
 @given("the endpoint does not answer in time")  # noqa: V103
 def too_slow(ctx: dict[str, Any], monkeypatch) -> None:
     ctx["reply"] = lambda _query: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b"")
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_TIMEOUT_S)
+    short_live_waits(monkeypatch, SHORT_TIMEOUT_S)
 
 
 @given("the endpoint answers after a short wait")  # noqa: V103

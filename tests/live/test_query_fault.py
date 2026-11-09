@@ -27,6 +27,7 @@ from ster.sparql_run import Failure
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
+WAIT_S = 60.0
 MESSAGE = "the reason"
 URL = "http://127.0.0.1:1/sparql"
 SHORT_WAITS = 3
@@ -140,7 +141,7 @@ def test_the_answer_of_the_call_is_returned_and_clears_the_counts():
     source = _source()
     live_breaker.breaker_for(source).timed_out()
 
-    assert live_guard.guarded(source, True, lambda: "answer") == "answer"
+    assert live_guard.guarded(source, True, lambda _wait: "answer", WAIT_S) == "answer"
 
     live_breaker.breaker_for(source).timed_out()
     live_breaker.breaker_for(
@@ -152,11 +153,11 @@ def test_two_full_wait_timeouts_refuse_the_third_call_without_making_it():
     source = _source()
     for _ in range(2):
         with pytest.raises(ep.EndpointTimeout):
-            live_guard.guarded(source, True, _timing_out)
+            live_guard.guarded(source, True, _timing_out, WAIT_S)
     made: list[int] = []
 
     with pytest.raises(EndpointOverloaded):
-        live_guard.guarded(source, True, lambda: made.append(1))
+        live_guard.guarded(source, True, lambda _wait: made.append(1), WAIT_S)
 
     assert made == []
 
@@ -165,17 +166,17 @@ def test_a_timeout_on_a_short_wait_is_not_counted():
     source = _source()
     for _ in range(SHORT_WAITS):
         with pytest.raises(ep.EndpointTimeout):
-            live_guard.guarded(source, False, _timing_out)
+            live_guard.guarded(source, False, _timing_out, WAIT_S)
 
-    assert live_guard.guarded(source, True, lambda: "answer") == "answer"
+    assert live_guard.guarded(source, True, lambda _wait: "answer", WAIT_S) == "answer"
 
 
 def test_a_server_error_comes_back_with_the_engine_note():
-    def fails():
+    def fails(_wait):
         raise ep.EndpointServerError("HTTP 500", SERVER_ERROR)
 
     with pytest.raises(ep.EndpointServerError) as failed:
-        live_guard.guarded(_source(), True, fails)
+        live_guard.guarded(_source(), True, fails, WAIT_S)
 
     assert "engine failed" in str(failed.value)
     assert failed.value.status == SERVER_ERROR
@@ -184,11 +185,11 @@ def test_a_server_error_comes_back_with_the_engine_note():
 def test_any_other_endpoint_error_goes_through_as_it_is():
     error = ep.EndpointAuthError(MESSAGE)
 
-    def refuses():
+    def refuses(_wait):
         raise error
 
     with pytest.raises(ep.EndpointAuthError) as failed:
-        live_guard.guarded(_source(), True, refuses)
+        live_guard.guarded(_source(), True, refuses, WAIT_S)
 
     assert failed.value is error
 

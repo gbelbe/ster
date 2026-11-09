@@ -20,6 +20,7 @@ from ster.endpoint_probe import (
     limit_for_seconds,
     max_triples_for_memory,
     offer,
+    ping,
     preview_offer,
     probe,
 )
@@ -413,3 +414,50 @@ def test_connection_line_names_the_login_and_the_outcome():
     assert "as registry" in plan.connection_line(source, Connection(True))
     assert "empty" in plan.connection_line(source, Connection(False))
     assert "slow" in plan.connection_line(source, Connection(None, "slow"))
+
+
+# ── the ping: is anything there, without reading any data ─────────────────────
+
+
+def test_ping_asks_a_question_that_reads_no_data():
+    endpoint = _asking(True)
+    try:
+        ping(EndpointSource(url=endpoint.url))
+    finally:
+        endpoint.close()
+
+    assert [r["query"] for r in endpoint.requests] == ["ASK {}"]
+
+
+def test_ping_lets_a_slow_endpoint_through():
+    def slow(_query: str):
+        time.sleep(0.6)
+        return 200, JSON, b'{"head": {}, "boolean": true}'
+
+    endpoint = FakeEndpoint(slow)
+    try:
+        assert ping(EndpointSource(url=endpoint.url), timeout=0.2) is None
+    finally:
+        endpoint.close()
+
+
+def test_ping_lets_an_endpoint_through_that_does_not_answer_in_sparql_results():
+    endpoint = FakeEndpoint((200, "text/html", b"<html>welcome</html>"))
+    try:
+        assert ping(EndpointSource(url=endpoint.url)) is None
+    finally:
+        endpoint.close()
+
+
+def test_ping_raises_when_nothing_can_be_reached():
+    with pytest.raises(EndpointError):
+        ping(EndpointSource(url=DEAD_ENDPOINT))
+
+
+def test_ping_raises_when_the_login_is_refused():
+    endpoint = FakeEndpoint((401, "text/plain", b"unauthorized"))
+    try:
+        with pytest.raises(EndpointError):
+            ping(EndpointSource(url=endpoint.url))
+    finally:
+        endpoint.close()

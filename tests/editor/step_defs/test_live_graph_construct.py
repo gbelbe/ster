@@ -16,6 +16,7 @@ from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import run_query_on_taxonomy
 from tests.support.fake_endpoint import FakeEndpoint
 from tests.support.graph_of_query import graph_from_query
+from tests.support.live_waits import short_live_waits
 
 scenarios("../../features/viz/live_graph_construct.feature")
 
@@ -99,7 +100,7 @@ def over_the_cap(ctx: dict[str, Any]) -> None:
 
 @given("a live SPARQL endpoint that times out on every query")  # noqa: V103
 def times_out(ctx: dict[str, Any]) -> None:
-    ctx["monkeypatch"].setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    short_live_waits(ctx["monkeypatch"], SHORT_WAIT_S)
     _serve(ctx, lambda _q: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b""))
     ctx["taxonomy"] = ctx["live"]
 

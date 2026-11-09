@@ -7,8 +7,8 @@ import time
 
 import pytest
 
-from ster import live_source
 from ster import live_vocabulary as lv
+from ster import live_watch
 from ster.knowledge import knowledge_of
 from ster.sparql_endpoint import EndpointError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
@@ -537,7 +537,7 @@ def test_every_question_waits_as_long_as_a_live_query_does(endpoint, monkeypatch
 
     lv.facts_of(EndpointSource(endpoint().url))
 
-    assert set(seen) == {live_source.LIVE_TIMEOUT_S, lv.LABEL_PROBE_S}
+    assert set(seen) == {live_watch.call_wait_s(), lv.LABEL_PROBE_S}
 
 
 # ── what an agent is handed ───────────────────────────────────────────────────

@@ -14,6 +14,7 @@ from typing import Final
 
 _NO_ROUTE: Final = frozenset({errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN})
 _NOT_FOUND: Final = 404
+_TOO_MANY_REQUESTS: Final = 429
 _UNAUTHORIZED: Final = (401, 403)
 _FIRST_SERVER_ERROR: Final = 500
 
@@ -68,6 +69,11 @@ def refused(status: int) -> str:
         return (
             "Check the path: the host answers, but not at this address "
             "(a GraphDB endpoint looks like https://host/repositories/<name>)."
+        )
+    if status == _TOO_MANY_REQUESTS:
+        return (
+            "The endpoint is limiting how often this client may ask: wait as long as it says (Retry-After) "
+            "before asking again, and ask one question at a time. Retrying at once makes the limit last longer."
         )
     if status >= _FIRST_SERVER_ERROR:
         return (

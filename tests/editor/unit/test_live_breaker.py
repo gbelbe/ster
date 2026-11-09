@@ -10,16 +10,19 @@ import time
 
 import pytest
 
-from ster import live_breaker, live_source
+from ster import live_breaker, live_source, live_watch
 from ster import sparql_endpoint as ep
 from ster.live_breaker import EndpointOverloaded, OverloadBreaker
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.live_waits import short_live_waits
 from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 AFTER = 2
+WAIT_FOR_S = 5.0
+POLL_S = 0.02
 COOLDOWN_S = 60.0
 SHORT_WAIT_S = 0.5
 GENEROUS_WAIT_S = 10.0  # for an answer that must come: load must not turn it into a timeout
@@ -70,7 +73,7 @@ def isolated(monkeypatch, tmp_path):
 @pytest.fixture
 def short_wait(monkeypatch):
     """A full wait short enough to time out in a test; the others keep the real one, so load cannot trip them."""
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    short_live_waits(monkeypatch, SHORT_WAIT_S)
 
 
 def _silent(_query):
@@ -80,6 +83,19 @@ def _silent(_query):
 
 def _ask(server: FakeEndpoint) -> object:
     return live_source.ask(EndpointSource(server.url), QUERY, live_source.LIVE_TIMEOUT_S)
+
+
+def _queries(server: FakeEndpoint) -> list[dict]:
+    """What was asked of the endpoint on the caller's behalf, not the test questions ster sends of its own."""
+    return [request for request in server.requests if request["query"] == QUERY]
+
+
+def _wait_for_queries(server: FakeEndpoint, count: int) -> int:
+    """How many of the caller's queries reached *server*, once *count* have (or after a few seconds)."""
+    deadline = time.monotonic() + WAIT_FOR_S
+    while len(_queries(server)) < count and time.monotonic() < deadline:
+        time.sleep(POLL_S)
+    return len(_queries(server))
 
 
 def _outcome(server: FakeEndpoint) -> str:
@@ -171,11 +187,13 @@ def test_a_probe_that_is_answered_closes_it(clock):
     breaker.timed_out()
     breaker.timed_out()
     clock.advance(COOLDOWN_S)
-    breaker.admit()
-    breaker.answered()
+    assert breaker.admit() is True  # the first one after the cool-down tests the endpoint
+    breaker.recovered()
+    breaker.release()
 
-    breaker.admit()
-    breaker.admit()
+    assert breaker.admit() is False
+    breaker.release()
+    assert breaker.admit() is False
 
 
 def test_a_probe_that_times_out_opens_it_for_a_whole_new_cooldown(clock):
@@ -230,7 +248,7 @@ def test_two_timeouts_then_the_third_query_is_not_sent(servers):
     outcomes = [_outcome(server) for _ in range(3)]
 
     assert outcomes == ["timeout", "timeout", "refused"]
-    assert server.wait_for_requests(AFTER) == AFTER
+    assert _wait_for_queries(server, AFTER) == AFTER  # the refused one was never sent
 
 
 @pytest.mark.usefixtures("short_wait")
@@ -241,6 +259,9 @@ def test_after_the_cooldown_an_answering_endpoint_is_used_again(servers, clock, 
     server.reply = ANSWER
     clock.advance(COOLDOWN_S)
     monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", GENEROUS_WAIT_S)
+    monkeypatch.setattr(
+        live_watch, "CANARY_WAIT_S", GENEROUS_WAIT_S
+    )  # the test question must not look silent under load
 
     assert [_outcome(server) for _ in range(3)] == ["answered"] * 3
 
@@ -354,7 +375,7 @@ def test_a_breaker_switched_off_in_the_settings_never_refuses(servers):
     server = servers(_silent)
 
     assert [_outcome(server) for _ in range(SWITCHED_OFF_RUN)] == ["timeout"] * SWITCHED_OFF_RUN
-    assert len(server.requests) == SWITCHED_OFF_RUN
+    assert len(_queries(server)) == SWITCHED_OFF_RUN
 
 
 # ── what the agent is handed ──────────────────────────────────────────────────

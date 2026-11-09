@@ -136,6 +136,20 @@ def check_connection(source: EndpointSource, timeout: float = PROBE_TIMEOUT_S) -
     return Connection(bool(answer.boolean))
 
 
+def ping(source: EndpointSource, timeout: float = PROBE_TIMEOUT_S) -> None:
+    """Ask *source* a question that reads no data (``ASK {}``): is anything there to talk to, and does it let us in?
+
+    Unreachable, refused or erroring raises :class:`EndpointError` like a read would; a slow endpoint, or one that
+    does not answer in SPARQL results, is let through. Where :func:`check_connection` asks whether the graph holds
+    anything, which a federation or a virtual graph can only answer by going to its sources, this asks only whether
+    the endpoint answers, which costs the same everywhere.
+    """
+    try:
+        run_query(source, "ASK {}", timeout)
+    except (EndpointTimeout, NotRdfError):
+        return
+
+
 def probe(source: EndpointSource, timeout: float = PROBE_TIMEOUT_S) -> EndpointInfo:
     """Ask *source* how many triples it holds (in the graph asked for) and which named graphs it has.
 

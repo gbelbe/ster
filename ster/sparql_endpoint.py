@@ -34,7 +34,7 @@ from ._version import __version__
 from .core.ports import Progress, SourceLoader
 from .dependencies import Dependency
 from .model import Taxonomy
-from .query_fault import TIMEOUT
+from .query_fault import ENDPOINT_OVERLOADED, TIMEOUT
 
 if TYPE_CHECKING:
     from . import live_schema
@@ -54,6 +54,8 @@ _ERROR_BODY_BYTES: Final = 400
 _ERROR_BODY_CHARS: Final = 200
 _REDIRECT_CODES: Final = range(300, 400)
 _AUTH_CODES: Final = (401, 403)
+_TOO_MANY_REQUESTS: Final = 429
+_MS_PER_S: Final = 1000
 _SERVER_ERROR_CODES: Final = range(500, 600)
 _FIRST_PRINTABLE = 32  # below it: ASCII control characters
 _DELETE = 127
@@ -96,6 +98,16 @@ class EndpointUnreachable(EndpointError):
     Not :class:`EndpointTimeout`: a slow endpoint is there and answers late, while here nothing answers at all, so
     waiting longer or trying a smaller question will not help; the network, the VPN or the address is what to check.
     """
+
+
+class EndpointRateLimited(EndpointError):
+    """The endpoint answered 429: it is limiting this client. *retry_after_s* is what it asked us to wait, if it said."""
+
+    code = ENDPOINT_OVERLOADED
+
+    def __init__(self, message: str, retry_after_s: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
 
 
 class EndpointAuthError(EndpointError):
@@ -285,9 +297,24 @@ def _add_headers(request: urllib.request.Request, source: EndpointSource) -> Non
         request.add_header(name, value)
 
 
+def server_limit_field(wait_s: float) -> dict[str, str]:
+    """The form field that asks the store itself to stop a query after *wait_s*, or nothing when none is configured.
+
+    The SPARQL protocol has no such parameter and stores differ (Fuseki and Stardog ``timeout``, Blazegraph
+    ``maxQueryTimeMillis``, GraphDB only a repository setting), so it is off until ``endpoint.json`` names the
+    store's own: ``server_timeout_param`` and, when it counts milliseconds, ``server_timeout_unit``.
+    """
+    name = saved_setting("server_timeout_param")
+    if not isinstance(name, str) or not name.strip():
+        return {}
+    scale = _MS_PER_S if saved_setting("server_timeout_unit") == "milliseconds" else 1
+    return {name.strip(): str(max(1, round(wait_s * scale)))}
+
+
 def _request(source: EndpointSource, query: str | None = None) -> urllib.request.Request:
     text = build_query(source) if query is None else query
-    body = urllib.parse.urlencode({"query": text}).encode(_ENCODING)
+    form = {"query": text, **server_limit_field(source.timeout)}
+    body = urllib.parse.urlencode(form).encode(_ENCODING)
     request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
         source.url,
         data=body,
@@ -366,6 +393,8 @@ def _endpoint_error(
             return EndpointAuthError(message)
         if exc.code in _SERVER_ERROR_CODES:
             return EndpointServerError(message, exc.code)
+        if exc.code == _TOO_MANY_REQUESTS:
+            return EndpointRateLimited(message, _retry_after(exc))
         return EndpointError(message)
     if isinstance(exc, http.client.HTTPException):
         return EndpointError(
@@ -407,7 +436,9 @@ def _post_query(source: EndpointSource, query: str, timeout: float, limit: int) 
     """
     request = urllib.request.Request(  # noqa: S310 — scheme checked in EndpointSource
         source.url,
-        data=urllib.parse.urlencode({"query": query}).encode(_ENCODING),
+        data=urllib.parse.urlencode({"query": query, **server_limit_field(timeout)}).encode(
+            _ENCODING
+        ),
         headers={
             "Accept": "application/sparql-results+json",
             "Content-Type": "application/x-www-form-urlencoded",
@@ -522,6 +553,14 @@ def _read_answer(response, source: EndpointSource, deadline: float) -> bytes:
     return b"".join(chunks)
 
 
+def _retry_after(exc: urllib.error.HTTPError) -> float | None:
+    """The seconds a ``Retry-After`` header asks to wait; None when absent or given as a date."""
+    try:
+        return max(0.0, float(exc.headers.get("Retry-After", "")))
+    except ValueError:
+        return None
+
+
 def _http_message(source: EndpointSource, exc: urllib.error.HTTPError) -> str:
     """Why the endpoint refused: its status, what it said, and what to try."""
     message = f"{source.shown} answered {exc.code} {exc.reason}"
@@ -629,13 +668,10 @@ def _confirm_reachable(source: EndpointSource, progress: Progress | None) -> Non
     Without it a host that never answers holds the load at its first step for the whole timeout. A slow endpoint
     is not refused here: only unreachable, refused or erroring ones raise, like a read would.
     """
-    from .endpoint_probe import (  # noqa: PLC0415  # it imports this module
-        PROBE_TIMEOUT_S,
-        check_connection,
-    )
+    from .endpoint_probe import PROBE_TIMEOUT_S, ping  # noqa: PLC0415  # it imports this module
 
     _say(progress, 2, f"Checking that the endpoint answers (up to {PROBE_TIMEOUT_S:g} s)")
-    check_connection(source)
+    ping(source)
 
 
 def _remember(source: EndpointSource, data: bytes, snapshot: Snapshot) -> None:

@@ -16,6 +16,7 @@ from ster.model import Taxonomy
 from ster.sparql_endpoint import EndpointSource
 from ster.sparql_query import run_query_on_taxonomy
 from tests.support.graph_of_query import graph_from_query
+from tests.support.live_waits import short_live_waits
 from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -195,7 +196,7 @@ def test_a_server_error_is_the_graphs_error_with_the_engine_note(servers):
 
 
 def test_a_timeout_is_the_graphs_error(servers, monkeypatch):
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    short_live_waits(monkeypatch, SHORT_WAIT_S)
     _server, taxonomy = _live(
         servers, lambda _q: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b"")
     )
@@ -203,12 +204,12 @@ def test_a_timeout_is_the_graphs_error(servers, monkeypatch):
     graph = graph_from_query(taxonomy, EVERYTHING)
 
     assert graph["nodes"] == []
-    assert "did not answer within" in graph["error"]
+    assert "is saturated" in graph["error"]
     assert graph["code"] == "timeout"
 
 
 def test_two_timeouts_make_the_next_graph_query_refused_without_sending_it(servers, monkeypatch):
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    short_live_waits(monkeypatch, SHORT_WAIT_S)
     server, taxonomy = _live(
         servers, lambda _q: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b"")
     )

@@ -11,6 +11,7 @@ from ster import live_source
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointServerError, EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.live_waits import short_live_waits
 from tests.support.mcp_calls import call_tool
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
@@ -146,7 +147,7 @@ def test_a_timeout_neither_counts_nor_clears(servers, monkeypatch):
 
     server = servers(_fails())
     _ask(server)
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_WAIT_S)
+    short_live_waits(monkeypatch, SHORT_WAIT_S)
     server.reply = lambda _q: time.sleep(SLOW_ANSWER_S) or _fails()
     assert "did not answer" in (_ask(server) or "")
     server.reply = _fails()

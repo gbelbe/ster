@@ -16,7 +16,7 @@ from tests.support.fake_endpoint import DEAD_ENDPOINT, TTL, FakeEndpoint
 
 URL = "https://e.example/sparql"
 SOURCE = ep.EndpointSource(URL, timeout=7.0)
-ASKED = "ASK { ?s ?p ?o }"
+ASKED = "ASK {}"  # the cheap question a load starts with: it reads no data
 ASK_THEN_READ = 2  # the cheap question, then the read
 UNAVAILABLE = 503
 STEP_TEXT = f"Checking that the endpoint answers (up to {endpoint_probe.PROBE_TIMEOUT_S:g} s)"

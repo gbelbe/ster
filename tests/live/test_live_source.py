@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ster import graph_source, live_source
+from ster import graph_source, live_source, live_watch
 from ster import sparql_endpoint as ep
 from ster.graph_source import LocalSource
 from ster.live_source import LIVE_ENDPOINT_ATTRIBUTE, LiveSource, attach_live_endpoint
@@ -13,6 +13,7 @@ from ster.query_shaping import Window
 from ster.sources import source_of
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint, paged_reply
+from tests.support.live_waits import short_live_waits
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
@@ -182,13 +183,13 @@ def test_an_answer_that_is_not_sparql_results_becomes_the_queries_error(endpoint
 def test_an_endpoint_too_slow_is_a_timeout(endpoint, monkeypatch):
     import time
 
-    monkeypatch.setattr(live_source, "LIVE_TIMEOUT_S", SHORT_DEADLINE_S)
+    short_live_waits(monkeypatch, SHORT_DEADLINE_S)
     server = endpoint(lambda _query: time.sleep(SLOW_ANSWER_S) or (200, "text/plain", b""))
 
     answer = _live(server).run(LISTING, Window(PAGE, 0), None)
 
     assert answer.result.timed_out is True
-    assert "did not answer within" in answer.result.error
+    assert "is saturated" in answer.result.error  # nothing answers, not even a trivial question
 
 
 @pytest.mark.parametrize("callers", [None, SHORT_DEADLINE_S, 10.0])
@@ -205,7 +206,7 @@ def test_a_live_query_waits_as_long_as_the_source_does_whatever_the_caller_asked
 
     _live(endpoint()).run(LISTING, Window(PAGE, 0), callers)
 
-    assert seen == [live_source.LIVE_TIMEOUT_S]
+    assert seen == [live_watch.call_wait_s()]  # the full wait is patient: see ster.live_watch
 
 
 def test_a_live_query_waits_a_minute():
@@ -322,7 +323,7 @@ def test_a_bound_longer_than_the_sources_own_wait_does_not_lengthen_it(endpoint,
 
     _live(endpoint()).bounded(2 * A_MINUTE_S).run(LISTING, Window(PAGE, 0), None)
 
-    assert seen == [live_source.LIVE_TIMEOUT_S]
+    assert seen == [live_watch.call_wait_s()]
 
 
 def test_a_source_held_in_memory_needs_no_bound():

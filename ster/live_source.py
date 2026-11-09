@@ -42,7 +42,10 @@ def ask(source: EndpointSource, text: str, timeout: float) -> endpoint.RemoteAns
     says little about whether it copes.
     """
     return live_guard.guarded(
-        source, timeout >= LIVE_TIMEOUT_S, lambda: endpoint.query(source, text, timeout)
+        source,
+        timeout >= LIVE_TIMEOUT_S,
+        lambda wait: endpoint.query(source, text, wait),
+        timeout,
     )
 
 
@@ -51,7 +54,8 @@ def construct(source: EndpointSource, text: str, timeout: float) -> bytes:
     return live_guard.guarded(
         source,
         timeout >= LIVE_TIMEOUT_S,
-        lambda: endpoint.fetch(replace(source, timeout=timeout), query=text),
+        lambda wait: endpoint.fetch(replace(source, timeout=wait), query=text),
+        timeout,
     )
 
 
