@@ -19,8 +19,16 @@ from rdflib.term import Node
 from ._format import _SNIFF_BYTES, _detect_format, _sniff_format
 
 _Index = tuple[dict[str, list[tuple[Node, Node]]], dict[str, list[str]], set[str]]
+_Iris = dict[
+    str, URIRef
+]  # the URIRef already made for an IRI, so each distinct IRI is built once per parse
 _OX_FORMATS = {"turtle": "TURTLE", "nt": "N_TRIPLES", "xml": "RDF_XML"}
 _DATASET_FORMATS = {"trig"}
+_XSD_STRING = str(XSD.string)
+_RDF_TYPE = str(RDF.type)
+# The only predicates whose terms imply a class; read once, since asking the namespace for them on every triple
+# of a million-triple graph costs more than the parser does.
+_CLASS_REF_PREDICATES = frozenset({str(RDFS.subClassOf), str(RDFS.domain), str(RDFS.range)})
 
 
 def _parse_into(fmt: str, path: Path) -> Graph:
@@ -56,9 +64,20 @@ def _ox_term(term: object) -> Node:
     # literal *as* an xsd:string, so pyoxigraph reports the datatype on every
     # string while rdflib preserves only what the file wrote. Left alone, the
     # same document round-trips differently depending on which parser read it.
-    if datatype is not None and datatype.value == str(XSD.string):
+    if datatype is not None and datatype.value == _XSD_STRING:
         return Literal(value)
     return Literal(value, datatype=URIRef(datatype.value) if datatype else None)
+
+
+def _node(term: object, iris: _Iris) -> Node:
+    """*term* as an rdflib node, an IRI built once however often the graph says it (predicates and types repeat)."""
+    if type(term).__name__ != "NamedNode":
+        return _ox_term(term)
+    value = term.value  # type: ignore[attr-defined]
+    node = iris.get(value)
+    if node is None:
+        node = iris[value] = URIRef(value)
+    return node
 
 
 def _xmlns_prefixes(path: Path) -> dict[str, str] | None:
@@ -122,10 +141,11 @@ def _native_index_from_stream(
     index: dict[str, list[tuple[Node, Node]]] = {}
     subjects_by_type: dict[str, list[str]] = {}
     class_refs: set[str] = set()
+    iris: _Iris = {}
     try:
         parser = pyoxigraph.parse(stream, format=getattr(pyoxigraph.RdfFormat, ox_format))
         for quad in parser:
-            _index_quad(quad, index, subjects_by_type, class_refs)
+            _index_quad(quad, index, subjects_by_type, class_refs, iris)
         prefixes = dict(parser.prefixes)
     except Exception:  # noqa: BLE001 — any parse failure falls back to rdflib
         return None
@@ -165,18 +185,23 @@ def _index_quad(
     index: dict[str, list[tuple[Node, Node]]],
     subjects_by_type: dict[str, list[str]],
     class_refs: set[str],
+    iris: _Iris | None = None,
 ) -> None:
-    """Fold one pyoxigraph quad into the index, mirroring :func:`_graph_index`."""
+    """Fold one pyoxigraph quad into the index, mirroring :func:`_graph_index`.
+
+    *iris* is shared by the quads of one parse so that an IRI is built once; without it each quad builds its own.
+    """
+    known = {} if iris is None else iris
     subject, predicate, obj = quad.subject, quad.predicate, quad.object  # type: ignore[attr-defined]
-    p = _ox_term(predicate)
-    o = _ox_term(obj)
-    s = _ox_term(subject)
-    _note_class_ref(class_refs, p, s, o)
+    p = _node(predicate, known)
+    o = _node(obj, known)
+    if predicate.value in _CLASS_REF_PREDICATES:  # type: ignore[attr-defined]
+        _note_class_ref(class_refs, p, _node(subject, known), o)
     if type(subject).__name__ != "NamedNode":
         return
     uri = subject.value  # type: ignore[attr-defined]
     index.setdefault(uri, []).append((p, o))
-    if p == RDF.type:
+    if predicate.value == _RDF_TYPE:  # type: ignore[attr-defined]
         subjects_by_type.setdefault(str(o), []).append(uri)
 
 
