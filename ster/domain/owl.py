@@ -1,6 +1,6 @@
 """OWL operations — classes, properties, individuals, and the subclass hierarchy.
 
-Part of the domain layer (docs/architecture/module-layout.md): reached through
+Part of the domain layer (docs/architecture/hexagonal-architecture.md): reached through
 ``ster.operations``, never imported directly by a front-end.
 """
 

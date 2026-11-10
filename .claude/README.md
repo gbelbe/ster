@@ -112,10 +112,10 @@ It encodes the common root causes of local-vs-CI divergence and how to fix them.
 
 - [`../AGENTS.md`](../AGENTS.md) — the full engineering rulebook.
 - [`../CONTRIBUTING.md`](../CONTRIBUTING.md) — setup, branching, commits, PRs, releases.
-- [`../docs/architecture/`](../docs/architecture/) — design docs: `module-layout.md`
-  (the package/shim-contract pattern used for every oversized-file split —
-  `domain/`, `cli/`, `nav/logic/`, `viz_vowl/`, `tui/app/`, `store/`,
-  `sparql_query/`, `tui/config_modal/`, `git/manager/`), `core-service.md`
-  (commands/undo core), `detail-presenter.md` (entity detail views).
+- [`../docs/architecture/`](../docs/architecture/) — design docs: `overview.md`
+  (generated: the layers and every import that breaks the rule), `hexagonal-architecture.md`
+  (how ster is built, the ports, and the package/shim-contract pattern used for every
+  oversized-file split — `domain/`, `cli/`, `nav/logic/`, `viz_vowl/`, `tui/app/`, `store/`,
+  `sparql_query/`, `tui/config_modal/`, `git/manager/`), `detail-presenter.md` (entity detail views).
 - Try it: open the app with `uv run ster show ster/tui/mixed-gear-demo.ttl`, then
   run `/ci` once to see the gate.

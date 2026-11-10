@@ -3,7 +3,7 @@
 Every name that used to live directly in ster/store.py (including the
 underscore-prefixed helpers tests import directly) is re-exported here
 unchanged, so `from ster.store import X` / `from ster import store; store.X`
-keeps working. See docs/architecture/module-layout.md for the split rationale.
+keeps working. See docs/architecture/hexagonal-architecture.md for the split rationale.
 """
 
 from ..diagnosis import (

@@ -2,7 +2,7 @@
 
 > Proposal. Step 1 is implemented on `feat/timeline-view`; steps 2 and 3 are
 > plans of record, behaviour-neutral, each following the shim contract that
-> `module-layout.md` established for the eight earlier package splits.
+> the splitting convention in `hexagonal-architecture.md` established for the eight earlier package splits.
 
 ## Where things stand
 

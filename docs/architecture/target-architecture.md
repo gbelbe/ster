@@ -1,8 +1,9 @@
 # Target architecture: independently deployable pieces
 
-Status: **proposal for discussion**, drawn from the principles stated on 2026-10-19. Nothing here changes
-behaviour yet. It builds on [decoupling-adapters.md](decoupling-adapters.md) (the method: ports owned by the
-consumer, a composition root per deployable) and tells that work *where it is going*.
+Status: **direction**, drawn from the principles stated on 2026-10-19. Much of it is built since: the ports, the viz-tool
+contract and the composition root are described, as built, in [hexagonal-architecture.md](hexagonal-architecture.md), and the
+layers and the imports between them are drawn from the code in [overview.md](overview.md). This file tells that work *where it
+is going*; where a section below still reads as a proposal, check it against those two.
 
 Two beginner guides, with examples from ster, explain the vocabulary used below:
 [dependency inversion, injection and the composition root](guides/dip-explained-with-ster.pdf) and
@@ -34,24 +35,22 @@ Two families of use have to work, each in variants:
 
 ## 2. Where the code stands today
 
-A measurement of the static imports between groups of `ster/` modules (imports inside functions included):
+Measured on 2026-11-09 on the static imports between groups of `ster/` modules (imports inside functions included). The
+earlier table counted 4, 0, 11, 5, 8 and 12; the viz and TUI seams have since been cut.
 
 | From to | Imports | What it tells us |
 |---|---|---|
-| query / MCP to viz | **4** | A very small seam: `view_links` and `time_shapes`, used by `mcp_context`, `mcp_server`, `mcp_views`. This is what stops query-graph from running without the viz. |
-| viz to query / MCP | **0** | Clean: the graph view no longer runs a query; the graph tool asks the server's own query route. An import contract keeps it at zero. |
-| TUI to viz | **11** | `geo_shapes`, `time_shapes`, `viz_shared`, `viz_vowl` (and its `_claim`, `_render`) used by the TUI's actions and query screen. |
-| viz to `api` / `api_server` | **5** | The pages reach into the server's lifecycle and settings. |
-| `api` to viz | **8** | `api.py` serves the pages itself and imports their renderers. |
-| plugins to query / MCP | **12** | `query_trace` and `talk_to_graph`. |
+| query / MCP to viz | **4** | `mcp_context` imports `viz_timeline` once; `view_links` imports `viz_map`, `viz_shared` and `viz_timeline`. This is what still stops query-graph from running without the viz. |
+| viz to query / MCP | **0** | Clean, held by an import contract. |
+| TUI to viz | **0** | Held by an import contract and a clean-process test. |
+| viz to `api_server` | **4** | All in `viz_vowl` (the editor's own graph page): it reads the server's settings and starts it. |
+| `api` to viz | **1** | `api.py` imports `viz_vowl`. |
+| plugins to query / MCP | **0** | Held by an import contract. |
 
-Charts exist already, but in the wrong place: the chooser (`viz.js`) and the Chart.js mounting live inside
-`agent-app`, not behind a contract (see 5.1).
-
-Pieces that already point the right way, and are kept: `GraphSource` (a window of rows from a file or an
-endpoint, `graph_source.py`), `mcp_server.py` (a transport-free JSON-RPC layer), `view_links.py` (returns a URL and
-a reason, never opens anything), `mcp_views.py` (a client of the HTTP API, not a second implementation), the
-`ViewerServer` and `CommitCheck` ports, and `agent_app` (a separate package that talks to ster over MCP and HTTP).
+Pieces that already point the right way, and are kept: `GraphSource`, `Knowledge`, `mcp_server.py` (a transport-free
+JSON-RPC layer), `view_links.py` (returns a URL and a reason, never opens anything), `mcp_views.py` (a client of the HTTP
+API, not a second implementation), the `ViewerServer` and `CommitCheck` ports, the four viz tools behind `VizTool`, and
+`agent_app` (a separate package that talks to ster over MCP and HTTP). Charts now live in `ster.viz_charts`.
 
 ## 3. The bricks
 

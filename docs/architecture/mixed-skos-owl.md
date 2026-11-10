@@ -2,7 +2,7 @@
 
 Status: **proposed** (design agreed, not yet implemented)
 Audience: ster maintainers
-Related: [module-layout.md](module-layout.md), [detail-presenter.md](detail-presenter.md), [core-service.md](core-service.md)
+Related: [hexagonal-architecture.md](hexagonal-architecture.md), [detail-presenter.md](detail-presenter.md), [hexagonal-architecture.md](hexagonal-architecture.md)
 
 > Visual companion (glyphs, colours, lens mockups, both ster themes):
 > the "One tree, two logics" mockup.

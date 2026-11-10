@@ -83,6 +83,13 @@ repos:
         types: [python]
         pass_filenames: false
 
+      - id: architecture
+        name: architecture layers (docs and contracts match architecture.yaml; imports follow the layers)
+        entry: bash -c 'uv run python scripts/render_architecture.py --check && uv run lint-imports --config .architecture.importlinter'
+        language: system
+        files: ^(ster/|architecture\.yaml$|docs/architecture/overview\.md$)
+        pass_filenames: false
+
       - id: complexity-ratchet
         # Diff-aware ratchet: grandfathers existing violations and enforces the
         # configured threshold only on changed complexity. Covers cyclomatic and

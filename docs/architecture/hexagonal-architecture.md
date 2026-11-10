@@ -1,9 +1,10 @@
 # Hexagonal architecture in ster, as built
 
-Status: **description of `main`**, written 2026-11-06. It says what the code does today and which rule keeps it that
-way. Where something is only planned, it says so. The reasons and the order of the work are in
-[target-architecture.md](target-architecture.md) (where the code is going), [decoupling-adapters.md](decoupling-adapters.md)
-(the method) and [implementation-plan.md](implementation-plan.md) (the phases). The vocabulary is explained, with ster
+Status: **description of `main`**, written 2026-11-06 and checked against the code on 2026-11-09. It says what the code does today and which rule keeps it that
+way. Where something is only planned, it says so. The layers and the imports between them are drawn from the code in [overview.md](overview.md), which is
+generated from [`architecture.yaml`](../../architecture.yaml) and cannot go stale. The reasons and the order of the work
+are in [target-architecture.md](target-architecture.md) (where the code is going) and
+[implementation-plan.md](implementation-plan.md) (the phases). The vocabulary is explained, with ster
 examples, in the guides under [guides/](guides/).
 
 ## 1. The idea in one page
@@ -150,7 +151,7 @@ forget one). Besides the core ports above it adds:
 
 | Adapter | Package | Enters the core through |
 |---|---|---|
-| Command line | `ster.cli` (Typer) | commands and `TaxonomyService`; opens the editor through `EditorLauncher` |
+| Command line | `ster.cli` (Typer) | commands and `TaxonomyService`; opens the editor through `EditorLauncher`. It also names adapters itself, in about 43 imports (the store, the plugins, the endpoint and viz modules): see section 11 |
 | Terminal editor | `ster.tui`, `ster.nav` (Textual) | the TUI's installed ports, never an adapter import |
 | HTTP API and pages | `ster.api`, `ster.graph_http` (FastAPI) | `GraphService`, the viz registry, `ServeTarget` |
 | MCP server | `ster.mcp_server`, `ster.mcp_context`, `ster.mcp_tools`, `ster.mcp_views` (JSON-RPC over `POST /mcp`) | `Knowledge`, `GraphSource`, `ViewOpener` |
@@ -281,10 +282,28 @@ conformance suite on it.
 **A new kind of graph for the agents.** One class that answers `Knowledge` and one line in `knowledge_of`; no tool
 changes.
 
+**Splitting an oversized module.** A flat file that outgrows one concern becomes a package whose `__init__.py` keeps the
+public surface, so no caller changes (`ster.operations` re-exports `ster.domain` for that reason). Packages split this
+way: `domain/`, `cli/`, `nav/logic/`, `viz_vowl/`, `tui/app/`, `store/`, `sparql_query/`, `tui/config_modal/`,
+`git/manager/`. Private helpers move with the submodule that uses them; helpers shared by several go in a common one
+(`domain/cross.py`). A moved function counts as new code for the complexity ratchet, so bring it under the limit before
+or while it moves.
+
 ## 11. Where it is not yet clean
 
 Stated plainly, so the picture is not rosier than the code.
 
+- **The layering rule has 128 known breaches.** [overview.md](overview.md) lists them and `architecture.yaml` baselines
+  them; the list may only shrink. The rule is the hexagon's: driving and driven adapters import the application and the
+  domain, never each other. By source: `ster.cli` 43 and `ster.tui` 26 name adapters directly; `mcp_context` 12 and
+  `api` 9 do too; the application layer imports adapters 28 times (`knowledge` and `serve_target` import the live
+  endpoint modules, `view_links` the viz modules, `warmup` and `graph_overview` the store and the query engine).
+- **The command line is a second composition root.** `ster.cli` imports the store, the plugins, the endpoint modules and
+  `viz_vowl` itself (for example `cli/_viewer.py` builds the semanticlint commit check), where this document says it
+  enters through commands and the service. Moving that wiring into `ster.compose` would remove most of the 43.
+- **The plugin catalog sits among the plugin implementations.** `ster.plugins.registry`, `state` and `dependency` are
+  read by the TUI's configuration screens and by the CLI, which is a front-end reading a driven package. Nine of the
+  23 imports the TUI, CLI and API make of `ster.plugins` are of the package itself (the catalog), not of a plugin.
 - **The terminal editor is still one cycle.** The largest import cycle fell from 111 modules to 23, all inside
   `ster.tui.app`. The TUI still reaches `config_modal`, `tui.detail` and `nav.logic` directly, which puts a floor of
   roughly 140 modules under its tests.
@@ -303,10 +322,10 @@ Stated plainly, so the picture is not rosier than the code.
 
 ## 12. Reading order
 
-1. This file, for the shape.
-2. [guides/hexagonal-architecture-explained-with-ster.pdf](guides/hexagonal-architecture-explained-with-ster.pdf), for
+1. [overview.md](overview.md), for the layers and every import that breaks the rule (generated).
+2. This file, for the shape.
+3. [guides/hexagonal-architecture-explained-with-ster.pdf](guides/hexagonal-architecture-explained-with-ster.pdf), for
    the vocabulary with small examples.
-3. [decoupling-adapters.md](decoupling-adapters.md), for the method: ports owned by the consumer, a root per program.
 4. [target-architecture.md](target-architecture.md), for the bricks and the deployment profiles.
 5. [mcp-query-port.md](mcp-query-port.md) and [ster-query-plan.md](ster-query-plan.md), for the query service.
 6. [baseline.md](baseline.md), for the numbers and how they moved.

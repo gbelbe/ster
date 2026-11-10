@@ -13,7 +13,7 @@ action; every mutation is validated and written back to the file.
 ``OntologyApp`` is one stateful Textual ``App`` with ~200 methods, too large for
 one file but not a natural fit for the module-level-functions split used by
 ``ster.cli``/``ster.nav.logic``/``ster.viz_vowl`` (see
-``docs/architecture/module-layout.md``): it is a single class, not a bag of
+``docs/architecture/hexagonal-architecture.md``): it is a single class, not a bag of
 free functions. Instead it is split into **mixin classes**, one per business
 domain (lifecycle, config, tree building, panels, detail rendering, lint,
 rebuild, busy/save, problems, row actions, context menu, editing modals,

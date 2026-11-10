@@ -3,7 +3,7 @@
 Every operation is re-exported here so existing call sites keep importing
 ``ster.operations``. New code should import from the matching layer module
 directly: ``ster.domain.{skos,owl,onto,cross}``. See
-docs/architecture/module-layout.md.
+docs/architecture/hexagonal-architecture.md.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from .domain.cross import tag_individual_with_concept as tag_individual_with_con
 from .domain.cross import unlink_concept_from_class as unlink_concept_from_class
 
 # Re-export the ontology-metadata layer (moved to ster.domain.onto) so the ~37
-# call sites keep importing from ster.operations. See docs/architecture/module-layout.md.
+# call sites keep importing from ster.operations. See docs/architecture/hexagonal-architecture.md.
 from .domain.onto import _ontology_separator as _ontology_separator
 from .domain.onto import collect_ontology_entities as collect_ontology_entities
 from .domain.onto import count_domain_rename_changes as count_domain_rename_changes

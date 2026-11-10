@@ -2,7 +2,7 @@
 
 Status: **proposed** (design agreed, not yet implemented)
 Audience: ster maintainers
-Related: [module-layout.md](module-layout.md), [core-service.md](core-service.md)
+Related: [hexagonal-architecture.md](hexagonal-architecture.md), [hexagonal-architecture.md](hexagonal-architecture.md)
 
 ## 1. Why
 

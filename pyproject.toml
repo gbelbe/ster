@@ -434,9 +434,9 @@ type = "forbidden"
 source_modules = ["ster.viz_graph"]
 forbidden_modules = ["ster.model", "ster.store", "ster.graph_api", "ster.graph_http", "ster.api", "ster.api_server", "ster.cli", "ster.tui", "ster.nav", "ster.plugins", "ster.mcp_server", "ster.mcp_context", "ster.mcp_views", "ster.sparql_query", "ster.viz_vowl", "ster.viz_map", "ster.viz_timeline", "ster.viz_charts"]
 
-# ── Layering (core-service refactor) ─────────────────────────────────────────
+# ── Layering ─────────────────────────────────────────
 # The application core stays front-end agnostic; the domain stays below the core.
-# See docs/architecture/module-layout.md.
+# See docs/architecture/hexagonal-architecture.md.
 
 [[tool.importlinter.contracts]]
 name = "core is front-end agnostic"
@@ -464,7 +464,7 @@ source_modules = ["ster.operations", "ster.domain"]
 forbidden_modules = ["ster.core"]
 
 # The domain leaf layers (skos / owl / onto) stay independent of one another;
-# only the cross dispatcher may reach into skos + owl. See module-layout.md.
+# only the cross dispatcher may reach into skos + owl. See docs/architecture/hexagonal-architecture.md.
 [[tool.importlinter.contracts]]
 name = "domain leaf layers are independent"
 type = "independence"
@@ -542,7 +542,7 @@ forbidden_modules = ["ster.api"]
 allow_indirect_imports = true
 
 # The TUI reaches the local server through the ViewerServer port (ster/core/ports.py); the CLI is the
-# composition root (ster.compose) that installs the real one. See docs/architecture/decoupling-adapters.md.
+# composition root (ster.compose) that installs the real one. See docs/architecture/hexagonal-architecture.md.
 # Direct imports only: the TUI still reaches the server through other modules (viz_vowl, ...), which
 # later steps of that plan take apart.
 [[tool.importlinter.contracts]]

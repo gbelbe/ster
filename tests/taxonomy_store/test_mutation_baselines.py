@@ -2,7 +2,7 @@
 
 These pin the *current* end-to-end behaviour — load fixture, apply the existing
 ``operations.*`` path, ``store.save``, reload — so the upcoming extraction of a
-shared TaxonomyService (see docs/architecture/core-service.md) can be proven
+shared TaxonomyService (see docs/architecture/hexagonal-architecture.md) can be proven
 behaviour-preserving. They assert observable structure, not byte output, so
 they survive serialization-format churn but catch semantic regressions.
 """

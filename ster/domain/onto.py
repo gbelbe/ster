@@ -2,7 +2,7 @@
 
 Renaming the base URI propagates to every *local* entity (those sharing the base);
 external namespaces are left untouched. Part of the domain layer
-(docs/architecture/module-layout.md): reached through ``ster.operations``, never
+(docs/architecture/hexagonal-architecture.md): reached through ``ster.operations``, never
 imported directly by a front-end.
 """
 

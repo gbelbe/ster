@@ -1,0 +1,271 @@
+# How ster is layered. Edit this file; `.architecture.importlinter` and `docs/architecture/overview.md`
+# are generated from it and from the code's real imports:
+#     uv run python scripts/render_architecture.py            # regenerate
+#     uv run python scripts/render_architecture.py --check    # CI: nothing is stale
+#     uv run lint-imports --config .architecture.importlinter
+# The contracts in pyproject.toml are separate and keep running under a plain `uv run lint-imports`.
+root_package: ster
+docs: docs/architecture
+
+# Outermost first. A layer imports only the tiers after its own; the two layers of the second tier
+# are siblings and import neither each other. Each module's place was read from what it does and
+# what it imports, then compared with docs/architecture/hexagonal-architecture.md.
+layers:
+  - name: composition
+    modules: [compose, __main__]
+  - - name: driving
+      modules:
+        - cli
+        - tui
+        - nav
+        - api
+        - graph_http
+        - mcp_server
+        - mcp_context
+        - mcp_tools
+        - mcp_views
+        - mcp_viz
+        - display
+        - help
+        - wizard
+        - init_ci
+    - name: driven
+      modules:
+        - store
+        - git
+        - viewer_server
+        - view_catalog
+        - sparql_runner
+        - sparql_endpoint
+        - sparql_query
+        - sparql_run
+        - sparql_presets
+        - query_trace
+        - live_breaker
+        - live_engine_errors
+        - live_entity
+        - live_facts
+        - live_guard
+        - live_overview
+        - live_schema
+        - live_search
+        - live_source
+        - live_vocabulary
+        - live_watch
+        - endpoint_cache
+        - endpoint_credentials
+        - endpoint_probe
+        - entity_source
+        - analysis_cache
+        - server_settings
+        - api_server
+        - viz_charts
+        - viz_graph
+        - viz_map
+        - viz_timeline
+        - viz_vowl
+        - viz
+        - viz_shared
+        - taxonomy_treemap
+        - plugins
+        - clipboard
+        - browser
+  - name: application
+    modules:
+      - core
+      - graph_api
+      - graph_source
+      - knowledge
+      - graph_overview
+      - query_shaping
+      - result_profile
+      - agent_view
+      - entity_view
+      - search_result
+      - type_vocabulary
+      - schema_check
+      - query_fault
+      - diagnosis
+      - provenance
+      - sources
+      - serve_target
+      - server_app
+      - view_links
+      - view_names
+      - view_payload
+      - viz_tool
+      - viz_registry
+      - viz_offers
+      - viz_kit
+      - viz_discovery
+      - warmup
+      - project
+      - working_file
+      - graph_layout
+      - graph_origin
+      - sparql_types
+      - single_flight
+      - endpoint_history
+      - endpoint_advice
+  - name: domain
+    modules:
+      - model
+      - domain
+      - operations
+      - exceptions
+      - handles
+      - workspace
+      - workspace_ops
+      - validator
+      - annotation_properties
+      - metadata_coverage
+      - owl_analysis
+      - taxonomy_analysis
+      - analysis_base
+      - source_lines
+      - builtin_uri
+      - generated_prefixes
+
+# Used by every layer, belongs to none: file locations, the one prompt, optional-package guards.
+shared: [paths, ask, dependencies, branding, _version]
+
+purposes:
+  composition: The composition root. `compose.wire()` names the concrete adapters and installs them behind the ports.
+  driving: Front-ends. The command line, the terminal editor, the HTTP API and the MCP server turn a person's or an agent's request into calls on the application.
+  driven: Adapters the application asks for things. The file store, git, the local server, SPARQL endpoints, the viz tools and the plugins.
+  application: Use cases and the ports they own. The command pipeline in `core`, the read side (`knowledge`, `graph_api`), the viz-tool contract and registry.
+  domain: Pure rules and values. The taxonomy model, the ontology operations, validation and analysis. No I/O, no framework.
+
+# Today's breaches, found by `render_architecture.py --breaches`. This list may only shrink: each
+# line is an import to remove, never one to add. The biggest group is a front-end importing an adapter
+# directly (`cli` and `api` reach the store, the endpoint and the viz modules without a port); see the
+# "Where it is not yet clean" section of docs/architecture/hexagonal-architecture.md.
+known_violations:
+  - ster.api -> ster.api_server
+  - ster.api -> ster.browser
+  - ster.api -> ster.plugins.query_trace
+  - ster.api -> ster.query_trace
+  - ster.api -> ster.query_trace.answers
+  - ster.api -> ster.server_settings
+  - ster.api -> ster.store
+  - ster.api -> ster.store.repository
+  - ster.api -> ster.viz_vowl
+  - ster.cli -> ster.store
+  - ster.cli.__main__ -> ster.compose
+  - ster.cli._agent -> ster.api_server
+  - ster.cli._agent -> ster.browser
+  - ster.cli._agent -> ster.plugins.talk_to_graph
+  - ster.cli._cache_cmd -> ster.store._cache
+  - ster.cli._commands_edit -> ster.store
+  - ster.cli._endpoint -> ster.endpoint_credentials
+  - ster.cli._endpoint -> ster.endpoint_probe
+  - ster.cli._endpoint -> ster.sparql_endpoint
+  - ster.cli._endpoint_plan -> ster.endpoint_cache
+  - ster.cli._endpoint_plan -> ster.endpoint_probe
+  - ster.cli._endpoint_plan -> ster.sparql_endpoint
+  - ster.cli._export -> ster.viz_vowl
+  - ster.cli._history -> ster.plugins
+  - ster.cli._history -> ster.plugins.semanticdiff.history
+  - ster.cli._login -> ster.endpoint_credentials
+  - ster.cli._mcp_option -> ster.plugins
+  - ster.cli._publish -> ster.api_server
+  - ster.cli._publish -> ster.clipboard
+  - ster.cli._publish -> ster.server_settings
+  - ster.cli._publish -> ster.store
+  - ster.cli._publish -> ster.viz_vowl
+  - ster.cli._publish -> ster.viz_vowl._claim
+  - ster.cli._query_launcher -> ster.plugins
+  - ster.cli._query_launcher -> ster.plugins.semanticdiff
+  - ster.cli._rdfxml -> ster.store
+  - ster.cli._serve -> ster.api_server
+  - ster.cli._serve -> ster.sparql_endpoint
+  - ster.cli._serve -> ster.viz_vowl
+  - ster.cli._serve -> ster.viz_vowl._claim
+  - ster.cli._taxonomy_io -> ster.store
+  - ster.cli._viewer -> ster.git.manager
+  - ster.cli._viewer -> ster.plugins.semanticlint
+  - ster.cli._viewer -> ster.plugins.semanticlint.commit_check
+  - ster.cli._viewer -> ster.plugins.semanticlint.config
+  - ster.cli._viewer -> ster.plugins.semanticlint.lint_cache
+  - ster.cli._viewer -> ster.plugins.semanticlint.runner
+  - ster.cli._viewer -> ster.store
+  - ster.cli._workspace_ui -> ster.plugins
+  - ster.cli._workspace_ui -> ster.plugins.semanticdiff
+  - ster.cli._workspace_ui -> ster.plugins.talk_to_graph
+  - ster.cli._workspace_ui -> ster.store.repository
+  - ster.graph_api.places -> ster.store
+  - ster.graph_overview -> ster.sparql_query
+  - ster.graph_overview -> ster.store
+  - ster.graph_source -> ster.sparql_query
+  - ster.knowledge -> ster.live_entity
+  - ster.knowledge -> ster.live_overview
+  - ster.knowledge -> ster.live_search
+  - ster.knowledge -> ster.live_vocabulary
+  - ster.knowledge -> ster.mcp_context
+  - ster.knowledge -> ster.sparql_endpoint
+  - ster.mcp_context -> ster.api_server
+  - ster.mcp_context -> ster.live_vocabulary
+  - ster.mcp_context -> ster.query_trace
+  - ster.mcp_context -> ster.query_trace.answers
+  - ster.mcp_context -> ster.query_trace.jsonl
+  - ster.mcp_context -> ster.query_trace.layout
+  - ster.mcp_context -> ster.query_trace.materialize
+  - ster.mcp_context -> ster.query_trace.validation
+  - ster.mcp_context -> ster.sparql_query
+  - ster.mcp_context -> ster.sparql_run
+  - ster.mcp_context -> ster.store
+  - ster.mcp_context -> ster.viz_timeline.time_shapes
+  - ster.mcp_server -> ster.query_trace
+  - ster.mcp_server -> ster.query_trace.agent
+  - ster.mcp_server -> ster.sparql_run
+  - ster.nav.logic._global_ -> ster.server_settings
+  - ster.plugins.semanticlint.service -> ster.tui.lint
+  - ster.plugins.state -> ster.nav.prefs
+  - ster.query_fault -> ster.sparql_query
+  - ster.schema_check -> ster.live_facts
+  - ster.serve_target -> ster.api_server
+  - ster.serve_target -> ster.endpoint_probe
+  - ster.serve_target -> ster.live_source
+  - ster.serve_target -> ster.sparql_endpoint
+  - ster.serve_target -> ster.store
+  - ster.serve_target -> ster.viz_vowl
+  - ster.sources -> ster.live_source
+  - ster.tui._launch -> ster.sparql_endpoint
+  - ster.tui.app._actions -> ster.browser
+  - ster.tui.app._actions -> ster.clipboard
+  - ster.tui.app._config -> ster.plugins
+  - ster.tui.app._copy_on_select -> ster.clipboard
+  - ster.tui.app._helpers -> ster.server_settings
+  - ster.tui.app._source -> ster.entity_source
+  - ster.tui.config_modal -> ster.plugins
+  - ster.tui.config_modal -> ster.server_settings
+  - ster.tui.config_modal._general_mixin -> ster.server_settings
+  - ster.tui.config_modal._graphviz_mixin -> ster.server_settings
+  - ster.tui.config_modal._plugins_mixin -> ster.plugins
+  - ster.tui.config_modal._semanticlint_mixin -> ster.plugins
+  - ster.tui.config_modal._state_mixin -> ster.plugins
+  - ster.tui.plugins.query_trace_ui -> ster.plugins.query_trace
+  - ster.tui.plugins.query_trace_ui -> ster.query_trace
+  - ster.tui.plugins.query_trace_ui.panel -> ster.plugins.query_trace.sessions
+  - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.jsonl
+  - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.materialize
+  - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.retention
+  - ster.tui.plugins.semanticlint_ui.problems_modal -> ster.plugins.semanticlint.fixes
+  - ster.tui.query -> ster.sparql_presets
+  - ster.tui.query_screen -> ster.sparql_presets
+  - ster.tui.source_view -> ster.entity_source
+  - ster.tui.sparql_highlight -> ster.sparql_presets
+  - ster.tui.viewer_server -> ster.server_settings
+  - ster.view_links -> ster.api_server
+  - ster.view_links -> ster.sparql_query
+  - ster.view_links -> ster.store
+  - ster.view_links -> ster.viz_map.geo_results
+  - ster.view_links -> ster.viz_shared
+  - ster.view_links -> ster.viz_timeline.time_shapes
+  - ster.view_payload -> ster.mcp_context
+  - ster.viz_discovery -> ster.server_settings
+  - ster.viz_offers -> ster.server_settings
+  - ster.warmup -> ster.mcp_context
+  - ster.warmup -> ster.sparql_query._sandbox
+  - ster.warmup -> ster.store
+  - ster.workspace -> ster.core.ports

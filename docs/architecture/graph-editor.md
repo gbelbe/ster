@@ -2,7 +2,7 @@
 
 Status: **all phases done** (single PR) — see per-phase notes for what's deliberately deferred
 Audience: ster maintainers
-Related: [core-service.md](core-service.md), [module-layout.md](module-layout.md)
+Related: [hexagonal-architecture.md](hexagonal-architecture.md), [hexagonal-architecture.md](hexagonal-architecture.md)
 
 ## 1. Why
 

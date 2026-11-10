@@ -1,7 +1,7 @@
 """Cross-layer rename front + URI resolution.
 
 Detects which layer(s) own a URI and dispatches counting/renaming into the SKOS
-and OWL layers. Part of the domain layer (docs/architecture/module-layout.md):
+and OWL layers. Part of the domain layer (docs/architecture/hexagonal-architecture.md):
 reached through ``ster.operations``, never imported directly by a front-end.
 """
 

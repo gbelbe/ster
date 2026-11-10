@@ -17,7 +17,7 @@ Every name that used to live directly in ster/sparql_query.py (including
 the underscore-prefixed helpers several tests import or patch directly) is
 re-exported here unchanged, so `from ster.sparql_query import X` /
 `from ster import sparql_query; sparql_query.X` keeps working. See
-docs/architecture/module-layout.md for the split rationale.
+docs/architecture/hexagonal-architecture.md for the split rationale.
 """
 
 from __future__ import annotations
