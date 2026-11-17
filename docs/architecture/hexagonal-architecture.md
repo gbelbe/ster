@@ -248,6 +248,10 @@ rules above, written down. Grouped by what they protect:
   loading only the adapters it needs.
 - A nightly conformance job runs the endpoint port against Oxigraph; other stores are decided later.
 
+**The ratchet on the breaches (`scripts/check_architecture_ratchet.py`, CI job `architecture-ratchet`).** The known breaches in
+`architecture.yaml` may only shrink. A pull request that edits a module owning some of them must remove at least one of
+its lines from the list, or carry a `Tidy-Exempt:` trailer; nothing else makes the list shorter.
+
 **The footprint measure.** `scripts/import_footprint.py` reports the largest import cycle, how many modules a test
 reaches, and which tests a change can affect. CI prints it on every pull request. The numbers are in
 [baseline.md](baseline.md).

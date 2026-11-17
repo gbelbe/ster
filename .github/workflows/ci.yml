@@ -181,6 +181,25 @@ jobs:
             echo
             python3 scripts/gate_timing.py mutants; } >> "$GITHUB_STEP_SUMMARY"
 
+  # ── 1c-ter. Architecture ratchet (diff-aware) ───────────────────────────────
+  # architecture.yaml lists the imports that break the layering today under `known_violations`, and
+  # says the list may only shrink. This is the check that makes it: a change that edits a module
+  # owning some of them must remove at least one (or carry a Tidy-Exempt: trailer). The other two
+  # architecture checks (generated files, import contracts) run in the prek hook `architecture`.
+  architecture-ratchet:
+    name: Architecture ratchet
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the ratchet compares with where the branch diverged from its base
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Architecture ratchet — a touched module that carries known violations pays one down
+        run: uv run --no-project --with pyyaml python3 scripts/check_architecture_ratchet.py --base "origin/${{ github.base_ref }}"
+
   # ── 1c-bis. Behaviour coverage (Gherkin) ────────────────────────────────────
   # Runs only the scenarios and applies diff-cover to that report: every line the diff changed must be
   # exercised by a scenario, not only by a unit test. On unless declared off in pyproject.toml's

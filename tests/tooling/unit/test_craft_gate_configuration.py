@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-PR_AUTHOR_GUARDED_JOBS = 5
+PR_AUTHOR_GUARDED_JOBS = 6
 
 
 def test_local_ci_enforces_mutation_and_local_craftcov_reports() -> None:

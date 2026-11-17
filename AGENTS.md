@@ -372,3 +372,15 @@ Third-party libraries must stay easy to upgrade without breaking changes:
 - **Constrain versions deliberately** in `pyproject.toml` (a lower bound on the features you actually use) and commit the resolved `uv.lock` so installs are reproducible.
 - **On every upgrade**: read the library's changelog for breaking changes, bump `uv.lock`, then run the full gate (`/ci`) plus `pip-audit` before committing. Pin away from a release only with a comment explaining why.
 - Prefer well-maintained, widely-used libraries with stable APIs; treat a hard-to-pin or fast-churning dependency as a risk to flag.
+
+## Architecture
+
+`architecture.yaml` declares the application's layers; `docs/architecture/` is generated from it and
+from the code's real imports; `lint-imports --config .architecture.importlinter` enforces it. Read `docs/architecture/overview.md` before
+you touch a layer, and put new code in the layer whose purpose it matches. Imports point inward only: a
+layer may import the layers listed after it, never one above. Never add a line to `known_violations`
+to make a check pass: move the code. After any change to the layers or the imports, run
+`uv run python scripts/render_architecture.py` and commit what it writes; `--check` fails CI otherwise.
+When you edit a module that appears as the importer in `known_violations`, move code so at least one of
+its listed imports goes away and delete that line; `scripts/check_architecture_ratchet.py` (CI job
+`architecture-ratchet`) fails the PR otherwise.
