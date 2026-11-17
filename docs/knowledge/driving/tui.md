@@ -1,0 +1,40 @@
+---
+type: Package
+title: tui
+description: '``ster.tui`` — the Textual ontology browser & editor (the "New-TUI").'
+code:
+- ster/tui
+relations:
+  imports:
+  - /application/core.md
+  - /application/diagnosis-py.md
+  - /application/graph-layout-py.md
+  - /application/graph-origin-py.md
+  - /application/project-py.md
+  - /application/provenance-py.md
+  - /application/sparql-types-py.md
+  - /application/working-file-py.md
+  - /domain/annotation-properties-py.md
+  - /domain/domain.md
+  - /domain/metadata-coverage-py.md
+  - /domain/model-py.md
+  - /domain/operations-py.md
+  - /domain/source-lines-py.md
+  - /domain/workspace-py.md
+  - /driven/browser-py.md
+  - /driven/clipboard-py.md
+  - /driven/entity-source-py.md
+  - /driven/plugins.md
+  - /driven/query-trace.md
+  - /driven/server-settings-py.md
+  - /driven/sparql-endpoint-py.md
+  - /driven/sparql-presets-py.md
+  - /driving/nav.md
+  - /shared/init-py.md
+  - /shared/version-py.md
+---
+# tui
+
+``ster.tui`` — the Textual ontology browser & editor (the "New-TUI").
+
+Imports: [core](../application/core.md), [diagnosis](../application/diagnosis-py.md), [graph_layout](../application/graph-layout-py.md), [graph_origin](../application/graph-origin-py.md), [project](../application/project-py.md), [provenance](../application/provenance-py.md), [sparql_types](../application/sparql-types-py.md), [working_file](../application/working-file-py.md), [annotation_properties](../domain/annotation-properties-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [source_lines](../domain/source-lines-py.md), [workspace](../domain/workspace-py.md), [browser](../driven/browser-py.md), [clipboard](../driven/clipboard-py.md), [entity_source](../driven/entity-source-py.md), [plugins](../driven/plugins.md), [query_trace](../driven/query-trace.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [sparql_presets](../driven/sparql-presets-py.md), [nav](nav.md), [__init__](../shared/init-py.md), [_version](../shared/version-py.md).

@@ -315,6 +315,42 @@ jobs:
           sarif_file: craftcov.sarif
           category: craftcov
 
+  # ── 1e. Knowledge bundle (docs/knowledge) ────────────────────────────────────
+  # One page per top-level module or package of ster/, grouped by the layer architecture.yaml puts it
+  # in (docs/knowledge/bundle.yaml). The prek hook `knowledge` (job `checks`) fails when a page no longer
+  # matches the code: a missing or stale page, a false `imports` relation, a page in the wrong layer
+  # folder. The touch rule only warns when a modified file's page was not touched; the site job proves
+  # the pages still build.
+  knowledge-touch:
+    name: Docs touch (warning only)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: "A modified file's page changes with it, or a Docs-Exempt trailer says why"
+        run: uv run --no-project --with pyyaml python3 scripts/check_knowledge_touch.py --base "origin/${{ github.base_ref }}" --warn-only
+
+  knowledge-site:
+    name: Knowledge site builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: The site source is written from docs/knowledge
+        run: uv run --no-project --with pyyaml python3 scripts/build_site.py
+
+      - name: mkdocs builds it without a warning
+        run: uv run --no-project --with mkdocs-material==9.8.1 mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
   # ── 2. pip-audit (dependency CVEs) ──────────────────────────────────────────
   # Kept as its own job (not in the prek 'checks' job) so a CVE advisory failure
   # is easy to spot and doesn't block the faster lint/type feedback.

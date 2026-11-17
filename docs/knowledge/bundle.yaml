@@ -1,0 +1,6 @@
+covered: [ster]
+import-roots: [.]
+pages: child
+steps: tests
+features: tests/features
+layers: architecture.yaml

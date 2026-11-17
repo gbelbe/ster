@@ -90,6 +90,13 @@ repos:
         files: ^(ster/|architecture\.yaml$|docs/architecture/overview\.md$)
         pass_filenames: false
 
+      - id: knowledge
+        name: knowledge bundle (docs/knowledge matches the code and its relations)
+        entry: bash -c 'uv run python scripts/check_knowledge.py && uv run python scripts/sync_knowledge.py --check'
+        language: system
+        files: ^(ster/|docs/knowledge/|architecture\.yaml$)
+        pass_filenames: false
+
       - id: complexity-ratchet
         # Diff-aware ratchet: grandfathers existing violations and enforces the
         # configured threshold only on changed complexity. Covers cyclomatic and

@@ -1,0 +1,29 @@
+---
+type: Tool
+title: compose
+description: 'The composition root of ``ster``: the one place that names a concrete adapter and hands
+  it to a front-end.'
+code:
+- ster/compose.py
+relations:
+  imports:
+  - /application/core.md
+  - /application/server-app-py.md
+  - /driven/api-server-py.md
+  - /driven/git.md
+  - /driven/plugins.md
+  - /driven/sparql-runner-py.md
+  - /driven/store.md
+  - /driven/view-catalog-py.md
+  - /driven/viewer-server-py.md
+  - /driving/api-py.md
+  - /driving/cli.md
+  - /driving/mcp-context-py.md
+  - /driving/tui.md
+  - /shared/init-py.md
+---
+# compose
+
+The composition root of ``ster``: the one place that names a concrete adapter and hands it to a front-end.
+
+Imports: [core](../application/core.md), [server_app](../application/server-app-py.md), [api_server](../driven/api-server-py.md), [git](../driven/git.md), [plugins](../driven/plugins.md), [sparql_runner](../driven/sparql-runner-py.md), [store](../driven/store.md), [view_catalog](../driven/view-catalog-py.md), [viewer_server](../driven/viewer-server-py.md), [api](../driving/api-py.md), [cli](../driving/cli.md), [mcp_context](../driving/mcp-context-py.md), [tui](../driving/tui.md), [__init__](../shared/init-py.md).

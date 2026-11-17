@@ -337,6 +337,26 @@ Before writing any implementation code for a new feature, you MUST:
 
 Only after the user approves the simplified scope and test plan should you proceed: write the tests first, then the implementation.
 
+## Documentation: `docs/knowledge/`
+
+`docs/knowledge/` is an Open Knowledge Format bundle: one page per top-level module or package of `ster/`,
+grouped in a folder per hexagonal layer (`architecture.yaml` says which). Each page's frontmatter names the
+`code` it describes and its typed `relations` (`imports`, read from the code); `docs/knowledge/bundle.yaml`
+says what the rules cover. **Before you propose or design a change, read `docs/knowledge/index.md`** and the
+page of every module you expect to touch, plus the pages it links to and the pages that link to it: that is
+what already exists and what a change to it can break. Say in your proposal which pages you read and which
+ones the change makes untrue.
+
+- A new top-level module or package needs a page: `python3 scripts/sync_knowledge.py` stubs one in
+  `docs/knowledge/unsorted/`; write its description and move it into the folder of its layer.
+- `python3 scripts/check_knowledge.py` fails on a missing or placeholder page, a page in the wrong layer
+  folder, a false `imports` relation or a broken link; `python3 scripts/sync_knowledge.py` rewrites the
+  `imports` relations. The prek hook `knowledge` runs both.
+- When you modify a module, read its page against your change and update what is no longer true. CI warns
+  (`scripts/check_knowledge_touch.py`) when the page is not in the change; a change that needs no page edit
+  says why in a `Docs-Exempt: <reason>` trailer.
+- Browse it: `python3 scripts/build_site.py && uvx --with mkdocs-material==9.8.1 mkdocs serve`.
+
 ## Project conventions
 
 - **Oversized modules split into a package behind a re-export shim.** A flat file that outgrows a few hundred lines (once it can't be justified as one cohesive concern) becomes a package: submodules by business concern, an `__init__.py` that re-exports every public *and* private name callers/tests rely on (with an explicit `__all__` — required to keep ruff's F401 quiet on the re-exports), so every existing `import`/`from ... import` keeps working unchanged. A single stateful class too large for one file (a Textual `App` or widget) splits into mixin classes by business domain instead, composed in the package's `__init__.py` — Textual merges `BINDINGS`/`CSS`/`reactive()` across mixins automatically via `__mro__`, but a mixin's `@on(...)`-decorated handler is never dispatched (the metaclass hook only fires for the class actually decorated) — use the `on_<event>` naming-convention handler on mixins instead. See `docs/architecture/hexagonal-architecture.md` for the worked examples (`ster.cli`, `ster.nav.logic`, `ster.viz_vowl`, `ster.tui.app`, `ster.store`, `ster.sparql_query`, `ster.tui.config_modal`, `ster.git.manager`) and the exact re-export/patch-target pitfalls each one hit.
