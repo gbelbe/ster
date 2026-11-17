@@ -1,9 +1,9 @@
 {
   "cytoscape": {
-    "version": "3.34.4",
+    "version": "3.35.0",
     "file": "cytoscape.min.js",
-    "sha512": "sha512-9oWrVcc9R1+KL87uqCWwsamtDPJknyeNh/xCFh5SHEsgvV7Icb5Vgungsyljhdeyt+LNKGC9bhwKKQ0C6TiPOw==",
+    "sha512": "sha512-WTzFJXL8IT0KfXQbhpSuiMAZLZVBva+KvDnVv60eLhVlqmHoZI8pPSRreFrKyuXCgkEs10zvxx2Ec6lULypk2Q==",
     "license": "MIT",
-    "source": "https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.34.4/cytoscape.min.js"
+    "source": "https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.35.0/cytoscape.min.js"
   }
 }
