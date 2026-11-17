@@ -33,9 +33,10 @@ import json
 import shutil
 import subprocess
 import sys
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+import tomllib  # isort: skip  # stdlib from 3.11: a project targeting 3.10 sorts it elsewhere
 
 sys.path.insert(
     0, str(Path(__file__).resolve().parent)
