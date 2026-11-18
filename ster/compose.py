@@ -8,7 +8,9 @@ the terminal UI, builds its own root and does not import this one.
 
 from __future__ import annotations
 
-from . import link_opener
+import os
+
+from . import host_link, link_opener
 from .browser import SystemBrowser
 from .core.ports import ViewerServer
 from .git.activity import GitActivity
@@ -71,7 +73,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
         )
     )
     install_editor(TuiEditor())
-    link_opener.install(SystemBrowser())
+    link_opener.install(host_link.from_endpoint(os.environ.get(host_link.ENV)) or SystemBrowser())
     talk_to_graph.install_vocabulary(file_vocabulary)
     talk_to_graph.install_endpoint(mcp_endpoint)
     if web_app:

@@ -12,6 +12,7 @@ May import the layers after it: application, domain. `architecture.yaml` lists t
 - [endpoint_credentials](endpoint-credentials-py.md): The login and password kept for a SPARQL endpoint, and the Basic header made from them.
 - [endpoint_probe](endpoint-probe-py.md): What an endpoint holds and what reading it would cost, asked before reading it.
 - [entity_source](entity-source-py.md): One entity's own RDF, serialised as Turtle — what the source pane reads from.
+- [host_link](host-link-py.md): The desktop window as a ``LinkOpener``: a link is handed to it and becomes a tab.
 - [git](git.md): Git integration for ster — version-control for the taxonomy workspace.
 - [live_breaker](live-breaker-py.md): Leaving a live endpoint alone while it times out, so ster does not add to the load that is sinking it.
 - [live_engine_errors](live-engine-errors-py.md): Telling an agent that an endpoint's own engine is failing, so it does not read that as a mistake in its SPARQL.

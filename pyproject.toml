@@ -170,6 +170,8 @@ also_copy = ["LICENSE", "README.md", "ster"]
 source_paths = ["ster"]
 only_mutate = [
     "ster/desktop/tabs.py",
+    "ster/desktop/shell.py",
+    "ster/host_link.py",
     "ster/cli/_viewer.py",
     "ster/tui/app/_open_files.py",
     "ster/tui/open_files_modal.py",
@@ -194,6 +196,10 @@ only_mutate = [
 pytest_add_cli_args_test_selection = [
     "tests/desktop/test_tabs.py",
     "tests/desktop/step_defs/test_tabs.py",
+    "tests/desktop/test_shell.py",
+    "tests/desktop/test_host_link.py",
+    "tests/desktop/test_serve.py",
+    "tests/desktop/step_defs/test_link_in_tab.py",
     "tests/cli/unit/test_show_no_file.py",
     "tests/cli/unit/test_viewer_requires_a_terminal.py",
     "tests/tui/unit/test_open_files_app.py",

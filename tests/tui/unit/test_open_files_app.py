@@ -89,8 +89,11 @@ async def _app_that_opened(folder: Path, settle, *names: str):  # noqa: ANN001, 
 def test_a_session_needs_a_file_only_when_it_has_no_file_no_model_and_no_endpoint(
     kwargs: dict, needs_file: bool
 ) -> None:
-    taxonomy = kwargs.pop("taxonomy", None)
-    app = OntologyApp(taxonomy, progressive_startup=True, **kwargs)
+    # Not kwargs.pop: the dict is the parametrized value, shared by every run of this test in a process, and a
+    # second run (the mutation tool runs each test twice) would find the model gone.
+    taxonomy = kwargs.get("taxonomy")
+    rest = {key: value for key, value in kwargs.items() if key != "taxonomy"}
+    app = OntologyApp(taxonomy, progressive_startup=True, **rest)
     assert app._needs_file is needs_file
     assert app._loading_from_file is (taxonomy is None and not needs_file)
 

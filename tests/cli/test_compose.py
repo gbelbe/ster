@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from ster import compose, server_app
+from ster import compose, host_link, link_opener, server_app
+from ster.browser import SystemBrowser
 from ster.cli import _editor
 from ster.git.activity import GitActivity
 from ster.plugins import talk_to_graph
@@ -21,6 +22,7 @@ def _unwire(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every slot empty; monkeypatch puts each back as it was once the test is over."""
     for module, name in (
         (server_app, "_loader"),
+        (link_opener, "_opener"),
         (talk_to_graph, "_vocabulary"),
         (talk_to_graph, "_endpoint"),
         (_editor, "_installed"),
@@ -84,3 +86,30 @@ def test_the_mcp_endpoint_is_the_servers_own_address_and_token(monkeypatch, tmp_
     server_settings.save_server_config("http://127.0.0.1", 9999)
 
     assert compose.mcp_endpoint() == ("http://127.0.0.1:9999/mcp", "tok")
+
+
+def test_links_open_in_the_system_browser_unless_a_window_asks_for_them(monkeypatch) -> None:
+    _unwire(monkeypatch)
+    monkeypatch.delenv(host_link.ENV, raising=False)
+
+    compose.wire()
+
+    assert isinstance(link_opener.current(), SystemBrowser)
+
+
+def test_links_go_to_the_desktop_window_when_it_gave_an_address(monkeypatch) -> None:
+    _unwire(monkeypatch)
+    monkeypatch.setenv(host_link.ENV, "http://127.0.0.1:9/secret/open")
+
+    compose.wire()
+
+    assert isinstance(link_opener.current(), host_link.HostLink)
+
+
+def test_an_address_that_is_not_local_is_ignored(monkeypatch) -> None:
+    _unwire(monkeypatch)
+    monkeypatch.setenv(host_link.ENV, "http://example.org/open")
+
+    compose.wire()
+
+    assert isinstance(link_opener.current(), SystemBrowser)

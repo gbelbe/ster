@@ -71,6 +71,7 @@ layers:
         - plugins
         - clipboard
         - browser
+        - host_link
   - name: application
     modules:
       - core
