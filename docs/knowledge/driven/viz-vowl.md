@@ -6,6 +6,7 @@ code:
 - ster/viz_vowl
 relations:
   imports:
+  - /application/link-opener-py.md
   - /domain/model-py.md
   - /driven/api-server-py.md
   - /driven/server-settings-py.md
@@ -20,4 +21,4 @@ relations:
 
 Public surface of ster.viz_vowl, now split across submodules.
 
-Imports: [model](../domain/model-py.md), [api_server](api-server-py.md), [server_settings](server-settings-py.md), [taxonomy_treemap](taxonomy-treemap-py.md), [viz](viz-py.md), [branding](../shared/branding-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [_version](../shared/version-py.md).
+Imports: [link_opener](../application/link-opener-py.md), [model](../domain/model-py.md), [api_server](api-server-py.md), [server_settings](server-settings-py.md), [taxonomy_treemap](taxonomy-treemap-py.md), [viz](viz-py.md), [branding](../shared/branding-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [_version](../shared/version-py.md).

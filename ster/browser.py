@@ -1,7 +1,6 @@
-"""Open a URL in the system browser: the one place ster touches ``webbrowser``.
+"""The system browser as a :class:`ster.link_opener.LinkOpener`.
 
-Both front-ends (the TUI, the CLI) and the MCP layer open links, and none of them should import another to
-do it. Tests replace this seam and nothing else.
+The composition root installs it behind the port; no front-end imports this module.
 """
 
 from __future__ import annotations
@@ -9,6 +8,9 @@ from __future__ import annotations
 import webbrowser
 
 
-def open_in_browser(url: str) -> bool:
-    """Open *url* in the system browser; False when there is none to open."""
-    return bool(webbrowser.open(url))
+class SystemBrowser:
+    """Opens links in the machine's default browser."""
+
+    def open(self, url: str, label: str = "") -> bool:  # NOSONAR - the port's signature
+        """Open *url* in the system browser, which has no use for *label*; False when there is none to open."""
+        return bool(webbrowser.open(url))

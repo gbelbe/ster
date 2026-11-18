@@ -10,7 +10,7 @@ containers = ster
 layers =
     compose : __main__
     cli : tui : nav : api : graph_http : mcp_server : mcp_context : mcp_tools : mcp_views : mcp_viz : display : help : wizard : init_ci : store : git : viewer_server : view_catalog : sparql_runner : sparql_endpoint : sparql_query : sparql_run : sparql_presets : query_trace : live_breaker : live_engine_errors : live_entity : live_facts : live_guard : live_overview : live_schema : live_search : live_source : live_vocabulary : live_watch : endpoint_cache : endpoint_credentials : endpoint_probe : entity_source : analysis_cache : server_settings : api_server : viz_charts : viz_graph : viz_map : viz_timeline : viz_vowl : viz : viz_shared : taxonomy_treemap : plugins : clipboard : browser
-    core : graph_api : graph_source : knowledge : graph_overview : query_shaping : result_profile : agent_view : entity_view : search_result : type_vocabulary : schema_check : query_fault : diagnosis : provenance : sources : serve_target : server_app : view_links : view_names : view_payload : viz_tool : viz_registry : viz_offers : viz_kit : viz_discovery : warmup : project : working_file : graph_layout : graph_origin : sparql_types : single_flight : endpoint_history : endpoint_advice
+    core : link_opener : graph_api : graph_source : knowledge : graph_overview : query_shaping : result_profile : agent_view : entity_view : search_result : type_vocabulary : schema_check : query_fault : diagnosis : provenance : sources : serve_target : server_app : view_links : view_names : view_payload : viz_tool : viz_registry : viz_offers : viz_kit : viz_discovery : warmup : project : working_file : graph_layout : graph_origin : sparql_types : single_flight : endpoint_history : endpoint_advice
     model : domain : operations : exceptions : handles : workspace : workspace_ops : validator : annotation_properties : metadata_coverage : owl_analysis : taxonomy_analysis : analysis_base : source_lines : builtin_uri : generated_prefixes
 exhaustive = true
 exhaustive_ignores =
@@ -22,7 +22,6 @@ exhaustive_ignores =
     _version
 ignore_imports =
     ster.api -> ster.api_server
-    ster.api -> ster.browser
     ster.api -> ster.plugins.query_trace
     ster.api -> ster.query_trace
     ster.api -> ster.query_trace.answers
@@ -33,7 +32,6 @@ ignore_imports =
     ster.cli -> ster.store
     ster.cli.__main__ -> ster.compose
     ster.cli._agent -> ster.api_server
-    ster.cli._agent -> ster.browser
     ster.cli._agent -> ster.plugins.talk_to_graph
     ster.cli._cache_cmd -> ster.store._cache
     ster.cli._commands_edit -> ster.store
@@ -111,7 +109,6 @@ ignore_imports =
     ster.serve_target -> ster.viz_vowl
     ster.sources -> ster.live_source
     ster.tui._launch -> ster.sparql_endpoint
-    ster.tui.app._actions -> ster.browser
     ster.tui.app._actions -> ster.clipboard
     ster.tui.app._config -> ster.plugins
     ster.tui.app._copy_on_select -> ster.clipboard
@@ -211,7 +208,6 @@ forbidden_modules =
 allow_indirect_imports = true
 ignore_imports =
     ster.api -> ster.api_server
-    ster.api -> ster.browser
     ster.api -> ster.plugins.query_trace
     ster.api -> ster.query_trace
     ster.api -> ster.query_trace.answers
@@ -222,7 +218,6 @@ ignore_imports =
     ster.cli -> ster.store
     ster.cli.__main__ -> ster.compose
     ster.cli._agent -> ster.api_server
-    ster.cli._agent -> ster.browser
     ster.cli._agent -> ster.plugins.talk_to_graph
     ster.cli._cache_cmd -> ster.store._cache
     ster.cli._commands_edit -> ster.store
@@ -300,7 +295,6 @@ ignore_imports =
     ster.serve_target -> ster.viz_vowl
     ster.sources -> ster.live_source
     ster.tui._launch -> ster.sparql_endpoint
-    ster.tui.app._actions -> ster.browser
     ster.tui.app._actions -> ster.clipboard
     ster.tui.app._config -> ster.plugins
     ster.tui.app._copy_on_select -> ster.clipboard
@@ -400,7 +394,6 @@ forbidden_modules =
 allow_indirect_imports = true
 ignore_imports =
     ster.api -> ster.api_server
-    ster.api -> ster.browser
     ster.api -> ster.plugins.query_trace
     ster.api -> ster.query_trace
     ster.api -> ster.query_trace.answers
@@ -411,7 +404,6 @@ ignore_imports =
     ster.cli -> ster.store
     ster.cli.__main__ -> ster.compose
     ster.cli._agent -> ster.api_server
-    ster.cli._agent -> ster.browser
     ster.cli._agent -> ster.plugins.talk_to_graph
     ster.cli._cache_cmd -> ster.store._cache
     ster.cli._commands_edit -> ster.store
@@ -489,7 +481,6 @@ ignore_imports =
     ster.serve_target -> ster.viz_vowl
     ster.sources -> ster.live_source
     ster.tui._launch -> ster.sparql_endpoint
-    ster.tui.app._actions -> ster.browser
     ster.tui.app._actions -> ster.clipboard
     ster.tui.app._config -> ster.plugins
     ster.tui.app._copy_on_select -> ster.clipboard

@@ -173,15 +173,15 @@ def _app_with_file(tmp_path):
 
 
 def _stub(monkeypatch, *, running=True, page=("http://127.0.0.1:8781", None), opened=True):
-    from ster import browser
     from ster.tui import query
+    from tests.support.link_opener_stub import use_opener
 
     monkeypatch.setattr(query, "server_is_running", lambda: running)
     monkeypatch.setattr(
         query, "server_unavailable_reason", lambda _what="the map": "ster is not running"
     )
     monkeypatch.setattr(query, "wait_for_server", lambda _seconds: running)
-    monkeypatch.setattr(browser, "open_in_browser", lambda _url: opened)
+    use_opener(monkeypatch, lambda _url: opened)
     monkeypatch.setattr(talk_to_graph, "page_url", lambda *_a: page)
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
 

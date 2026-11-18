@@ -8,9 +8,10 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from ster import browser, store
+from ster import store
 from ster.tui import query
 from ster.tui.app import OntologyApp
+from tests.support.link_opener_stub import use_opener
 
 from ..unit.test_tui_data import DEMO
 
@@ -61,9 +62,7 @@ def file_has_no_dates(ctx: dict[str, Any]) -> None:
 @when("the timeline shortcut is pressed in the ontology view")
 def press_timeline(ctx: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(query, "server_is_running", lambda: ctx["server_ok"])
-    monkeypatch.setattr(
-        browser, "open_in_browser", lambda url: bool(ctx["opened"].append(url) or True)
-    )
+    ctx["opener"] = use_opener(monkeypatch, lambda url: bool(ctx["opened"].append(url) or True))
 
     async def scenario() -> None:
         taxonomy = store.load(ctx["ttl"]) if ctx["ttl"] else store.load(DEMO)
@@ -80,6 +79,7 @@ def press_timeline(ctx: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None
 @then("a browser is opened on the timeline page")
 def browser_opened(ctx: dict[str, Any]) -> None:
     assert ctx["opened"], "expected a browser to be opened"
+    assert ctx["opener"].labels == ["Timeline"]
     assert "/timeline" in ctx["opened"][0]
 
 

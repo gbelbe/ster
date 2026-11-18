@@ -19,6 +19,7 @@ from ster import view_links
 from ster.api import SSEBroadcaster, create_app
 from ster.model import Label, LabelType, RDFClass, Taxonomy
 from ster.sparql_query import QueryResult
+from tests.support.link_opener_stub import use_opener
 
 TOKEN = "test-token"
 CONSTRUCT = "CONSTRUCT { ?s a ?t } WHERE { ?s a ?t }"
@@ -65,7 +66,7 @@ def test_view_links_mcp_graph_link_under_serve_regression(client, monkeypatch) -
     # open_view opens the view itself for a local caller (see mcp_views); stub
     # the one function ster's MCP layer touches so this stays a link-building
     # regression test rather than one that pops a real browser tab.
-    monkeypatch.setattr("ster.browser.open_in_browser", lambda url: True)
+    use_opener(monkeypatch, lambda url: True)
     call = {
         "jsonrpc": "2.0",
         "id": 1,

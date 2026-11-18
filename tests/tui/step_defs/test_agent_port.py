@@ -9,7 +9,7 @@ import pytest
 from agent_app.oneshot import Generated
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ster import browser, store
+from ster import store
 from ster.model import Taxonomy
 from ster.plugins import talk_to_graph as plugin
 from ster.plugins.talk_to_graph.service import TalkToGraph
@@ -17,6 +17,7 @@ from ster.tui import agent, query
 from ster.tui.app import OntologyApp
 from ster.tui.config_modal._agent_choice import AUTOMATIC, AgentChoice
 from ster.tui.query_screen import QueryScreen
+from tests.support.link_opener_stub import use_opener
 
 scenarios("../../features/tui/agent_port.feature")
 
@@ -71,7 +72,7 @@ def app(tmp_path: Path, monkeypatch):
     src.write_text("@prefix : <https://example.org/o#> .\n", encoding="utf-8")
     opened = OntologyApp(store.load(src), source="o.ttl", path=src)
     monkeypatch.setattr(query, "wait_for_server", lambda _s: True)
-    monkeypatch.setattr(browser, "open_in_browser", lambda _u: True)
+    use_opener(monkeypatch, lambda _u: True)
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
     return opened
 

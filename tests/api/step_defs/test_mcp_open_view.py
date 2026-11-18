@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster.api import SSEBroadcaster, create_app
+from tests.support.link_opener_stub import use_opener
 from tests.support.places_and_dates import (
     CONSTRUCT,
     DATED,
@@ -45,7 +46,7 @@ def world(tmp_path, monkeypatch) -> dict:
         opened.append(url)
         return True
 
-    monkeypatch.setattr("ster.browser.open_in_browser", fake_open)
+    use_opener(monkeypatch, fake_open)
     return {"tmp_path": tmp_path, "host": "127.0.0.1", "opened": opened, "result": None}
 
 

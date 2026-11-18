@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from ster import browser, store
+from ster import store
 from ster.plugins import talk_to_graph
 from ster.tui import query
 from ster.tui.app import OntologyApp
+from tests.support.link_opener_stub import use_opener
 
 ADDRESS = "http://127.0.0.1:8781"
 OPENING = "Opening the agent page…"
@@ -28,7 +29,7 @@ def app(tmp_path, monkeypatch):
     opened.run_worker = lambda fn, **kw: started.append({"fn": fn, **kw})  # type: ignore[method-assign]
     opened.started = started  # type: ignore[attr-defined]
     monkeypatch.setattr(query, WAIT, lambda _s: True)
-    monkeypatch.setattr(browser, "open_in_browser", lambda _u: True)
+    opened.opener = use_opener(monkeypatch, lambda _u: True)  # type: ignore[attr-defined]
     monkeypatch.setattr(talk_to_graph, "page_url", lambda *_a: (ADDRESS, None))
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
     return opened
@@ -66,6 +67,7 @@ def test_the_worker_reports_the_outcome_back_on_the_ui_thread(app):
     assert reported == [
         (app._agent_page_done, (f"Agent page opened in your browser — {ADDRESS}", None))
     ]
+    assert app.opener.labels == ["Agent"]
 
 
 def test_a_failure_in_the_worker_is_reported_not_swallowed(app, monkeypatch):

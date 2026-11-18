@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Final, Literal
 
 from textual.widgets import Tree
 
-from ... import browser
+from ... import link_opener
 from .. import agent
 from ..detail_view import DetailRow
 from ..help_screen import HelpScreen
@@ -156,7 +156,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
         focus = self._focus_target("map", graph, "has nothing on the map")
         url = _query.map_url("", focus)  # empty query → the server builds one
-        if not browser.open_in_browser(url):
+        if not link_opener.current().open(url, "Map"):
             self.notify("Couldn't open a browser for the map.", severity=_WARNING)
             return
         self.notify(f"Map opened in your browser — {url}")
@@ -193,7 +193,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
 
         focus = self._focus_target("timeline", graph, "has no dates")
         url = _query.timeline_url("", focus)  # empty query → the server builds one
-        if not browser.open_in_browser(url):
+        if not link_opener.current().open(url, "Timeline"):
             self.notify("Couldn't open a browser for the timeline.", severity=_WARNING)
             return
         self.notify(f"Timeline opened in your browser — {url}")
@@ -242,7 +242,7 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         address, why = agent.current().page_url(self._path, url, port)
         if address is None:
             return why or "Couldn't start the agent page.", _WARNING
-        if not browser.open_in_browser(address):
+        if not link_opener.current().open(address, "Agent"):
             return "Couldn't open a browser for the agent page.", _WARNING
         return f"Agent page opened in your browser — {address}", None
 

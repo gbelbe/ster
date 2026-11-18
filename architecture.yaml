@@ -73,6 +73,7 @@ layers:
   - name: application
     modules:
       - core
+      - link_opener
       - graph_api
       - graph_source
       - knowledge
@@ -142,7 +143,6 @@ purposes:
 # "Where it is not yet clean" section of docs/architecture/hexagonal-architecture.md.
 known_violations:
   - ster.api -> ster.api_server
-  - ster.api -> ster.browser
   - ster.api -> ster.plugins.query_trace
   - ster.api -> ster.query_trace
   - ster.api -> ster.query_trace.answers
@@ -153,7 +153,6 @@ known_violations:
   - ster.cli -> ster.store
   - ster.cli.__main__ -> ster.compose
   - ster.cli._agent -> ster.api_server
-  - ster.cli._agent -> ster.browser
   - ster.cli._agent -> ster.plugins.talk_to_graph
   - ster.cli._cache_cmd -> ster.store._cache
   - ster.cli._commands_edit -> ster.store
@@ -231,7 +230,6 @@ known_violations:
   - ster.serve_target -> ster.viz_vowl
   - ster.sources -> ster.live_source
   - ster.tui._launch -> ster.sparql_endpoint
-  - ster.tui.app._actions -> ster.browser
   - ster.tui.app._actions -> ster.clipboard
   - ster.tui.app._config -> ster.plugins
   - ster.tui.app._copy_on_select -> ster.clipboard

@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ster.api import SSEBroadcaster, create_app
+from tests.support.link_opener_stub import use_opener
 from tests.support.places_and_dates import (
     CONSTRUCT,
     DATED,
@@ -34,7 +35,7 @@ def opened(monkeypatch) -> list[str]:
         urls.append(url)
         return True
 
-    monkeypatch.setattr("ster.browser.open_in_browser", fake_open)
+    use_opener(monkeypatch, fake_open)
     return urls
 
 

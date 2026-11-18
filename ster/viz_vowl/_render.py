@@ -11,11 +11,11 @@ from __future__ import annotations
 import html as _html
 import urllib.parse
 import urllib.request
-import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
+from .. import link_opener
 from ..model import Taxonomy
 from ..taxonomy_treemap import build_taxonomy_treemap, has_taxonomy
 from ..viz import (
@@ -186,7 +186,9 @@ def open_in_browser(
 
     _url, _port = load_server_config()
     url = f"{_url}:{_port}/"
-    webbrowser.open(url)
+    link_opener.current().open(
+        url, "Graph"
+    )  # the URL is returned either way: the caller can print it
     return url
 
 
@@ -216,5 +218,7 @@ def open_focused_in_browser(
 
     _url, _port = load_server_config()
     url = f"{_url}:{_port}/?root={urllib.parse.quote(root_uri, safe='')}"
-    webbrowser.open(url)
+    link_opener.current().open(
+        url, "Graph"
+    )  # the URL is returned either way: the caller can print it
     return url
