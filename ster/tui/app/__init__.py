@@ -21,7 +21,7 @@ ontology identity, tree events, misc actions, source pane, graph view, SHACL,
 working file), composed
 into the final class right here:
 
-    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, App):
+    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
         ...
 
 This is safe and Textual-native: ``Widget.__init_subclass__`` and
@@ -87,6 +87,7 @@ from ._helpers import (
 from ._lifecycle import _LifecycleMixin
 from ._lint import _LintMixin
 from ._ontology_identity import _OntologyIdentityMixin
+from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
 from ._problems import _ProblemsMixin
 from ._rebuild import _RebuildMixin
@@ -135,6 +136,7 @@ class OntologyApp(
     _GraphMixin,
     _ShaclMixin,
     _WorkingFileMixin,
+    _OpenFilesMixin,
     App,
 ):
     """A modern, themeable ontology browser."""
@@ -327,6 +329,7 @@ class OntologyApp(
         Binding("d", "cycle_theme", "Theme", show=False),  # still works; hint hidden
         Binding("r", "toggle_source", "Source"),
         Binding("R", "refetch", "Re-fetch", show=False),  # SPARQL endpoint sessions
+        Binding("o", "open_files", "Open file"),
         Binding("f", "working_file", "Working file"),
         Binding("comma", "open_config", "Config"),
         Binding("question_mark", "help", "Help"),

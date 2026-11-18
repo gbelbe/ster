@@ -169,6 +169,13 @@ all = [
 also_copy = ["LICENSE", "README.md", "ster"]
 source_paths = ["ster"]
 only_mutate = [
+    "ster/cli/_viewer.py",
+    "ster/tui/app/_open_files.py",
+    "ster/tui/open_files_modal.py",
+    "ster/working_file.py",
+    "ster/tui/open_choice.py",
+    "ster/tui/remembered_context.py",
+    "ster/rdf_files.py",
     "ster/mcp_context.py",
     "ster/mcp_server.py",
     "ster/store/_load_save.py",
@@ -184,6 +191,14 @@ only_mutate = [
     "ster/live_schema.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/cli/unit/test_show_no_file.py",
+    "tests/cli/unit/test_viewer_requires_a_terminal.py",
+    "tests/tui/unit/test_open_files_app.py",
+    "tests/tui_widgets/test_open_files_modal.py",
+    "tests/taxonomy_core/test_working_file_open.py",
+    "tests/tui_widgets/test_open_choice.py",
+    "tests/tui_widgets/test_remembered_context.py",
+    "tests/taxonomy_core/test_rdf_files.py",
     "tests/taxonomy_store/test_context_files.py",
     "tests/taxonomy_store/test_context_load_cache.py",
     "tests/mcp/unit/test_mcp_context.py",

@@ -199,12 +199,15 @@ class EditorLauncher(Protocol):  # noqa: V102  # adapters implement it
 
     def open_file(  # noqa: V105  # adapters implement it
         self,
-        path: Path,
+        path: Path | None,
         source: str | None = None,  # noqa: V107  # the port's signature
         lang: str = "en",  # noqa: V107  # the port's signature
         context: list[Path] | None = None,  # noqa: V107  # the port's signature
     ) -> Taxonomy | None:
         """Edit the file at *path*; the taxonomy as left, None when the file did not load.
+
+        With no *path* the editor asks which files to open; the taxonomy as left carries the file
+        chosen (``file_path``), and None comes back when none was.
 
         *context* names files merged in read-only, so the connected graph is on screen while only
         *path* can be edited.

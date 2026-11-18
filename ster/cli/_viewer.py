@@ -134,6 +134,49 @@ def _is_interactive_terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+def _require_interactive_terminal() -> None:
+    """Refuse, with the reason, to start the viewer where it would spin without end."""
+    if _is_interactive_terminal():
+        return
+    _app.err.print(
+        "[red]The viewer needs an interactive terminal.[/red] "
+        "Run ster directly instead of through a pipe, "
+        "or use a non-interactive command such as [bold]ster show --help[/bold]."
+    )
+    # SystemExit, not typer.Exit: the home-screen loop reads typer.Exit as
+    # "quit", which would turn this refusal back into a successful exit 0.
+    raise SystemExit(ExitCode.USAGE)
+
+
+def open_chooser_if_nothing_to_open(file: Path | None, lang: str, *, print_only: bool) -> bool:
+    """``ster show`` with no file to open: let the person choose in the editor. True when it did.
+
+    Only where a person can answer: a named file, a printing mode or a pipe keep their usual way, which
+    for a missing file is the error that says to pass one.
+    """
+    from . import _file_picker
+
+    if file is not None or print_only or not _is_interactive_terminal():
+        return False
+    if not _file_picker.nothing_to_open():
+        return False
+    _open_viewer_choosing(lang)
+    return True
+
+
+def _open_viewer_choosing(lang: str) -> None:
+    """Open the editor asking which files to open, and handle git on the one that was chosen."""
+    from ..git.manager import GitManager
+    from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
+
+    taxonomy = _editor.current().open_file(None, lang=lang)
+    if taxonomy is None or taxonomy.file_path is None:
+        return
+    chosen = taxonomy.file_path
+    gm = GitManager(chosen, commit_check=SemanticlintCommitCheck())
+    _handle_viewer_git(gm, taxonomy, chosen, None)
+
+
 def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | None = None) -> None:
     """Open the New-TUI for *taxonomy_file* (``ster show``) and handle git on exit.
 
@@ -147,15 +190,7 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     # never exits: the input driver selects on a non-tty stdin that stays readable
     # at EOF, and no quit ever arrives. `ster` in a pipeline hung there until
     # killed, so refuse the launch and say why.
-    if not _is_interactive_terminal():
-        _app.err.print(
-            "[red]The viewer needs an interactive terminal.[/red] "
-            "Run ster directly instead of through a pipe, "
-            "or use a non-interactive command such as [bold]ster show --help[/bold]."
-        )
-        # SystemExit, not typer.Exit: the home-screen loop reads typer.Exit as
-        # "quit", which would turn this refusal back into a successful exit 0.
-        raise SystemExit(ExitCode.USAGE)
+    _require_interactive_terminal()
 
     _prewarm_lint(taxonomy_file)
     pre_hash = store.file_hash(taxonomy_file) if _state.converted_from else ""

@@ -90,3 +90,12 @@ def test_a_typed_subfolder_path_picks_its_file(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     files = [tmp_path / "gear.ttl", tmp_path / "vocab" / "gear.ttl"]
     assert _resolve_picker_name_choice("vocab/gear.ttl", files) == tmp_path / "vocab" / "gear.ttl"
+
+
+def test_the_discovery_uses_the_suffixes_and_listing_of_ster_rdf_files() -> None:
+    """The move to ``ster.rdf_files`` left the old import path answering the same thing."""
+    from ster import rdf_files
+    from ster.cli import _discovery
+
+    assert _discovery.RDF_SUFFIXES is rdf_files.RDF_SUFFIXES
+    assert _discovery.rdf_files_in is rdf_files.rdf_files_in

@@ -14,18 +14,10 @@ of this project. Some folders are never searched at all: hidden ones (``.git``,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Final
 
-RDF_SUFFIXES: Final = frozenset({".ttl", ".rdf", ".jsonld", ".owl", ".n3", ".trig", ".nt"})
-_NEVER_SEARCHED: Final = frozenset({"node_modules", "__pycache__"})
+from ..rdf_files import RDF_SUFFIXES, is_searchable_folder, rdf_files_in
 
-
-def _rdf_files_in(folder: Path) -> list[Path]:
-    try:
-        entries = list(folder.iterdir())
-    except OSError:
-        return []
-    return [path for path in entries if path.is_file() and path.suffix.lower() in RDF_SUFFIXES]
+__all__ = ["RDF_SUFFIXES", "discover_rdf_files", "shown", "subfolder_rdf_files"]
 
 
 def _searchable_subfolders(root: Path) -> list[Path]:
@@ -33,21 +25,17 @@ def _searchable_subfolders(root: Path) -> list[Path]:
         entries = list(root.iterdir())
     except OSError:
         return []
-    return sorted(
-        path
-        for path in entries
-        if path.is_dir() and not path.name.startswith(".") and path.name not in _NEVER_SEARCHED
-    )
+    return sorted(path for path in entries if is_searchable_folder(path))
 
 
 def subfolder_rdf_files(root: Path) -> list[Path]:
     """The RDF files exactly one level below *root*, in folders ster searches."""
-    return sorted(path for folder in _searchable_subfolders(root) for path in _rdf_files_in(folder))
+    return sorted(path for folder in _searchable_subfolders(root) for path in rdf_files_in(folder))
 
 
 def discover_rdf_files(root: Path, *, include_subfolders: bool = False) -> list[Path]:
     """*root*'s RDF files, then — when asked — those one level down; each list sorted."""
-    top = sorted(_rdf_files_in(root))
+    top = sorted(rdf_files_in(root))
     return top + subfolder_rdf_files(root) if include_subfolders else top
 
 

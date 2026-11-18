@@ -91,6 +91,8 @@ def cmd_show(  # noqa: PLR0913  # NOSONAR - every CLI option is a parameter; the
             (timeout, user, password_stdin),
         )
         return
+    if _viewer.open_chooser_if_nothing_to_open(file, lang, print_only=handles or plain):
+        return
     taxonomy_file = _file_picker._resolve_file(file)
     # The interactive viewer diagnoses an unreadable file itself, in a modal that
     # can also apply the fix; only the printing paths need the text report.

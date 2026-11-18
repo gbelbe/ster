@@ -16,7 +16,7 @@ class TuiEditor:
 
     def open_file(
         self,
-        path: Path,
+        path: Path | None,
         source: str | None = None,
         lang: str = "en",
         context: list[Path] | None = None,

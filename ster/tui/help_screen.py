@@ -52,6 +52,7 @@ _HELP = """\
   Details      facts + actions for the selected entity
 
 [bold]App[/bold]
+  o            open files — pick one to edit, more to see read-only beside it
   e / c        expand / collapse the whole tree
   d            cycle theme  (/ → "Change theme" previews them all)
   ?            this help

@@ -50,6 +50,15 @@ def _save_session(path: Path) -> None:
     _session_cache_path().write_text(json.dumps({"file": str(path.resolve())}))
 
 
+def nothing_to_open() -> bool:
+    """True when :func:`_resolve_file` would find no file: none named, remembered or in this folder."""
+    return (
+        _state.session_file is None
+        and _load_session() is None
+        and not discover_rdf_files(Path.cwd())
+    )
+
+
 def _resolve_file(path: Path | None) -> Path:
     """Return the taxonomy file to operate on.
 

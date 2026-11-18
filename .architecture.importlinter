@@ -15,6 +15,7 @@ layers =
 exhaustive = true
 exhaustive_ignores =
     paths
+    rdf_files
     ask
     dependencies
     branding

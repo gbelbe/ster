@@ -12,6 +12,8 @@ import pytest
 
 from ster import cli
 
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
+
 USAGE_EXIT = (
     2  # a CI step running the viewer by mistake must fail, not succeed having shown nothing
 )
@@ -31,7 +33,12 @@ def test_the_viewer_is_skipped_without_a_terminal(tmp_path, monkeypatch, capsys)
     assert exited.value.code == USAGE_EXIT
 
     assert not launched, "the TUI must not run its event loop without a tty"
-    assert "terminal" in capsys.readouterr().err.lower()  # a refusal belongs on stderr
+    captured = capsys.readouterr()
+    assert captured.out == ""  # a refusal belongs on stderr
+    assert " ".join(captured.err.split()) == (
+        "The viewer needs an interactive terminal. Run ster directly instead of through a pipe, "
+        "or use a non-interactive command such as ster show --help."
+    )
 
 
 def test_a_real_terminal_still_opens_the_viewer(tmp_path, monkeypatch):

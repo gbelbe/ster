@@ -31,10 +31,11 @@ relations:
   - /driven/sparql-presets-py.md
   - /driving/nav.md
   - /shared/init-py.md
+  - /shared/rdf-files-py.md
   - /shared/version-py.md
 ---
 # tui
 
 ``ster.tui`` — the Textual ontology browser & editor (the "New-TUI").
 
-Imports: [core](../application/core.md), [diagnosis](../application/diagnosis-py.md), [graph_layout](../application/graph-layout-py.md), [graph_origin](../application/graph-origin-py.md), [project](../application/project-py.md), [provenance](../application/provenance-py.md), [sparql_types](../application/sparql-types-py.md), [working_file](../application/working-file-py.md), [annotation_properties](../domain/annotation-properties-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [source_lines](../domain/source-lines-py.md), [workspace](../domain/workspace-py.md), [browser](../driven/browser-py.md), [clipboard](../driven/clipboard-py.md), [entity_source](../driven/entity-source-py.md), [plugins](../driven/plugins.md), [query_trace](../driven/query-trace.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [sparql_presets](../driven/sparql-presets-py.md), [nav](nav.md), [__init__](../shared/init-py.md), [_version](../shared/version-py.md).
+Imports: [core](../application/core.md), [diagnosis](../application/diagnosis-py.md), [graph_layout](../application/graph-layout-py.md), [graph_origin](../application/graph-origin-py.md), [project](../application/project-py.md), [provenance](../application/provenance-py.md), [sparql_types](../application/sparql-types-py.md), [working_file](../application/working-file-py.md), [annotation_properties](../domain/annotation-properties-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [source_lines](../domain/source-lines-py.md), [workspace](../domain/workspace-py.md), [browser](../driven/browser-py.md), [clipboard](../driven/clipboard-py.md), [entity_source](../driven/entity-source-py.md), [plugins](../driven/plugins.md), [query_trace](../driven/query-trace.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [sparql_presets](../driven/sparql-presets-py.md), [nav](nav.md), [__init__](../shared/init-py.md), [rdf_files](../shared/rdf-files-py.md), [_version](../shared/version-py.md).

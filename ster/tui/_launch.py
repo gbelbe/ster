@@ -39,12 +39,14 @@ def launch(
 
 
 def launch_file(
-    path: str | Path,
+    path: str | Path | None,
     source: str | None = None,
     lang: str = "en",
     context: list[Path] | None = None,
 ) -> Taxonomy | None:
     """Open one Textual app that loads *path* and then becomes the browser.
+
+    With no *path* the app asks which files to open before it loads anything.
 
     *context* names files merged in read-only, so the connected graph is visible
     while only *path* stays editable.
@@ -52,10 +54,10 @@ def launch_file(
     from ._run import run_app
     from .app import OntologyApp
 
-    path = Path(path)
+    path = Path(path) if path is not None else None
     app = OntologyApp(
         None,
-        source=source or path.name,
+        source=source or (path.name if path is not None else "ontology"),
         lang=lang,
         path=path,
         progressive_startup=True,

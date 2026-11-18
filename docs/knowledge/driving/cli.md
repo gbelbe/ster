@@ -34,10 +34,11 @@ relations:
   - /shared/dependencies-py.md
   - /shared/init-py.md
   - /shared/paths-py.md
+  - /shared/rdf-files-py.md
   - /shared/version-py.md
 ---
 # cli
 
 Typer CLI — load, operate, save pattern for every mutating command.
 
-Imports: [core](../application/core.md), [graph_layout](../application/graph-layout-py.md), [project](../application/project-py.md), [viz_kit](../application/viz-kit.md), [compose](../composition/compose-py.md), [exceptions](../domain/exceptions-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [validator](../domain/validator-py.md), [workspace](../domain/workspace-py.md), [api_server](../driven/api-server-py.md), [browser](../driven/browser-py.md), [clipboard](../driven/clipboard-py.md), [endpoint_cache](../driven/endpoint-cache-py.md), [endpoint_credentials](../driven/endpoint-credentials-py.md), [endpoint_probe](../driven/endpoint-probe-py.md), [git](../driven/git.md), [plugins](../driven/plugins.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [store](../driven/store.md), [viz_vowl](../driven/viz-vowl.md), [display](display-py.md), [init_ci](init-ci-py.md), [ask](../shared/ask-py.md), [dependencies](../shared/dependencies-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [_version](../shared/version-py.md).
+Imports: [core](../application/core.md), [graph_layout](../application/graph-layout-py.md), [project](../application/project-py.md), [viz_kit](../application/viz-kit.md), [compose](../composition/compose-py.md), [exceptions](../domain/exceptions-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [validator](../domain/validator-py.md), [workspace](../domain/workspace-py.md), [api_server](../driven/api-server-py.md), [browser](../driven/browser-py.md), [clipboard](../driven/clipboard-py.md), [endpoint_cache](../driven/endpoint-cache-py.md), [endpoint_credentials](../driven/endpoint-credentials-py.md), [endpoint_probe](../driven/endpoint-probe-py.md), [git](../driven/git.md), [plugins](../driven/plugins.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [store](../driven/store.md), [viz_vowl](../driven/viz-vowl.md), [display](display-py.md), [init_ci](init-ci-py.md), [ask](../shared/ask-py.md), [dependencies](../shared/dependencies-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [rdf_files](../shared/rdf-files-py.md), [_version](../shared/version-py.md).

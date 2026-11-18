@@ -81,7 +81,7 @@ class StaticHeader(Header):
 class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attributes  # noqa: V102  # the app's whole startup state, set in one place
     """Mixin: app startup/shutdown lifecycle: __init__ state setup, progressive taxonomy loading (background workers), tree/browser initialization staging, and mount/unmount hooks."""
 
-    def __init__(  # noqa: PLR0913, PLR0915  # the app's whole startup state, set in one place
+    def __init__(  # noqa: PLR0913  # the constructor's own arguments, passed through
         self,
         taxonomy: Taxonomy | None,
         source: str = "ontology",
@@ -92,6 +92,22 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         loader: SourceLoader | None = None,
     ) -> None:
         super().__init__()
+        self._init_loading_state(taxonomy, path, progressive_startup, context, loader)
+        self._init_model_state(taxonomy, source, lang, path)
+        self._init_view_state()
+        self._init_lint_state()
+        self._init_row_menu_state()
+        self._init_save_state()
+
+    def _init_loading_state(
+        self,
+        taxonomy: Taxonomy | None,
+        path: Path | None,
+        progressive_startup: bool,
+        context: list[Path] | None,
+        loader: SourceLoader | None,
+    ) -> None:
+        """Where the model comes from, and how far loading has got."""
         # Where the model comes from when it is not a file (a SPARQL endpoint): called
         # off the UI thread, with a progress callback, and re-called by "re-fetch".
         self._loader = loader
@@ -102,7 +118,9 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._context_files = context
         self._progressive_startup = progressive_startup or taxonomy is None
         self._loading = self._progressive_startup
-        self._loading_from_file = taxonomy is None
+        # Nothing to read and nowhere to read it from: the person is asked which file to open.
+        self._needs_file = taxonomy is None and path is None and loader is None
+        self._loading_from_file = taxonomy is None and not self._needs_file
         self._loading_spinner_frame = 0
         self._opening_agent = False
         self._loading_spinner_ticks = 0
@@ -112,15 +130,21 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._browser_mounted = False
         self._loaded_successfully = taxonomy is not None
         self._browser_ready = False  # overview shown + first lint computed + tree recoloured
+
+    def _init_model_state(
+        self,
+        taxonomy: Taxonomy | None,
+        source: str,
+        lang: str,
+        path: Path | None,
+    ) -> None:
+        """The theme, the model, and what is configured for the file."""
         self.register_theme(STER_THEME)  # available alongside every built-in theme
         from ster.nav.prefs import _load_prefs
 
         self.theme = _load_prefs().get("theme") or "solarized-light"  # saved pref, else default
         self.tax = taxonomy or Taxonomy()
-        if path is not None:
-            from ster.nav.prefs import _load_lang_pref
-
-            lang = _load_lang_pref(path) or lang  # restore the saved display language
+        lang = self._lang_for(path, lang)
         self.lang = lang
         self.source = source
         self._path = path
@@ -128,6 +152,9 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self.metadata_props = self._load_metadata_props()  # ontology-metadata catalog
         self.entity_metadata_props = self._load_entity_metadata_props()  # entity-metadata catalog
         self._configure_taxonomy_state(taxonomy, path, lang)
+
+    def _init_view_state(self) -> None:
+        """The tree, the detail pane and the panes around them."""
         self._uri_nodes: dict[str, TreeNode] = {}
         self._deferred_individuals: dict[int, tuple[TreeNode, list[str]]] = {}
         self._deferred_tree_nodes: dict[int, tuple[TreeNode, str, bool]] = {}
@@ -158,6 +185,9 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._pending_show: tuple | None = None  # a detail draw waiting for the cursor to stop
         self._show_timer = None
         self._last_highlight = 0.0
+
+    def _init_lint_state(self) -> None:
+        """The semanticlint result and the indexes read from it."""
         # Semanticlint result (counts, issues) + a uri→worst-severity index for O(1)
         # per-entity lookups (icon colours, detail annotations). Recomputed in the
         # background after edits when the plugin is active.
@@ -169,11 +199,17 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._lint_detail_on = False  # cached (plugin + 'detail' feature on)
         self._lint_quality_on = False  # cached (plugin + 'quality_block' feature on)
         self._overview_quality_on = True  # overview Quality & Coverage group visible
+
+    def _init_row_menu_state(self) -> None:
+        """The detail row whose menu is open."""
         # The value row whose Edit/Delete submenu is open (set while it is shown).
         self._row_menu_field: DetailField | None = None
         self._row_menu_delete: DetailField | None = None
         self._row_menu_goto: str | None = None  # nav target for the row menu's "Go to" item
         self._row_menu_origin: Widget | None = None  # row to refocus after the submenu
+
+    def _init_save_state(self) -> None:
+        """Background saving, the busy indicator and the focus to restore."""
         # Persist off the UI thread (the slow part of an edit); the lock serialises writes
         # and each save writes the latest authority, so the disk converges to it.
         self._save_lock = threading.Lock()
@@ -187,6 +223,15 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._pending_focus_key: str | None = None
         # A scan-on-open fix ran under the Problems modal; rebuild the panes on close.
         self._dirty_after_fix = False
+
+    @staticmethod
+    def _lang_for(path: Path | None, lang: str) -> str:
+        """The display language saved for *path*, else *lang*."""
+        if path is None:
+            return lang
+        from ster.nav.prefs import _load_lang_pref
+
+        return _load_lang_pref(path) or lang
 
     def _configure_taxonomy_state(
         self, taxonomy: Taxonomy | None, path: Path | None, lang: str
@@ -565,21 +610,31 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         # would spend the header's width saying the same thing twice, and the
         # chip is the copy that can be acted on.
         self.title = f"STER version {_version}"
-        self.sub_title = ""
         self._refresh_working_file_chip()
-        if self._progressive_startup:
-            self._loading_spinner_timer = self.set_interval(0.12, self._advance_loading_spinner)
+        if self._needs_file:
+            self._ask_for_file()
+            return
+        self._start_spinner()
         if self._loading_from_file:
-            self.run_worker(
-                self._load_taxonomy_worker,
-                thread=True,
-                exclusive=True,
-                group="taxonomy-load",
-                name="ster-taxonomy-load",
-            )
+            self._start_load_worker()
             return
         self._mount_browser()
         self._initialize_browser()
+
+    def _start_spinner(self) -> None:
+        """Animate the loading screen, when this session loads progressively."""
+        if self._progressive_startup:
+            self._loading_spinner_timer = self.set_interval(0.12, self._advance_loading_spinner)
+
+    def _start_load_worker(self) -> None:
+        """Read the source off the UI thread; ``_finish_loading`` takes over when it is read."""
+        self.run_worker(
+            self._load_taxonomy_worker,
+            thread=True,
+            exclusive=True,
+            group="taxonomy-load",
+            name="ster-taxonomy-load",
+        )
 
     def _initial_show(self) -> None:
         """First paint: the overview, then the lint-coloured tree."""

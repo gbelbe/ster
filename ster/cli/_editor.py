@@ -21,7 +21,7 @@ class NoEditor:
 
     def open_file(
         self,
-        _path: Path,
+        _path: Path | None,
         _source: str | None = None,
         _lang: str = "en",
         _context: list[Path] | None = None,

@@ -28,6 +28,7 @@ __all__ = [
     "SwitchOutcome",
     "UnknownWorkingFile",
     "WorkingFileError",
+    "open_session",
     "switch",
     "switch_roles",
 ]
@@ -47,7 +48,7 @@ class UnknownWorkingFile(WorkingFileError):
 
 
 class MissingWorkingFile(WorkingFileError):
-    """The chosen file is open in the session but no longer on disk.
+    """A file the session was asked to use is not on disk.
 
     Worth its own type: the session is not confused about which files it has,
     the file was deleted or moved underneath it, and the fix the user needs to
@@ -125,6 +126,31 @@ def switch(
     if chosen == current:
         return SwitchOutcome(editable, context, reloaded=False)
 
+    flush()
+    taxonomy = load(editable, context)
+    apply(taxonomy, editable, context)
+    return SwitchOutcome(editable, context, reloaded=True)
+
+
+def open_session(
+    editable: Path,
+    context: list[Path],
+    *,
+    flush: Callable[[], None],
+    load: Callable[[Path, list[Path]], object],
+    apply: _Apply,
+) -> SwitchOutcome:
+    """Open *editable* with read-only *context* in place of whatever is open.
+
+    Unlike :func:`switch`, the files need not be open already: this is how a
+    person who picks files in the chooser changes the whole session. The same
+    order holds, for the same reasons: every file is checked before anything
+    is flushed or parsed, a pending edit is flushed before the roles move,
+    and the new model is loaded before it replaces the old one.
+    """
+    for path in (editable, *context):
+        if not path.exists():
+            raise MissingWorkingFile(f"{path} is no longer on disk")
     flush()
     taxonomy = load(editable, context)
     apply(taxonomy, editable, context)

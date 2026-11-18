@@ -8,6 +8,7 @@ the UI thread, and repainting what the new roles changed.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -117,24 +118,35 @@ class _WorkingFileMixin(_AppState):
     def _switch_worker(self, chosen: Path) -> None:
         """Run the switch off the UI thread, marshalling every effect back onto it."""
         assert self._path is not None
-        try:
-            switch(
+        self._change_session(
+            partial(
+                switch,
                 chosen,
                 current=self._path,
                 loaded=self.loaded_files(),
                 flush=self._flush_save,
                 load=self._load_for_switch,
                 apply=self._apply_from_worker,
-            )
+            ),
+            done=f"Working file is now {chosen.name}.",
+            failed=f"Could not read {chosen.name}",
+        )
+
+    def _change_session(self, change: Callable[[], object], done: str, failed: str) -> None:
+        """Run *change* (a session change) on a worker thread and tell the person how it went.
+
+        A refusal is reported as it is worded; any other failure, a parse error above all, is
+        reported after *failed* and must not kill the editor.
+        """
+        try:
+            change()
         except WorkingFileError as exc:
             self.call_from_thread(self._notify_switch, str(exc), failed=True)
             return
         except Exception as exc:  # noqa: BLE001 — a parse error must not kill the editor
-            self.call_from_thread(
-                self._notify_switch, f"Could not read {chosen.name}: {exc}", failed=True
-            )
+            self.call_from_thread(self._notify_switch, f"{failed}: {exc}", failed=True)
             return
-        self.call_from_thread(self._notify_switch, f"Working file is now {chosen.name}.")
+        self.call_from_thread(self._notify_switch, done)
 
     def _notify_switch(self, message: str, *, failed: bool = False) -> None:
         severity = _LIT_WARNING if failed else "information"
