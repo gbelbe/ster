@@ -29,6 +29,7 @@ layers:
         - help
         - wizard
         - init_ci
+        - desktop
     - name: driven
       modules:
         - store

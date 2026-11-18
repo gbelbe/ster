@@ -169,6 +169,7 @@ all = [
 also_copy = ["LICENSE", "README.md", "ster"]
 source_paths = ["ster"]
 only_mutate = [
+    "ster/desktop/tabs.py",
     "ster/cli/_viewer.py",
     "ster/tui/app/_open_files.py",
     "ster/tui/open_files_modal.py",
@@ -191,6 +192,8 @@ only_mutate = [
     "ster/live_schema.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/desktop/test_tabs.py",
+    "tests/desktop/step_defs/test_tabs.py",
     "tests/cli/unit/test_show_no_file.py",
     "tests/cli/unit/test_viewer_requires_a_terminal.py",
     "tests/tui/unit/test_open_files_app.py",
@@ -785,7 +788,7 @@ name = "a brick's tests import no other brick's tests"
 type = "independence"
 modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.desktop", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
 ]
 
 [[tool.importlinter.contracts]]
@@ -793,7 +796,7 @@ name = "no brick's tests import the root conftest"
 type = "forbidden"
 source_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor", "tests.support",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.desktop", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor", "tests.support",
 ]
 forbidden_modules = ["tests.conftest"]
 
@@ -803,7 +806,7 @@ type = "forbidden"
 source_modules = ["tests.support"]
 forbidden_modules = [
     "tests.taxonomy_core", "tests.taxonomy_store", "tests.viz", "tests.query", "tests.endpoint",
-    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
+    "tests.git", "tests.live", "tests.layout", "tests.tooling", "tests.graph_api", "tests.graph_http", "tests.nav", "tests.plugins", "tests.desktop", "tests.tui_widgets", "tests.server", "tests.tui", "tests.cli", "tests.api", "tests.mcp", "tests.editor",
 ]
 
 # What a brick's tests may load of ster: no adapter, so a change in the web server, the terminal editor, the
@@ -828,6 +831,7 @@ paths = [
     "tests/features",
     "tests/api/step_defs",
     "tests/cli/step_defs",
+    "tests/desktop/step_defs",
     "tests/editor/step_defs",
     "tests/git/step_defs",
     "tests/mcp/step_defs",

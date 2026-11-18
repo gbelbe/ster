@@ -6,6 +6,7 @@ May import the layers after it: application, domain. `architecture.yaml` lists t
 
 - [api](api-py.md): FastAPI application for the ster ontology REST API.
 - [cli](cli.md): Typer CLI — load, operate, save pattern for every mutating command.
+- [desktop](desktop.md): The desktop app: ster in a window of its own, with the views it opens as tabs.
 - [display](display-py.md): Rich-based display layer — returns renderables, no direct console.print calls.
 - [graph_http](graph-http.md): The HTTP adapter of the query side: the part that may import FastAPI.
 - [help](help-py.md): Help text for ster — used by the TUI welcome screen and the README.
