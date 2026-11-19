@@ -271,6 +271,7 @@ pytest_add_cli_args_test_selection = [
 [project.scripts]
 ster = "ster.compose:main"
 ster-trace = "ster.query_trace.cli:main"
+ster-query = "ster.compose_query:main"
 
 # A viz tool declares itself here; the server loads every installed one (ster/viz_discovery.py).
 [project.entry-points."ster.viz_tools"]

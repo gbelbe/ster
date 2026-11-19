@@ -387,8 +387,18 @@ def serve_endpoint(source: Any, host: str | None = None, port: int | None = None
     serve_target(EndpointTarget(source), host, port)
 
 
-def serve_target(target: ServeTarget, host: str | None = None, port: int | None = None) -> None:
-    """Start the server on *target*: the one start-up that a file and an endpoint share."""
+def serve_target(
+    target: ServeTarget,
+    host: str | None = None,
+    port: int | None = None,
+    *,
+    token: str | None = None,
+) -> None:
+    """Start the server on *target*: the one start-up that a file and an endpoint share.
+
+    *token* is the bearer token to require; without one the persisted token is used (and created if absent). A
+    token that is given is the caller's: it is neither written to the home folder nor printed here.
+    """
     import uvicorn  # deferred — only available when ster[api] is installed
 
     web = server_app.current()
@@ -399,7 +409,8 @@ def serve_target(target: ServeTarget, host: str | None = None, port: int | None 
     _host = host if host is not None else cfg_url.split("://", 1)[-1]
     _port = port if port is not None else cfg_port
 
-    token = _load_or_create_token()
+    given = token is not None
+    token = token if token is not None else _load_or_create_token()
     taxonomy = target.load()
     broadcaster = web.broadcaster()
 
@@ -440,7 +451,10 @@ def serve_target(target: ServeTarget, host: str | None = None, port: int | None 
     print(f"  URL  : {_local_prefix}{_host}:{_port}/")
     print(f"  Docs : {_local_prefix}{_host}:{_port}/docs")
     print(f"  MCP  : {_local_prefix}{_host}:{_port}/mcp   (read-only ontology context)")
-    print(f"  Token: {token}")
-    print(f"  (token persisted at {token_file()})\n")
+    if given:
+        print()
+    else:
+        print(f"  Token: {token}")
+        print(f"  (token persisted at {token_file()})\n")
 
     uvicorn.run(app, host=_host, port=_port, log_level="warning")

@@ -5,4 +5,5 @@ The composition root. `compose.wire()` names the concrete adapters and installs 
 May import the layers after it: driving, driven, application, domain. `architecture.yaml` lists the breaches that remain; `docs/architecture/overview.md` is generated from it.
 
 - [compose](compose-py.md): The composition root of ``ster``: the one place that names a concrete adapter and hands it to a front-end.
+- [compose_query](compose-query-py.md): The composition root of ster-query: an MCP server and an API over one SPARQL endpoint, configured by flags or the environment.
 - [__main__](main-py.md): Entry point of `python -m ster`: it calls `compose.main`, which wires the application and starts the command line.

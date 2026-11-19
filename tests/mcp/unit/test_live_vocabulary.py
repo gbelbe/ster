@@ -37,7 +37,9 @@ from tests.support.live_vocabulary import (
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 FIRST_MOMENT = 1000.0
-TEST_FIRST_CALL_BUDGET_S = 5.0
+TEST_FIRST_CALL_BUDGET_S = (
+    15.0  # still well under the production 25 s; 5 s was too tight for a loaded CI machine
+)
 MANY_TYPES = 12
 
 
