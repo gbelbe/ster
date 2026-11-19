@@ -113,3 +113,46 @@ def test_an_address_that_is_not_local_is_ignored(monkeypatch) -> None:
     compose.wire()
 
     assert isinstance(link_opener.current(), SystemBrowser)
+
+
+def _desktop_command(monkeypatch) -> tuple:
+    """`ster desktop` on a throwaway app, with the app's run replaced; returns (the CLI app, what run was given)."""
+    import typer
+
+    from ster import desktop_app
+
+    runs: list = []
+    monkeypatch.setattr(desktop_app, "run", lambda folder, window: runs.append((folder, window)))
+    app = typer.Typer()
+    app.command("other")(lambda: None)
+    compose.register_desktop(app)
+    return app, runs
+
+
+def test_ster_desktop_with_no_window_only_says_where_the_page_is(monkeypatch, tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from ster.desktop import launcher
+
+    app, runs = _desktop_command(monkeypatch)
+
+    result = CliRunner().invoke(app, ["desktop", str(tmp_path), "--no-window"])
+
+    assert result.exit_code == 0
+    assert runs[0][0] == tmp_path
+    assert isinstance(runs[0][1], launcher.AddressOnly)
+
+
+def test_ster_desktop_opens_a_native_window_on_the_home_folder_by_default(monkeypatch) -> None:
+    from pathlib import Path
+
+    from typer.testing import CliRunner
+
+    from ster.desktop.window import NativeWindow
+
+    app, runs = _desktop_command(monkeypatch)
+
+    CliRunner().invoke(app, ["desktop"])
+
+    assert runs[0][0] == Path.home()
+    assert isinstance(runs[0][1], NativeWindow)

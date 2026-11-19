@@ -9,6 +9,10 @@ the terminal UI, builds its own root and does not import this one.
 from __future__ import annotations
 
 import os
+from functools import partial
+from pathlib import Path
+
+import typer
 
 from . import host_link, link_opener
 from .browser import SystemBrowser
@@ -80,9 +84,36 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
         install_server_app(load_server_app)
 
 
+def register_desktop(app: typer.Typer) -> None:
+    """Add ``ster desktop`` to the command line: the one place the command line learns of the desktop."""
+
+    @app.command("desktop")  # noqa: V103  # Typer calls it
+    def cmd_desktop(
+        folder: Path = typer.Argument(
+            Path("~"), help="The folder to start in (default: your home folder)."
+        ),
+        no_window: bool = typer.Option(
+            False, "--no-window", help="Serve the page without opening a window."
+        ),
+    ) -> None:
+        """Open ster in a window of its own, with graph, map, timeline and agent views as tabs."""
+        from . import desktop_app  # noqa: PLC0415  # the desktop and its optional extra load only when asked for
+        from .desktop import launcher  # noqa: PLC0415
+        from .desktop.window import NativeWindow  # noqa: PLC0415
+
+        window = (
+            launcher.AddressOnly(partial(print, flush=True), launcher.forever)
+            if no_window
+            else NativeWindow()
+        )
+        desktop_app.run(folder.expanduser(), window)
+
+
 def main() -> None:
     """Entry point of the ``ster`` command: wire the adapters, then run the command line."""
+    from .cli import app
     from .cli import main as run
 
     wire()
+    register_desktop(app)
     run()

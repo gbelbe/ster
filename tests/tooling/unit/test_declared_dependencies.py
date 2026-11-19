@@ -23,9 +23,11 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[3]
 _SOURCE = _ROOT / "ster"
-# Extras that are plugin dependencies: not core, so not in [project].dependencies,
+# Extras that are plugin (or, for desktop, front-end) dependencies: not core, so not in [project].dependencies,
 # but imported by the code that only runs once the plugin is active.
-_OPTIONAL_PLUGIN_EXTRAS = ("semanticlint", "rdfdiff")
+_OPTIONAL_PLUGIN_EXTRAS = ("semanticlint", "rdfdiff", "desktop")
+# A module whose distribution has another name, for an extra the test environment does not install.
+_DISTRIBUTION_OF = {"webview": "pywebview"}
 
 
 def _normalise(name: str) -> str:
@@ -82,7 +84,9 @@ def _undeclared_third_party_imports() -> dict[str, str]:
     for module, origin in _imported_top_level_modules().items():
         if module in shipped or module in sys.stdlib_module_names:
             continue
-        distributions = {_normalise(d) for d in owners.get(module, [module])}
+        distributions = {
+            _normalise(d) for d in owners.get(module, [_DISTRIBUTION_OF.get(module, module)])
+        }
         if not distributions & declared:
             missing[module] = origin
     return missing

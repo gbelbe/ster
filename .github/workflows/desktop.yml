@@ -1,0 +1,112 @@
+name: Desktop app
+
+# Builds the ster desktop app for macOS and Windows with PyInstaller (packaging/ster-desktop.spec), runs it once
+# as a smoke test (it must serve its page and its terminal UI), and keeps the result:
+#   - by hand (Actions > Desktop app > Run workflow): the zips are a workflow artifact, for trying a branch;
+#   - on a version tag: the zips are also attached to that tag's GitHub release.
+# The apps are not signed. macOS Gatekeeper and Windows SmartScreen ask for a confirmation the first time
+# (the job summary says how).
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/desktop.yml"
+      - "packaging/**"
+      - "ster/desktop/**"
+      - "ster/desktop_app.py"
+      - "pyproject.toml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The version the desktop dependencies (pywebview's native backends) are built and tried on.
+  UV_PYTHON: "3.12"
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            smoke: dist/ster.app/Contents/MacOS/ster
+            zip: ditto -c -k --keepParent dist/ster.app ster-macos.zip
+            archive: ster-macos.zip
+          - name: Windows
+            os: windows-latest
+            smoke: dist/ster/ster-console.exe
+            zip: 7z a -tzip ster-windows.zip ./dist/ster
+            archive: ster-windows.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Build the app
+        shell: bash
+        run: uv run --extra desktop --with pyinstaller pyinstaller packaging/ster-desktop.spec --noconfirm
+
+      - name: Smoke test the built app
+        shell: bash
+        timeout-minutes: 3
+        run: ${{ matrix.smoke }} --smoke
+
+      - name: Zip it
+        shell: bash
+        run: ${{ matrix.zip }}
+
+      - name: Keep the zip
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ster-${{ matrix.name }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
+
+      - name: Say how to open it
+        shell: bash
+        run: |
+          {
+            echo "### ster for ${{ matrix.name }}: \`${{ matrix.archive }}\`"
+            echo "Download it from this run's artifacts (or the release, for a tag), unzip it, open it."
+            echo "It is not signed. macOS: right-click ster.app, Open, Open; or \`xattr -dr com.apple.quarantine ster.app\`."
+            echo "Windows: SmartScreen, More info, Run anyway. The WebView2 runtime must be installed (it is on Windows 11)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  attach:
+    name: Attach to the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # uploads files to the tag's GitHub release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: apps
+          merge-multiple: true
+
+      - name: Attach the zips to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # ci.yml creates the release for a fresh tag; wait for it instead of racing it.
+          for _ in $(seq 1 40); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 15
+          done
+          gh release upload "$TAG" apps/*.zip --clobber
