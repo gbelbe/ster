@@ -1,0 +1,19 @@
+# What the image build must not send: history, caches, the tests and every local environment.
+.git
+.github
+.venv
+node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.mutmut-cache
+mutants
+tests
+docs
+kai-extension
+scripts
+.ster
+*.ttl
+coverage.xml
+craftcov*

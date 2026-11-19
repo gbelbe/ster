@@ -1,0 +1,29 @@
+# Try ster-query beside a local Oxigraph store:
+#   docker compose -f deploy/ster-query.compose.example.yml up --build
+# then point an MCP client at http://localhost:8080/mcp with the header "Authorization: Bearer dev-token".
+# Load some data first, e.g.:  curl -X POST -H 'Content-Type: text/turtle' --data-binary @data.ttl http://localhost:7878/store
+services:
+  oxigraph:
+    image: ghcr.io/oxigraph/oxigraph:latest
+    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
+    volumes:
+      - oxigraph-data:/data
+    ports:
+      - "7878:7878"
+
+  ster-query:
+    build:
+      context: ..
+      dockerfile: deploy/ster-query.Dockerfile
+      args:
+        STER_VERSION: "0.0.0"
+    environment:
+      STER_ENDPOINT: http://oxigraph:7878/query
+      STER_TOKEN: dev-token            # a real deployment takes it from a secret store, not from this file
+    ports:
+      - "8080:8080"
+    depends_on:
+      - oxigraph
+
+volumes:
+  oxigraph-data:
