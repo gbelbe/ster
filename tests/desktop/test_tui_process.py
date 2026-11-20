@@ -9,6 +9,7 @@ from ster.desktop.tui_process import TuiDidNotStart
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 
+MANY = 5
 OPEN_URL = "http://127.0.0.1:1/secret/open"
 LINKS = {"STER_OPEN_URL": OPEN_URL}
 SERVE = ("the-program", "--serve-tui")
@@ -106,14 +107,14 @@ def test_a_child_that_never_answers_is_reported_and_stopped(spawn, monkeypatch, 
 def test_a_free_port_is_one_that_can_be_listened_on() -> None:
     import socket
 
-    port = tui_process.free_port()
+    port = tui_process.free_ports(1)[0]
 
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", port))
 
 
 def test_nothing_listening_means_not_answering() -> None:
-    assert tui_process._answers(f"http://127.0.0.1:{tui_process.free_port()}") is False
+    assert tui_process._answers(f"http://127.0.0.1:{tui_process.free_ports(1)[0]}") is False
 
 
 def test_a_listening_server_answers() -> None:
@@ -206,3 +207,24 @@ def test_a_refused_connection_is_not_an_answer(monkeypatch) -> None:
     monkeypatch.setattr(tui_process.urllib.request, "urlopen", refuse)
 
     assert tui_process._answers("http://x") is False
+
+
+def test_several_free_ports_are_all_different_and_can_be_listened_on() -> None:
+    import socket
+
+    ports = tui_process.free_ports(MANY)
+
+    assert len(set(ports)) == MANY
+    listeners = []
+    try:
+        for port in ports:
+            listener = socket.socket()
+            listener.bind(("127.0.0.1", port))
+            listeners.append(listener)
+    finally:
+        for listener in listeners:
+            listener.close()
+
+
+def test_no_ports_asked_for_none_given() -> None:
+    assert tui_process.free_ports(0) == []

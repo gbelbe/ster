@@ -14,13 +14,13 @@ from ster.desktop.tui_process import RunningTui
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 
 
-PROGRAM = launcher.Program("the-tui", ("serve", "--flag"), "LINKS")
+PROGRAM = launcher.Program("the-tui", ("serve", "--flag"), "LINKS", "VIEWER_PORT")
 
 
 @pytest.fixture
 def log(monkeypatch):
     events: list = []
-    monkeypatch.setattr(tui_process, "free_port", lambda: 5555)
+    monkeypatch.setattr(tui_process, "free_ports", lambda count: [5555, 6666][:count])
     monkeypatch.setattr(
         serve,
         "start",
@@ -59,7 +59,14 @@ def test_the_page_holds_the_tui_the_tui_posts_to_the_page_and_the_window_shows_t
 
     assert log[:3] == [
         ("shell", "http://127.0.0.1:5555"),
-        ("tui", ("serve", "--flag"), "the-tui", Path("notes"), 5555, {"LINKS": "http://page/open"}),
+        (
+            "tui",
+            ("serve", "--flag"),
+            "the-tui",
+            Path("notes"),
+            5555,
+            {"LINKS": "http://page/open", "VIEWER_PORT": "6666"},
+        ),
         ("window", "http://page/", "ster"),
     ]
 

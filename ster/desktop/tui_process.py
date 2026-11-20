@@ -30,11 +30,19 @@ class RunningTui:
     stop: Callable[[], None]
 
 
-def free_port() -> int:
-    """A port nothing is listening on, found by asking the system for one."""
-    with socket.socket() as probe:
-        probe.bind((HOST, 0))
-        return int(probe.getsockname()[1])
+def free_ports(count: int) -> list[int]:
+    """*count* different ports nothing is listening on, found by asking the system for them all at once.
+
+    The probes stay open until every port is known, so the system cannot hand the same one out twice.
+    """
+    probes = [socket.socket() for _ in range(count)]
+    try:
+        for probe in probes:
+            probe.bind((HOST, 0))
+        return [int(probe.getsockname()[1]) for probe in probes]
+    finally:
+        for probe in probes:
+            probe.close()
 
 
 def _answers(url: str) -> bool:

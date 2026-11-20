@@ -89,3 +89,17 @@ Feature: The desktop app shows ster in a window and stops with it
   Scenario: The ster command line learns the desktop command
     When the ster command line starts
     Then it can run `ster desktop`
+
+  Scenario: The terminal UI gets a viewer-server port of its own
+    Given the desktop app is started in the folder "notes"
+    Then the terminal UI was given a viewer-server port that is not the one it is served on
+
+  Scenario: A viewer-server port named in the environment wins over the saved one
+    Given a saved viewer-server port of 9000
+    When the environment names the viewer-server port 54321
+    Then the server settings answer port 54321
+
+  Scenario: A viewer-server port that is not a port is ignored
+    Given a saved viewer-server port of 9000
+    When the environment names the viewer-server port "not-a-port"
+    Then the server settings answer port 9000

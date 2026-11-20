@@ -21,12 +21,14 @@ class Program:
 
     *tui_command* runs the terminal UI; *serve_command* is the start of the command that serves it to a page
     (the folder, the port and *tui_command* follow); *link_variable* names the environment variable that
-    tells the terminal UI where to post the links it opens.
+    tells the terminal UI where to post the links it opens, and *server_port_variable* the one that gives its
+    own viewer server a port of its own, so it never joins another ster's server on this machine.
     """
 
     tui_command: str
     serve_command: tuple[str, ...]
     link_variable: str
+    server_port_variable: str
 
 
 class Window(Protocol):
@@ -61,7 +63,7 @@ def run(program: Program, folder: Path, window: Window) -> None:
     """Serve the terminal UI in *folder* with views as tabs, show *window*, and stop everything when it closes."""
     signal.signal(signal.SIGTERM, _end_on_terminate)
     with ExitStack() as running:
-        port = tui_process.free_port()
+        port, viewer_port = tui_process.free_ports(2)
         shell = serve.start(tui_process.address_of(port))
         running.callback(shell.stop)
         tui = tui_process.start(
@@ -69,7 +71,7 @@ def run(program: Program, folder: Path, window: Window) -> None:
             program.tui_command,
             folder,
             port,
-            {program.link_variable: shell.open_url},
+            {program.link_variable: shell.open_url, program.server_port_variable: str(viewer_port)},
         )
         running.callback(tui.stop)
         window.show(shell.page_url, TITLE)

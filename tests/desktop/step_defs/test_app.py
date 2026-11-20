@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import signal
 import sys
 import types
@@ -13,7 +14,7 @@ import typer
 from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner
 
-from ster import compose, desktop_app
+from ster import compose, desktop_app, server_settings
 from ster.desktop import launcher, serve, smoke, tui_process, tui_server, window
 from tests.support.desktop_app import FakeTui, RecordingWindow, answers
 
@@ -22,7 +23,7 @@ scenarios("../../features/desktop/app.feature")
 REAL_START = (
     tui_process.start
 )  # the fixture below replaces the module's; the child-process scenarios want the real one
-PROGRAM = launcher.Program("tui", ("serve",), "LINKS")
+PROGRAM = launcher.Program("tui", ("serve",), "LINKS", "VIEWER_PORT")
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 
@@ -406,3 +407,37 @@ def ster_desktop(ctx: dict[str, Any]) -> None:
     from ster import cli
 
     assert ctx["registered"] == [cli.app]
+
+
+# ── the viewer server's own port ──
+
+
+@then("the terminal UI was given a viewer-server port that is not the one it is served on")  # noqa: V103
+def viewer_port_of_its_own(ctx: dict[str, Any]) -> None:
+    tui = ctx["tui"]
+    viewer = int(tui.environment["VIEWER_PORT"])
+    assert 0 < viewer < server_settings.MAX_PORT
+    assert viewer != tui.port
+
+
+@given(parsers.parse("a saved viewer-server port of {port:d}"))  # noqa: V103
+def saved_viewer_port(ctx: dict[str, Any], port: int) -> None:
+    file = ctx["dir"] / "server_config.json"
+    file.write_text(json.dumps({"port": port}))
+    ctx["patch"].setattr(server_settings, "_SERVER_CONFIG_FILE", file)
+    ctx["patch"].delenv(server_settings.SERVER_PORT_ENV, raising=False)
+
+
+@when(parsers.parse("the environment names the viewer-server port {port:d}"))  # noqa: V103
+def environment_port(ctx: dict[str, Any], port: int) -> None:
+    ctx["patch"].setenv(server_settings.SERVER_PORT_ENV, str(port))
+
+
+@when(parsers.parse('the environment names the viewer-server port "{text}"'))  # noqa: V103
+def environment_not_a_port(ctx: dict[str, Any], text: str) -> None:
+    ctx["patch"].setenv(server_settings.SERVER_PORT_ENV, text)
+
+
+@then(parsers.parse("the server settings answer port {port:d}"))  # noqa: V103
+def settings_answer(port: int) -> None:
+    assert server_settings.configured_server()[1] == port

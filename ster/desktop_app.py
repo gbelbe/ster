@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from . import compose, host_link
+from . import compose, host_link, server_settings
 
 SERVE_TUI = "--serve-tui"
 TUI = "--tui"
@@ -31,7 +31,13 @@ def run(folder: Path, window) -> None:  # type: ignore[no-untyped-def]
 
     start = program_command()
     tui_command = " ".join(f'"{part}"' for part in (*start, TUI))
-    launcher.run(launcher.Program(tui_command, (*start, SERVE_TUI), host_link.ENV), folder, window)
+    launcher.run(
+        launcher.Program(
+            tui_command, (*start, SERVE_TUI), host_link.ENV, server_settings.SERVER_PORT_ENV
+        ),
+        folder,
+        window,
+    )
 
 
 def main(argv: list[str]) -> None:

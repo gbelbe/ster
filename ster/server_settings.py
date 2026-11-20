@@ -8,6 +8,7 @@ watcher), so a front-end that only needs to read or edit a setting does not impo
 from __future__ import annotations
 
 import json
+import os
 import secrets
 from pathlib import Path
 from typing import Final
@@ -17,8 +18,14 @@ from . import paths
 _TOKEN_FILE = paths.config_dir() / "api_token"
 _SERVER_CONFIG_FILE = paths.config_dir() / "server_config.json"
 
+# A program that starts ster as a part of itself (the desktop app) names the address its server must use, so it never
+# shares one with another ster on the machine. The environment wins over the saved settings.
+SERVER_URL_ENV = "STER_SERVER_URL"
+SERVER_PORT_ENV = "STER_SERVER_PORT"
+
 _DEFAULT_SERVER_URL = "http://127.0.0.1"  # NOSONAR - local-only address, not a network destination
 _DEFAULT_SERVER_PORT = 8765
+MAX_PORT = 65536  # one past the highest port number
 
 
 # How much of a graph the viewer draws before it starts holding things back.
@@ -65,14 +72,20 @@ def _merge_config(**changes: object) -> None:
 
 
 def configured_server() -> tuple[str, int]:
-    """The (url, port) the config names, or the defaults: where ster would like to serve."""
+    """The (url, port) wanted: the environment's, else the saved config's, else the defaults."""
     data = _read_config()
     try:
-        return str(data.get("url", _DEFAULT_SERVER_URL)), int(
-            data.get("port", _DEFAULT_SERVER_PORT)
-        )
+        url = str(data.get("url", _DEFAULT_SERVER_URL))
+        port = int(data.get("port", _DEFAULT_SERVER_PORT))
     except (TypeError, ValueError):  # a hand-edited port that is not a number
-        return _DEFAULT_SERVER_URL, _DEFAULT_SERVER_PORT
+        url, port = _DEFAULT_SERVER_URL, _DEFAULT_SERVER_PORT
+    return os.environ.get(SERVER_URL_ENV) or url, _port_from_environment() or port
+
+
+def _port_from_environment() -> int | None:
+    """The port the environment asks for, or None when it names none or is not a port number."""
+    text = os.environ.get(SERVER_PORT_ENV, "")
+    return int(text) if text.isdigit() and 0 < int(text) < MAX_PORT else None
 
 
 def save_server_config(url: str, port: int) -> None:

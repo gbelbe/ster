@@ -24,6 +24,8 @@ class FakeTui:
     def start(self, serve_command, command, folder, port, environment) -> RunningTui:
         self.started_in.append(folder)
         self.open_url = environment["LINKS"]
+        self.environment = dict(environment)
+        self.port = port
         return RunningTui(url=tui_process.address_of(port), stop=self._stop)
 
     def _stop(self) -> None:

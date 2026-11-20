@@ -86,3 +86,11 @@ def test_the_tui_flag_wires_ster_then_opens_the_file_chooser(monkeypatch) -> Non
     desktop_app.main([desktop_app.TUI])
 
     assert order == ["wire", (None, "ontology")]
+
+
+def test_the_terminal_ui_is_told_to_use_a_server_port_of_its_own(monkeypatch, runs) -> None:
+    from ster import server_settings
+
+    desktop_app.run(Path("notes"), object())
+
+    assert runs[0][0].server_port_variable == server_settings.SERVER_PORT_ENV
