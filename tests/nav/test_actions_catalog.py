@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from textual.app import App
 
-from ster.nav.actions import ACTIONS, ActionSpec, Menu, duplicate_keys
+from ster.nav.actions import (
+    ACTIONS,
+    FOOTER_LIMIT,
+    ActionSpec,
+    Menu,
+    duplicate_keys,
+    footer_specs,
+    key_label,
+    menu_entries,
+    shortcut_rows,
+)
 from ster.tui.app import OntologyApp
 
 TEXTUAL_OWN = {"quit", "command_palette"}  # Textual supplies these action methods
@@ -71,3 +81,54 @@ def test_the_app_binds_each_spec_with_its_keys_footer_word_and_priority() -> Non
     bound = [(b.key, b.action, b.description, b.show, b.priority) for b in OntologyApp.BINDINGS]
 
     assert bound == [(s.keys, s.id, s.footer, s.in_footer, s.priority) for s in ACTIONS]
+
+
+def test_the_footer_shows_only_the_few_keys_everyone_needs() -> None:
+    assert [spec.id for spec in footer_specs()] == [
+        "command_palette",
+        "context_menu",
+        "menu_bar",
+        "help",
+        "quit",
+    ]
+    assert len(footer_specs()) <= FOOTER_LIMIT
+
+
+def test_footer_specs_keep_only_what_is_flagged() -> None:
+    shown = ActionSpec("a", "A", "a", footer="A", in_footer=True)
+    hidden = ActionSpec("b", "B", "b", footer="B")
+
+    assert footer_specs((hidden, shown)) == [shown]
+
+
+def test_the_shortcut_rows_group_keyed_entries_by_menu_in_bar_order() -> None:
+    specs = (
+        ActionSpec("a", "Alpha", "a", Menu.VIEW),
+        ActionSpec("b", "Beta", "full_stop", Menu.FILE),
+        ActionSpec("c", "Gamma", "", Menu.FILE),
+        ActionSpec("d", "Delta", "d", None),
+    )
+
+    assert shortcut_rows(specs) == [(Menu.FILE, [(".", "Beta")]), (Menu.VIEW, [("a", "Alpha")])]
+
+
+def test_key_labels_read_as_a_person_would_type_them() -> None:
+    assert [
+        key_label(k) for k in ("slash,divide", "full_stop", "f10", "comma", "ctrl+c,super+c", "e")
+    ] == [
+        "/",
+        ".",
+        "F10",
+        ",",
+        "ctrl+c",
+        "e",
+    ]
+
+
+def test_menu_entries_keep_the_catalog_order() -> None:
+    assert [spec.id for spec in menu_entries(Menu.FILE)] == [
+        "open_files",
+        "working_file",
+        "refetch",
+        "quit",
+    ]

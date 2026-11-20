@@ -11,6 +11,8 @@ from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.widgets import Static
 
+from ster.nav.actions import shortcut_rows
+
 from .hint_bar import Hint
 from .modal import ModalBase
 
@@ -51,13 +53,17 @@ _HELP = """\
   Properties   every property — its own pane, always visible
   Details      facts + actions for the selected entity
 
-[bold]App[/bold]
-  o            open files — pick one to edit, more to see read-only beside it
-  e / c        expand / collapse the whole tree
-  d            cycle theme  (/ → "Change theme" previews them all)
-  ?            this help
-  q            quit
+[bold]Menus[/bold]  (F10 opens the menu bar; every entry here is in it)
 """
+
+
+def _shortcuts() -> str:
+    """The keys of the menu bar, by menu, read from the catalog so the help cannot drift."""
+    lines = []
+    for menu, entries in shortcut_rows():
+        lines.append(f"  [bold]{menu.value}[/bold]")
+        lines.extend(f"  {key:<12} {label}" for key, label in entries)
+    return "\n".join(lines)
 
 
 class HelpScreen(ModalBase[None]):
@@ -75,7 +81,7 @@ class HelpScreen(ModalBase[None]):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="help-box", classes="modal-box"):
-            yield Static(_HELP)
+            yield Static(f"{_HELP}\n{_shortcuts()}\n")
 
     def footer_hints(self) -> list[Hint]:
         return [Hint("↑↓", "scroll"), Hint("esc / q / ?", "close", "dismiss")]

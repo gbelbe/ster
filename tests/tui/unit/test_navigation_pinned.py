@@ -12,24 +12,25 @@ from textual.app import App
 from ster.tui import edits
 from ster.tui.app import OntologyApp
 
-# (keys, action, label in the footer, shown in the footer)
+# (keys, action, label in the footer, shown in the footer): the footer keeps the few keys
+# everyone needs; the menu bar lists the rest
 KEYS = [
     ("slash,divide", "command_palette", "Search", True),
     ("full_stop", "context_menu", "Actions", True),
     ("f10", "menu_bar", "Menu", True),
-    ("e", "expand_all", "Expand all", True),
-    ("c", "collapse_all", "Collapse", True),
-    ("g", "open_graph", "GraphView", True),
-    ("s", "open_query", "SPARQL", True),
-    ("m", "open_map", "Map", True),
-    ("t", "open_timeline", "Timeline", True),
-    ("a", "open_agent", "Agent", True),
+    ("e", "expand_all", "Expand all", False),
+    ("c", "collapse_all", "Collapse", False),
+    ("g", "open_graph", "GraphView", False),
+    ("s", "open_query", "SPARQL", False),
+    ("m", "open_map", "Map", False),
+    ("t", "open_timeline", "Timeline", False),
+    ("a", "open_agent", "Agent", False),
     ("d", "cycle_theme", "Theme", False),
-    ("r", "toggle_source", "Source", True),
-    ("o", "open_files", "Open file", True),
-    ("f", "working_file", "Working file", True),
+    ("r", "toggle_source", "Source", False),
+    ("o", "open_files", "Open file", False),
+    ("f", "working_file", "Working file", False),
     ("R", "refetch", "Re-fetch", False),
-    ("comma", "open_config", "Config", True),
+    ("comma", "open_config", "Config", False),
     ("question_mark", "help", "Help", True),
     ("exclamation_mark", "problems", "Problems", False),
     ("ctrl+c,super+c", "copy", "Copy", False),

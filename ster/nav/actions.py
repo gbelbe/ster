@@ -47,19 +47,19 @@ ACTIONS: tuple[ActionSpec, ...] = (
         "context_menu", "Actions for the selected item…", "full_stop", Menu.VIEW, "Actions", True
     ),
     ActionSpec("menu_bar", "Menu", "f10", None, "Menu", True),
-    ActionSpec("expand_all", "Expand all", "e", Menu.VIEW, "Expand all", True),
-    ActionSpec("collapse_all", "Collapse all", "c", Menu.VIEW, "Collapse", True),
-    ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView", True),
-    ActionSpec("open_query", "Query (SPARQL)", "s", Menu.EXPLORE, "SPARQL", True),
-    ActionSpec("open_map", "Map", "m", Menu.EXPLORE, "Map", True),
-    ActionSpec("open_timeline", "Timeline", "t", Menu.EXPLORE, "Timeline", True),
-    ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent", True),
+    ActionSpec("expand_all", "Expand all", "e", Menu.VIEW, "Expand all"),
+    ActionSpec("collapse_all", "Collapse all", "c", Menu.VIEW, "Collapse"),
+    ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView"),
+    ActionSpec("open_query", "Query (SPARQL)", "s", Menu.EXPLORE, "SPARQL"),
+    ActionSpec("open_map", "Map", "m", Menu.EXPLORE, "Map"),
+    ActionSpec("open_timeline", "Timeline", "t", Menu.EXPLORE, "Timeline"),
+    ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent"),
     ActionSpec("cycle_theme", "Theme", "d", Menu.VIEW, "Theme"),
-    ActionSpec("toggle_source", "Overview / Source", "r", Menu.VIEW, "Source", True),
-    ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file", True),
-    ActionSpec("working_file", "Working file…", "f", Menu.FILE, "Working file", True),
+    ActionSpec("toggle_source", "Overview / Source", "r", Menu.VIEW, "Source"),
+    ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file"),
+    ActionSpec("working_file", "Working file…", "f", Menu.FILE, "Working file"),
     ActionSpec("refetch", "Re-fetch from endpoint", "R", Menu.FILE, "Re-fetch"),
-    ActionSpec("open_config", "Preferences…", "comma", Menu.SETTINGS, "Config", True),
+    ActionSpec("open_config", "Preferences…", "comma", Menu.SETTINGS, "Config"),
     ActionSpec("help", "Keyboard shortcuts", "question_mark", Menu.HELP, "Help", True),
     ActionSpec("problems", "Problems", "exclamation_mark", Menu.CHECK, "Problems"),
     # Ctrl+C / Cmd+C copy the selection or the focused value (quit stays on q / Ctrl+Q).
@@ -101,3 +101,25 @@ def key_label(keys: str) -> str:
 def menu_entries(menu: Menu, specs: tuple[ActionSpec, ...] = ACTIONS) -> list[ActionSpec]:
     """The specs that belong in *menu*, in the order the catalog lists them."""
     return [spec for spec in specs if spec.menu is menu]
+
+
+FOOTER_LIMIT = 6  # the footer is a reminder of the few keys everyone needs; the menu holds the rest
+
+
+def footer_specs(specs: tuple[ActionSpec, ...] = ACTIONS) -> list[ActionSpec]:
+    """The specs whose key the footer shows, in catalog order."""
+    return [spec for spec in specs if spec.in_footer]
+
+
+def shortcut_rows(
+    specs: tuple[ActionSpec, ...] = ACTIONS,
+) -> list[tuple[Menu, list[tuple[str, str]]]]:
+    """For the help screen: per menu, the (key, label) of every entry that has a key."""
+    rows = []
+    for menu in Menu:
+        entries = [
+            (key_label(spec.keys), spec.label) for spec in menu_entries(menu, specs) if spec.keys
+        ]
+        if entries:
+            rows.append((menu, entries))
+    return rows

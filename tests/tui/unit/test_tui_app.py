@@ -1439,13 +1439,19 @@ def test_view_graph_action_opens_browser(monkeypatch) -> None:
     _run(scenario)
 
 
-def test_footer_swaps_theme_hint_for_graphview() -> None:
-    """The bottom bar drops the 'd Theme' hint (theme cycling still works, just hidden)
-    and gains a visible 'g GraphView' shortcut."""
+def test_footer_keeps_only_the_keys_everyone_needs_and_the_graph_key_stays_bound() -> None:
+    """The footer shows search, actions, menu, help and quit; theme and graph keys still work
+    and are listed in the menu bar instead."""
     binds = {b.key: b for b in OntologyApp.BINDINGS}
-    assert binds["d"].action == "cycle_theme" and binds["d"].show is False  # hidden, still works
-    assert binds["g"].action == "open_graph"
-    assert binds["g"].description == "GraphView" and binds["g"].show is True
+    assert binds["d"].action == "cycle_theme" and binds["d"].show is False
+    assert binds["g"].action == "open_graph" and binds["g"].show is False
+    assert {b.key for b in OntologyApp.BINDINGS if b.show} == {
+        "slash,divide",
+        "full_stop",
+        "f10",
+        "question_mark",
+        "q",
+    }
 
 
 def _patch_graph(monkeypatch) -> list:
