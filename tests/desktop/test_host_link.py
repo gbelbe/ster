@@ -131,3 +131,16 @@ def test_a_window_that_does_not_answer_in_time_is_given_up_on(monkeypatch) -> No
 
     assert host_link.HostLink("http://127.0.0.1:1/open").open(MAP) is False
     assert waited == [host_link.TIMEOUT_S]
+
+
+def test_a_window_says_the_view_went_to_a_tab_and_leaves_its_address_out() -> None:
+    opener = host_link.HostLink("http://127.0.0.1:1/secret/open")
+
+    assert opener.opened("Map", "http://127.0.0.1:2/map") == "Map opened in a tab"
+
+
+def test_a_window_that_could_not_show_a_view_says_so_in_its_own_words() -> None:
+    assert (
+        host_link.HostLink("http://127.0.0.1:1/x").refused("the map")
+        == "Couldn't open the map in a tab."
+    )

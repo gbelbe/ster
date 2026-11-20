@@ -58,3 +58,16 @@ def test_a_browser_that_answers_nothing_counts_as_not_opened(monkeypatch) -> Non
     monkeypatch.setattr(webbrowser, "open", lambda _url: None)
 
     assert SystemBrowser().open("http://x") is False
+
+
+@pytest.mark.parametrize("opener", [SystemBrowser(), link_opener.NothingToOpenWith()])
+def test_a_browser_says_where_the_view_went_and_its_address(opener) -> None:
+    assert (
+        opener.opened("Map", "http://127.0.0.1:1/map")
+        == "Map opened in your browser — http://127.0.0.1:1/map"
+    )
+
+
+@pytest.mark.parametrize("opener", [SystemBrowser(), link_opener.NothingToOpenWith()])
+def test_a_browser_that_could_not_open_says_so(opener) -> None:
+    assert opener.refused("the timeline") == "Couldn't open a browser for the timeline."

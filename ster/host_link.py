@@ -38,6 +38,13 @@ class HostLink:
         ):  # no answer (URLError) or a refusal (HTTPError): both mean the link was not shown
             return False
 
+    def opened(self, what: str, url: str) -> str:  # NOSONAR - the port's signature
+        """Say where *what* went: a tab of the window, whose address means nothing to the person."""
+        return f"{what} opened in a tab"
+
+    def refused(self, what: str) -> str:
+        return f"Couldn't open {what} in a tab."
+
 
 def from_endpoint(endpoint: str | None) -> HostLink | None:
     """The opener for *endpoint*; None when there is none or it is not a local http address."""

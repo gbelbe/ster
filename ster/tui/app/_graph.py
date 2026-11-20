@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from ster import link_opener
 from ster.core.ports import HOLDER_SERVER
 from ster.nav.logic import DetailField
 
@@ -71,7 +72,7 @@ class _GraphMixin(_AppState):
 
         try:
             url = current().open_graph(self.tax, self._path, target)
-            self.notify(f"Graph opened in your browser — {url}")
+            self.notify(link_opener.current().opened("Graph", url))
         except Exception as exc:  # surfacing beats crashing the UI for a view action
             self.notify(f"Couldn't open the graph: {exc}", severity="error")
 

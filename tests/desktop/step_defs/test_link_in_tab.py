@@ -51,6 +51,7 @@ def window_open(ctx: dict[str, Any]) -> None:
 @given(parsers.parse('ster opens the "{label}" view at "{url}"'))  # noqa: V103
 @when(parsers.parse('ster opens the "{label}" view at "{url}"'))  # noqa: V103
 def ster_opens(ctx: dict[str, Any], label: str, url: str) -> None:
+    ctx["label"], ctx["url"] = label, url
     ctx["shown"] = ctx["opener"].open(url, label)
 
 
@@ -84,3 +85,14 @@ def tab_showing(ctx: dict[str, Any], label: str) -> None:
 @then("ster is told the link was not shown")  # noqa: V103
 def not_shown(ctx: dict[str, Any]) -> None:
     assert ctx["shown"] is False
+
+
+@then(parsers.parse('ster says "{message}"'))  # noqa: V103
+def ster_says(ctx: dict[str, Any], message: str) -> None:
+    what = ctx["label"]
+    said = (
+        ctx["opener"].opened(what, ctx["url"])
+        if ctx["shown"]
+        else ctx["opener"].refused(f"the {what.lower()}")
+    )
+    assert said == message

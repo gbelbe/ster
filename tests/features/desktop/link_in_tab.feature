@@ -27,3 +27,13 @@ Feature: A link ster opens becomes a tab of the desktop window
     Then the "ster" tab is the one showing
     When the person closes the "Map" tab
     Then the window shows the tabs "ster"
+
+  Scenario: ster tells the person a view opened in a tab, not in a browser
+    Given the desktop window is open on ster
+    When ster opens the "Map" view at "http://127.0.0.1:8765/views/map/"
+    Then ster says "Map opened in a tab"
+
+  Scenario: ster tells the person the window could not show a view
+    Given the desktop window is open on ster
+    When ster opens the "Script" view at "javascript:alert(1)"
+    Then ster says "Couldn't open the script in a tab."

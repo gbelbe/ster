@@ -27,3 +27,10 @@ Feature: Opening the map view from the ontology
     When the map shortcut is pressed in the ontology view
     Then no browser is opened
     And the TUI reports that the server is not running
+
+  Scenario: The TUI says so when no browser can be opened
+    Given the ster server is running
+    And the file carries coordinates
+    And no browser can be opened
+    When the map shortcut is pressed in the ontology view
+    Then the TUI says a browser could not be opened for the map

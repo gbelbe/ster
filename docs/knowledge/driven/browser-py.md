@@ -9,4 +9,4 @@ code:
 
 The system browser as a ``LinkOpener``.
 
-The composition root installs it behind the `link_opener` port; no front-end imports this module.
+Its messages say the view opened in the person's browser, with the address, and that a browser could not be opened. The composition root installs it behind the `link_opener` port; no front-end imports this module.

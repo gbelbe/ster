@@ -21,12 +21,24 @@ class LinkOpener(Protocol):  # noqa: V102  # adapters implement it
         False when there is nothing to show it in.
         """
 
+    def opened(self, what: str, url: str) -> str:  # noqa: V105  # adapters implement it
+        """What to tell the person once *what* ("Map") is showing: where, in this opener's own words."""
+
+    def refused(self, what: str) -> str:  # noqa: V105  # adapters implement it
+        """What to tell the person when *what* ("the map") could not be shown."""
+
 
 class NothingToOpenWith:
     """What is installed before the composition root chooses: it opens nothing."""
 
     def open(self, url: str, label: str = "") -> bool:  # noqa: V105  # NOSONAR - the port's signature
         return False
+
+    def opened(self, what: str, url: str) -> str:  # noqa: V105  # NOSONAR - the port's signature
+        return f"{what} opened in your browser — {url}"
+
+    def refused(self, what: str) -> str:  # noqa: V105  # NOSONAR - the port's signature
+        return f"Couldn't open a browser for {what}."
 
 
 _opener: LinkOpener = NothingToOpenWith()

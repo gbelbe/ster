@@ -18,6 +18,13 @@ class _Opener:
         self.labels.append(label)
         return bool(self._answer(url))
 
+    # the words of a browser, which is what the front-ends' tests have always expected to read
+    def opened(self, what: str, url: str) -> str:
+        return link_opener.NothingToOpenWith().opened(what, url)
+
+    def refused(self, what: str) -> str:
+        return link_opener.NothingToOpenWith().refused(what)
+
 
 def use_opener(monkeypatch: pytest.MonkeyPatch, answer: Callable[[str], object]) -> _Opener:
     """Install an opener that answers each URL with ``answer(url)`` until the test ends.

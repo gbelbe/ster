@@ -27,3 +27,10 @@ Feature: Opening the timeline view from the ontology
     When the timeline shortcut is pressed in the ontology view
     Then no browser is opened for the timeline
     And the TUI reports that the timeline server is not running
+
+  Scenario: The TUI says so when no browser can be opened
+    Given the ster server is running
+    And the file carries dates
+    And no browser can be opened
+    When the timeline shortcut is pressed in the ontology view
+    Then the TUI says a browser could not be opened for the timeline

@@ -40,3 +40,9 @@ Feature: The editor asks an agent port to answer questions, never the plugin tha
   Scenario: The talk-to-graph plugin answers for the agent port
     Given the talk-to-graph plugin as the installed agent
     Then every call of the port goes to the plugin with its arguments
+
+  Scenario: The agent key says so when no browser can be opened for the page
+    Given an installed agent that names the page "http://127.0.0.1:9000/"
+    And no browser can be opened
+    When the agent key opens the page
+    Then the editor warns "Couldn't open a browser for the agent page."

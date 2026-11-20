@@ -34,7 +34,7 @@ ex:deposit a owl:NamedIndividual , ex:Event ; rdfs:label "Deposit"@en ;
 
 @pytest.fixture
 def ctx() -> dict[str, Any]:
-    return {"server_ok": True, "opened": [], "notices": [], "ttl": None}
+    return {"server_ok": True, "opened": [], "notices": [], "ttl": None, "browser_opens": True}
 
 
 @given("the ster server is running")
@@ -45,6 +45,11 @@ def server_up(ctx: dict[str, Any]) -> None:
 @given("the ster server is not running")
 def server_down(ctx: dict[str, Any]) -> None:
     ctx["server_ok"] = False
+
+
+@given("no browser can be opened")  # noqa: V103  # pytest-bdd step, collected by decorator
+def browser_cannot_open(ctx: dict[str, Any]) -> None:
+    ctx["browser_opens"] = False
 
 
 @given("the file carries dates")
@@ -62,7 +67,9 @@ def file_has_no_dates(ctx: dict[str, Any]) -> None:
 @when("the timeline shortcut is pressed in the ontology view")
 def press_timeline(ctx: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(query, "server_is_running", lambda: ctx["server_ok"])
-    ctx["opener"] = use_opener(monkeypatch, lambda url: bool(ctx["opened"].append(url) or True))
+    ctx["opener"] = use_opener(
+        monkeypatch, lambda url: bool(ctx["opened"].append(url) or ctx["browser_opens"])
+    )
 
     async def scenario() -> None:
         taxonomy = store.load(ctx["ttl"]) if ctx["ttl"] else store.load(DEMO)
@@ -98,3 +105,8 @@ def reports_nothing_datable(ctx: dict[str, Any]) -> None:
 def reports_server_down(ctx: dict[str, Any]) -> None:
     assert ctx["notices"], "expected a message in the TUI"
     assert "server" in ctx["notices"][0].lower()
+
+
+@then("the TUI says a browser could not be opened for the timeline")  # noqa: V103  # pytest-bdd step, collected by decorator
+def reports_no_browser(ctx: dict[str, Any]) -> None:
+    assert ctx["notices"][-1] == "Couldn't open a browser for the timeline."

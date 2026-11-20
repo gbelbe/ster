@@ -157,9 +157,9 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         focus = self._focus_target("map", graph, "has nothing on the map")
         url = _query.map_url("", focus)  # empty query → the server builds one
         if not link_opener.current().open(url, "Map"):
-            self.notify("Couldn't open a browser for the map.", severity=_WARNING)
+            self.notify(link_opener.current().refused("the map"), severity=_WARNING)
             return
-        self.notify(f"Map opened in your browser — {url}")
+        self.notify(link_opener.current().opened("Map", url))
 
     def action_open_timeline(self) -> None:  # noqa: V105  # Textual binds the action by name
         """The 't' shortcut: put the selection on a time axis, or the whole file.
@@ -194,9 +194,9 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         focus = self._focus_target("timeline", graph, "has no dates")
         url = _query.timeline_url("", focus)  # empty query → the server builds one
         if not link_opener.current().open(url, "Timeline"):
-            self.notify("Couldn't open a browser for the timeline.", severity=_WARNING)
+            self.notify(link_opener.current().refused("the timeline"), severity=_WARNING)
             return
-        self.notify(f"Timeline opened in your browser — {url}")
+        self.notify(link_opener.current().opened("Timeline", url))
 
     def action_open_agent(self) -> None:  # noqa: V105
         """The 'a' shortcut: open the talk-to-graph page for this file's folder in the browser.
@@ -243,8 +243,8 @@ class _ActionsMixin(_AppState):  # noqa: V102  # the app mixes it in
         if address is None:
             return why or "Couldn't start the agent page.", _WARNING
         if not link_opener.current().open(address, "Agent"):
-            return "Couldn't open a browser for the agent page.", _WARNING
-        return f"Agent page opened in your browser — {address}", None
+            return link_opener.current().refused("the agent page"), _WARNING
+        return link_opener.current().opened("Agent page", address), None
 
     def _focus_target(self, view: str, graph: rdflib.Graph, why_not: str) -> str | None:
         """The selected entity, when it can put anything on *view*.

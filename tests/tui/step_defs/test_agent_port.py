@@ -67,14 +67,19 @@ def ctx(monkeypatch) -> dict:
 
 
 @pytest.fixture
-def app(tmp_path: Path, monkeypatch):
+def app(tmp_path: Path, monkeypatch, ctx: dict):
     src = tmp_path / "o.ttl"
     src.write_text("@prefix : <https://example.org/o#> .\n", encoding="utf-8")
     opened = OntologyApp(store.load(src), source="o.ttl", path=src)
     monkeypatch.setattr(query, "wait_for_server", lambda _s: True)
-    use_opener(monkeypatch, lambda _u: True)
+    use_opener(monkeypatch, lambda _u: not ctx.get("no_browser", False))
     monkeypatch.setattr("ster.api_server.load_server_config", lambda: ("http://127.0.0.1", 8765))
     return opened
+
+
+@given("no browser can be opened")  # noqa: V103  # pytest-bdd step, collected by decorator
+def given_no_browser(ctx: dict) -> None:
+    ctx["no_browser"] = True
 
 
 @given("no agent is installed")  # noqa: V103  # pytest-bdd step, collected by decorator
