@@ -64,6 +64,8 @@ from __future__ import annotations
 from textual.app import App
 from textual.binding import Binding
 
+from ster.nav.actions import ACTIONS
+
 from ._actions import _ActionsMixin
 from ._busy_save import _BusySaveMixin
 from ._config import _ConfigMixin
@@ -316,30 +318,10 @@ class OntologyApp(
     }
     """
 
+    # Built from ster.nav.actions, the one list of keys; add a key there, not here.
     BINDINGS = [
-        Binding("slash,divide", "command_palette", "Search"),
-        Binding("full_stop", "context_menu", "Actions"),
-        Binding("e", "expand_all", "Expand all"),
-        Binding("c", "collapse_all", "Collapse"),
-        Binding("g", "open_graph", "GraphView"),
-        Binding("s", "open_query", "SPARQL"),
-        Binding("m", "open_map", "Map"),
-        Binding("t", "open_timeline", "Timeline"),
-        Binding("a", "open_agent", "Agent"),
-        Binding("d", "cycle_theme", "Theme", show=False),  # still works; hint hidden
-        Binding("r", "toggle_source", "Source"),
-        Binding("R", "refetch", "Re-fetch", show=False),  # SPARQL endpoint sessions
-        Binding("o", "open_files", "Open file"),
-        Binding("f", "working_file", "Working file"),
-        Binding("comma", "open_config", "Config"),
-        Binding("question_mark", "help", "Help"),
-        Binding("exclamation_mark", "problems", "Problems", show=False),
-        # Ctrl+C / Cmd+C copy the selection or the focused value (quit stays on q / Ctrl+Q).
-        Binding("ctrl+c,super+c", "copy", "Copy", show=False),
-        # Escape drops a mouse selection and its "copied" message. Priority so it
-        # wins while text is selected; check_action stands it aside otherwise.
-        Binding("escape", "clear_text_selection", show=False, priority=True),
-        Binding("q", "quit", "Quit"),
+        Binding(spec.keys, spec.id, spec.footer, show=spec.in_footer, priority=spec.priority)
+        for spec in ACTIONS
     ]
 
     COMMANDS = App.COMMANDS | {EntitySearch}

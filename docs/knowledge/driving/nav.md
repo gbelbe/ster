@@ -22,4 +22,6 @@ relations:
 
 Shared taxonomy detail/flatten logic for the New-TUI.
 
+`actions.py` is the catalog of keyed actions: one `ActionSpec` per thing the user can do from the keyboard (id, menu, keys, footer word). `OntologyApp.BINDINGS` is built from it, and the menu bar, footer and help screen will be. To add or change a key, edit the spec; nothing else lists keys by hand. It is plain data and imports no toolkit.
+
 Imports: [analysis_base](../domain/analysis-base-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [owl_analysis](../domain/owl-analysis-py.md), [taxonomy_analysis](../domain/taxonomy-analysis-py.md), [workspace](../domain/workspace-py.md), [server_settings](../driven/server-settings-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md).
