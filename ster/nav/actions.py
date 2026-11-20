@@ -26,6 +26,7 @@ class Menu(StrEnum):
 class ActionSpec:
     """One thing the user can do from the keyboard.
 
+    Entries show in a menu in the order they are listed here.
     ``id`` is the app's action name (the ``action_<id>`` method). ``label`` is how the menu
     names it. ``footer`` is the short word the footer shows; ``in_footer`` says whether the
     footer shows it at all. ``menu`` is ``None`` for keys that belong to no menu (copy, escape).
@@ -45,6 +46,7 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec(
         "context_menu", "Actions for the selected item…", "full_stop", Menu.VIEW, "Actions", True
     ),
+    ActionSpec("menu_bar", "Menu", "f10", None, "Menu", True),
     ActionSpec("expand_all", "Expand all", "e", Menu.VIEW, "Expand all", True),
     ActionSpec("collapse_all", "Collapse all", "c", Menu.VIEW, "Collapse", True),
     ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView", True),
@@ -54,9 +56,9 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent", True),
     ActionSpec("cycle_theme", "Theme", "d", Menu.VIEW, "Theme"),
     ActionSpec("toggle_source", "Overview / Source", "r", Menu.VIEW, "Source", True),
-    ActionSpec("refetch", "Re-fetch from endpoint", "R", Menu.FILE, "Re-fetch"),
     ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file", True),
     ActionSpec("working_file", "Working file…", "f", Menu.FILE, "Working file", True),
+    ActionSpec("refetch", "Re-fetch from endpoint", "R", Menu.FILE, "Re-fetch"),
     ActionSpec("open_config", "Preferences…", "comma", Menu.SETTINGS, "Config", True),
     ActionSpec("help", "Keyboard shortcuts", "question_mark", Menu.HELP, "Help", True),
     ActionSpec("problems", "Problems", "exclamation_mark", Menu.CHECK, "Problems"),
@@ -77,3 +79,25 @@ def duplicate_keys(specs: tuple[ActionSpec, ...] = ACTIONS) -> list[str]:
         for key in spec.keys.split(","):
             (twice if key in seen else seen).add(key)
     return sorted(twice)
+
+
+_KEY_NAMES = {
+    "slash": "/",
+    "full_stop": ".",
+    "comma": ",",
+    "question_mark": "?",
+    "exclamation_mark": "!",
+}
+
+
+def key_label(keys: str) -> str:
+    """How the first of *keys* reads in a menu: ``full_stop`` is ``.``, ``f10`` is ``F10``."""
+    first = keys.split(",")[0]
+    if first in _KEY_NAMES:
+        return _KEY_NAMES[first]
+    return first.upper() if first.startswith("f") and first[1:].isdigit() else first
+
+
+def menu_entries(menu: Menu, specs: tuple[ActionSpec, ...] = ACTIONS) -> list[ActionSpec]:
+    """The specs that belong in *menu*, in the order the catalog lists them."""
+    return [spec for spec in specs if spec.menu is menu]

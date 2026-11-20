@@ -16,12 +16,12 @@ one file but not a natural fit for the module-level-functions split used by
 ``docs/architecture/hexagonal-architecture.md``): it is a single class, not a bag of
 free functions. Instead it is split into **mixin classes**, one per business
 domain (lifecycle, config, tree building, panels, detail rendering, lint,
-rebuild, busy/save, problems, row actions, context menu, editing modals,
+rebuild, busy/save, problems, row actions, context menu, menu bar, editing modals,
 ontology identity, tree events, misc actions, source pane, graph view, SHACL,
 working file), composed
 into the final class right here:
 
-    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
+    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _MenuBarMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
         ...
 
 This is safe and Textual-native: ``Widget.__init_subclass__`` and
@@ -88,6 +88,7 @@ from ._helpers import (
 )
 from ._lifecycle import _LifecycleMixin
 from ._lint import _LintMixin
+from ._menu_bar import _MenuBarMixin
 from ._ontology_identity import _OntologyIdentityMixin
 from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
@@ -129,6 +130,7 @@ class OntologyApp(
     _ProblemsMixin,
     _RowActionsMixin,
     _ContextMenuMixin,
+    _MenuBarMixin,
     _CopyOnSelectMixin,
     _EditingModalsMixin,
     _OntologyIdentityMixin,

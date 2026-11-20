@@ -25,6 +25,7 @@ from ster.nav.logic import DetailField
 from .. import data, detail
 from ..context_menu import ContextMenu
 from ..detail_view import DetailView
+from ..menu_bar import MenuBar, MenuDrop
 from ..source_view import SourceView
 from ..theme import STER_THEME
 from ..working_file_chip import WorkingFileChip, WorkingFileMenu
@@ -585,6 +586,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
 
     def compose(self) -> ComposeResult:
         yield StaticHeader()
+        yield MenuBar(id="menu-bar")
         with Horizontal(id="body"):
             if self._loading:
                 yield Static(self._opening_loading_text(), id="loading")
@@ -600,6 +602,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         yield Footer()
         yield Static("", id="lang-indicator")  # bottom-right status: selected language
         yield Static("", id="busy")  # bottom-left status: Saving… / Checking… spinner
+        yield MenuDrop(id="menu-drop")  # hidden overlay; shown under a menu title
         yield ContextMenu(id="ctx-menu")  # hidden overlay; shown on right-click
         yield WorkingFileMenu(id="working-file-menu")  # hidden overlay; shown from the header chip
 
