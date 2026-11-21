@@ -141,3 +141,36 @@ DEFAULT_UNAVAILABLE = "Not available right now."
 def unavailable_reason(action: str) -> str:
     """The sentence under a greyed-out entry."""
     return WHEN_UNAVAILABLE.get(action, DEFAULT_UNAVAILABLE)
+
+
+IN_MENU, IN_CONTEXT, IN_TUI, FOR_SCRIPTS = (
+    "menu",
+    "context",
+    "tui",
+    "cli",
+)  # where a command-line command is in the app
+
+# Where each command-line command is in the app. Every command has to be here, so adding one forces a
+# decision: give it a menu entry, say it lives in the context menu, or say it is for scripts only.
+# (kind, detail): kind "menu" -> detail is the action id; "context" and "tui" and "cli" -> detail is a note.
+
+CLI_COMMANDS: dict[str, tuple[str, str]] = {
+    "show": (IN_TUI, "opens this editor"),
+    "add": (IN_CONTEXT, "Add subclass, Add narrower concept… in the Actions menu"),
+    "remove": (IN_CONTEXT, "Delete… in the Actions menu"),
+    "move": (IN_CONTEXT, "Move under a different parent… in the Actions menu"),
+    "subclass": (IN_CONTEXT, "Add superclass… in the Actions menu"),
+    "label": (IN_CONTEXT, "edit the label in the detail pane (Enter on the value)"),
+    "define": (IN_CONTEXT, "edit the definition in the detail pane (Enter on the value)"),
+    "relate": (IN_CONTEXT, "Add related… in the Actions menu"),
+    "rename": (IN_CONTEXT, "Rename URI… in the Actions menu"),
+    "handles": (FOR_SCRIPTS, "prints an index for scripts"),
+    "validate": (FOR_SCRIPTS, "for scripts and CI: exit code 1 when it finds problems"),
+    "convert": (IN_MENU, "save_copy"),
+    "inspect": (FOR_SCRIPTS, "probes an endpoint before it is opened"),
+    "init-ci": (IN_MENU, "create_ci_workflow"),
+    "serve": (FOR_SCRIPTS, "a long-running server"),
+    "desktop": (FOR_SCRIPTS, "starts the desktop window"),
+    "cache": (IN_MENU, "clear_saved_graphs"),
+    "viz": (FOR_SCRIPTS, "writes and checks viz tools"),
+}
