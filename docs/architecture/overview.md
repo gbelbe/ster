@@ -13,7 +13,7 @@ flowchart TB
 
 | Layer | Purpose | Modules | May import |
 |---|---|---|---|
-| **composition** | The composition root. `compose.wire()` names the concrete adapters and installs them behind the ports. | `ster.compose`, `ster.compose_query`, `ster.desktop_app`, `ster.__main__` | `driving`, `driven`, `application`, `domain` |
+| **composition** | The composition root. `compose.wire()` names the concrete adapters and installs them behind the ports. | `ster.compose`, `ster.compose_query`, `ster.compose_tools`, `ster.desktop_app`, `ster.__main__` | `driving`, `driven`, `application`, `domain` |
 | **driving** | Front-ends. The command line, the terminal editor, the HTTP API and the MCP server turn a person's or an agent's request into calls on the application. | `ster.cli`, `ster.tui`, `ster.nav`, `ster.api`, `ster.graph_http`, `ster.mcp_server`, `ster.mcp_context`, `ster.mcp_tools`, `ster.mcp_views`, `ster.mcp_viz`, `ster.display`, `ster.help`, `ster.wizard`, `ster.init_ci`, `ster.desktop` | `application`, `domain` |
 | **driven** | Adapters the application asks for things. The file store, git, the local server, SPARQL endpoints, the viz tools and the plugins. | `ster.store`, `ster.git`, `ster.viewer_server`, `ster.view_catalog`, `ster.sparql_runner`, `ster.sparql_endpoint`, `ster.sparql_query`, `ster.sparql_run`, `ster.sparql_presets`, `ster.query_trace`, `ster.live_breaker`, `ster.live_engine_errors`, `ster.live_entity`, `ster.live_facts`, `ster.live_guard`, `ster.live_overview`, `ster.live_schema`, `ster.live_search`, `ster.live_source`, `ster.live_vocabulary`, `ster.live_watch`, `ster.endpoint_cache`, `ster.endpoint_credentials`, `ster.endpoint_probe`, `ster.entity_source`, `ster.analysis_cache`, `ster.server_settings`, `ster.api_server`, `ster.viz_charts`, `ster.viz_graph`, `ster.viz_map`, `ster.viz_timeline`, `ster.viz_vowl`, `ster.viz`, `ster.viz_shared`, `ster.taxonomy_treemap`, `ster.plugins`, `ster.clipboard`, `ster.browser`, `ster.host_link` | `application`, `domain` |
 | **application** | Use cases and the ports they own. The command pipeline in `core`, the read side (`knowledge`, `graph_api`), the viz-tool contract and registry. | `ster.core`, `ster.link_opener`, `ster.graph_api`, `ster.graph_source`, `ster.knowledge`, `ster.graph_overview`, `ster.query_shaping`, `ster.result_profile`, `ster.agent_view`, `ster.entity_view`, `ster.search_result`, `ster.type_vocabulary`, `ster.schema_check`, `ster.query_fault`, `ster.diagnosis`, `ster.provenance`, `ster.sources`, `ster.serve_target`, `ster.server_app`, `ster.view_links`, `ster.view_names`, `ster.view_payload`, `ster.viz_tool`, `ster.viz_registry`, `ster.viz_offers`, `ster.viz_kit`, `ster.viz_discovery`, `ster.warmup`, `ster.project`, `ster.working_file`, `ster.graph_layout`, `ster.graph_origin`, `ster.sparql_types`, `ster.single_flight`, `ster.endpoint_history`, `ster.endpoint_advice` | `domain` |
@@ -31,13 +31,13 @@ flowchart TB
     application -.->|28 against the rule| driven
     application -.->|3 against the rule| driving
     composition -->|5| application
-    composition -->|16| driven
-    composition -->|16| driving
+    composition -->|18| driven
+    composition -->|17| driving
     domain -.->|1 against the rule| application
     driven -->|51| application
     driven -->|35| domain
     driven -.->|2 against the rule| driving
-    driving -->|83| application
+    driving -->|84| application
     driving -.->|1 against the rule| composition
     driving -->|97| domain
     driving -.->|90 against the rule| driven

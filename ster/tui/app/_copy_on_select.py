@@ -105,6 +105,8 @@ class _CopyOnSelectMixin(_AppState):  # noqa: V102  # the app mixes it in
         offered = view_actions.is_offered(action)
         if offered is not None:  # a view key exists only while the catalog offers that view
             return offered
+        if action in ("save_copy", "create_ci_workflow"):  # they act on the open file
+            return self._path is not None
         if action == "open_agent":  # the key exists only while the talk-to-graph plugin is on
             return agent.current().is_enabled()
         return super().check_action(action, parameters)  # type: ignore[misc]

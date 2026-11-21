@@ -83,7 +83,7 @@ def test_the_menus_come_in_the_order_the_bar_shows_them() -> None:
 def test_the_app_binds_each_spec_with_its_keys_footer_word_and_priority() -> None:
     bound = [(b.key, b.action, b.description, b.show, b.priority) for b in OntologyApp.BINDINGS]
 
-    assert bound == [(s.keys, s.id, s.footer, s.in_footer, s.priority) for s in ACTIONS]
+    assert bound == [(s.keys, s.id, s.footer, s.in_footer, s.priority) for s in ACTIONS if s.keys]
 
 
 def test_the_footer_shows_only_the_few_keys_everyone_needs() -> None:
@@ -133,6 +133,7 @@ def test_menu_entries_keep_the_catalog_order() -> None:
         "open_files",
         "working_file",
         "refetch",
+        "save_copy",
         "quit",
     ]
 

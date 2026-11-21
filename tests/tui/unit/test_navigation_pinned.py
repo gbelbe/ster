@@ -40,10 +40,12 @@ KEYS = [
 
 # The methods ster adds to the app, beyond the ones Textual brings (quit, command_palette, ...).
 ACTIONS = [
+    "clear_saved_graphs",
     "clear_text_selection",
     "collapse_all",
     "context_menu",
     "copy",
+    "create_ci_workflow",
     "cycle_theme",
     "expand_all",
     "help",
@@ -57,6 +59,7 @@ ACTIONS = [
     "open_timeline",
     "problems",
     "refetch",
+    "save_copy",
     "toggle_source",
     "working_file",
 ]

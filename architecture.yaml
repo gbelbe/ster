@@ -12,7 +12,7 @@ docs: docs/architecture
 # what it imports, then compared with docs/architecture/hexagonal-architecture.md.
 layers:
   - name: composition
-    modules: [compose, compose_query, desktop_app, __main__]
+    modules: [compose, compose_query, compose_tools, desktop_app, __main__]
   - - name: driving
       modules:
         - cli

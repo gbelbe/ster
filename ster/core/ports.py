@@ -60,6 +60,19 @@ class FileActivity(Protocol):  # noqa: V102  # adapters implement it
     def of(self, path: Path) -> dict[str, Any] | None: ...  # noqa: V105  # adapters implement it
 
 
+class ProjectTools(Protocol):  # noqa: V102  # adapters implement it
+    """The housekeeping a front-end offers on the file in front of the person: copy it, clean up, set up CI.
+
+    Each call returns the sentence to show the person, and raises ``ValueError`` (with a sentence) when it cannot.
+    """
+
+    def save_copy(self, source: Path, destination: Path) -> str: ...  # noqa: V105  # adapters implement it
+
+    def clear_saved_graphs(self) -> str: ...  # noqa: V105  # adapters implement it
+
+    def create_ci_workflow(self, folder: Path) -> str: ...  # noqa: V105  # adapters implement it
+
+
 class Validator(Protocol):  # noqa: V102  # adapters implement it
     """Return the consistency issues found in *taxonomy* (read-only)."""
 

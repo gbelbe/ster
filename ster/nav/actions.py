@@ -59,9 +59,12 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file"),
     ActionSpec("working_file", "Working file…", "f", Menu.FILE, "Working file"),
     ActionSpec("refetch", "Re-fetch from endpoint", "R", Menu.FILE, "Re-fetch"),
+    ActionSpec("save_copy", "Save a copy as…", "", Menu.FILE),
     ActionSpec("open_config", "Preferences…", "comma", Menu.SETTINGS, "Config"),
     ActionSpec("help", "Keyboard shortcuts", "question_mark", Menu.HELP, "Help", True),
     ActionSpec("problems", "Problems", "exclamation_mark", Menu.CHECK, "Problems"),
+    ActionSpec("create_ci_workflow", "Create CI workflow", "", Menu.CHECK),
+    ActionSpec("clear_saved_graphs", "Clear saved graphs", "", Menu.SETTINGS),
     # Ctrl+C / Cmd+C copy the selection or the focused value (quit stays on q / Ctrl+Q).
     ActionSpec("copy", "Copy", "ctrl+c,super+c", None, "Copy"),
     # Escape drops a mouse selection and its "copied" message. Priority so it wins while
@@ -76,7 +79,7 @@ def duplicate_keys(specs: tuple[ActionSpec, ...] = ACTIONS) -> list[str]:
     seen: set[str] = set()
     twice: set[str] = set()
     for spec in specs:
-        for key in spec.keys.split(","):
+        for key in filter(None, spec.keys.split(",")):  # an entry with no key claims none
             (twice if key in seen else seen).add(key)
     return sorted(twice)
 

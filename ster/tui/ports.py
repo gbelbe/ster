@@ -7,15 +7,23 @@ installing seven things by hand.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from ..core.ports import FileActivity, TaxonomyGraphs, TaxonomyRepository, ViewCatalog, ViewerServer
+from ..core.ports import (
+    FileActivity,
+    ProjectTools,
+    TaxonomyGraphs,
+    TaxonomyRepository,
+    ViewCatalog,
+    ViewerServer,
+)
 from . import (
     agent,
     file_activity,
     graphs,
     lint,
     plugin_screens,
+    project_tools,
     repository,
     sparql,
     view_catalog,
@@ -24,6 +32,7 @@ from . import (
 from .agent import Agent
 from .lint import Lint
 from .plugin_screens import LintScreens, TraceScreens
+from .project_tools import NoProjectTools
 from .sparql import SparqlRunner
 
 
@@ -41,6 +50,7 @@ class Ports:  # noqa: V102  # a record of what the root hands the TUI
     sparql: SparqlRunner
     lint_screens: LintScreens
     trace_screens: TraceScreens
+    project_tools: ProjectTools = field(default_factory=NoProjectTools)
 
 
 def install(ports: Ports | None) -> None:
@@ -52,6 +62,7 @@ def install(ports: Ports | None) -> None:
     file_activity.install(ports.file_activity if ports else None)
     lint.install(ports.lint if ports else None)
     agent.install(ports.agent if ports else None)
+    project_tools.install(ports.project_tools if ports else None)
     sparql.install(ports.sparql if ports else None)
     plugin_screens.install(
         ports.lint_screens if ports else None, ports.trace_screens if ports else None

@@ -11,6 +11,7 @@ from ster.tui import (
     lint,
     plugin_screens,
     ports,
+    project_tools,
     repository,
     sparql,
     view_catalog,
@@ -29,6 +30,7 @@ CURRENT = {
     "sparql": sparql.current,
     "lint_screens": plugin_screens.lint,
     "trace_screens": plugin_screens.trace,
+    "project_tools": project_tools.current,
 }
 
 

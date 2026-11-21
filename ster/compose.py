@@ -16,6 +16,7 @@ import typer
 
 from . import host_link, link_opener
 from .browser import SystemBrowser
+from .compose_tools import ProjectFiles
 from .core.ports import ViewerServer
 from .git.activity import GitActivity
 from .plugins import talk_to_graph
@@ -74,6 +75,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             sparql=GraphQueryRunner(),
             lint_screens=SemanticLintScreens(),
             trace_screens=QueryTraceScreens(),
+            project_tools=ProjectFiles(),
         )
     )
     install_editor(TuiEditor())

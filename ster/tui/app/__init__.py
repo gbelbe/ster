@@ -16,12 +16,12 @@ one file but not a natural fit for the module-level-functions split used by
 ``docs/architecture/hexagonal-architecture.md``): it is a single class, not a bag of
 free functions. Instead it is split into **mixin classes**, one per business
 domain (lifecycle, config, tree building, panels, detail rendering, lint,
-rebuild, busy/save, problems, row actions, context menu, menu bar, editing modals,
+rebuild, busy/save, problems, row actions, context menu, menu bar, project tools, editing modals,
 ontology identity, tree events, misc actions, source pane, graph view, SHACL,
 working file), composed
 into the final class right here:
 
-    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _MenuBarMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
+    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _MenuBarMixin, _ProjectToolsMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
         ...
 
 This is safe and Textual-native: ``Widget.__init_subclass__`` and
@@ -93,6 +93,7 @@ from ._ontology_identity import _OntologyIdentityMixin
 from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
 from ._problems import _ProblemsMixin
+from ._project_tools import _ProjectToolsMixin
 from ._rebuild import _RebuildMixin
 from ._row_actions import _RowActionsMixin
 from ._shacl import _ShaclMixin
@@ -131,6 +132,7 @@ class OntologyApp(
     _RowActionsMixin,
     _ContextMenuMixin,
     _MenuBarMixin,
+    _ProjectToolsMixin,
     _CopyOnSelectMixin,
     _EditingModalsMixin,
     _OntologyIdentityMixin,
@@ -324,6 +326,7 @@ class OntologyApp(
     BINDINGS = [
         Binding(spec.keys, spec.id, spec.footer, show=spec.in_footer, priority=spec.priority)
         for spec in ACTIONS
+        if spec.keys  # an entry only the menu offers has no key to bind
     ]
 
     COMMANDS = App.COMMANDS | {EntitySearch}
