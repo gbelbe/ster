@@ -21,6 +21,11 @@ class Menu(StrEnum):
     SETTINGS = "Settings"
     HELP = "Help"
 
+    @property
+    def mnemonic(self) -> str:
+        """The letter that opens this menu: the first of its title, underlined in the bar."""
+        return self.value[0].lower()
+
 
 @dataclass(frozen=True)
 class ActionSpec:
@@ -71,6 +76,14 @@ ACTIONS: tuple[ActionSpec, ...] = (
     # text is selected; the app stands it aside otherwise.
     ActionSpec("clear_text_selection", "", "escape", None, priority=True),
     ActionSpec("quit", "Quit", "q", Menu.FILE, "Quit", True),
+)
+
+
+# Alt+letter opens a menu from anywhere (F10 then the bare letter does too). The id carries the
+# title, so the one `action_menu(title)` method serves all six.
+ACTIONS = ACTIONS + tuple(
+    ActionSpec(f"menu({menu.value!r})", f"{menu.value} menu", f"alt+{menu.mnemonic}")
+    for menu in Menu
 )
 
 

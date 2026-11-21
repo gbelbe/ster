@@ -12,6 +12,7 @@ from ._state import _AppState
 _MENU_COUNT = len(Menu)
 _BAR_SELECTOR = "#menu-bar"
 _DROP_SELECTOR = "#menu-drop"
+_VEIL_CLASS = "menu-open"  # on the screen while a menu is open: the CSS dims the rest
 
 
 class _MenuBarMixin(_AppState):
@@ -24,12 +25,17 @@ class _MenuBarMixin(_AppState):
         else:
             self.query_one(_DROP_SELECTOR, MenuDrop).action_close()
 
+    def action_menu(self, title: str) -> None:  # noqa: V105  # Textual binds the action by name
+        """Alt+letter → open the menu titled *title*."""
+        self.open_menu([menu.value for menu in Menu].index(title))
+
     def open_menu(self, index: int) -> None:
+        self.screen.add_class(_VEIL_CLASS)
         bar = self.query_one(_BAR_SELECTOR, MenuBar)
         bar.opened = index
         bar.refresh()
         self.query_one(_DROP_SELECTOR, MenuDrop).open_menu(
-            list(Menu)[index], bar.title_start(index)
+            list(Menu)[index], bar.title_start(index), bar.region.bottom
         )
 
     def step_menu(self, step: int) -> None:
@@ -44,6 +50,7 @@ class _MenuBarMixin(_AppState):
             return
         bar.opened = None
         bar.refresh()
+        self.screen.remove_class(_VEIL_CLASS)
 
     def on_menu_bar_picked(self, message: MenuBar.Picked) -> None:  # noqa: V105  # Textual routes the message by name
         self.open_menu(message.index)

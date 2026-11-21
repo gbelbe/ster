@@ -23,6 +23,11 @@ from ster.tui.app import OntologyApp
 TEXTUAL_OWN = {"quit", "command_palette"}  # Textual supplies these action methods
 
 
+def _method(spec: ActionSpec) -> str:
+    """The app method behind a spec: its id, without the argument a menu key carries."""
+    return spec.id.split("(")[0]
+
+
 def test_no_key_means_two_things() -> None:
     assert duplicate_keys() == []
 
@@ -46,7 +51,7 @@ def test_every_spec_has_an_action_method_on_the_app() -> None:
     missing = [
         spec.id
         for spec in ACTIONS
-        if spec.id not in TEXTUAL_OWN and not hasattr(OntologyApp, f"action_{spec.id}")
+        if spec.id not in TEXTUAL_OWN and not hasattr(OntologyApp, f"action_{_method(spec)}")
     ]
 
     assert missing == []
@@ -59,7 +64,7 @@ def test_every_action_ster_adds_to_the_app_has_a_spec() -> None:
         if name.startswith("action_") and not hasattr(App, name)
     }
 
-    assert added - {spec.id for spec in ACTIONS} == set()
+    assert added - {_method(spec) for spec in ACTIONS} == set()
 
 
 def test_each_action_is_declared_once() -> None:
@@ -145,3 +150,16 @@ def test_a_reason_is_only_given_for_an_action_that_exists() -> None:
 def test_an_entry_with_no_special_reason_gets_the_general_one() -> None:
     assert unavailable_reason("expand_all") == DEFAULT_UNAVAILABLE
     assert unavailable_reason("open_agent") == WHEN_UNAVAILABLE["open_agent"]
+
+
+def test_each_menu_opens_on_its_own_first_letter() -> None:
+    letters = [menu.mnemonic for menu in Menu]
+
+    assert letters == ["f", "v", "e", "c", "s", "h"]
+    assert len(set(letters)) == len(letters)
+
+
+def test_the_menu_letters_are_alt_keys_in_the_catalog() -> None:
+    keys = {spec.id: spec.keys for spec in ACTIONS if spec.id.startswith("menu(")}
+
+    assert keys == {f"menu({menu.value!r})": f"alt+{menu.mnemonic}" for menu in Menu}

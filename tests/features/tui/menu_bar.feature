@@ -61,3 +61,29 @@ Feature: The menu bar lists what ster can do
     When the title "Explore" is clicked
     Then the entry "Ask the agent" is greyed out
     And the entry "Ask the agent" says "Turn on the talk-to-graph plugin in Settings ▸ Plugins."
+
+  Scenario: Alt and the underlined letter open a menu from anywhere
+    Given ster is showing an ontology
+    When "alt+e" is pressed
+    Then the Explore menu is open
+
+  Scenario: With a menu open, the bare letter of another title opens that menu
+    Given ster is showing an ontology
+    When F10 is pressed
+    And "s" is pressed
+    Then the Settings menu is open
+
+  Scenario: Each title shows the letter that opens it, underlined
+    Given ster is showing an ontology
+    Then the titles underline the letters "F", "V", "E", "C", "S" and "H"
+
+  Scenario: A veil covers the screen under the bar while a menu is open
+    Given ster is showing an ontology
+    When F10 is pressed
+    Then the screen under the menu bar is veiled
+
+  Scenario: The veil goes when the menu closes
+    Given ster is showing an ontology
+    When F10 is pressed
+    And Escape is pressed
+    Then the screen is not veiled

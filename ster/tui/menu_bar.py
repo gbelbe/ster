@@ -27,7 +27,8 @@ class MenuBar(Widget):
     """The titles, one row high. A click on a title opens its menu."""
 
     DEFAULT_CSS = """  # noqa: V107  # Textual reads it
-    MenuBar { height: 1; width: 100%; background: $surface; color: $foreground; }
+    MenuBar { height: 1; width: 100%; background: $panel; color: $text; }
+    MenuBar:hover { background: $panel-lighten-1; }
     """
 
     class Picked(Message):
@@ -45,7 +46,9 @@ class MenuBar(Widget):
         line = Text(" " * _LEFT_MARGIN)
         for index, menu in enumerate(Menu):
             style = "reverse bold" if index == self.opened else "bold"
-            line.append(f" {menu.value} ", style=style)
+            line.append(" ", style=style)
+            line.append(menu.value[0], style=f"{style} underline")  # the letter that opens it
+            line.append(f"{menu.value[1:]} ", style=style)
             line.append(" " * _TITLE_GAP)
         return line
 
@@ -79,14 +82,27 @@ class MenuDrop(ContextMenu):
             self.action = action
             super().__init__()
 
+    DEFAULT_CSS = """  # noqa: V107  # Textual reads it
+    MenuDrop { border: round $primary; background: $surface; }
+    MenuDrop:focus { border: round $accent; }
+    """
+
     BINDINGS = [
         *ContextMenu.BINDINGS,
         ("left", "neighbour(-1)", "Previous menu"),
         ("right", "neighbour(1)", "Next menu"),
     ]
 
-    def open_menu(self, menu: Menu, column: int) -> None:
-        """Fill the drop-down with *menu*'s entries and show it under its title."""
+    def on_key(self, event: events.Key) -> None:  # noqa: V105  # Textual routes the key by name
+        """A bare letter that starts a menu title opens that menu, as the underline promises."""
+        for index, menu in enumerate(Menu):
+            if event.key == menu.mnemonic:
+                event.stop()
+                self.app.open_menu(index)  # type: ignore[attr-defined]
+                return
+
+    def open_menu(self, menu: Menu, column: int, row: int) -> None:
+        """Fill the drop-down with *menu*'s entries and show it at (*column*, *row*), under its title."""
         specs = menu_entries(menu)
         width = max(len(spec.label) for spec in specs) + _KEY_COLUMN + 1
         for spec in specs:  # a reason under a greyed entry can be wider than any label
@@ -96,7 +112,7 @@ class MenuDrop(ContextMenu):
         self._items = [("", spec.id) for spec in specs]
         self.border_title = menu.value
         self.add_options([self._option(spec, width) for spec in specs])
-        self.styles.offset = (column, 1)
+        self.styles.offset = (column, row)
         self.styles.width = width + 4
         self.add_class("open")
         self.highlighted = next((i for i, o in enumerate(self.options) if not o.disabled), None)

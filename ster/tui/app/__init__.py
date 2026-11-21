@@ -161,6 +161,9 @@ class OntologyApp(
        translucent dim and makes it opaque (hiding the TUI). Modals own their
        background via ModalBase; the panes below cover the main screen anyway. */
     Screen { layers: base overlay; }
+    /* While a menu is open, the rest of the screen is dimmed so the menu stands apart. */
+    Screen.menu-open #body, Screen.menu-open #body *, Screen.menu-open Footer, Screen.menu-open Footer *,
+    Screen.menu-open ScrollBar, Screen.menu-open #lang-indicator, Screen.menu-open #busy { tint: black 40%; }
     /* Left-align the header title (default is centred). */
     HeaderTitle { content-align: left middle; padding-left: 1; }
     #loading {

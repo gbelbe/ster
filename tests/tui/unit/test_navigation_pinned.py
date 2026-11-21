@@ -36,6 +36,12 @@ KEYS = [
     ("ctrl+c,super+c", "copy", "Copy", False),
     ("escape", "clear_text_selection", "", False),
     ("q", "quit", "Quit", True),
+    ("alt+f", "menu('File')", "", False),
+    ("alt+v", "menu('View')", "", False),
+    ("alt+e", "menu('Explore')", "", False),
+    ("alt+c", "menu('Check')", "", False),
+    ("alt+s", "menu('Settings')", "", False),
+    ("alt+h", "menu('Help')", "", False),
 ]
 
 # The methods ster adds to the app, beyond the ones Textual brings (quit, command_palette, ...).
@@ -49,6 +55,7 @@ ACTIONS = [
     "cycle_theme",
     "expand_all",
     "help",
+    "menu",
     "menu_bar",
     "open_agent",
     "open_config",
@@ -157,7 +164,7 @@ def test_the_actions_ster_adds_to_the_app_are_these() -> None:
 def test_every_key_runs_an_action_the_app_has() -> None:
     known = set(ACTIONS) | {"quit", "command_palette"}
 
-    assert {action for _keys, action, _label, _shown in KEYS} <= known
+    assert {action.split("(")[0] for _keys, action, _label, _shown in KEYS} <= known
 
 
 def test_the_context_menus_offer_these_entries_by_kind() -> None:

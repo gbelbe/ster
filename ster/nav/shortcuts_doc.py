@@ -32,7 +32,11 @@ def render() -> str:
         "",
         "| Action | Key |",
         _TABLE_RULE,
-        *[f"| {spec.id} | {_key(spec.keys)} |" for spec in ACTIONS if spec.menu is None],
+        *[
+            f"| {spec.label or spec.id} | {_key(spec.keys)} |"
+            for spec in ACTIONS
+            if spec.menu is None
+        ],
         "",
         "## Command line",
         "",

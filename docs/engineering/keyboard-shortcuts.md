@@ -58,9 +58,15 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 
 | Action | Key |
 | --- | --- |
-| menu_bar | `F10` |
-| copy | `ctrl+c` |
+| Menu | `F10` |
+| Copy | `ctrl+c` |
 | clear_text_selection | `escape` |
+| File menu | `alt+f` |
+| View menu | `alt+v` |
+| Explore menu | `alt+e` |
+| Check menu | `alt+c` |
+| Settings menu | `alt+s` |
+| Help menu | `alt+h` |
 
 ## Command line
 

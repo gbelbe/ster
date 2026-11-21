@@ -50,6 +50,11 @@ def press_left(ctx: dict[str, Any]) -> None:
     ctx["steps"].append(("press", "left"))
 
 
+@when(parsers.parse('"{key}" is pressed'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def press_key(ctx: dict[str, Any], key: str) -> None:
+    ctx["steps"].append(("press", key))
+
+
 @when("Escape is pressed")  # noqa: V103  # pytest-bdd step, collected by decorator
 def press_escape(ctx: dict[str, Any]) -> None:
     ctx["steps"].append(("press", "escape"))
@@ -99,6 +104,12 @@ def _run(ctx: dict[str, Any]) -> dict[str, Any]:
             seen["open"] = drop.has_class("open")
             seen["title"] = drop.border_title
             seen["bar_open"] = bar.opened
+            seen["veiled"] = app.screen.has_class("menu-open")
+            seen["underlined"] = [
+                bar.render().plain[span.start]
+                for span in bar.render().spans
+                if "underline" in str(span.style)
+            ]
             seen["entries"] = _labels(drop)
             seen["disabled"] = {_name(o.prompt): o.disabled for o in drop.options}
             seen["says"] = {_name(o.prompt): str(o.prompt) for o in drop.options}
@@ -157,3 +168,19 @@ def entry_not_greyed(seen: dict[str, Any], label: str) -> None:
 @then(parsers.parse('the entry "{label}" says "{reason}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def entry_says(seen: dict[str, Any], label: str, reason: str) -> None:
     assert reason in seen["says"][label]
+
+
+@then(parsers.parse("the titles underline the letters {letters}"))  # noqa: V103  # pytest-bdd step, collected by decorator
+def titles_underline(seen: dict[str, Any], letters: str) -> None:
+    wanted = [part.strip().strip('"') for part in letters.replace(" and ", ", ").split(",")]
+    assert seen["underlined"] == wanted
+
+
+@then("the screen under the menu bar is veiled")  # noqa: V103  # pytest-bdd step, collected by decorator
+def screen_veiled(seen: dict[str, Any]) -> None:
+    assert seen["veiled"] is True
+
+
+@then("the screen is not veiled")  # noqa: V103  # pytest-bdd step, collected by decorator
+def screen_not_veiled(seen: dict[str, Any]) -> None:
+    assert seen["veiled"] is False
