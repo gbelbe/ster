@@ -123,3 +123,18 @@ def shortcut_rows(
         if entries:
             rows.append((menu, entries))
     return rows
+
+
+# Why an entry is greyed out, for the ones whose reason is not obvious. The menu shows it under
+# the entry, so nobody has to guess what to turn on.
+WHEN_UNAVAILABLE: dict[str, str] = {
+    "open_agent": "Turn on the talk-to-graph plugin in Settings ▸ Plugins.",
+    "open_map": "This ster does not offer the map view.",
+    "open_timeline": "This ster does not offer the timeline view.",
+}
+DEFAULT_UNAVAILABLE = "Not available right now."
+
+
+def unavailable_reason(action: str) -> str:
+    """The sentence under a greyed-out entry."""
+    return WHEN_UNAVAILABLE.get(action, DEFAULT_UNAVAILABLE)

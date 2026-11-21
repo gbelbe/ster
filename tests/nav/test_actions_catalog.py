@@ -6,7 +6,9 @@ from textual.app import App
 
 from ster.nav.actions import (
     ACTIONS,
+    DEFAULT_UNAVAILABLE,
     FOOTER_LIMIT,
+    WHEN_UNAVAILABLE,
     ActionSpec,
     Menu,
     duplicate_keys,
@@ -14,6 +16,7 @@ from ster.nav.actions import (
     key_label,
     menu_entries,
     shortcut_rows,
+    unavailable_reason,
 )
 from ster.tui.app import OntologyApp
 
@@ -132,3 +135,12 @@ def test_menu_entries_keep_the_catalog_order() -> None:
         "refetch",
         "quit",
     ]
+
+
+def test_a_reason_is_only_given_for_an_action_that_exists() -> None:
+    assert set(WHEN_UNAVAILABLE) <= {spec.id for spec in ACTIONS}
+
+
+def test_an_entry_with_no_special_reason_gets_the_general_one() -> None:
+    assert unavailable_reason("expand_all") == DEFAULT_UNAVAILABLE
+    assert unavailable_reason("open_agent") == WHEN_UNAVAILABLE["open_agent"]

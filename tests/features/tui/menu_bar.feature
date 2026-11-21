@@ -54,3 +54,10 @@ Feature: The menu bar lists what ster can do
     When the title "Explore" is clicked
     Then the entry "Map" is greyed out
     And the entry "Graph" is not greyed out
+
+  Scenario: A greyed entry says what to do about it
+    Given ster is showing an ontology
+    And the "open_agent" action is not available
+    When the title "Explore" is clicked
+    Then the entry "Ask the agent" is greyed out
+    And the entry "Ask the agent" says "Turn on the talk-to-graph plugin in Settings ▸ Plugins."

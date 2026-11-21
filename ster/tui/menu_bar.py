@@ -13,13 +13,14 @@ from textual.widget import Widget
 from textual.widgets import OptionList
 from textual.widgets.option_list import Option
 
-from ster.nav.actions import Menu, key_label, menu_entries
+from ster.nav.actions import Menu, key_label, menu_entries, unavailable_reason
 
 from .context_menu import ContextMenu
 
 _TITLE_GAP = 2  # blank columns between two titles
 _KEY_COLUMN = 4  # blank columns between an entry's label and its key
 _LEFT_MARGIN = 1
+_REASON_INDENT = 2  # columns the reason is indented under its entry
 
 
 class MenuBar(Widget):
@@ -88,6 +89,9 @@ class MenuDrop(ContextMenu):
         """Fill the drop-down with *menu*'s entries and show it under its title."""
         specs = menu_entries(menu)
         width = max(len(spec.label) for spec in specs) + _KEY_COLUMN + 1
+        for spec in specs:  # a reason under a greyed entry can be wider than any label
+            if not self.app.check_action(spec.id, ()):
+                width = max(width, len(unavailable_reason(spec.id)) + _REASON_INDENT)
         self.clear_options()
         self._items = [("", spec.id) for spec in specs]
         self.border_title = menu.value
@@ -102,7 +106,14 @@ class MenuDrop(ContextMenu):
         runnable = bool(self.app.check_action(spec.id, ()))
         key = key_label(spec.keys)
         label = f"{spec.label}{' ' * (width - len(spec.label) - len(key))}{key}"
-        return Option(label, disabled=not runnable)
+        if runnable:
+            return Option(label)
+        return Option(
+            Text.assemble(
+                label, "\n", (f"{' ' * _REASON_INDENT}{unavailable_reason(spec.id)}", "dim italic")
+            ),
+            disabled=True,
+        )
 
     def close(self) -> None:
         super().close()

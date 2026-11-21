@@ -101,13 +101,14 @@ def _run(ctx: dict[str, Any]) -> dict[str, Any]:
             seen["bar_open"] = bar.opened
             seen["entries"] = _labels(drop)
             seen["disabled"] = {_name(o.prompt): o.disabled for o in drop.options}
+            seen["says"] = {_name(o.prompt): str(o.prompt) for o in drop.options}
 
     asyncio.run(scenario())
     return seen
 
 
 def _name(prompt: Any) -> str:
-    text = str(prompt)
+    text = str(prompt).splitlines()[0]
     return text.rsplit("  ", 1)[0].strip() if "  " in text else text.strip()
 
 
@@ -151,3 +152,8 @@ def entry_greyed(seen: dict[str, Any], label: str) -> None:
 @then(parsers.parse('the entry "{label}" is not greyed out'))  # noqa: V103  # pytest-bdd step, collected by decorator
 def entry_not_greyed(seen: dict[str, Any], label: str) -> None:
     assert seen["disabled"][label] is False
+
+
+@then(parsers.parse('the entry "{label}" says "{reason}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def entry_says(seen: dict[str, Any], label: str, reason: str) -> None:
+    assert reason in seen["says"][label]
