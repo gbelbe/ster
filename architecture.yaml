@@ -76,6 +76,7 @@ layers:
     modules:
       - core
       - link_opener
+      - edit_target
       - graph_api
       - graph_source
       - knowledge
