@@ -7,10 +7,13 @@ those tables do not claim belongs to the editable file.
 
 from __future__ import annotations
 
+import pytest
 from rdflib import Literal, URIRef
 from rdflib.namespace import RDF, SKOS
 
 from ster import store
+
+pytestmark = [pytest.mark.mutation]  # noqa: V107  # pytest reads it to select the mutation tests
 
 NS = "https://example.org/p#"
 _HEAD = f"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix ex: <{NS}> .\n"

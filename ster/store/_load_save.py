@@ -13,6 +13,7 @@ from rdflib.namespace import OWL, RDFS, SKOS
 
 from ..handles import assign_handles
 from ..model import Taxonomy
+from ..provenance import literal_key
 from . import _to_graph
 from ._cache import (
     _get_bin_cache_path,
@@ -387,6 +388,18 @@ def _record_contributed(
     ]
     if contributed:
         taxonomy.context_statements.setdefault(path, []).extend(contributed)
+        _record_keys(taxonomy, contributed, path, base_triples)
+
+
+def _record_keys(
+    taxonomy: Taxonomy, contributed: list, path: Path, base_triples: frozenset
+) -> None:
+    """Remember what each contributed literal is about, unless the editable file says the same kind of thing."""
+    own_keys = {key for t in base_triples if (key := literal_key(t)) is not None}
+    for triple in contributed:
+        key = literal_key(triple)
+        if key is not None and key not in own_keys:
+            taxonomy.context_keys.setdefault(key, path)
 
 
 def _read_context_file(path: Path, schema_graph: Graph | None, parsed: Graph | None) -> Taxonomy:

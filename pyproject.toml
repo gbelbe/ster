@@ -190,6 +190,7 @@ only_mutate = [
     "ster/tui/open_files_modal.py",
     "ster/working_file.py",
     "ster/edit_target.py",
+    "ster/provenance.py",
     "ster/tui/open_choice.py",
     "ster/tui/remembered_context.py",
     "ster/rdf_files.py",
@@ -208,6 +209,9 @@ only_mutate = [
     "ster/live_schema.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/taxonomy_store/test_ownership_keys.py",
+    "tests/taxonomy_store/step_defs/test_ownership.py",
+    "tests/taxonomy_store/test_source_provenance.py",
     "tests/taxonomy_core/test_edit_target.py",
     "tests/taxonomy_core/step_defs/test_edit_target.py",
     "tests/desktop/test_tabs.py",

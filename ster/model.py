@@ -312,6 +312,11 @@ class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one
     context_residue: dict[Path, list[tuple]] = field(
         default_factory=dict, compare=False, repr=False
     )
+    # What a context file said about an entity, by subject, predicate and language (or
+    # datatype), for the literals the editable file does not also say. A value changed later
+    # no longer matches the exact triple recorded above, so this is what still tells which
+    # file it belongs to. A key both files use is left out: it cannot be told apart.
+    context_keys: dict[tuple, Path] = field(default_factory=dict, compare=False, repr=False)
 
     # ── typed accessors over the generic annotation store ─────────────────────
     # These keep the historical ``taxonomy.ontology_title`` etc. API working

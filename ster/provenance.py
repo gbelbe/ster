@@ -10,6 +10,12 @@ Anything they do not claim belongs to the editable file, including a statement
 both files make: the loader counts that as the editable file's own, and this
 agrees with it rather than inventing a second rule.
 
+A statement whose value was *changed* is no longer the exact one the loader recorded, so it would fall to
+the editable file and fork the entity: the new label there, the old one still in the context file. A literal
+is therefore also placed by what it is about: the same subject, predicate and language (or datatype) as a
+statement a context file contributed, unless the editable file says the same kind of thing too. A statement the tables do not claim and no key matches still belongs to
+the file that defines its subject, else the editable file.
+
 Blank nodes are the one thing that cannot be looked up: merging mints fresh
 ones, so a context file's ``[ ... ]`` never compares equal to the one in the
 merged graph. Callers follow a blank node from the statement that owns it.
@@ -17,10 +23,11 @@ merged graph. Callers follow a blank node from the statement that owns it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rdflib import URIRef
+from rdflib import Literal, URIRef
 
 from .model import Taxonomy
 
@@ -33,13 +40,27 @@ class Provenance:
     _main: Path | None
     _defined_by: dict[str, Path] = field(repr=False)
     _added_by: dict[tuple, Path] = field(repr=False)
+    _keyed: dict[tuple, Path] = field(repr=False)
 
     def file_of(self, triple: tuple) -> Path | None:
         """The file *triple* came from; the editable file unless a context file claims it."""
         subject = triple[0]
         if isinstance(subject, URIRef) and str(subject) in self._defined_by:
             return self._defined_by[str(subject)]
-        return self._added_by.get(tuple(triple[:3]), self._main)
+        exact = self._added_by.get(tuple(triple[:3]))
+        if exact is not None:
+            return exact
+        key = literal_key(triple)
+        keyed = self._keyed.get(key) if key is not None else None
+        return keyed if keyed is not None else self._main
+
+
+def literal_key(triple: tuple) -> tuple | None:
+    """What a literal statement is about: its subject, predicate and language (or datatype)."""
+    subject, predicate, value = triple[:3]
+    if not isinstance(value, Literal):
+        return None
+    return (str(subject), str(predicate), value.language or str(value.datatype or ""))
 
 
 def _context_files(taxonomy: Taxonomy) -> list[Path]:
@@ -73,4 +94,14 @@ def provenance(taxonomy: Taxonomy) -> Provenance:
         _main=main,
         _defined_by=dict(taxonomy.context_source),
         _added_by=added,
+        _keyed=dict(taxonomy.context_keys),
     )
+
+
+def partition(taxonomy: Taxonomy, triples: Iterable[tuple]) -> dict[Path | None, set[tuple]]:
+    """*triples* sorted by the file each belongs to; the key is the editable file's path (None if it has none)."""
+    owners = provenance(taxonomy)
+    parts: dict[Path | None, set[tuple]] = {}
+    for triple in triples:
+        parts.setdefault(owners.file_of(triple), set()).add(tuple(triple[:3]))
+    return parts
