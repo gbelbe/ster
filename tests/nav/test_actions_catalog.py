@@ -162,4 +162,19 @@ def test_each_menu_opens_on_its_own_first_letter() -> None:
 def test_the_menu_letters_are_alt_keys_in_the_catalog() -> None:
     keys = {spec.id: spec.keys for spec in ACTIONS if spec.id.startswith("menu(")}
 
-    assert keys == {f"menu({menu.value!r})": f"alt+{menu.mnemonic}" for menu in Menu}
+    assert keys == {
+        f"menu({menu.value!r})": f"alt+{menu.mnemonic}"
+        + (",ctrl+right" if menu is Menu.FILE else "")
+        for menu in Menu
+    }
+
+
+def test_option_f_reaches_the_file_menu_because_terminals_send_it_as_ctrl_right() -> None:
+    from textual._xterm_parser import XTermParser  # noqa: PLC0415  # what a terminal's Option+F becomes
+
+    sent = [event.key for event in XTermParser(debug=False).feed("\x1bf")]
+
+    assert sent == ["ctrl+right"]
+    assert "ctrl+right" in next(spec.keys for spec in ACTIONS if spec.id == "menu('File')").split(
+        ","
+    )

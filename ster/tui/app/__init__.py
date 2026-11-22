@@ -166,6 +166,8 @@ class OntologyApp(
     Screen.menu-open ScrollBar, Screen.menu-open #lang-indicator, Screen.menu-open #busy { tint: black 40%; }
     /* Left-align the header title (default is centred). */
     HeaderTitle { content-align: left middle; padding-left: 1; }
+    /* The title row is plain: the menu bar under it is the highlighted row, so the two read apart. */
+    Header { background: $background; color: $text-muted; }
     #loading {
         layer: overlay;
         width: 100%;

@@ -36,7 +36,7 @@ KEYS = [
     ("ctrl+c,super+c", "copy", "Copy", False),
     ("escape", "clear_text_selection", "", False),
     ("q", "quit", "Quit", True),
-    ("alt+f", "menu('File')", "", False),
+    ("alt+f,ctrl+right", "menu('File')", "", False),
     ("alt+v", "menu('View')", "", False),
     ("alt+e", "menu('Explore')", "", False),
     ("alt+c", "menu('Check')", "", False),

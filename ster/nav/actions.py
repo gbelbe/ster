@@ -81,9 +81,17 @@ ACTIONS: tuple[ActionSpec, ...] = (
 
 # Alt+letter opens a menu from anywhere (F10 then the bare letter does too). The id carries the
 # title, so the one `action_menu(title)` method serves all six.
+# Terminals send Option+F as ESC f, which Textual reads as ctrl+right (readline's "word forward"),
+# so the File menu also answers to that.
+_TERMINAL_ALIASES = {Menu.FILE: "ctrl+right"}
+
+
+def _menu_keys(menu: Menu) -> str:
+    return ",".join(filter(None, [f"alt+{menu.mnemonic}", _TERMINAL_ALIASES.get(menu)]))
+
+
 ACTIONS = ACTIONS + tuple(
-    ActionSpec(f"menu({menu.value!r})", f"{menu.value} menu", f"alt+{menu.mnemonic}")
-    for menu in Menu
+    ActionSpec(f"menu({menu.value!r})", f"{menu.value} menu", _menu_keys(menu)) for menu in Menu
 )
 
 

@@ -87,3 +87,8 @@ Feature: The menu bar lists what ster can do
     When F10 is pressed
     And Escape is pressed
     Then the screen is not veiled
+
+  Scenario: Option and F opens the File menu even though terminals send it as ctrl+right
+    Given ster is showing an ontology
+    When "ctrl+right" is pressed
+    Then the File menu is open
