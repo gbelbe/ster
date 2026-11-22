@@ -8,12 +8,12 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from rdflib import RDF, Graph, URIRef
+from rdflib import RDF, BNode, Graph, URIRef
 from rdflib.namespace import OWL, RDFS, SKOS
 
 from ..handles import assign_handles
 from ..model import Taxonomy
-from ..provenance import literal_key
+from ..provenance import literal_key, provenance
 from . import _to_graph
 from ._cache import (
     _get_bin_cache_path,
@@ -133,6 +133,7 @@ def _merge_all_context(
     # narrower downward, does not yet show them.
     _report_progress(progress_callback, _ALMOST_DONE, "Assigning handles")
     assign_handles(taxonomy)
+    _record_baseline(taxonomy)
 
 
 def _load_merged_cache(path: Path, context: list[Path]) -> Taxonomy | None:
@@ -539,7 +540,28 @@ def is_editable(taxonomy: Taxonomy, uri: str) -> bool:
     return uri not in taxonomy.context_source
 
 
-def _drop_other_files_statements(graph: object, taxonomy: Taxonomy, path: Path) -> None:
+def _is_ground(triple: tuple) -> bool:
+    """A triple with no blank node: the only kind that can be matched between two serialisations."""
+    return not any(isinstance(term, BNode) for term in triple[:3])
+
+
+def _owned_by_context(taxonomy: Taxonomy) -> dict[Path, set[tuple]]:
+    """Each context file's ground triples in the merged model, as that model serialises them."""
+    owners = provenance(taxonomy)
+    owned: dict[Path, set[tuple]] = {path: set() for path in taxonomy.context_files}
+    for triple in _to_graph.taxonomy_to_graph(taxonomy, include_context=True):
+        owner = owners.file_of(triple)
+        if owner in owned and _is_ground(triple):
+            owned[owner].add(tuple(triple[:3]))
+    return owned
+
+
+def _record_baseline(taxonomy: Taxonomy) -> None:
+    """Remember what each context file owns now, so a save can tell what it gained or lost."""
+    taxonomy.context_baseline = _owned_by_context(taxonomy)
+
+
+def _drop_other_files_statements(graph: Graph, taxonomy: Taxonomy, path: Path) -> None:
     """Remove statements that belong to a *different* file than the one being written.
 
     Merging makes a context file's statements visible on the entity they talk
@@ -549,34 +571,109 @@ def _drop_other_files_statements(graph: object, taxonomy: Taxonomy, path: Path) 
     file and into the main one: no data lost, and the separation the two files
     exist for quietly dissolved.
 
+    A statement is placed by :func:`ster.provenance.provenance`: the exact triple a
+    context file gave, or the same subject, predicate and language, so a value that was
+    changed still leaves with the file that owns it.
+
     Removed from the emitted graph rather than from the model, so the taxonomy
     the application is still using is untouched.
     """
-    for other, statements in taxonomy.context_statements.items():
-        if other == path:
+    owners = provenance(taxonomy)
+    contexts = set(taxonomy.context_files) - {path}
+    foreign = [triple for triple in graph if owners.file_of(triple) in contexts]
+    for triple in foreign:
+        graph.remove(triple)
+
+
+class _Patch:
+    """What one context file gains and loses, and the text it becomes."""
+
+    def __init__(self, path: Path, added: set[tuple], removed: set[tuple], text: str) -> None:
+        self.path, self.added, self.removed, self.text = path, added, removed, text
+
+
+def _patches(taxonomy: Taxonomy, only: Path | None = None) -> list[_Patch]:
+    """The change each context file needs, from the baseline taken at load; none for a file nothing touched.
+
+    The file is read again and only the difference is applied, so everything in it that ster does not
+    model (a header, prefixes, comments' blank nodes) is kept exactly as it was.
+    """
+    if not taxonomy.context_baseline:
+        return []
+    now = _owned_by_context(taxonomy)
+    ground = {
+        tuple(t[:3])
+        for t in _to_graph.taxonomy_to_graph(taxonomy, include_context=True)
+        if _is_ground(t)
+    }
+    patches = []
+    for path, owned in now.items():
+        baseline = taxonomy.context_baseline.get(path)
+        if baseline is None or (only is not None and path != only):
             continue
-        for triple in statements:
-            graph.remove(triple)  # type: ignore[attr-defined]
+        added, removed = owned - baseline, baseline - ground
+        if not added and not removed:
+            continue
+        graph = _parse_graph(path)
+        for triple in removed:
+            graph.remove(triple)
+        for triple in added:
+            graph.add(triple)
+        patches.append(_Patch(path, added, removed, graph.serialize(format=_detect_format(path))))
+    return patches
 
 
 def save(taxonomy: Taxonomy, path: str | Path) -> None:
-    """Serialize a Taxonomy back to an RDF file (format detected from extension).
+    """Serialize a Taxonomy back to its files (format detected from each extension).
 
-    The write is atomic: the serialized data goes to a sibling temp file that is
-    fsync'd and then ``os.replace``-d onto *path*. A crash or a concurrent reader
-    never observes a truncated file, and a failed write leaves the previous file
-    intact (no partial overwrite, no leftover temp file).
+    Saving the editable file also writes every context file the edits changed: a statement
+    goes back to the file that owns it, and a file nothing touched is not rewritten (so it
+    stays byte-identical). Saving a context file by name writes that file alone.
+
+    Every file is written to a sibling temp file that is fsync'd, and only when all of them
+    are ready are they ``os.replace``-d into place. A crash or a concurrent reader never
+    observes a truncated file, and a failure before the replacements leaves every previous
+    file intact (no partial overwrite, no leftover temp file).
     """
     path = Path(path)
-    fmt = _detect_format(path)
+    if path in taxonomy.context_files:
+        patches = _patches(taxonomy, only=path)
+        _commit([(p.path, p.text) for p in patches])
+        _advance_baseline(taxonomy, patches)
+        return
     g = _to_graph.taxonomy_to_graph(taxonomy)
     _drop_other_files_statements(g, taxonomy, path)
-    data = g.serialize(format=fmt)
-    _atomic_write_text(path, data)
+    patches = _patches(taxonomy) if path == taxonomy.file_path else []
+    _commit(
+        [(path, g.serialize(format=_detect_format(path))), *((p.path, p.text) for p in patches)]
+    )
+    _advance_baseline(taxonomy, patches)
 
 
-def _atomic_write_text(path: Path, data: str) -> None:
-    """Write *data* to *path* atomically via a sibling temp file + os.replace."""
+def _advance_baseline(taxonomy: Taxonomy, patches: list[_Patch]) -> None:
+    """After a write, a file's baseline is what it now owns, so the next save diffs from here."""
+    for patch in patches:
+        taxonomy.context_baseline[patch.path] = (
+            taxonomy.context_baseline[patch.path] - patch.removed
+        ) | patch.added
+
+
+def _commit(writes: list[tuple[Path, str]]) -> None:
+    """Write every file to a temp name first, then move them all into place."""
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for target, text in writes:
+            staged.append((_stage(target, text), target))
+        for temp, target in staged:
+            os.replace(temp, target)
+        staged.clear()
+    finally:
+        for temp, _target in staged:
+            temp.unlink(missing_ok=True)
+
+
+def _stage(path: Path, data: str) -> Path:
+    """*data* in a synced temp file beside *path*; the caller moves it into place."""
     fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
     tmp = Path(tmp_name)
     try:
@@ -584,7 +681,17 @@ def _atomic_write_text(path: Path, data: str) -> None:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
+        raise
+    return tmp
+
+
+def _atomic_write_text(path: Path, data: str) -> None:
+    """Write *data* to *path* atomically via a sibling temp file + os.replace."""
+    temp = _stage(path, data)
+    try:
+        os.replace(temp, path)
+    except BaseException:
+        temp.unlink(missing_ok=True)
         raise

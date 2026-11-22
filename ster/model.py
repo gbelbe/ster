@@ -317,6 +317,12 @@ class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one
     # no longer matches the exact triple recorded above, so this is what still tells which
     # file it belongs to. A key both files use is left out: it cannot be told apart.
     context_keys: dict[tuple, Path] = field(default_factory=dict, compare=False, repr=False)
+    # What each context file owned when the session was loaded: its ground triples (no blank
+    # nodes) as the merged model serialises them. Saving diffs against it to know what a file
+    # gained or lost, and patches only that, so anything ster does not model stays in the file.
+    context_baseline: dict[Path, set[tuple]] = field(
+        default_factory=dict, compare=False, repr=False
+    )
 
     # ── typed accessors over the generic annotation store ─────────────────────
     # These keep the historical ``taxonomy.ontology_title`` etc. API working

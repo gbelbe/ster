@@ -12,4 +12,6 @@ relations:
 
 Pure domain model — no RDF, no IO, no side effects.
 
+A `Taxonomy` also carries what a multi-file session needs to write each file back: `context_source` (which context file defines an entity), `context_statements` and `context_residue` (what each file contributed), `context_keys` (what a contributed literal is about, so a changed value still finds its file) and `context_baseline` (what each context file owned at load, so a save can tell what changed). All are excluded from equality.
+
 Imports: [builtin_uri](builtin-uri-py.md).

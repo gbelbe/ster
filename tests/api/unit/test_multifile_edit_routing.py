@@ -10,12 +10,13 @@ about a second, and a failure points at one statement rather than a haystack.
 
 What these tests pin down, in order of how settled it is:
 
-  * statements from both files are visible on the merged entity — object
-    properties today, literals not yet (marked xfail below)
+  * statements from both files are visible on the merged entity
   * writing one file never moves the other file's statements into it, and never
     touches the other file
-  * an entity a context file *defines* is still refused a write, because
-    routing an edit to its home file is not built yet (also xfail)
+  * saving writes each file the edits changed, with only its own statements
+    (the store does this now)
+  * an entity a context file *defines* is still refused a write by the API,
+    because routing an API edit to its home file is not built yet (xfail)
 
 The xfails are strict: when routing lands they fail loudly rather than sit
 green and forgotten.
@@ -225,7 +226,6 @@ def test_editing_a_context_owned_entity_writes_to_its_own_file(client, files):
     assert "Paint Brushes" not in data.read_text(encoding="utf-8")
 
 
-@pytest.mark.xfail(strict=True, reason="removing a promoted statement must write its own file")
 def test_removing_a_context_statement_writes_the_context_file(client, files):
     """`alpha sells ex:Brushes` is a vocab.ttl statement about a data.ttl entity.
     Removing it must edit vocab.ttl, not data.ttl."""
@@ -269,7 +269,6 @@ def test_renaming_a_label_the_vocabulary_owns_does_not_fork_it(client, files):
     assert "Paint Brushes" in {v.split('"')[0] for v in _objects(vocab, "Brushes", "label")}
 
 
-@pytest.mark.xfail(strict=True, reason="a new translation belongs beside the labels it joins")
 def test_a_new_german_label_joins_the_others_in_the_vocabulary_file(loaded, files):
     """Adding a translation is the ordinary reason to open a vocabulary file.
     It must land beside the English one, not in the file holding the structure."""
@@ -340,9 +339,6 @@ def test_the_unattachable_triple_is_not_also_promoted(loaded):
     assert (E + "ghost", E + "mentions", E + "nothing") not in promoted
 
 
-@pytest.mark.xfail(
-    strict=True, reason="writing a context file absorbs the editable file's statements"
-)
 def test_writing_the_context_file_keeps_only_its_own_statements(loaded, files):
     """The mirror of the exclusion rule, and it does not hold yet.
 
