@@ -464,3 +464,36 @@ def test_moving_around_the_tree_never_reaches_the_app(tmp_path: Path) -> None:
 
     _run(scenario)
     assert listening.reached == []
+
+
+# ── the window fits what it shows ────────────────────────────────────────────
+
+TALL_SCREEN = (100, 60)
+BOX_ROWS_AT_MOST = (
+    32  # the folder line, an 18-row tree, the buttons and the box's own border and padding
+)
+
+
+def test_the_first_step_is_no_taller_than_what_it_shows(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        app = _Host()
+        async with app.run_test(size=TALL_SCREEN) as pilot:
+            modal = await _open_modal(app, pilot, _folder(tmp_path), [])
+
+            assert modal.query_one("#of-box").size.height <= BOX_ROWS_AT_MOST
+
+    _run(scenario)
+
+
+def test_the_second_step_is_no_taller_than_what_it_shows(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        app = _Host()
+        async with app.run_test(size=TALL_SCREEN) as pilot:
+            modal = await _open_modal(app, pilot, _folder(tmp_path), [])
+            _choose(modal, tmp_path / "gear.ttl")
+            await pilot.pause()
+
+            assert _asking_for_context(modal)
+            assert modal.query_one("#of-box").size.height <= BOX_ROWS_AT_MOST
+
+    _run(scenario)

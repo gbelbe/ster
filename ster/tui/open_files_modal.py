@@ -37,6 +37,7 @@ _OPEN: Final = "#of-open"
 
 _CSS: Final = """
 #of-box { width: 80%; }
+#of-browse, #of-context { height: auto; }  /* a Vertical fills its parent by default: fit the content */
 #of-folder { color: $text-muted; }
 #of-tree { height: 18; border: round $primary; margin: 1 0; }
 #of-context { display: none; }
