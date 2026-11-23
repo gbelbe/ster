@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from rdflib import RDF, BNode, Graph, URIRef
@@ -165,11 +165,13 @@ def load(
     path: str | Path,
     progress_callback: Callable[[int, str], None] | None = None,
     context: list[Path] | None = None,
+    unlock: Iterable[Path] = (),
 ) -> Taxonomy:
     """Parse an RDF file and return a fully handle-annotated Taxonomy.
 
-    *context* names further files to merge in **read-only**, so the connected
-    graph is visible while exactly one file stays writable. Their entities are
+    *context* names further files to merge in, so the connected graph is visible. They are
+    **read-only** unless named in *unlock*: an unlocked file's entities can be edited and a save
+    writes the file; a locked one is never written. Their entities are
     recorded in ``Taxonomy.context_source`` and excluded when saving.
 
     Uses a binary cache file in ~/.cache/ster/bin_cache to speed up subsequent
@@ -178,7 +180,17 @@ def load(
     context file still match the manifest saved with it (size, time, then content), so
     reopening a project does not read its context files again. Caching can be disabled by setting STER_NO_CACHE=1 in the environment.
     """
-    path = Path(path)
+    taxonomy = _load(Path(path), progress_callback, context)
+    taxonomy.unlocked_files = set(map(Path, unlock)) & set(map(Path, context or ()))
+    return taxonomy
+
+
+def _load(
+    path: Path,
+    progress_callback: Callable[[int, str], None] | None,
+    context: list[Path] | None,
+) -> Taxonomy:
+    """The merged taxonomy of *path* and *context*, from the cache when it can be."""
     # With context files the editable file is only the first tenth of the work; reporting it as the whole
     # would show 100% while the files merged in afterwards still had to be read.
     report = _scaled(progress_callback, 0, _MAIN_SHARE) if context else progress_callback
@@ -533,11 +545,11 @@ def source_files(taxonomy: Taxonomy) -> list[Path]:
 
 
 def is_editable(taxonomy: Taxonomy, uri: str) -> bool:
-    """False only for entities that came from a read-only context file.
+    """False only for entities that came from a locked context file.
 
     An unknown URI is editable: it belongs to whatever is about to be written.
     """
-    return uri not in taxonomy.context_source
+    return not taxonomy.is_locked(uri)
 
 
 def _is_ground(triple: tuple) -> bool:
@@ -609,7 +621,11 @@ def _patches(taxonomy: Taxonomy, only: Path | None = None) -> list[_Patch]:
     patches = []
     for path, owned in now.items():
         baseline = taxonomy.context_baseline.get(path)
-        if baseline is None or (only is not None and path != only):
+        if (
+            baseline is None
+            or path not in taxonomy.unlocked_files
+            or (only is not None and path != only)
+        ):
             continue
         added, removed = owned - baseline, baseline - ground
         if not added and not removed:

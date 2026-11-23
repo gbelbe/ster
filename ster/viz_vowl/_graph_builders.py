@@ -47,7 +47,7 @@ def _add_node(
                 _LIT_LABEL: label,
                 "type": node_type,
                 "detail": detail or {},
-                "readOnly": 1 if uri in taxonomy.context_source else 0,
+                "readOnly": 1 if taxonomy.is_locked(uri) else 0,
                 _LIT_ROOTCLASS: 0,
             }
         )

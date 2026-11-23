@@ -59,7 +59,7 @@ class _RowActionsMixin(_AppState):
             return
         # Entities merged from a context file belong to another file; naming it is
         # the difference between "you can't" and "you can, over there".
-        if (source := self.tax.context_source.get(uri)) is not None:
+        if self.tax.is_locked(uri) and (source := self.tax.context_source.get(uri)) is not None:
             self.notify(
                 f"Read-only — defined in {source.name}. Press f to make it the working file.",
                 title="Context file",

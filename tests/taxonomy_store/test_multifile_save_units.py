@@ -25,7 +25,7 @@ def _session(tmp_path: Path):
     data, vocab = tmp_path / "data.ttl", tmp_path / "vocab.ttl"
     data.write_text(HEAD + 'ex:Shop a owl:Class ; rdfs:label "Shop"@en .\n', encoding="utf-8")
     vocab.write_text(HEAD + 'ex:Shop rdfs:label "Boutique"@fr .\n', encoding="utf-8")
-    return data, vocab, store.load(data, context=[vocab])
+    return data, vocab, store.load(data, context=[vocab], unlock=[vocab])
 
 
 def _french(tax, value: str) -> None:

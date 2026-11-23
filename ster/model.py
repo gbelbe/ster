@@ -312,6 +312,9 @@ class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one
     context_residue: dict[Path, list[tuple]] = field(
         default_factory=dict, compare=False, repr=False
     )
+    # Context files the person has unlocked: an entity one of them defines can be edited, and a
+    # save writes the file. Every other context file is locked: read-only, never written.
+    unlocked_files: set[Path] = field(default_factory=set, compare=False, repr=False)
     # What a context file said about an entity, by subject, predicate and language (or
     # datatype), for the literals the editable file does not also say. A value changed later
     # no longer matches the exact triple recorded above, so this is what still tells which
@@ -323,6 +326,11 @@ class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one
     context_baseline: dict[Path, set[tuple]] = field(
         default_factory=dict, compare=False, repr=False
     )
+
+    def is_locked(self, uri: str) -> bool:
+        """True for an entity a locked context file defines: visible, but not to be edited."""
+        source = self.context_source.get(uri)
+        return source is not None and source not in self.unlocked_files
 
     # ── typed accessors over the generic annotation store ─────────────────────
     # These keep the historical ``taxonomy.ontology_title`` etc. API working

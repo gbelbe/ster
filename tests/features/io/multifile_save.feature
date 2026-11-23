@@ -55,3 +55,15 @@ Feature: Saving writes each file the edits changed
     And the data file is byte-for-byte what it was
     And the vocabulary file is byte-for-byte what it was
     And no temporary file is left in the folder
+
+  Scenario: A locked file is never written
+    Given the vocabulary file is locked
+    When the French label of "Shop" is changed to "Magasin"
+    And the data file is saved
+    Then the vocabulary file is byte-for-byte what it was
+
+  Scenario: An entity a locked file defines is locked, and one an unlocked file defines is not
+    Then "Brushes" is not locked
+    When the vocabulary file is locked
+    Then "Brushes" is locked
+    And "Shop" is not locked

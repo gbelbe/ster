@@ -57,7 +57,7 @@ def vocabulary_file(ctx: dict[str, Any], name: str, label: str, other: str) -> N
 @given("both files are loaded with the data file editable")  # noqa: V103  # pytest-bdd step, collected by decorator
 @when("both files are loaded with the data file editable")  # noqa: V103  # pytest-bdd step, collected by decorator
 def load_both(ctx: dict[str, Any]) -> None:
-    ctx["tax"] = store.load(ctx["data"], context=[ctx["vocab"]])
+    ctx["tax"] = store.load(ctx["data"], context=[ctx["vocab"]], unlock=_unlocked(ctx))
 
 
 @given(parsers.parse("the vocabulary file also carries a header {header}"))  # noqa: V103  # pytest-bdd step, collected by decorator
@@ -65,7 +65,7 @@ def vocabulary_header(ctx: dict[str, Any], header: str) -> None:
     ctx["vocab"].write_text(
         ctx["vocab"].read_text(encoding="utf-8") + f"{header} .\n", encoding="utf-8"
     )
-    ctx["tax"] = store.load(ctx["data"], context=[ctx["vocab"]])
+    ctx["tax"] = store.load(ctx["data"], context=[ctx["vocab"]], unlock=_unlocked(ctx))
 
 
 @when(parsers.parse('the {language} label of "{name}" is changed to "{value}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
@@ -79,6 +79,10 @@ def change_label(ctx: dict[str, Any], language: str, name: str, value: str) -> N
 def add_german(ctx: dict[str, Any], value: str, name: str) -> None:
     ctx["tax"].owl_classes[NS + name].labels.append(Label(lang="de", value=value))
     ctx["added"] = value
+
+
+def _unlocked(ctx: dict[str, Any]) -> list[Path]:
+    return [] if ctx.get("locked") else [ctx["vocab"]]
 
 
 def _remember(ctx: dict[str, Any]) -> None:
@@ -209,3 +213,20 @@ def saving_failed(ctx: dict[str, Any]) -> None:
 @then("no temporary file is left in the folder")  # noqa: V103  # pytest-bdd step, collected by decorator
 def no_temp_files(ctx: dict[str, Any]) -> None:
     assert sorted(p.name for p in ctx["folder"].iterdir()) == ["data.ttl", "vocab.ttl"]
+
+
+@given("the vocabulary file is locked")  # noqa: V103  # pytest-bdd step, collected by decorator
+@when("the vocabulary file is locked")
+def lock_vocabulary(ctx: dict[str, Any]) -> None:
+    ctx["locked"] = True
+    ctx["tax"] = store.load(ctx["data"], context=[ctx["vocab"]], unlock=_unlocked(ctx))
+
+
+@then(parsers.parse('"{name}" is locked'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def entity_locked(ctx: dict[str, Any], name: str) -> None:
+    assert ctx["tax"].is_locked(NS + name) is True
+
+
+@then(parsers.parse('"{name}" is not locked'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def entity_not_locked(ctx: dict[str, Any], name: str) -> None:
+    assert ctx["tax"].is_locked(NS + name) is False

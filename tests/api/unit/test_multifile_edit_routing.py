@@ -15,11 +15,8 @@ What these tests pin down, in order of how settled it is:
     touches the other file
   * saving writes each file the edits changed, with only its own statements
     (the store does this now)
-  * an entity a context file *defines* is still refused a write by the API,
-    because routing an API edit to its home file is not built yet (xfail)
-
-The xfails are strict: when routing lands they fail loudly rather than sit
-green and forgotten.
+  * an edit to an entity an unlocked context file defines is written in that
+    file; a file left locked is never written, and the API refuses the edit
 """
 
 from __future__ import annotations
@@ -78,7 +75,15 @@ def files(tmp_path):
 @pytest.fixture
 def loaded(files):
     data, vocab = files
-    return store.load(data, context=[vocab]), data, vocab
+    return store.load(data, context=[vocab], unlock=[vocab]), data, vocab
+
+
+@pytest.fixture
+def locked_client(files):
+    data, vocab = files
+    tax = store.load(data, context=[vocab])  # nothing unlocked: the vocabulary is read-only
+    app = create_app(tax, TOKEN, SSEBroadcaster(), lambda t: None, file_path=data, context=[vocab])
+    return TestClient(app)
 
 
 @pytest.fixture
@@ -99,6 +104,12 @@ def _objects(path, subject, predicate) -> set[str]:
         str(o)
         for o in _graph(path).objects(rdflib.URIRef(E + subject), rdflib.URIRef(E + predicate))
     }
+
+
+def _labels(path, subject) -> set[str]:
+    """The rdfs:label values *subject* has in the file at *path*."""
+    graph = _graph(path)
+    return {str(o) for o in graph.objects(rdflib.URIRef(E + subject), rdflib.RDFS.label)}
 
 
 # ── 1. what the merge makes visible ──────────────────────────────────────────
@@ -199,10 +210,9 @@ def test_an_edit_does_not_pull_the_context_only_entity_in(client, files):
 # ── 3. routing an edit to the file that owns it ──────────────────────────────
 
 
-def test_a_context_owned_entity_is_refused_for_now(client):
-    """Current, deliberate behaviour: no write reaches a file this session did
-    not open. The test below is what should replace it."""
-    r = client.post(
+def test_an_entity_a_locked_file_defines_is_refused(locked_client):
+    """A file left locked is never written, whoever asks."""
+    r = locked_client.post(
         "/api/entity-label",
         json={"uri": E + "Brushes", "lang": "en", "value": "Paint Brushes"},
         headers=AUTH,
@@ -211,7 +221,6 @@ def test_a_context_owned_entity_is_refused_for_now(client):
     assert r.status_code == 409
 
 
-@pytest.mark.xfail(strict=True, reason="edit routing to the owning file is not built yet")
 def test_editing_a_context_owned_entity_writes_to_its_own_file(client, files):
     data, vocab = files
 
@@ -252,7 +261,6 @@ def test_removing_a_context_statement_writes_the_context_file(client, files):
 # not per term — and saving has to be able to write the owning file.
 
 
-@pytest.mark.xfail(strict=True, reason="editing a promoted label must rewrite its own file")
 def test_renaming_a_label_the_vocabulary_owns_does_not_fork_it(client, files):
     """The bad outcome is not a misplaced triple, it is two of them: the new
     label in data.ttl and the old one still in vocab.ttl, so the entity ends up
@@ -265,8 +273,8 @@ def test_renaming_a_label_the_vocabulary_owns_does_not_fork_it(client, files):
         headers=AUTH,
     )
 
-    assert _objects(data, "Brushes", "label") == set()
-    assert "Paint Brushes" in {v.split('"')[0] for v in _objects(vocab, "Brushes", "label")}
+    assert _labels(data, "Brushes") == set()
+    assert _labels(vocab, "Brushes") == {"Paint Brushes"}
 
 
 def test_a_new_german_label_joins_the_others_in_the_vocabulary_file(loaded, files):

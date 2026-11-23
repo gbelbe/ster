@@ -107,7 +107,7 @@ class _TreeBuildMixin(_AppState):
         Every row is built here so the lock cannot be forgotten by one of the
         three node-creating paths (leaf, class, concept).
         """
-        lock = "" if uri not in self.tax.context_source else self._LOCK
+        lock = self._LOCK if self.tax.is_locked(uri) else ""
         return f"{self._node_icon(uri, glyph)} {label}{suffix}{lock}"
 
     def _leaf(self, parent: TreeNode, uri: str, kind: str, suffix: str = "") -> TreeNode:

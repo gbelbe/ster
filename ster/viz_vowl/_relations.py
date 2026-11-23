@@ -170,7 +170,7 @@ class _RelationsGraph:
                     _LIT_LABEL: label,
                     "type": node_type,
                     "detail": detail or {},
-                    "readOnly": 1 if uri in self.taxonomy.context_source else 0,
+                    "readOnly": 1 if self.taxonomy.is_locked(uri) else 0,
                     _LIT_ROOT_CLASS: 0,
                     "superclass": superclass,
                 }

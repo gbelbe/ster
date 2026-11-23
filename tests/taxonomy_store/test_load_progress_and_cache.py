@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from ster.model import Taxonomy
 from ster.store import _load_save as ls
 
 STER_NO_CACHE = "STER_NO_CACHE"
@@ -302,7 +303,7 @@ def test_the_cache_phase_of_the_merge_is_reported_after_the_merge(source, cache_
 def test_a_merged_cache_that_is_still_valid_is_returned_untouched(
     source, cache_on, merge, monkeypatch
 ):
-    sentinel = object()
+    sentinel = Taxonomy()
     asked = []
 
     def hit(path, context):
