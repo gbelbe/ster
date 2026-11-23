@@ -21,12 +21,12 @@ from ster.core.ports import Progress, SourceLoader
 from ster.metadata_coverage import MetaProp
 from ster.model import Taxonomy
 from ster.nav.logic import DetailField
+from ster.session_files import opening
 
 from .. import data, detail
 from ..context_menu import ContextMenu
 from ..detail_view import DetailView
 from ..menu_bar import MenuBar, MenuDrop
-from ..remembered_context import remembered_unlocked
 from ..source_view import SourceView
 from ..theme import STER_THEME
 from ..working_file_chip import WorkingFileChip, WorkingFileMenu
@@ -121,7 +121,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         # context files the person may edit too: what was chosen beside this file last time
         self._last_edited_file: Path | None = None  # where the last new entity was placed
         self._unlocked_files: list[Path] = (
-            [p for p in remembered_unlocked(path) if p in context] if path and context else []
+            list(opening(path, context).unlocked) if path and context else []
         )
         self._progressive_startup = progressive_startup or taxonomy is None
         self._loading = self._progressive_startup

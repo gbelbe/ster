@@ -59,3 +59,25 @@ Feature: The files a session holds, and what each may do
   Scenario: Nothing remembered for a folder that was never a project
     When the choice is recalled without having been remembered
     Then "gear.ttl" is the only open file
+
+  Scenario: Opening with the files that were unlocked last time
+    Given "parts.ttl" is unlocked
+    And the choice is remembered
+    When the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and no unlock given
+    Then beside "gear.ttl", "parts.ttl" is editable and "places.ttl" is read-only
+
+  Scenario: An unlock that is given wins over what was remembered
+    Given "parts.ttl" is unlocked
+    And the choice is remembered
+    When the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and "places.ttl" unlocked
+    Then beside "gear.ttl", "parts.ttl" is read-only and "places.ttl" is editable
+
+  Scenario: An empty unlock leaves everything read-only
+    Given "parts.ttl" is unlocked
+    And the choice is remembered
+    When the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and nothing unlocked
+    Then beside "gear.ttl", "parts.ttl" is read-only and "places.ttl" is read-only
+
+  Scenario: A file that is not beside the main one cannot be unlocked
+    When the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and "other.ttl" unlocked
+    Then beside "gear.ttl", "parts.ttl" is read-only and "places.ttl" is read-only

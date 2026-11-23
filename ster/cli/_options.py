@@ -17,6 +17,17 @@ def context_files() -> list[Path] | None:
     return typer.Option(None, "--context-files", "-x", help=CONTEXT_HELP)  # type: ignore[return-value]
 
 
+UNLOCK_HELP = (
+    "Let ster edit this context file too (repeatable, and also named with --context-files). "
+    "Without it, what was unlocked beside FILE last time stays unlocked."
+)
+
+
+def unlock_files() -> list[Path] | None:
+    """The ``--unlock/-u`` option of every command that serves or edits several files."""
+    return typer.Option(None, "--unlock", "-u", help=UNLOCK_HELP)  # type: ignore[return-value]
+
+
 def endpoint() -> str | None:
     """``--endpoint/-e``: read a SPARQL endpoint instead of a file."""
     return typer.Option(  # type: ignore[return-value]

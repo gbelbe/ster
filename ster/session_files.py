@@ -10,6 +10,7 @@ same way next time.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -159,3 +160,18 @@ def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[F
         )
         for path, role in files.rows()
     ]
+
+
+def opening(
+    main: Path, context: Sequence[Path] = (), unlock: Sequence[Path] | None = None
+) -> SessionFiles:
+    """The files a session starts with, and which of the *context* files may be edited.
+
+    The one rule every entry point shares: the *unlock* it was given decides, and with none given what was
+    last unlocked beside *main* does. A file is editable only if it is also in *context*.
+    """
+    chosen = recalled(main).unlocked if unlock is None else tuple(unlock)
+    wanted = {path.resolve() for path in chosen}
+    return SessionFiles(
+        main, tuple(context), tuple(path for path in context if path.resolve() in wanted)
+    )

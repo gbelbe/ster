@@ -12,6 +12,7 @@ from rich.markup import escape
 from ..dependencies import Dependency, first_missing
 from ..display import console
 from ..project import Project
+from ..session_files import opening
 from ..sparql_endpoint import EndpointError, EndpointSource, NotRdfError
 from . import _app, _endpoint, _mcp_option, _options
 from ._exit import ExitCode
@@ -125,6 +126,16 @@ def _require_explicit_context(file: Path, context_files: list[Path] | None) -> N
     )
 
 
+def _require_unlock_in_context(context_files: list[Path] | None, unlock: list[Path] | None) -> None:
+    """A file can only be unlocked if it is also read beside FILE."""
+    beside = {path.resolve() for path in (context_files or [])}
+    stray = [str(path) for path in (unlock or []) if path.resolve() not in beside]
+    if stray:
+        raise typer.BadParameter(
+            f"--unlock names {', '.join(stray)}, which is not among the --context-files."
+        )
+
+
 @_app.app.command("serve")
 def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
     file: Path | None = typer.Argument(
@@ -133,6 +144,7 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
     host: str | None = typer.Option(None, "--host", help="Bind host."),
     port: int | None = typer.Option(None, "--port", "-p", help="Bind port."),
     context_files: list[Path] | None = _options.context_files(),
+    unlock: list[Path] | None = _options.unlock_files(),
     mcp: bool | None = _mcp_option.option(),  # type: ignore[assignment]
     endpoint: str | None = _options.endpoint(),
     header: list[str] | None = _options.endpoint_header(),
@@ -160,6 +172,7 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
         _app.err.print(f"[red]{escape(_graph_server_problem(exc))}[/red]")
         raise typer.Exit(ExitCode.UNEXPECTED)
     _mcp_option.apply(mcp)
+    _require_unlock_in_context(context_files, unlock)
     if endpoint is not None:
         source = _live_source(file, context_files, endpoint, header, timeout)
         source = _endpoint.with_login(source, user, password_stdin=password_stdin)
@@ -172,11 +185,13 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
     _warn_about_other_servers()
     _require_explicit_context(file.resolve(), context_files)
     _claim_serve_port(file.resolve(), host, port)
+    files = opening(file.resolve(), [c.resolve() for c in (context_files or [])], unlock)
     serve(
-        file.resolve(),
+        files.main,
         host=host,
         port=port,
-        context=[c.resolve() for c in (context_files or [])],
+        context=list(files.context),
+        unlock=list(files.unlocked),
     )
 
 

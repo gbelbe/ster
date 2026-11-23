@@ -9,17 +9,26 @@ from typing import Any
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ster.session_files import Role, SessionFiles, SessionFilesError, recalled, remember
+from ster.session_files import (
+    Role,
+    SessionFiles,
+    SessionFilesError,
+    opening,
+    recalled,
+    remember,
+)
 
 pytestmark = [pytest.mark.mutation]  # noqa: V107  # pytest reads it to select the mutation tests
 
 scenarios("../../features/core/session_files.feature")
 
+_FOLDER, _PLACES, _FILES = "folder", "places.ttl", "files"
+
 
 @pytest.fixture
 def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.chdir(tmp_path)
-    return {"folder": tmp_path, "error": None}
+    return {_FOLDER: tmp_path, "error": None}
 
 
 def _names(quoted: str) -> list[str]:
@@ -33,14 +42,14 @@ def _names(quoted: str) -> list[str]:
 )
 def given_session(ctx, main, first, second):
     for name in (main, first, second):
-        (ctx["folder"] / name).write_text("x")
-    folder = ctx["folder"]
-    ctx["files"] = SessionFiles(folder / main, (folder / first, folder / second))
+        (ctx[_FOLDER] / name).write_text("x")
+    folder = ctx[_FOLDER]
+    ctx[_FILES] = SessionFiles(folder / main, (folder / first, folder / second))
 
 
 def _change(ctx, action, name) -> None:
     try:
-        ctx["files"] = action(ctx["files"], ctx["folder"] / name)
+        ctx[_FILES] = action(ctx[_FILES], ctx[_FOLDER] / name)
     except SessionFilesError as error:
         ctx["error"] = str(error)
 
@@ -63,28 +72,28 @@ def made_main(ctx, name):
 
 @given("the choice is remembered")  # noqa: V103  # pytest-bdd reads it
 def given_remembered(ctx):
-    remember(ctx["files"])
+    remember(ctx[_FILES])
 
 
 @when("the choice is remembered and recalled")  # noqa: V103  # pytest-bdd reads it
 def when_remembered_and_recalled(ctx):
-    remember(ctx["files"])
-    ctx["files"] = recalled(ctx["files"].main)
+    remember(ctx[_FILES])
+    ctx[_FILES] = recalled(ctx[_FILES].main)
 
 
 @when(parsers.parse('"{name}" is deleted and the choice is recalled'))  # noqa: V103  # pytest-bdd reads it
 def when_deleted_and_recalled(ctx, name):
-    (ctx["folder"] / name).unlink()
-    ctx["files"] = recalled(ctx["files"].main)
+    (ctx[_FOLDER] / name).unlink()
+    ctx[_FILES] = recalled(ctx[_FILES].main)
 
 
 @when("the choice is recalled without having been remembered")  # noqa: V103  # pytest-bdd reads it
 def when_recalled_unremembered(ctx):
-    ctx["files"] = recalled(ctx["files"].main)
+    ctx[_FILES] = recalled(ctx[_FILES].main)
 
 
 def _roles(ctx) -> dict[str, str]:
-    return {path.name: str(role) for path, role in ctx["files"].rows()}
+    return {path.name: str(role) for path, role in ctx[_FILES].rows()}
 
 
 @then(  # noqa: V103  # pytest-bdd reads it
@@ -97,13 +106,13 @@ def then_roles(ctx, listing):
 
 @then(parsers.parse('"{name}" is read-only again'))  # noqa: V103  # pytest-bdd reads it
 def then_read_only(ctx, name):
-    assert ctx["files"].role_of(ctx["folder"] / name) is Role.READ_ONLY
+    assert ctx[_FILES].role_of(ctx[_FOLDER] / name) is Role.READ_ONLY
 
 
 @then(parsers.parse('"{first}" and "{second}" are editable, in that order'))  # noqa: V103  # pytest-bdd reads it
 def then_order(ctx, first, second):
-    folder = ctx["folder"]
-    assert ctx["files"].unlocked == (folder / first, folder / second)
+    folder = ctx[_FOLDER]
+    assert ctx[_FILES].unlocked == (folder / first, folder / second)
 
 
 @then(parsers.parse('the change is refused: "{message}"'))  # noqa: V103  # pytest-bdd reads it
@@ -114,15 +123,58 @@ def then_refused(ctx, message):
 @then(parsers.parse("the files are listed as {listing}"))  # noqa: V103  # pytest-bdd reads it
 def then_listed(ctx, listing):
     expected = [tuple(part.replace('"', "").split()) for part in listing.split(", ")]
-    assert [(path.name, str(role)) for path, role in ctx["files"].rows()] == expected
+    assert [(path.name, str(role)) for path, role in ctx[_FILES].rows()] == expected
 
 
 @then(parsers.parse('"{name}" is the only file beside "{main}", and it is read-only'))  # noqa: V103  # pytest-bdd reads it
 def then_only_beside(ctx, name, main):
-    folder = ctx["folder"]
-    assert ctx["files"] == SessionFiles(folder / main, (folder / name,))
+    folder = ctx[_FOLDER]
+    assert ctx[_FILES] == SessionFiles(folder / main, (folder / name,))
 
 
 @then(parsers.parse('"{main}" is the only open file'))  # noqa: V103  # pytest-bdd reads it
 def then_alone(ctx, main):
-    assert ctx["files"] == SessionFiles(ctx["folder"] / main)
+    assert ctx[_FILES] == SessionFiles(ctx[_FOLDER] / main)
+
+
+def _open(ctx, unlock) -> None:
+    folder = ctx[_FOLDER]
+    (folder / _PLACES).write_text("x")
+    ctx[_FILES] = opening(folder / "gear.ttl", [folder / "parts.ttl", folder / _PLACES], unlock)
+
+
+@when(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and no unlock given'
+    )
+)
+def when_opened_plain(ctx):
+    _open(ctx, None)
+
+
+@when(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and "{name}" unlocked'
+    )
+)
+def when_opened_unlocking(ctx, name):
+    _open(ctx, [ctx[_FOLDER] / name])
+
+
+@when(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'the files are opened with "parts.ttl" and "places.ttl" beside "gear.ttl" and nothing unlocked'
+    )
+)
+def when_opened_locked(ctx):
+    _open(ctx, [])
+
+
+@then(  # noqa: V103  # pytest-bdd reads it
+    parsers.re(
+        r'beside "gear.ttl", "parts.ttl" is (?P<first>editable|read-only) and "places.ttl" is (?P<second>editable|read-only)'
+    )
+)
+def then_beside(ctx, first, second):
+    roles = {path.name: str(role) for path, role in ctx[_FILES].rows()}
+    assert (roles["parts.ttl"], roles[_PLACES]) == (first, second)

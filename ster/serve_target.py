@@ -47,10 +47,11 @@ class ServeTarget(Protocol):
 
 @dataclass(frozen=True)
 class FileTarget:
-    """An ontology file, with read-only context files beside it. Only *file_path* is ever written."""
+    """An ontology file, with context files beside it. *file_path* is written, and so is any *unlock*ed context file."""
 
     file_path: Path
     context: list[Path] = field(default_factory=list)
+    unlock: list[Path] = field(default_factory=list)  # the context files that may be edited too
 
     @property
     def base_dir(self) -> Path:
@@ -63,7 +64,7 @@ class FileTarget:
     def load(self) -> Taxonomy:
         from .store import load  # noqa: PLC0415
 
-        return load(self.file_path, context=self.context)
+        return load(self.file_path, context=self.context, unlock=self.unlock)
 
     def save(self, taxonomy: Taxonomy) -> None:
         from .store import save  # noqa: PLC0415

@@ -362,19 +362,25 @@ def serve(
     host: str | None = None,
     port: int | None = None,
     context: list[Path] | None = None,
+    unlock: list[Path] | None = None,
 ) -> None:
     """Start the ster API server and graph viewer on an ontology file.
 
-    *context* names files merged in read-only, exactly as ``ster edit`` does it
-    — same ``store.load`` call, same ``Taxonomy.context_source``, so a context
-    entity is locked here for the same reason and by the same mechanism it is
-    locked in the TUI. Only *file_path* is ever written.
+    *context* names files merged in, exactly as ``ster edit`` does it — same ``store.load`` call, same
+    ``Taxonomy.context_source``, so a context entity is locked here for the same reason and by the same
+    mechanism it is locked in the TUI. Only *file_path* is written, and the *unlock*ed context files.
 
     Blocks until the server is stopped (Ctrl-C).
     """
     from .serve_target import FileTarget
 
-    serve_target(FileTarget(file_path, [Path(c) for c in (context or [])]), host, port)
+    serve_target(
+        FileTarget(
+            file_path, [Path(c) for c in (context or [])], [Path(u) for u in (unlock or [])]
+        ),
+        host,
+        port,
+    )
 
 
 def serve_endpoint(source: Any, host: str | None = None, port: int | None = None) -> None:
