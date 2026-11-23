@@ -27,7 +27,7 @@ A dashed arrow is an import that breaks the rule.
 
 ```mermaid
 flowchart TB
-    application -->|33| domain
+    application -->|34| domain
     application -.->|28 against the rule| driven
     application -.->|3 against the rule| driving
     composition -->|5| application

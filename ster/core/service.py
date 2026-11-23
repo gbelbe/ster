@@ -14,14 +14,18 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 from ..exceptions import SkostaxError
 from ..model import Taxonomy
 from .commands import Command
 from .commands.base import renames_of
+from .history import History, Step, depth_for, files_touched, label_for
 from .ports import Persistence, Validator, Workspace
 from .validation import ValidationReport
+
+_FAILED: Final = "failed"  # a CommandResult status
+_REJECTED: Final = "rejected"
 
 # Told (path, {old URI: new URI}) after a committed command renames entities.
 RenameListener = Callable[[Path, dict[str, str]], None]
@@ -58,6 +62,7 @@ class TaxonomyService:
         self._locks: dict[Path, threading.Lock] = {}
         self._guard = threading.Lock()
         self._rename_listeners: list[RenameListener] = []
+        self._history: dict[Path, History] = {}
 
     def add_rename_listener(self, listener: RenameListener) -> None:
         """Call *listener(path, {old: new})* after a committed command renames URIs.
@@ -68,10 +73,7 @@ class TaxonomyService:
         self._rename_listeners.append(listener)
 
     def _notify_renames(self, command: Command, before: Taxonomy, path: Path) -> None:
-        renamed = renames_of(command, before)
-        if renamed:
-            for listener in self._rename_listeners:
-                listener(path, renamed)
+        self._tell_renames(path, renames_of(command, before))
 
     def version(self, path: Path) -> int:
         """Current optimistic-concurrency version for *path* (0 before any commit)."""
@@ -101,24 +103,24 @@ class TaxonomyService:
             current = self._versions.get(path, 0)
             if base_version is not None and base_version != current:
                 return CommandResult(
-                    "rejected",
+                    _REJECTED,
                     version=current,
                     error=f"version conflict: based on {base_version}, current is {current}",
                 )
             taxonomy = self._workspace.taxonomies.get(path)
             if taxonomy is None:
-                return CommandResult("failed", error=f"no taxonomy loaded for {path}")
+                return CommandResult(_FAILED, error=f"no taxonomy loaded for {path}")
 
             working = copy.deepcopy(taxonomy)
             try:
                 affected = command.apply(working)
             except SkostaxError as exc:
-                return CommandResult("failed", error=str(exc))
+                return CommandResult(_FAILED, error=str(exc))
 
             report = self._validate_delta(taxonomy, working)
             if report is not None and report.blocks():
                 return CommandResult(
-                    "failed",
+                    _FAILED,
                     error=f"change introduces {len(report.errors)} validation error(s)",
                     validation=report,
                 )
@@ -128,7 +130,92 @@ class TaxonomyService:
             self._workspace.taxonomies[path] = working  # atomic swap of the authority
             new_version = current + 1
             self._versions[path] = new_version
+            self._remember(command, taxonomy, affected, path)
             self._notify_renames(command, taxonomy, path)
             return CommandResult(
                 "ok", version=new_version, affected_uris=affected, validation=report
             )
+
+    # ── undo and redo ──────────────────────────────────────────────────────────
+
+    def _remember(
+        self, command: Command, before: Taxonomy, affected: tuple[str, ...], path: Path
+    ) -> None:
+        """Keep the model *command* replaced, so the change can be undone."""
+        undone = {new: old for old, new in renames_of(command, before).items()}
+        step = Step(before, label_for(command, affected), affected, undone)
+        self._history.setdefault(path, History()).record(step, depth_for(before))
+
+    def history(self, path: Path) -> tuple[list[str], list[str]]:
+        """What undo would undo, and what redo would redo, most recent first."""
+        history = self._history.get(path)
+        return history.labels() if history is not None else ([], [])
+
+    def clear_history(self, path: Path) -> None:
+        """Forget what can be undone: the file changed under the session, or was replaced."""
+        history = self._history.get(path)
+        if history is not None:
+            history.clear()
+
+    def undo(
+        self, path: Path, *, base_version: int | None = None, persist: bool = True
+    ) -> CommandResult:
+        """Put back the model the last change replaced. ``persist`` and ``base_version`` are as in :meth:`execute`."""
+        return self._travel(path, base_version, persist, forward=False)
+
+    def redo(
+        self, path: Path, *, base_version: int | None = None, persist: bool = True
+    ) -> CommandResult:
+        """Do again the change that was last undone."""
+        return self._travel(path, base_version, persist, forward=True)
+
+    def _travel(
+        self, path: Path, base_version: int | None, persist: bool, *, forward: bool
+    ) -> CommandResult:
+        """Undo or redo one change, as a committed change of its own: persisted, swapped in, version bumped."""
+        word = "redo" if forward else "undo"
+        with self._lock_for(path):
+            version = self._versions.get(path, 0)
+            if base_version is not None and base_version != version:
+                return CommandResult(
+                    _REJECTED,
+                    version=version,
+                    error=f"version conflict: based on {base_version}, current is {version}",
+                )
+            history = self._history.get(path)
+            step = None
+            if history is not None:
+                step = history.next_redo() if forward else history.next_undo()
+            current = self._workspace.taxonomies.get(path)
+            if history is None or step is None or current is None:
+                return CommandResult(_FAILED, error=f"nothing to {word}")
+            refused = self._locked_by(step, current, path)
+            if refused is not None:
+                return CommandResult(
+                    _FAILED,
+                    error=f"{refused.name} is read-only now: unlock it to {word} this change",
+                )
+            # What is on disk and what may be edited belong to the session, not to the model put back.
+            step.model.context_baseline = copy.deepcopy(current.context_baseline)
+            step.model.unlocked_files = set(current.unlocked_files)
+            if persist:
+                self._persistence.save(step.model, path)
+            self._workspace.taxonomies[path] = step.model
+            self._versions[path] = version + 1
+            (history.moved_forward if forward else history.moved_back)(current)
+            self._tell_renames(path, step.renames)
+            moved = (*step.renames, *step.renames.values())
+            affected = tuple(dict.fromkeys((*step.affected, *moved)))
+            return CommandResult("ok", version=version + 1, affected_uris=affected)
+
+    @staticmethod
+    def _locked_by(step: Step, current: Taxonomy, path: Path) -> Path | None:
+        """A context file the change is in that is read-only now, if any."""
+        uris = (*step.affected, *step.renames, *step.renames.values())
+        touched = files_touched(current, step.model, uris, path)
+        return next((f for f in sorted(touched) if f not in current.unlocked_files), None)
+
+    def _tell_renames(self, path: Path, renamed: dict[str, str]) -> None:
+        if renamed:
+            for listener in self._rename_listeners:
+                listener(path, renamed)
