@@ -17,9 +17,11 @@ from ster.cli import _app, _editor, _file_picker, _state, _viewer
 from ster.cli._exit import ExitCode
 from ster.tui.app import OntologyApp
 from ster.tui.open_files_modal import OpenFilesModal, RdfTree, context_title
-from ster.tui.remembered_context import remember_context, remembered_context
+from ster.tui.remembered_context import remember_context, remembered_context, remembered_unlocked
 
 scenarios("../../features/tui/open_files.feature")
+
+_UNLOCKED = "unlocked"  # what a scenario records of the files that may be edited too
 
 TTL = (
     "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
@@ -76,6 +78,11 @@ def given_remembered(ctx, other, name):
     remember_context(ctx["folder"] / name, [ctx["folder"] / other])
 
 
+@given(parsers.parse('"{other}" was read beside "{name}" last time, and made editable'))  # noqa: V103  # pytest-bdd reads it
+def given_remembered_editable(ctx, other, name):
+    remember_context(ctx["folder"] / name, [ctx["folder"] / other], [ctx["folder"] / other])
+
+
 @given(parsers.parse('a folder "vocab" holding "deep.ttl", inside a folder holding "gear.ttl"'))  # noqa: V103
 def given_nested(ctx):
     _write(ctx["folder"], "gear.ttl")
@@ -117,8 +124,11 @@ def _chooser(app) -> bool:
     return isinstance(app.screen, OpenFilesModal)
 
 
-async def _choose(app, pilot, main: str, ticks: list[str], folder: Path) -> None:
-    """Choose *main* to edit; when the chooser asks about the others, tick *ticks* and open."""
+async def _choose(
+    pilot, main: str, ticks: list[str], folder: Path, editable_too: tuple[str, ...] = ()
+) -> None:
+    """Choose *main* to edit; when the chooser asks about the others, tick *ticks*, mark *editable_too* and open."""
+    app = pilot.app
     tree = app.screen.query_one("#of-tree", DirectoryTree)
     app.screen.post_message(DirectoryTree.FileSelected(tree.root, folder / main))
     await pilot.pause()
@@ -126,6 +136,9 @@ async def _choose(app, pilot, main: str, ticks: list[str], folder: Path) -> None
         choices = app.screen.query_one("#of-context-list", SelectionList)
         for name in ticks:
             choices.select(folder / name)
+        for name in editable_too:
+            choices.highlighted = [option.value for option in choices.options].index(folder / name)
+            await pilot.press("e")
         await pilot.pause()
         app.screen.query_one("#of-context-open", Button).press()
     await pilot.pause()
@@ -174,6 +187,7 @@ def _start_empty_then(ctx, act):
             ctx["path"] = app._path
             ctx["loaded_files"] = app.loaded_files()
             ctx["context"] = app._context_files
+            ctx[_UNLOCKED] = set(app.tax.unlocked_files)
 
     _run(scenario())
 
@@ -186,7 +200,20 @@ def _start_empty_then(ctx, act):
 )
 def when_picks(ctx, main, ticks):
     async def act(app, pilot):
-        await _choose(app, pilot, main, _ticks(ticks), ctx["folder"])
+        await _choose(pilot, main, _ticks(ticks), ctx["folder"])
+        await _settle(pilot, lambda: app._loaded_successfully and not app._loading)
+
+    _start_empty_then(ctx, act)
+
+
+@when(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'the app starts with nothing to open and the person picks "{main}", ticks "{tick}" and marks "{mark}" editable'
+    )
+)
+def when_picks_and_marks(ctx, main, tick, mark):
+    async def act(app, pilot):
+        await _choose(pilot, main, [tick], ctx["folder"], (mark,))
         await _settle(pilot, lambda: app._loaded_successfully and not app._loading)
 
     _start_empty_then(ctx, act)
@@ -213,7 +240,7 @@ def when_running_then_other(ctx, name, other):
             await _settle(pilot, lambda: app._loaded_successfully and not app._loading)
             await pilot.press("o")
             await _settle(pilot, lambda: _chooser(app))
-            await _choose(app, pilot, other, [], ctx["folder"])
+            await _choose(pilot, other, [], ctx["folder"])
             await _settle(pilot, lambda: app._path == ctx["folder"] / other)
             ctx["path"] = app._path
             ctx["loaded_files"] = app.loaded_files()
@@ -236,7 +263,7 @@ def _with_chooser(ctx, act):
         )
         async with app.run_test() as pilot:
             await _settle(pilot, lambda: app._loaded_successfully and not app._loading)
-            app.push_screen(OpenFilesModal(ctx["folder"], remembered_context))
+            app.push_screen(OpenFilesModal(ctx["folder"], remembered_context, remembered_unlocked))
             await _settle(pilot, lambda: _chooser(app) and _tree_loaded(app))
             await act(app, pilot)
 
@@ -370,6 +397,13 @@ def then_no_context(ctx):
 def then_context(ctx, name):
     assert ctx["loaded_files"][1:] == [ctx["folder"] / name]
     assert ctx["context"] == [ctx["folder"] / name]
+    assert ctx[_UNLOCKED] == set()
+
+
+@then(parsers.parse('"{name}" is open beside "{main}" and may be edited too'))  # noqa: V103  # pytest-bdd reads it
+def then_context_unlocked(ctx, name, main):
+    assert ctx["loaded_files"] == [ctx["folder"] / main, ctx["folder"] / name]
+    assert ctx[_UNLOCKED] == {ctx["folder"] / name}
 
 
 @then("the app has closed with nothing opened")  # noqa: V103  # pytest-bdd reads it
@@ -412,3 +446,8 @@ def then_lists_folder_again(ctx):
 @then(parsers.parse('"{other}" is remembered beside "{name}"'))  # noqa: V103  # pytest-bdd reads it
 def then_remembered(ctx, other, name):
     assert remembered_context(ctx["folder"] / name) == [ctx["folder"] / other]
+
+
+@then(parsers.parse('the chooser offers "{name}" ticked and marked editable'))  # noqa: V103  # pytest-bdd reads it
+def then_offers_editable(ctx, name):
+    assert ctx["rows"] == [(f"{name}  (editable)", True)]

@@ -99,7 +99,8 @@ def _asking_for_context(modal) -> bool:  # noqa: ANN001
 
 def test_the_second_step_names_the_file_being_edited() -> None:
     assert context_title(Path("dir/gear.ttl")) == (
-        "gear.ttl is editable. Tick the files to read beside it, read-only:"
+        "gear.ttl is editable. Tick the files to read beside it (read-only);"
+        " press e to let ster edit one of them too:"
     )
 
 
@@ -495,5 +496,159 @@ def test_the_second_step_is_no_taller_than_what_it_shows(tmp_path: Path) -> None
 
             assert _asking_for_context(modal)
             assert modal.query_one("#of-box").size.height <= BOX_ROWS_AT_MOST
+
+    _run(scenario)
+
+
+# ── files that may be edited too ─────────────────────────────────────────────
+
+
+async def _second_step(pilot, modal, folder: Path) -> SelectionList:  # noqa: ANN001
+    _choose(modal, folder / "gear.ttl")
+    await pilot.pause()
+    return modal.query_one("#of-context-list", SelectionList)
+
+
+def test_e_marks_the_file_under_the_cursor_editable_and_ticks_it(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    (folder / "places.ttl").write_text("x")
+    results: list = []
+
+    async def scenario() -> None:
+        async with _chooser(folder, results) as (app, pilot, modal):
+            choices = await _second_step(pilot, modal, folder)
+            choices.highlighted = 1  # places.ttl, after parts.ttl
+            await pilot.press("e")
+            assert _context_rows(modal) == [("parts.ttl", False), ("places.ttl  (editable)", True)]
+            assert choices.highlighted == 1
+            modal.query_one("#of-context-open", Button).press()
+            await pilot.pause()
+
+    _run(scenario)
+    assert results == [
+        OpenChoice(folder / "gear.ttl", (folder / "places.ttl",), (folder / "places.ttl",))
+    ]
+
+
+def test_e_again_makes_the_file_read_only_but_still_read(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    results: list = []
+
+    async def scenario() -> None:
+        async with _chooser(folder, results) as (app, pilot, modal):
+            choices = await _second_step(pilot, modal, folder)
+            choices.highlighted = 0
+            await pilot.press("e")
+            await pilot.press("e")
+            assert _context_rows(modal) == [("parts.ttl", True)]
+            modal.query_one("#of-context-open", Button).press()
+            await pilot.pause()
+
+    _run(scenario)
+    assert results == [OpenChoice(folder / "gear.ttl", (folder / "parts.ttl",), ())]
+
+
+def test_unticking_an_editable_file_drops_it_from_what_is_edited(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    results: list = []
+
+    async def scenario() -> None:
+        async with _chooser(folder, results) as (app, pilot, modal):
+            choices = await _second_step(pilot, modal, folder)
+            choices.highlighted = 0
+            await pilot.press("e")
+            choices.deselect(folder / "parts.ttl")
+            modal.query_one("#of-context-open", Button).press()
+            await pilot.pause()
+
+    _run(scenario)
+    assert results == [OpenChoice(folder / "gear.ttl")]
+
+
+def test_e_does_nothing_on_the_first_step(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+
+    async def scenario() -> None:
+        async with _chooser(folder, []) as (app, pilot, modal):
+            await pilot.press("e")
+            assert not _asking_for_context(modal)
+
+    _run(scenario)
+
+
+def test_what_was_editable_beside_the_file_last_time_is_marked_and_ticked_again(
+    tmp_path: Path,
+) -> None:
+    folder = _folder(tmp_path)
+    results: list = []
+
+    async def scenario() -> None:
+        app = _Host()
+        async with app.run_test() as pilot:
+            modal = OpenFilesModal(folder, lambda _main: [], lambda _main: [folder / "parts.ttl"])
+            app.push_screen(modal, results.append)
+            await pilot.pause()
+            await pilot.pause()
+            _choose(app.screen, folder / "gear.ttl")
+            await pilot.pause()
+            assert _context_rows(app.screen) == [("parts.ttl  (editable)", True)]
+
+    _run(scenario)
+
+
+def test_a_new_chooser_starts_on_the_first_step_with_nothing_chosen_or_remembered() -> None:
+    modal = OpenFilesModal(Path("dir"))
+
+    assert modal._start == Path("dir")
+    assert modal._highlighted is None
+    assert modal._editable is None
+    assert modal._offered == []
+    assert modal._editable_too == set()
+    assert modal._remembered(Path("gear.ttl")) == []
+    assert modal._remembered_editable(Path("gear.ttl")) == []
+
+
+def test_a_chooser_keeps_what_it_is_told_was_remembered_and_what_was_editable() -> None:
+    def remembered(_main: Path) -> list[Path]:
+        return [Path("parts.ttl")]
+
+    def editable(_main: Path) -> list[Path]:
+        return [Path("places.ttl")]
+
+    modal = OpenFilesModal(Path("dir"), remembered, editable)
+
+    assert modal._remembered is remembered
+    assert modal._remembered_editable is editable
+
+
+def test_filling_the_choices_lists_each_offered_file_with_its_label_value_and_tick(
+    tmp_path: Path,
+) -> None:
+    folder = _folder(tmp_path)
+    nested = folder / "vocab" / "deep.ttl"
+    results: list = []
+
+    async def scenario() -> None:
+        async with _chooser(folder, results) as (app, pilot, modal):
+            modal._offered = [folder / "parts.ttl", nested]
+            modal._editable_too = {nested}
+            choices = modal.query_one("#of-context-list", SelectionList)
+            modal._fill_choices(folder / "gear.ttl", {nested})
+            first = [
+                (str(o.prompt), o.value, o.value in set(choices.selected)) for o in choices.options
+            ]
+            modal._fill_choices(folder / "gear.ttl", set())  # refilled: the old rows are gone
+            second = [
+                (str(o.prompt), o.value, o.value in set(choices.selected)) for o in choices.options
+            ]
+            assert first == [
+                ("parts.ttl", folder / "parts.ttl", False),
+                (f"{nested}  (editable)", nested, True),
+            ]
+            assert second == [
+                ("parts.ttl", folder / "parts.ttl", False),
+                (f"{nested}  (editable)", nested, False),
+            ]
+            assert choices.option_count == len(modal._offered)
 
     _run(scenario)

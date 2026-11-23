@@ -23,7 +23,7 @@ class LintScreens(Protocol):  # noqa: V102  # the lint plugin's screens implemen
 
     def issue_fields(self, issues: list[dict]) -> list: ...  # noqa: V105  # implemented by the screens
 
-    def quality_summary_fields(self, counts: dict, *, title: str) -> list: ...  # noqa: V105  # implemented by the screens
+    def quality_summary_fields(self, counts: dict, title: str) -> list: ...  # noqa: V105  # implemented by the screens
 
     def problems_modal(
         self, problems: list, apply_fix: Callable[[dict, str], str | None]
@@ -47,7 +47,7 @@ class NoLintScreens:
     def issue_fields(self, _issues: list[dict]) -> list:
         return []
 
-    def quality_summary_fields(self, _counts: dict, *, title: str) -> list:
+    def quality_summary_fields(self, _counts: dict, _title: str) -> list:
         return []
 
     def problems_modal(self, _problems: list, _apply_fix: Callable[[dict, str], str | None]) -> Any:

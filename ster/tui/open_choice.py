@@ -15,10 +15,13 @@ from ster.rdf_files import is_rdf_file, is_searchable_folder
 
 @dataclass(frozen=True)
 class OpenChoice:  # noqa: V102  # a record of what the chooser hands back
-    """The file to edit, and the files shown beside it read-only."""
+    """The file to edit, the files shown beside it, and which of those may be edited too (the rest are read-only)."""
 
     main: Path
     context: tuple[Path, ...] = ()
+    unlocked: tuple[
+        Path, ...
+    ] = ()  # the context files that may be edited too, a subset of *context*
 
 
 def context_offered(

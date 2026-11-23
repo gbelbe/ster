@@ -1,11 +1,11 @@
-"""The header's working-file control — the chip, and the menu it drops down.
+"""The header's files control — the chip, and the menu it drops down.
 
-Which file is writable used to be visible only as a filename in the window
+Which files can be edited used to be visible only as a filename in the window
 title and as a lock glyph on the rows you could not edit; changing it meant
 quitting. The chip states the answer where the eye already goes for it and
 makes it a control:
 
-    Working file ▾ leboncoin-2026-08-20.ttl · +2 context
+    Files ▾ leboncoin-2026-08-20.ttl · 1 editable · 2 read-only
 
 The menu is the same overlay pattern as :mod:`ster.tui.context_menu` — an
 ``OptionList`` on the screen's overlay layer rather than a modal screen, so the
@@ -21,6 +21,8 @@ from textual.binding import Binding
 from textual.message import Message
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
+
+from ster.session_files import Role, SessionFiles
 
 # The chip is docked into a one-row header, so the name is the only part that
 # can give: everything else in it is either a fixed label or a two-character
@@ -66,13 +68,11 @@ class WorkingFileChip(Static):
 
     def __init__(self, id: str | None = None) -> None:  # noqa: A002
         super().__init__(id=id)
-        self._working: Path | None = None
-        self._context_count = 0
+        self._files: SessionFiles | None = None
 
-    def update_files(self, working: Path | None, context_count: int) -> None:
-        """Show *working* as the writable file, with *context_count* beside it."""
-        self._working = working
-        self._context_count = context_count
+    def update_files(self, files: SessionFiles | None) -> None:
+        """Show *files*: the main file by name, and how many beside it can be edited or only read."""
+        self._files = files
         self.set_class(self.switchable, "-switchable")
         self.update(self.render_text())
 
@@ -84,26 +84,33 @@ class WorkingFileChip(Static):
         affordance that does nothing, so a single-file session gets a plain
         label instead.
         """
-        return self._working is not None and self._context_count > 0
+        return self._files is not None and bool(self._files.context)
 
     def render_text(self) -> str:
-        if self._working is None:
+        if self._files is None:
             return ""
-        name = truncate_name(self._working.name, self._name_width())
+        name = truncate_name(self._files.main.name, self._name_width())
         if not self.switchable:
-            return f"[dim]Working file[/dim] {name}"
-        badge = f" [dim]· +{self._context_count} context[/dim]"
-        return f"[dim]Working file[/dim] [$accent b]▾ {name}[/]{badge}"
+            return f"[dim]File[/dim] {name}"
+        return f"[dim]Files[/dim] [$accent b]▾ {name}[/][dim]{self._counts()}[/dim]"
+
+    def _counts(self) -> str:
+        """``· 1 editable · 2 read-only``: what is beside the main file, leaving out what is zero."""
+        assert self._files is not None
+        editable = len(self._files.unlocked)
+        read_only = len(self._files.context) - editable
+        parts = [(editable, "editable"), (read_only, "read-only")]
+        return "".join(f" · {count} {word}" for count, word in parts if count)
 
     def _name_width(self) -> int:
-        """How much of the filename fits beside the label and the badge.
+        """How much of the filename fits beside the label and the counts.
 
         ``Widget.screen`` *raises* ``NoScreen`` when the widget is not mounted
         rather than returning None, and the chip is rendered once from
         ``on_mount`` before layout has settled — so the terminal width has to be
         asked for defensively, not truth-tested.
         """
-        fixed = len("Working file ▾  · +N context") + len(str(self._context_count))
+        fixed = len("Files ▾ ") + len(self._counts() if self._files else "")
         try:
             width = self.screen.size.width
         except Exception:  # noqa: BLE001 — not mounted yet; assume a standard terminal
@@ -116,7 +123,7 @@ class WorkingFileChip(Static):
 
 
 class WorkingFileMenu(OptionList):
-    """The drop-down layer listing every open file and its current role."""
+    """The drop-down layer listing every open file and its role: main, editable or read-only."""
 
     DEFAULT_CSS = """
     WorkingFileMenu {
@@ -140,10 +147,20 @@ class WorkingFileMenu(OptionList):
     }
     """
 
-    BINDINGS = [Binding("escape", "close", "Close")]
+    BINDINGS = [
+        Binding("escape", "close", "Close"),
+        Binding("m", "make_main", "Make main"),
+    ]
 
     class Chosen(Message):
-        """A file was picked — the app decides whether that means a switch."""
+        """A file was picked (Enter) — the app locks or unlocks it."""
+
+        def __init__(self, path: Path) -> None:
+            self.path = path
+            super().__init__()
+
+    class MakeMain(Message):
+        """``m`` on a file — the app makes it the main file."""
 
         def __init__(self, path: Path) -> None:
             self.path = path
@@ -153,25 +170,27 @@ class WorkingFileMenu(OptionList):
         super().__init__(id=id)
         self._paths: list[Path] = []
 
-    def show(self, working: Path, loaded: list[Path], anchor: tuple[int, int]) -> None:
-        """Populate from *loaded*, position under *anchor*, reveal and focus."""
+    def show(self, files: SessionFiles, anchor: tuple[int, int]) -> None:
+        """Populate from *files*, position under *anchor*, reveal and focus."""
         self.clear_options()
-        self._paths = list(loaded)
-        self.border_title = "Switch working file"
-        # Stated up front rather than discovered afterwards: a switch re-parses
-        # the chosen file, which on a large ontology is the same wait that
-        # opening it cost, and an unexplained pause reads as a hang.
-        self.border_subtitle = "switching re-reads the chosen file"
-        self.add_options([Option(self._row(path, working)) for path in loaded])
-        self.styles.offset = self._position(anchor, len(loaded))
+        self._paths = list(files.paths)
+        self.border_title = "Open files"
+        # Stated up front: making a file the main one re-parses it, which on a large
+        # ontology is the same wait that opening it cost, and an unexplained pause reads as a hang.
+        self.border_subtitle = "enter lock/unlock · m make main (re-reads it)"
+        self.add_options([Option(self._row(path, role)) for path, role in files.rows()])
+        self.styles.offset = self._position(anchor, len(self._paths))
         self.add_class("open")
-        self.highlighted = loaded.index(working) if working in loaded else None
+        self.highlighted = 0
         self.focus()
 
-    def _row(self, path: Path, working: Path) -> str:
-        if path == working:
-            return f"[$accent b]✎ {path.name}[/]  [dim]writable[/dim]"
-        return f"🔒 {path.name}  [dim]context[/dim]"
+    @staticmethod
+    def _row(path: Path, role: Role) -> str:
+        if role is Role.MAIN:
+            return f"[$accent b]✎ {path.name}[/]  [dim]main[/dim]"
+        if role is Role.EDITABLE:
+            return f"✎ {path.name}  [dim]editable[/dim]"
+        return f"🔒 {path.name}  [dim]read-only[/dim]"
 
     def _position(self, anchor: tuple[int, int], count: int) -> tuple[int, int]:
         """Hang under the chip, clamped so the whole menu stays on screen."""
@@ -191,6 +210,12 @@ class WorkingFileMenu(OptionList):
     def on_blur(self) -> None:
         """Clicking away dismisses, like the right-click menu."""
         self.close()
+
+    def action_make_main(self) -> None:  # noqa: V105  # Textual calls it for the m binding
+        row = self.highlighted
+        if row is not None and row < len(self._paths):
+            self.close()
+            self.post_message(self.MakeMain(self._paths[row]))
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         event.stop()

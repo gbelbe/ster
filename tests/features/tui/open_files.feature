@@ -38,6 +38,11 @@ Feature: Choosing what to open, from inside the app
     Then "parts.ttl" is open and editable
     And "gear.ttl" is open beside it, read-only
 
+  Scenario: Letting ster edit a file read beside the main one
+    Given a folder holding "gear.ttl" and "parts.ttl"
+    When the app starts with nothing to open and the person picks "gear.ttl", ticks "parts.ttl" and marks "parts.ttl" editable
+    Then "parts.ttl" is open beside "gear.ttl" and may be edited too
+
   Scenario: A file alone in its folder opens without a second question
     Given a folder holding only "gear.ttl"
     When the app starts with nothing to open and the person picks "gear.ttl"
@@ -86,3 +91,9 @@ Feature: Choosing what to open, from inside the app
     When the app is running on "gear.ttl" and the person presses o and picks "parts.ttl" and ticks nothing
     Then "parts.ttl" is open and editable
     And no file is open beside it
+
+  Scenario: A file made editable is editable again the next time
+    Given a folder holding "gear.ttl" and "parts.ttl"
+    And "parts.ttl" was read beside "gear.ttl" last time, and made editable
+    When the file chooser is opened and the person picks "gear.ttl"
+    Then the chooser offers "parts.ttl" ticked and marked editable

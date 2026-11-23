@@ -5,8 +5,8 @@ the files read beside it, read-only — or ``None`` on cancel.
 
 1. *Open a file*: browse from *start* and choose the one file to edit. Only folders worth looking in and the
    files ster reads as RDF are listed, so the tree is never longer than what can be opened.
-2. *Read-only context*: asked only when that file's folder holds other RDF files. What was ticked beside the
-   file last time is ticked again.
+2. *Context*: asked only when that file's folder holds other RDF files. What was ticked beside the file last
+   time is ticked again. A ticked file is read-only unless ``e`` marks it editable too.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ _CONTEXT_STEP: Final = "-context"  # on the box while the second question is sho
 _BOX: Final = "#of-box"
 _TREE: Final = "#of-tree"
 _OPEN: Final = "#of-open"
+_CONTEXT_LIST: Final = "#of-context-list"
 
 _CSS: Final = """
 #of-box { width: 80%; }
@@ -63,7 +64,13 @@ class RdfTree(DirectoryTree):
 
 def context_title(main: Path) -> str:
     """What the second step says: which file is edited, and what is asked about the others."""
-    return f"{main.name} is editable. Tick the files to read beside it, read-only:"
+    return (
+        f"{main.name} is editable. Tick the files to read beside it (read-only);"
+        " press e to let ster edit one of them too:"
+    )
+
+
+_EDITABLE_MARK: Final = "  (editable)"
 
 
 class OpenFilesModal(ModalBase[OpenChoice | None]):
@@ -71,17 +78,25 @@ class OpenFilesModal(ModalBase[OpenChoice | None]):
 
     DEFAULT_CSS = _CSS  # noqa: V107  # Textual reads it
 
-    BINDINGS = [Binding("escape", _CANCEL, "Back or cancel")]
+    BINDINGS = [
+        Binding("escape", _CANCEL, "Back or cancel"),
+        Binding("e", "toggle_editable", "Editable too"),
+    ]
 
     def __init__(
-        self, start: Path, remembered: Callable[[Path], list[Path]] = _nothing_remembered
+        self,
+        start: Path,
+        remembered: Callable[[Path], list[Path]] = _nothing_remembered,
+        remembered_editable: Callable[[Path], list[Path]] = _nothing_remembered,
     ) -> None:
         super().__init__()
         self._start = start
         self._remembered = remembered
+        self._remembered_editable = remembered_editable
         self._highlighted: Path | None = None  # the file the tree's cursor is on, when it is one
         self._editable: Path | None = None  # the file chosen in the first step
         self._offered: list[Path] = []  # the files the second step lists, in order
+        self._editable_too: set[Path] = set()  # the offered files marked editable with ``e``
 
     def compose(self) -> ComposeResult:
         with Vertical(id="of-box", classes="modal-box"):
@@ -159,26 +174,53 @@ class OpenFilesModal(ModalBase[OpenChoice | None]):
     # ── second step: the files read beside it ────────────────────────────────
 
     def _show_context_step(self, editable: Path) -> None:
-        ticked = set(self._remembered(editable))
-        choices = self.query_one("#of-context-list", SelectionList)
+        self._editable_too = set(self._remembered_editable(editable)) & set(self._offered)
+        self._fill_choices(editable, set(self._remembered(editable)) | self._editable_too)
+        self.query_one("#of-context-title", Static).update(context_title(editable))
+        self.query_one(_BOX).add_class(_CONTEXT_STEP)
+        self.query_one(_CONTEXT_LIST, SelectionList).focus()
+
+    def _fill_choices(self, editable: Path, ticked: set[Path]) -> None:
+        """List the offered files, those in *ticked* ticked, those marked editable saying so."""
+        choices = self.query_one(
+            _CONTEXT_LIST, SelectionList
+        )  # pragma: no mutate  # the type only narrows it for mypy
         choices.clear_options()
         choices.add_options(
             [Selection(self._label(path, editable), path, path in ticked) for path in self._offered]
         )
-        self.query_one("#of-context-title", Static).update(context_title(editable))
-        self.query_one(_BOX).add_class(_CONTEXT_STEP)
-        choices.focus()
 
-    @staticmethod
-    def _label(path: Path, editable: Path) -> str:
+    def _label(self, path: Path, editable: Path) -> str:
         """The file's name, with its folder when it is not beside the one being edited."""
-        return path.name if path.parent == editable.parent else str(path)
+        name = path.name if path.parent == editable.parent else str(path)
+        return name + (_EDITABLE_MARK if path in self._editable_too else "")
+
+    def action_toggle_editable(self) -> None:  # noqa: V105  # Textual calls it for the e binding
+        """``e`` on the second step: the file under the cursor may be edited too, or is read-only again."""
+        if self._editable is None or not self.query_one(_BOX).has_class(_CONTEXT_STEP):
+            return
+        choices = self.query_one(_CONTEXT_LIST, SelectionList)
+        row = choices.highlighted
+        if row is None:
+            return
+        path = self._offered[row]
+        self._editable_too ^= {path}
+        ticked = set(choices.selected)
+        if path in self._editable_too:
+            ticked.add(path)  # a file to edit is a file to read
+        self._fill_choices(self._editable, ticked)
+        choices.highlighted = row
 
     @on(Button.Pressed, "#of-context-open")  # noqa: V105  # Textual dispatches it for the button named here
     def _open_with_context(self) -> None:
         assert self._editable is not None  # the second step only shows after a file was chosen
-        ticked = set(self.query_one("#of-context-list", SelectionList).selected)
-        self.dismiss(OpenChoice(self._editable, tuple(p for p in self._offered if p in ticked)))
+        ticked = set(self.query_one(_CONTEXT_LIST, SelectionList).selected)
+        context = tuple(p for p in self._offered if p in ticked)
+        self.dismiss(
+            OpenChoice(
+                self._editable, context, tuple(p for p in context if p in self._editable_too)
+            )
+        )
 
     @on(Button.Pressed, "#of-back")  # noqa: V105  # Textual dispatches it for the button named here
     def _back(self) -> None:

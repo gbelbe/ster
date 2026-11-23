@@ -1,0 +1,161 @@
+"""Which files a session holds and what each may do: a value any front-end can read, change and remember.
+
+A session has one **main** file (always editable), and other files read beside it. Each of those is
+**editable** or **read-only**. The terminal editor, the HTTP API and a script all change the files the same
+way, through :class:`SessionFiles`: every change returns a new value and touches no file, and
+:func:`remember` / :func:`recalled` keep the choice in the folder's ster project so the same files open the
+same way next time.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+
+from .edit_target import FileFacts
+from .project import Project, _git_root
+
+if TYPE_CHECKING:
+    from .model import Taxonomy
+
+# The kinds of entity a new thing can be, and where the model keeps each.
+_KINDS: Final = (
+    ("class", "owl_classes"),
+    ("property", "owl_properties"),
+    ("concept", "concepts"),
+    ("scheme", "schemes"),
+    ("individual", "owl_individuals"),
+)
+
+
+class Role(StrEnum):
+    """What a file in the session may do."""
+
+    MAIN = "main"
+    EDITABLE = "editable"
+    READ_ONLY = "read-only"
+
+
+class SessionFilesError(ValueError):
+    """A change to the session's files that cannot be made, with the reason."""
+
+
+@dataclass(frozen=True)
+class SessionFiles:
+    """The open files: the main file, the files beside it, and which of those may be edited."""
+
+    main: Path
+    context: tuple[Path, ...] = ()
+    unlocked: tuple[Path, ...] = ()  # the context files that may be edited; a subset of *context*
+
+    @property
+    def paths(self) -> tuple[Path, ...]:
+        """Every open file, the main one first."""
+        return (self.main, *self.context)
+
+    def role_of(self, path: Path) -> Role:
+        """The role of *path*; a file that is not open is an error."""
+        if path == self.main:
+            return Role.MAIN
+        if path not in self.context:
+            raise SessionFilesError(f"{path.name} is not open in this session")
+        return Role.EDITABLE if path in self.unlocked else Role.READ_ONLY
+
+    def rows(self) -> tuple[tuple[Path, Role], ...]:
+        """Each open file with its role, in the order the front-ends list them."""
+        return tuple((path, self.role_of(path)) for path in self.paths)
+
+    def unlock(self, path: Path) -> SessionFiles:
+        """*path* may be edited too."""
+        self._beside_the_main(path)
+        if path in self.unlocked:
+            return self
+        unlocked = tuple(p for p in self.context if p in {*self.unlocked, path})
+        return SessionFiles(self.main, self.context, unlocked)
+
+    def lock(self, path: Path) -> SessionFiles:
+        """*path* is read-only again."""
+        self._beside_the_main(path)
+        unlocked = tuple(p for p in self.unlocked if p != path)
+        return SessionFiles(self.main, self.context, unlocked)
+
+    def make_main(self, path: Path) -> SessionFiles:
+        """*path* becomes the main file; the former main file is read beside it, read-only."""
+        if path == self.main:
+            return self
+        self.role_of(path)  # it must be open
+        context = tuple(p for p in self.paths if p != path)
+        return SessionFiles(path, context, tuple(p for p in self.unlocked if p != path))
+
+    def _beside_the_main(self, path: Path) -> None:
+        if path == self.main:
+            raise SessionFilesError(f"{path.name} is the main file: it is always editable")
+        self.role_of(path)
+
+
+def remember(files: SessionFiles) -> None:
+    """Keep the choice beside the main file; a folder that cannot be written is left as it was.
+
+    A folder that was never a project does not become one for an empty choice.
+    """
+    project = Project.load(files.main.parent)
+    if project is None:
+        if not files.context:
+            return
+        project = Project(root=_git_root(files.main.parent) or files.main.parent)
+    project.remember_context(files.main, list(files.context))
+    project.remember_unlocked(files.main, list(files.unlocked))
+    try:
+        project.save()
+    except OSError:
+        pass  # remembering is a convenience: a read-only folder must not stop ster
+
+
+def recalled(main: Path) -> SessionFiles:
+    """The files last chosen beside *main*, minus those no longer on disk."""
+    project = Project.load(main.parent)
+    if project is None:
+        return SessionFiles(main)
+    context = tuple(project.remembered_context(main))
+    unlocked = tuple(p for p in project.remembered_unlocked(main) if p in context)
+    return SessionFiles(main, context, unlocked)
+
+
+def kind_of(taxonomy: Taxonomy, uri: str) -> str:
+    """``class``, ``property``, ``concept``, ``scheme`` or ``individual``; empty for a URI the model does not hold."""
+    return next((kind for kind, attr in _KINDS if uri in getattr(taxonomy, attr)), "")
+
+
+def namespace_of(uri: str) -> str:
+    """The part of *uri* shared by the things defined beside it: up to the ``#``, else up to the last ``/``."""
+    cut = uri.rfind("#") if "#" in uri else uri.rfind("/")
+    return uri[: cut + 1]
+
+
+def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[FileFacts]:
+    """What :func:`ster.edit_target.choose_target` needs to know about each open file, read from *taxonomy*.
+
+    A file's namespaces and its count of each kind come from the entities it defines: those a context file
+    defines (``context_source``), and the rest for the main file. The entity *new* that is being placed is
+    left out: it is in the model already, and counting it would tip the file it has not reached yet.
+    """
+    counts: dict[Path, Counter[str]] = {path: Counter() for path in files.paths}
+    namespaces: dict[Path, set[str]] = {path: set() for path in files.paths}
+    for kind, attr in _KINDS:
+        for uri in (u for u in getattr(taxonomy, attr) if u != new):
+            owner = taxonomy.context_source.get(uri, files.main)
+            if owner in counts:
+                counts[owner][kind] += 1
+                namespaces[owner].add(namespace_of(uri))
+    return [
+        FileFacts(
+            path,
+            writable=role is not Role.READ_ONLY,
+            namespaces=tuple(sorted(namespaces[path])),
+            counts=dict(counts[path]),
+        )
+        for path, role in files.rows()
+    ]

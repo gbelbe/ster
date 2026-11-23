@@ -77,6 +77,8 @@ class Project:
     # The read-only context last chosen for each editable file, all relative to
     # *root*: ``{"gear.ttl": ["vocab/labels.ttl"]}``. Offered pre-ticked.
     context: dict[str, list[str]] = field(default_factory=dict)
+    # Which of those may be edited too, in the same shape: ``{"gear.ttl": ["vocab/labels.ttl"]}``.
+    unlocked: dict[str, list[str]] = field(default_factory=dict)
 
     # ── class-level path helpers ──────────────────────────────────────────────
 
@@ -106,6 +108,7 @@ class Project:
                 lang=data.get("lang", "en"),
                 include_subfolders=data.get("include_subfolders"),
                 context=dict(data.get("context", {})),
+                unlocked=dict(data.get("unlocked", {})),
             )
         except Exception:
             return None
@@ -123,6 +126,8 @@ class Project:
             data["include_subfolders"] = self.include_subfolders
         if self.context:
             data["context"] = self.context
+        if self.unlocked:
+            data["unlocked"] = self.unlocked
         p.write_text(json.dumps(data, indent=2))
 
     # ── file list helpers ─────────────────────────────────────────────────────
@@ -159,6 +164,7 @@ class Project:
         """Forget the subfolder answer and every remembered context, so both are asked again."""
         self.include_subfolders = None
         self.context = {}
+        self.unlocked = {}
 
     def remember_context(self, editable: Path, chosen: list[Path]) -> None:
         """Record *chosen* as the read-only context last loaded beside *editable*."""
@@ -167,6 +173,16 @@ class Project:
     def remembered_context(self, editable: Path) -> list[Path]:
         """The context last chosen for *editable*, minus files that no longer exist."""
         stored = self.context.get(str(self._relative(editable)), [])
+        paths = [self.root / name for name in stored]
+        return [path for path in paths if path.exists()]
+
+    def remember_unlocked(self, editable: Path, chosen: list[Path]) -> None:
+        """Record which context files may be edited too beside *editable*."""
+        self.unlocked[str(self._relative(editable))] = [str(self._relative(p)) for p in chosen]
+
+    def remembered_unlocked(self, editable: Path) -> list[Path]:
+        """The context files last unlocked for *editable*, minus files that no longer exist."""
+        stored = self.unlocked.get(str(self._relative(editable)), [])
         paths = [self.root / name for name in stored]
         return [path for path in paths if path.exists()]
 

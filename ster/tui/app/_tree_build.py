@@ -85,7 +85,7 @@ class _TreeBuildMixin(_AppState):
         for entity_uri in self._subtree_uris(uri):
             for issue in by_subject.get(entity_uri, []):
                 counts[issue["severity"]] = counts.get(issue["severity"], 0) + 1
-        return plugin_screens.lint().quality_summary_fields(counts, title="Issues")
+        return plugin_screens.lint().quality_summary_fields(counts, "Issues")
 
     def _subtree_uris(self, uri: str) -> set[str]:
         """Every entity URI in *uri*'s subtree (class / concept hierarchy), else {uri}."""
@@ -100,6 +100,9 @@ class _TreeBuildMixin(_AppState):
     # Trailing glyph on entities that came from a read-only context file, so a row
     # you cannot edit never looks like one you can.
     _LOCK = " [dim]🔒[/dim]"
+    # An entity from a context file that may be edited names its file, so rows from two editable files
+    # are never mistaken for each other.
+    _FROM = " [dim]✎ {file}[/dim]"
 
     def _row_text(self, uri: str, glyph: str, label: str, suffix: str = "") -> str:
         """The rendered text of a tree row — icon, name, and the read-only lock.
@@ -107,8 +110,16 @@ class _TreeBuildMixin(_AppState):
         Every row is built here so the lock cannot be forgotten by one of the
         three node-creating paths (leaf, class, concept).
         """
-        lock = self._LOCK if self.tax.is_locked(uri) else ""
-        return f"{self._node_icon(uri, glyph)} {label}{suffix}{lock}"
+        return f"{self._node_icon(uri, glyph)} {label}{suffix}{self._ownership_mark(uri)}"
+
+    def _ownership_mark(self, uri: str) -> str:
+        """The lock for an entity of a read-only file, the file's name for one of an editable context file."""
+        source = self.tax.context_source.get(uri)
+        if source is None:
+            return ""
+        if self.tax.is_locked(uri):
+            return self._LOCK
+        return self._FROM.format(file=source.name)
 
     def _leaf(self, parent: TreeNode, uri: str, kind: str, suffix: str = "") -> TreeNode:
         text = self._row_text(uri, kind, data.node_name(self.tax, uri, self.lang, kind), suffix)

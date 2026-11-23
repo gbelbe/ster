@@ -8,11 +8,13 @@ relations:
   imports:
   - /application/core.md
   - /application/diagnosis-py.md
+  - /application/edit-target-py.md
   - /application/graph-layout-py.md
   - /application/graph-origin-py.md
   - /application/link-opener-py.md
   - /application/project-py.md
   - /application/provenance-py.md
+  - /application/session-files-py.md
   - /application/sparql-types-py.md
   - /application/working-file-py.md
   - /domain/annotation-properties-py.md
@@ -40,4 +42,6 @@ relations:
 
 The menu bar (`menu_bar.py`, behaviour in `app/_menu_bar.py`) sits under the header: F10 or a click opens a menu, the arrows move, Enter runs the entry's action, Esc closes. Its menus and entries are read from `ster.nav.actions`, as are the help screen's key list and the footer (only the few keys flagged `in_footer`: search, actions, menu, help, quit); entries the app cannot run now (`check_action`) are greyed, with the reason under them. Three entries act on the project, not the ontology: File ▸ Save a copy as…, Settings ▸ Clear saved graphs and Check ▸ Create CI workflow (`app/_project_tools.py`); they call the `ProjectTools` port through `project_tools.py`, which the composition root fills (`compose_tools.py`).
 
-Imports: [core](../application/core.md), [diagnosis](../application/diagnosis-py.md), [graph_layout](../application/graph-layout-py.md), [graph_origin](../application/graph-origin-py.md), [link_opener](../application/link-opener-py.md), [project](../application/project-py.md), [provenance](../application/provenance-py.md), [sparql_types](../application/sparql-types-py.md), [working_file](../application/working-file-py.md), [annotation_properties](../domain/annotation-properties-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [source_lines](../domain/source-lines-py.md), [workspace](../domain/workspace-py.md), [clipboard](../driven/clipboard-py.md), [entity_source](../driven/entity-source-py.md), [plugins](../driven/plugins.md), [query_trace](../driven/query-trace.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [sparql_presets](../driven/sparql-presets-py.md), [nav](nav.md), [__init__](../shared/init-py.md), [rdf_files](../shared/rdf-files-py.md), [_version](../shared/version-py.md).
+The header chip and the Files menu (`working_file_chip.py`, behaviour in `app/_working_file.py`) show the open files and what each may do (`ster.session_files`): Enter locks or unlocks a file without re-reading it, `m` makes it the main file, and the choice is remembered in the project. A row from an editable context file names its file; a row from a read-only one has the lock. A new entity is saved in the file `edit_target` chooses, and the person is asked (`app/_placement.py`) only when no file stands out.
+
+Imports: [core](../application/core.md), [diagnosis](../application/diagnosis-py.md), [edit_target](../application/edit-target-py.md), [graph_layout](../application/graph-layout-py.md), [graph_origin](../application/graph-origin-py.md), [link_opener](../application/link-opener-py.md), [project](../application/project-py.md), [provenance](../application/provenance-py.md), [session_files](../application/session-files-py.md), [sparql_types](../application/sparql-types-py.md), [working_file](../application/working-file-py.md), [annotation_properties](../domain/annotation-properties-py.md), [domain](../domain/domain.md), [metadata_coverage](../domain/metadata-coverage-py.md), [model](../domain/model-py.md), [operations](../domain/operations-py.md), [source_lines](../domain/source-lines-py.md), [workspace](../domain/workspace-py.md), [clipboard](../driven/clipboard-py.md), [entity_source](../driven/entity-source-py.md), [plugins](../driven/plugins.md), [query_trace](../driven/query-trace.md), [server_settings](../driven/server-settings-py.md), [sparql_endpoint](../driven/sparql-endpoint-py.md), [sparql_presets](../driven/sparql-presets-py.md), [nav](nav.md), [__init__](../shared/init-py.md), [rdf_files](../shared/rdf-files-py.md), [_version](../shared/version-py.md).

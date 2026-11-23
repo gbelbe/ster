@@ -1,0 +1,20 @@
+---
+type: Tool
+title: session_files
+description: 'The files a session holds and what each may do (main, editable, read-only): a pure value
+  every front-end changes the same way, and remembered in the folder''s ster project.'
+code:
+- ster/session_files.py
+relations:
+  imports:
+  - /application/edit-target-py.md
+  - /application/project-py.md
+  - /domain/model-py.md
+---
+# session_files
+
+`SessionFiles(main, context, unlocked)` is the one description of a session's files: the main file is always editable, the files beside it are editable (unlocked) or read-only. `unlock`, `lock` and `make_main` each return a new value and touch no file; changes that cannot be made (locking the main file, naming a file that is not open) raise `SessionFilesError` with the reason in words. `rows()` lists each file with its `Role`, in the order front-ends show them.
+
+`remember` and `recalled` keep the choice in `.ster/project.json` (the `context` and `unlocked` maps, relative to the project root), so the same files open the same way next time; files gone from disk are dropped. `file_facts` reads, from the model, what `edit_target` needs to know about each open file (its namespaces, its entities by kind, whether it can be written). The terminal editor reads and writes it through `tui/remembered_context.py`; the HTTP API is meant to wrap the same functions.
+
+Imports: [edit_target](edit-target-py.md), [project](project-py.md), [model](../domain/model-py.md).

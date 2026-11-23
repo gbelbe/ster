@@ -78,12 +78,15 @@ class _BusySaveMixin(_AppState):
         if self._service is None or self._path is None:
             self.notify(_READ_ONLY_MESSAGE, severity="warning")
             return
+        created = select is not None and select not in self._uri_nodes
         result = self._service.execute(command, persist=False)  # type: ignore[arg-type]
         if not result.ok:
             self.notify(result.error or "Command failed.", severity="error")
             return
         # The service swapped a fresh authority taxonomy into the workspace.
         self.tax = self._workspace.taxonomies[self._path]
+        if created and select is not None:
+            self._place_created(select)  # which open file will hold it
         self._refresh_search_rows()
         self._invalidate_lint()  # the edit may fix/introduce issues
         self._invalidate_source()  # and it certainly changed the Turtle

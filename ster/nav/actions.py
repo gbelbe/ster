@@ -62,7 +62,7 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("cycle_theme", "Theme", "d", Menu.VIEW, "Theme"),
     ActionSpec("toggle_source", "Overview / Source", "r", Menu.VIEW, "Source"),
     ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file"),
-    ActionSpec("working_file", "Working file…", "f", Menu.FILE, "Working file"),
+    ActionSpec("working_file", "Files…", "f", Menu.FILE, "Files"),
     ActionSpec("refetch", "Re-fetch from endpoint", "R", Menu.FILE, "Re-fetch"),
     ActionSpec("save_copy", "Save a copy as…", "", Menu.FILE),
     ActionSpec("open_config", "Preferences…", "comma", Menu.SETTINGS, "Config"),

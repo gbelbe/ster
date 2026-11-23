@@ -8,7 +8,7 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | Entry | Key |
 | --- | --- |
 | Open file… | `o` |
-| Working file… | `f` |
+| Files… | `f` |
 | Re-fetch from endpoint | `R` |
 | Save a copy as… |  |
 | Quit | `q` |

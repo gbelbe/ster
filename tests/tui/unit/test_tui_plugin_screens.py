@@ -23,7 +23,7 @@ def test_without_screens_the_icons_keep_the_default_colour(none) -> None:
 
 def test_without_screens_no_row_is_added(none) -> None:
     assert plugin_screens.lint().issue_fields([{"severity": "error"}]) == []
-    assert plugin_screens.lint().quality_summary_fields({"error": 1}, title="Issues") == []
+    assert plugin_screens.lint().quality_summary_fields({"error": 1}, "Issues") == []
 
 
 def test_without_screens_the_problems_list_cannot_open(none) -> None:
@@ -59,7 +59,7 @@ def test_the_lint_screens_turn_issues_into_detail_rows() -> None:
     issue = {"severity": "error", "check_id": "c", "message": "m", "subject": "ex:a"}
 
     assert SemanticLintScreens().issue_fields([issue])
-    assert SemanticLintScreens().quality_summary_fields({"error": 1}, title="Issues")
+    assert SemanticLintScreens().quality_summary_fields({"error": 1}, "Issues")
 
 
 def test_the_trace_screens_build_the_panel_for_the_project() -> None:

@@ -26,6 +26,7 @@ from .. import data, detail
 from ..context_menu import ContextMenu
 from ..detail_view import DetailView
 from ..menu_bar import MenuBar, MenuDrop
+from ..remembered_context import remembered_unlocked
 from ..source_view import SourceView
 from ..theme import STER_THEME
 from ..working_file_chip import WorkingFileChip, WorkingFileMenu
@@ -117,6 +118,11 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         # Not `_context`: Textual's DOMNode already owns that name, and shadowing
         # it with a list breaks every reactive watcher on the app.
         self._context_files = context
+        # context files the person may edit too: what was chosen beside this file last time
+        self._last_edited_file: Path | None = None  # where the last new entity was placed
+        self._unlocked_files: list[Path] = (
+            [p for p in remembered_unlocked(path) if p in context] if path and context else []
+        )
         self._progressive_startup = progressive_startup or taxonomy is None
         self._loading = self._progressive_startup
         # Nothing to read and nowhere to read it from: the person is asked which file to open.
@@ -333,7 +339,12 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
             raise ValueError("No taxonomy file was given.")
         from ..repository import current
 
-        return current().load(self._path, progress=progress, context=self._context_files), None
+        return current().load(
+            self._path,
+            progress=progress,
+            context=self._context_files,
+            unlock=self._unlocked_files,
+        ), None
 
     def action_refetch(self) -> None:
         """Ask the source again (a SPARQL endpoint) and swap the fresh model in."""
@@ -672,7 +683,9 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         if self._path is None:
             return
         self._flush_save()
-        taxonomy = current().load(self._path, context=self._context_files)
+        taxonomy = current().load(
+            self._path, context=self._context_files, unlock=self._unlocked_files
+        )
         self.tax = taxonomy
         self._service = self._make_service(taxonomy, self._path)
         self._individuals_by_class, self._untyped_individuals = data.individual_index(

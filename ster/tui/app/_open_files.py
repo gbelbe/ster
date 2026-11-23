@@ -16,7 +16,7 @@ from ster.working_file import open_session
 
 from ..open_choice import OpenChoice
 from ..open_files_modal import OpenFilesModal
-from ..remembered_context import remember_context, remembered_context
+from ..remembered_context import remember_context, remembered_context, remembered_unlocked
 from ._state import _AppState
 
 _ASKING: Final = "Choose a file to open."
@@ -38,19 +38,21 @@ class _OpenFilesMixin(_AppState):
             )
             return
         start = self._path.parent if self._path is not None else Path.cwd()
-        self.push_screen(OpenFilesModal(start, remembered_context), self._on_files_chosen)
+        self.push_screen(
+            OpenFilesModal(start, remembered_context, remembered_unlocked), self._on_files_chosen
+        )
 
     def _on_files_chosen(self, choice: OpenChoice | None) -> None:
         if choice is None:
             if self._needs_file:  # nothing was opened and nothing is open: leave
                 self.exit()
             return
-        remember_context(
-            choice.main, list(choice.context)
-        )  # offered ticked the next time it is chosen
+        # offered ticked, and marked editable, the next time it is chosen
+        remember_context(choice.main, list(choice.context), list(choice.unlocked))
         if self._needs_file:
             self._begin_first_load(choice)
         else:
+            self._unlocked_files = list(choice.unlocked)
             self._replace_session(choice)
 
     def _begin_first_load(self, choice: OpenChoice) -> None:
@@ -58,6 +60,7 @@ class _OpenFilesMixin(_AppState):
         self._needs_file = False
         self._path = choice.main
         self._context_files = list(choice.context) or None
+        self._unlocked_files = list(choice.unlocked)
         self.source = choice.main.name
         self.lang = self._lang_for(choice.main, self.lang)
         self.configured_langs = self._load_configured_langs(choice.main, self.lang)

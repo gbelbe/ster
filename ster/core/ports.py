@@ -10,7 +10,7 @@ Only :class:`Persistence` is needed for the first slice; ``VersionControl`` and
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -42,8 +42,9 @@ class TaxonomyRepository(Persistence, Protocol):  # noqa: V102  # adapters imple
         path: Path,  # noqa: V107  # adapters implement it
         progress: Callable[[int, str], None] | None = None,  # noqa: V107  # adapters implement it
         context: list[Path] | None = None,  # noqa: V107  # adapters implement it
+        unlock: Sequence[Path] = (),  # noqa: V107  # adapters implement it
     ) -> Taxonomy:
-        """The taxonomy at *path*, with the *context* files merged in read-only; *progress* hears (percent, step)."""
+        """The taxonomy at *path*, with the *context* files merged in, read-only unless named in *unlock*; *progress* hears (percent, step)."""
 
 
 class TaxonomyGraphs(Protocol):  # noqa: V102  # adapters implement it

@@ -18,7 +18,7 @@ class SemanticLintScreens:
     def issue_fields(self, issues: list[dict]) -> list:
         return hooks.issue_fields(issues)
 
-    def quality_summary_fields(self, counts: dict, *, title: str) -> list:
+    def quality_summary_fields(self, counts: dict, title: str) -> list:
         return hooks.quality_summary_fields(counts, title=title)
 
     def problems_modal(self, problems: list, apply_fix: Callable[[dict, str], str | None]) -> Any:

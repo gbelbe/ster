@@ -103,3 +103,18 @@ def test_the_editor_does_not_swallow_a_missing_repository_when_it_flushes() -> N
 
     with pytest.raises(RuntimeError, match=NO_REPOSITORY):
         app._flush_save()
+
+
+def test_the_in_memory_repository_unlocks_only_the_context_files_it_is_asked_to() -> None:
+    parts, places = Path("parts.ttl"), Path("places.ttl")
+    held = InMemoryRepository({FILE: _taxonomy()})
+
+    taxonomy = held.load(FILE, context=[parts, places], unlock=[parts, Path("elsewhere.ttl")])
+
+    assert taxonomy.unlocked_files == {parts}
+
+
+def test_the_in_memory_repository_unlocks_nothing_unless_asked() -> None:
+    held = InMemoryRepository({FILE: _taxonomy()})
+
+    assert held.load(FILE, context=[Path("parts.ttl")]).unlocked_files == set()

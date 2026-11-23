@@ -17,6 +17,7 @@ May import the layers after it: domain. `architecture.yaml` lists the breaches t
 - [graph_source](graph-source-py.md): Where the rows of a SPARQL answer come from, behind one small interface.
 - [knowledge](knowledge-py.md): What an agent is told about a graph, whether the graph is held here or stays at an endpoint.
 - [edit_target](edit-target-py.md): Which open file an edit belongs in: a pure decision from facts, answering with a file, a short list to choose from, or a refusal.
+- [session_files](session-files-py.md): The files a session holds and what each may do (main, editable, read-only), changed by one pure value and remembered in the project.
 - [link_opener](link-opener-py.md): Where a link goes when ster opens one: a port, so a front-end never names a browser.
 - [project](project-py.md): Project file management — .ster/project.json tied to the git root.
 - [provenance](provenance-py.md): Which file a statement in the session graph came from.

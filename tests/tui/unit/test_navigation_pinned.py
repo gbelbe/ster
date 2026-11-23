@@ -28,7 +28,7 @@ KEYS = [
     ("d", "cycle_theme", "Theme", False),
     ("r", "toggle_source", "Source", False),
     ("o", "open_files", "Open file", False),
-    ("f", "working_file", "Working file", False),
+    ("f", "working_file", "Files", False),
     ("R", "refetch", "Re-fetch", False),
     ("comma", "open_config", "Config", False),
     ("question_mark", "help", "Help", True),

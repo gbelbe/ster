@@ -21,7 +21,7 @@ ontology identity, tree events, misc actions, source pane, graph view, SHACL,
 working file), composed
 into the final class right here:
 
-    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _MenuBarMixin, _ProjectToolsMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, App):
+    class OntologyApp(_LifecycleMixin, _ConfigMixin, _TreeBuildMixin, _PanelsMixin, _DetailMixin, _LintMixin, _RebuildMixin, _BusySaveMixin, _ProblemsMixin, _RowActionsMixin, _ContextMenuMixin, _MenuBarMixin, _ProjectToolsMixin, _CopyOnSelectMixin, _EditingModalsMixin, _OntologyIdentityMixin, _TreeEventsMixin, _ActionsMixin, _SourceMixin, _GraphMixin, _ShaclMixin, _WorkingFileMixin, _OpenFilesMixin, _PlacementMixin, App):
         ...
 
 This is safe and Textual-native: ``Widget.__init_subclass__`` and
@@ -92,6 +92,7 @@ from ._menu_bar import _MenuBarMixin
 from ._ontology_identity import _OntologyIdentityMixin
 from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
+from ._placement import _PlacementMixin
 from ._problems import _ProblemsMixin
 from ._project_tools import _ProjectToolsMixin
 from ._rebuild import _RebuildMixin
@@ -143,6 +144,7 @@ class OntologyApp(
     _ShaclMixin,
     _WorkingFileMixin,
     _OpenFilesMixin,
+    _PlacementMixin,
     App,
 ):
     """A modern, themeable ontology browser."""

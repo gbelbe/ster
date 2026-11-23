@@ -1,4 +1,4 @@
-"""The header's working-file chip and its drop-down menu.
+"""The header's files chip and its drop-down menu.
 
 Which file is writable was visible only as a filename in the window title and
 as a lock on rows you could not edit — readable, but not actionable. These
@@ -14,10 +14,15 @@ from pathlib import Path
 import pytest
 
 from ster import store
+from ster.session_files import SessionFiles, recalled
 from ster.tui.app import OntologyApp
 from ster.tui.working_file_chip import WorkingFileChip, WorkingFileMenu, truncate_name
 
 pytestmark = pytest.mark.tui
+
+CHIP = "#working-file"
+MENU = "#working-file-menu"
+CONCEPT = "concept"
 
 NS = "https://example.org/t#"
 
@@ -93,19 +98,20 @@ def test_chip_shows_the_working_file_name(tmp_path):
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            chip = app.query_one("#working-file", WorkingFileChip)
+            chip = app.query_one(CHIP, WorkingFileChip)
             assert "gear.ttl" in chip.render_text()
 
     asyncio.run(scenario())
 
 
-def test_chip_shows_the_context_count(tmp_path):
+def test_chip_counts_the_files_beside_the_main_one_by_what_they_may_do(tmp_path):
     async def scenario() -> None:
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            chip = app.query_one("#working-file", WorkingFileChip)
-            assert "+1 context" in chip.render_text()
+            chip = app.query_one(CHIP, WorkingFileChip)
+            assert "1 read-only" in chip.render_text()
+            assert "editable" not in chip.render_text()  # nothing is unlocked: a zero is not said
 
     asyncio.run(scenario())
 
@@ -118,7 +124,7 @@ def test_chip_offers_no_caret_when_only_one_file_is_open(tmp_path):
         app = _app(tmp_path, with_context=False)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            chip = app.query_one("#working-file", WorkingFileChip)
+            chip = app.query_one(CHIP, WorkingFileChip)
             assert chip.switchable is False
             assert "▾" not in chip.render_text()
 
@@ -133,7 +139,7 @@ def test_chip_says_nothing_in_a_session_with_no_file(tmp_path):
         app = OntologyApp(store.load(_files(tmp_path)[0]), source="gear.ttl")
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            chip = app.query_one("#working-file", WorkingFileChip)
+            chip = app.query_one(CHIP, WorkingFileChip)
             assert chip.render_text() == ""
 
     asyncio.run(scenario())
@@ -159,7 +165,7 @@ def test_f_binding_opens_the_menu(tmp_path):
             await pilot.pause()
             app.action_working_file()
             await pilot.pause()
-            assert app.query_one("#working-file-menu", WorkingFileMenu).has_class("open")
+            assert app.query_one(MENU, WorkingFileMenu).has_class("open")
 
     asyncio.run(scenario())
 
@@ -171,7 +177,7 @@ def test_menu_lists_every_open_file(tmp_path):
             await pilot.pause()
             app.action_working_file()
             await pilot.pause()
-            menu = app.query_one("#working-file-menu", WorkingFileMenu)
+            menu = app.query_one(MENU, WorkingFileMenu)
             assert menu.option_count == 2
 
     asyncio.run(scenario())
@@ -182,11 +188,15 @@ def test_menu_marks_which_file_is_writable(tmp_path):
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            menu = app.query_one("#working-file-menu", WorkingFileMenu)
+            menu = app.query_one(MENU, WorkingFileMenu)
             gear, places = app.loaded_files()
 
-            assert "writable" in menu._row(gear, gear)
-            assert "context" in menu._row(places, gear)
+            files = app.session_files()
+            assert files is not None
+            assert (
+                menu._row(gear, files.role_of(gear)) == "[$accent b]✎ gear.ttl[/]  [dim]main[/dim]"
+            )
+            assert menu._row(places, files.role_of(places)) == "🔒 places.ttl  [dim]read-only[/dim]"
 
     asyncio.run(scenario())
 
@@ -201,7 +211,7 @@ def test_menu_opens_on_the_current_file(tmp_path):
             await pilot.pause()
             app.action_working_file()
             await pilot.pause()
-            assert app.query_one("#working-file-menu", WorkingFileMenu).highlighted == 0
+            assert app.query_one(MENU, WorkingFileMenu).highlighted == 0
 
     asyncio.run(scenario())
 
@@ -217,7 +227,7 @@ def test_escape_dismisses_without_switching(tmp_path):
             await pilot.press("escape")
             await pilot.pause()
 
-            menu = app.query_one("#working-file-menu", WorkingFileMenu)
+            menu = app.query_one(MENU, WorkingFileMenu)
             assert not menu.has_class("open")
             assert app._path == before
 
@@ -231,7 +241,7 @@ def test_single_file_session_explains_instead_of_opening(tmp_path):
             await pilot.pause()
             app.action_working_file()
             await pilot.pause()
-            assert not app.query_one("#working-file-menu", WorkingFileMenu).has_class("open")
+            assert not app.query_one(MENU, WorkingFileMenu).has_class("open")
 
     asyncio.run(scenario())
 
@@ -264,7 +274,7 @@ def test_switching_updates_the_chip(tmp_path):
             app.switch_working_file(places)
             await _settle(pilot, app)
 
-            chip = app.query_one("#working-file", WorkingFileChip)
+            chip = app.query_one(CHIP, WorkingFileChip)
             assert "places.ttl" in chip.render_text()
 
     asyncio.run(scenario())
@@ -310,15 +320,15 @@ def test_the_locks_move_with_the_roles(tmp_path, glyph):
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            assert glyph in app._row_text(NS + "Alps", "concept", "Alps")
-            assert glyph not in app._row_text(NS + "Tent", "concept", "Tent")
+            assert glyph in app._row_text(NS + "Alps", CONCEPT, "Alps")
+            assert glyph not in app._row_text(NS + "Tent", CONCEPT, "Tent")
 
             _gear, places = app.loaded_files()
             app.switch_working_file(places)
             await _settle(pilot, app)
 
-            assert glyph in app._row_text(NS + "Tent", "concept", "Tent")
-            assert glyph not in app._row_text(NS + "Alps", "concept", "Alps")
+            assert glyph in app._row_text(NS + "Tent", CONCEPT, "Tent")
+            assert glyph not in app._row_text(NS + "Alps", CONCEPT, "Alps")
 
     asyncio.run(scenario())
 
@@ -328,7 +338,7 @@ def test_chip_renders_before_it_is_mounted():
     None, and the chip renders once from ``on_mount`` — so asking for the
     terminal width must not be a truth test."""
     chip = WorkingFileChip()
-    chip.update_files(Path("gear.ttl"), 2)
+    chip.update_files(SessionFiles(Path("gear.ttl"), (Path("a.ttl"), Path("b.ttl"))))
 
     assert "gear.ttl" in chip.render_text()
 
@@ -366,13 +376,13 @@ def test_clicking_the_chip_opens_the_menu(tmp_path):
             await pilot.click(WorkingFileChip)
             await pilot.pause()
 
-            assert app.query_one("#working-file-menu", WorkingFileMenu).has_class("open")
+            assert app.query_one(MENU, WorkingFileMenu).has_class("open")
 
     asyncio.run(scenario())
 
 
-def test_choosing_a_row_switches_the_working_file(tmp_path):
-    """Menu selection → Chosen message → switch, with no direct call."""
+def test_m_on_a_row_makes_it_the_main_file(tmp_path):
+    """Menu row → MakeMain message → switch, with no direct call."""
 
     async def scenario() -> None:
         app = _app(tmp_path)
@@ -382,12 +392,81 @@ def test_choosing_a_row_switches_the_working_file(tmp_path):
             app.action_working_file()
             await pilot.pause()
 
-            menu = app.query_one("#working-file-menu", WorkingFileMenu)
+            menu = app.query_one(MENU, WorkingFileMenu)
             menu.highlighted = 1  # the context file
-            await pilot.press("enter")
+            await pilot.press("m")
             await _settle(pilot, app)
 
             assert app._path == places
+
+    asyncio.run(scenario())
+
+
+def test_enter_on_a_read_only_row_unlocks_it_without_reading_anything_again(tmp_path):
+    async def scenario() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            before = app.tax
+            _gear, places = app.loaded_files()
+            app.action_working_file()
+            await pilot.pause()
+            app.query_one(MENU, WorkingFileMenu).highlighted = 1
+            await pilot.press("enter")
+            await pilot.pause()
+
+            assert app.tax is before
+            assert app._path == app.loaded_files()[0]
+            assert store.is_editable(app.tax, NS + "Alps")  # the row is no longer locked
+            assert "✎ places.ttl" in app._row_text(NS + "Alps", CONCEPT, "Alps")
+            assert "1 editable" in app.query_one(CHIP, WorkingFileChip).render_text()
+            assert app.session_files().unlocked == (places,)  # type: ignore[union-attr]
+
+    asyncio.run(scenario())
+
+
+def test_enter_on_an_editable_row_locks_it_again(tmp_path):
+    async def scenario() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            _gear, places = app.loaded_files()
+            app.toggle_lock(places)
+            app.toggle_lock(places)
+            await pilot.pause()
+
+            assert not store.is_editable(app.tax, NS + "Alps")
+            assert "🔒" in app._row_text(NS + "Alps", CONCEPT, "Alps")
+            assert app.session_files().unlocked == ()  # type: ignore[union-attr]
+
+    asyncio.run(scenario())
+
+
+def test_the_main_file_cannot_be_locked(tmp_path):
+    async def scenario() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            gear, _places = app.loaded_files()
+            app.toggle_lock(gear)
+            await pilot.pause()
+
+            assert store.is_editable(app.tax, NS + "Tent")
+            assert app.session_files().unlocked == ()  # type: ignore[union-attr]
+
+    asyncio.run(scenario())
+
+
+def test_an_unlock_is_remembered_beside_the_main_file(tmp_path):
+    async def scenario() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            gear, places = app.loaded_files()
+            app.toggle_lock(places)
+            await pilot.pause()
+
+            assert recalled(gear).unlocked == (places,)
 
     asyncio.run(scenario())
 
@@ -440,6 +519,6 @@ def test_the_chip_does_nothing_in_a_session_with_no_file(tmp_path):
             await pilot.pause()
 
             assert app.loaded_files() == []
-            assert not app.query_one("#working-file-menu", WorkingFileMenu).has_class("open")
+            assert not app.query_one(MENU, WorkingFileMenu).has_class("open")
 
     asyncio.run(scenario())
