@@ -80,7 +80,7 @@ def _client(session):
 def _switch_to_places(session):
     """What the editor does after its own reload: republish the new roles."""
     taxonomy = store.load(session["places"], context=[session["gear"]])
-    api_server.publish_working_file(taxonomy, session["places"], [session["gear"]])
+    api_server.publish_session(taxonomy, session["places"], [session["gear"]])
     return taxonomy
 
 
@@ -187,7 +187,7 @@ def test_publishing_without_a_running_server_is_a_no_op(tmp_path):
     """The TUI starts the server best-effort — a taken port means no server that
     session, and switching files must still work."""
     api_server._bg.reset()
-    api_server.publish_working_file("model", tmp_path / "x.ttl", [])
+    api_server.publish_session("model", tmp_path / "x.ttl", [])
 
 
 # ── the save target, tested on the shipped helper ─────────────────────────────

@@ -153,7 +153,7 @@ def _persist_to_working_file(state: dict[str, Any], tax: Any) -> None:
 
     Read from the live state on every save rather than closed over when the
     server started: the editor can change which file is writable underneath a
-    running server (see :func:`publish_working_file`), and a captured path would
+    running server (see :func:`publish_session`), and a captured path would
     keep writing every later edit into the file the server happened to open with.
     """
     target = state.get("file_path")
@@ -163,7 +163,7 @@ def _persist_to_working_file(state: dict[str, Any], tax: Any) -> None:
         save(tax, target)
 
 
-def publish_working_file(taxonomy: Any, file_path: Path, context: list[Path]) -> None:
+def publish_session(taxonomy: Any, file_path: Path, context: list[Path]) -> None:
     """Republish the session after the editor changed which file is writable.
 
     ``push_taxonomy``'s sibling: the model alone is not enough, because "what

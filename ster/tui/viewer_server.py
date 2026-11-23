@@ -55,7 +55,7 @@ class NoViewerServer:
     def push_taxonomy(self, *_args: Any) -> None:
         return None
 
-    def publish_working_file(self, *_args: Any) -> None:
+    def publish_session(self, *_args: Any) -> None:
         return None
 
 

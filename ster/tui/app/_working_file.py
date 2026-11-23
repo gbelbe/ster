@@ -33,7 +33,7 @@ class _WorkingFileMixin(_AppState):
     # ── what the control shows ────────────────────────────────────────────────
 
     def loaded_files(self) -> list[Path]:
-        """Every file open this session, working file first.
+        """Every file open this session, the main file first.
 
         This order is the menu's order and it never changes while the session
         is open, so the rows do not move under the cursor between openings.
@@ -126,7 +126,7 @@ class _WorkingFileMixin(_AppState):
         except SessionFilesError as exc:
             self.notify(str(exc), title=_LIT_WORKING_FILE, severity=_LIT_WARNING)
             return
-        self._publish_working_file()
+        self._publish_session()
         self.notify(f"{path.name} is now {now.role_of(path)}.", title=_LIT_WORKING_FILE)
 
     def _repaint_roles(self, files: SessionFiles) -> None:
@@ -175,7 +175,7 @@ class _WorkingFileMixin(_AppState):
                 load=self._load_for_switch,
                 apply=self._apply_from_worker,
             ),
-            done=f"Working file is now {chosen.name}.",
+            done=f"{chosen.name} is now the main file.",
             failed=f"Could not read {chosen.name}",
         )
 
@@ -220,9 +220,9 @@ class _WorkingFileMixin(_AppState):
         self._refresh_for_new_model()  # the lock glyphs move with the roles
         self._refresh_working_file_chip()
         self._show(self._detail_uri)
-        self._publish_working_file()
+        self._publish_session()
 
-    def _publish_working_file(self) -> None:
+    def _publish_session(self) -> None:
         """Tell the API server serving this session about the new roles.
 
         Best-effort, exactly like starting it was: a taken port means no server
@@ -231,6 +231,6 @@ class _WorkingFileMixin(_AppState):
         try:
             from ster.tui.viewer_server import current  # noqa: PLC0415
 
-            current().publish_working_file(self.tax, self._path, self._context_files or [])
+            current().publish_session(self.tax, self._path, self._context_files or [])
         except Exception:  # noqa: BLE001 — publishing context must never break the editor
             pass

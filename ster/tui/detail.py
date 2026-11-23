@@ -166,7 +166,16 @@ def _fields_for(
         quality_block=quality_block,
         entity_metadata_props=entity_metadata_props,
     )
-    return _presenter_for(ctx, uri).render()
+    return [*_file_row(tax, uri), *_presenter_for(ctx, uri).render()]
+
+
+def _file_row(tax: Taxonomy, uri: str) -> list[DetailField]:
+    """The row naming the context file *uri* is defined in, and whether it may be edited; none for the main file's own."""
+    source = tax.context_source.get(uri)
+    if source is None:
+        return []
+    state = "read-only" if tax.is_locked(uri) else "editable"
+    return [DetailField("file", "File", f"{source.name} ({state})", editable=False)]
 
 
 def _is_create(f: DetailField) -> bool:

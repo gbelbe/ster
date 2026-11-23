@@ -632,26 +632,21 @@ def _field_command(
 
 
 def _require_editable(tax: Taxonomy, uri: str) -> None:
-    """Refuse a write aimed at an entity that came from a read-only context file.
+    """Refuse a write aimed at an entity that a locked context file defines.
 
-    ``store.is_editable`` is the single definition of what "editable" means, and
-    this is the same call the rest of ster makes: an entity merged from a context
-    file is visible so the graph reads correctly, and locked because the file it
-    lives in is not the one this session writes.
+    ``Taxonomy.is_locked`` is the single definition of what "editable" means, and this is the same call the
+    rest of ster makes: an entity merged from a context file is visible so the graph reads correctly, and is
+    locked until the file it lives in is unlocked (``ster serve --unlock``, or Files in the editor).
 
-    Enforced on the server, not merely in the page. The graph viewer already dims
-    a ``readOnly`` node and hides its edit affordances, but a client is free not
-    to — the guarantee has to hold for curl and for any other front-end, or it is
-    a convention rather than a rule.
+    Enforced on the server, not merely in the page. The graph viewer already dims a ``readOnly`` node and
+    hides its edit affordances, but a client is free not to — the guarantee has to hold for curl and for any
+    other front-end, or it is a convention rather than a rule.
     """
-    from .store import is_editable  # noqa: PLC0415
-
-    if not is_editable(tax, uri):
-        source = tax.context_source.get(uri)
-        where = f" (it belongs to {Path(source).name})" if source else ""
+    if tax.is_locked(uri):
+        name = Path(tax.context_source[uri]).name
         raise HTTPException(
             status_code=409,
-            detail=f"{uri} is read-only context{where} — only the file this session opened is writable.",
+            detail=f"{uri} is read-only context: it belongs to {name}, which is not unlocked.",
         )
 
 

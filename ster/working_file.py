@@ -1,4 +1,4 @@
-"""Which of the open files is the writable one — the working-file role swap.
+"""Which of the open files is the main one — the role swap between the main file and a context file.
 
 A session loads several files and keeps exactly one writable; the rest are
 read-only context (see ``store.load``'s *context* argument and
@@ -96,7 +96,7 @@ def switch(
     load: Callable[[Path, list[Path]], object],
     apply: _Apply,
 ) -> SwitchOutcome:
-    """Make *chosen* the working file, running the steps in the only safe order.
+    """Make *chosen* the main file, running the steps in the only safe order.
 
     *flush* persists any pending edit, *load* re-parses (``store.load``), and
     *apply* installs the result — swapping the model, the path and the context

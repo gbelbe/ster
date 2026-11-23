@@ -93,5 +93,5 @@ class ApiServerViewer:
     def push_taxonomy(self, taxonomy: Any) -> None:
         api_server.push_taxonomy(taxonomy)
 
-    def publish_working_file(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:
-        api_server.publish_working_file(taxonomy, file_path, context)
+    def publish_session(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:
+        api_server.publish_session(taxonomy, file_path, context)

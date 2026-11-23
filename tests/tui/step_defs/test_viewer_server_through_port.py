@@ -48,7 +48,7 @@ class Recording:
     def push_taxonomy(self, taxonomy) -> None:
         self.asked.append(("push", taxonomy))
 
-    def publish_working_file(self, taxonomy, file_path, context) -> None:
+    def publish_session(self, taxonomy, file_path, context) -> None:
         self.asked.append(("publish", taxonomy, file_path, context))
 
 
@@ -104,7 +104,7 @@ def watched_server(ctx: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None
     )
     monkeypatch.setattr(
         api_server,
-        "publish_working_file",
+        "publish_session",
         lambda tax, path, context: calls.append(("publish", path)),
     )
     monkeypatch.setattr(
@@ -129,7 +129,7 @@ def ask_address(ctx: dict[str, Any]) -> None:
 def start_and_publish() -> None:
     server = front_end.current()
     server.start_background(TAXONOMY, FILE)
-    server.publish_working_file(TAXONOMY, FILE, CONTEXT)
+    server.publish_session(TAXONOMY, FILE, CONTEXT)
 
 
 @when("the TUI tries to start the server and to publish a working file")  # noqa: V103
@@ -138,7 +138,7 @@ def try_without_server(ctx: dict[str, Any]) -> None:
     ctx["started"] = server.start_background(TAXONOMY, FILE)
     ctx["pushed"] = (
         server.push_taxonomy(TAXONOMY),
-        server.publish_working_file(TAXONOMY, FILE, CONTEXT),
+        server.publish_session(TAXONOMY, FILE, CONTEXT),
     )
     ctx["port"] = server.bound_port()
     ctx["address"] = server.address()

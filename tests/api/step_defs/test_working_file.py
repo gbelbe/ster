@@ -107,7 +107,7 @@ def _apply(ctx):
         ctx["tax"] = taxonomy
         ctx["editable"] = editable
         ctx["context"] = context
-        api_server.publish_working_file(taxonomy, editable, context)
+        api_server.publish_session(taxonomy, editable, context)
 
     return apply
 
@@ -185,7 +185,7 @@ def _api(ctx) -> TestClient:
         ctx["app"] = app
         ctx["client"] = TestClient(app)
         # A switch that already happened has to reach a server started after it.
-        api_server.publish_working_file(ctx["tax"], ctx["editable"], ctx.get("context", []))
+        api_server.publish_session(ctx["tax"], ctx["editable"], ctx.get("context", []))
     return ctx["client"]
 
 

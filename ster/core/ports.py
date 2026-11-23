@@ -175,8 +175,8 @@ class ViewerServer(Protocol):  # noqa: V102  # adapters implement it
     def push_taxonomy(self, taxonomy: Any) -> None:  # noqa: V105  # adapters implement it
         """Replace the model the open pages show."""
 
-    def publish_working_file(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:  # noqa: V105  # adapters implement it
-        """Tell the running server which working file, and which context files, it now serves."""
+    def publish_session(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:  # noqa: V105  # adapters implement it
+        """Tell the running server which main file, and which context files, it now serves (the taxonomy says which are unlocked)."""
 
 
 class ViewCatalog(Protocol):  # noqa: V102  # adapters implement it

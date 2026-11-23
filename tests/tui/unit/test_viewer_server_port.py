@@ -46,7 +46,7 @@ class Recorder:
     def push_taxonomy(self, taxonomy):
         self.calls.append(("push", taxonomy))
 
-    def publish_working_file(self, taxonomy, file_path, context):
+    def publish_session(self, taxonomy, file_path, context):
         self.calls.append(("publish", taxonomy, file_path, context))
 
 
@@ -63,7 +63,7 @@ def test_without_a_server_a_start_does_not_start_and_a_push_goes_nowhere() -> No
 
     assert server.start_background(TAXONOMY, FILE, fallback_ports=2) is False
     assert server.push_taxonomy(TAXONOMY) is None
-    assert server.publish_working_file(TAXONOMY, FILE, []) is None
+    assert server.publish_session(TAXONOMY, FILE, []) is None
 
 
 def test_without_a_server_the_address_is_the_configured_one(tmp_path, monkeypatch) -> None:
@@ -114,7 +114,7 @@ def test_the_adapter_passes_a_start_and_its_options_through(monkeypatch) -> None
     assert seen == {"taxonomy": TAXONOMY, "file_path": FILE, "fallback_ports": 3}
 
 
-@pytest.mark.parametrize("name", ["push_taxonomy", "publish_working_file"])
+@pytest.mark.parametrize("name", ["push_taxonomy", "publish_session"])
 def test_the_adapter_passes_a_push_and_a_publish_through(monkeypatch, name) -> None:
     seen = []
     monkeypatch.setattr(api_server, name, lambda *args: seen.append(args))
@@ -124,7 +124,7 @@ def test_the_adapter_passes_a_push_and_a_publish_through(monkeypatch, name) -> N
         adapter.push_taxonomy(TAXONOMY)
         expected = [(TAXONOMY,)]
     else:
-        adapter.publish_working_file(TAXONOMY, FILE, [FILE])
+        adapter.publish_session(TAXONOMY, FILE, [FILE])
         expected = [(TAXONOMY, FILE, [FILE])]
 
     assert seen == expected

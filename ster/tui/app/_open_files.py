@@ -3,7 +3,7 @@
 The one rule is the same for every way ster is started: a session with no file, no model and no endpoint
 asks which file to open (``_needs_file``), whether it was started from a terminal or from a launcher.
 Picking files while a session is open replaces it, through the same flush, load and apply order that
-swapping the working file uses.
+making another file the main one uses.
 """
 
 from __future__ import annotations

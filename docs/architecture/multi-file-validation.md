@@ -241,7 +241,7 @@ writes one ontology into another ontology's file. `_install_working_file` holds
 `_save_lock` across the swap for the same reason.
 
 The API serving the same session caches the same answer in three places, all
-repointed by `api_server.publish_working_file`: the published `taxonomy` (whose
+repointed by `api_server.publish_session`: the published `taxonomy` (whose
 `context_source` drives the read-only guard), `file_path` (the save target —
 read from live state, never closed over), and the lazily built
 `_mutation_backend` tuple, which is dropped so the next write rebuilds it

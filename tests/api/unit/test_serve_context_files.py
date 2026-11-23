@@ -94,7 +94,9 @@ def test_a_context_entity_cannot_be_edited(client):
     r = _rename(client, CTX + "Paint")
 
     assert r.status_code == 409
-    assert "read-only context" in r.json()["detail"]
+    said = r.json()["detail"]
+    assert "read-only context" in said
+    assert "which is not unlocked" in said
 
 
 def test_the_refusal_names_the_file_it_belongs_to(client):
