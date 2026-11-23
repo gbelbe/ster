@@ -13,7 +13,8 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
-from ster.session_files import SessionFiles, SessionFilesError, remember
+from ster.session import apply_roles, change_lock
+from ster.session_files import SessionFiles, SessionFilesError
 from ster.working_file import WorkingFileError, switch
 
 from ..working_file_chip import WorkingFileChip, WorkingFileMenu
@@ -109,25 +110,32 @@ class _WorkingFileMixin(_AppState):
         """Unlock *path* when it is read-only, lock it when it is editable.
 
         Nothing is re-read: which files may be edited is a fact about the session, and the rows are
-        repainted from it. Edits not yet written are flushed first, so locking a file never strands one.
+        repainted from it. The steps and their order are :func:`ster.session.change_lock`'s.
         """
         files = self.session_files()
         if files is None:
             return
         try:
-            now = files.lock(path) if path in files.unlocked else files.unlock(path)
+            now = change_lock(
+                files,
+                path,
+                locked=path in files.unlocked,
+                flush=self._flush_save,
+                apply=self._repaint_roles,
+            )
         except SessionFilesError as exc:
             self.notify(str(exc), title=_LIT_WORKING_FILE, severity=_LIT_WARNING)
             return
-        self._flush_save()
-        self._unlocked_files = list(now.unlocked)
-        self.tax.unlocked_files = set(now.unlocked)
-        remember(now)
-        self._refresh_for_new_model()  # the lock glyphs follow the roles
-        self._refresh_working_file_chip()
-        self._show(self._detail_uri)
         self._publish_working_file()
         self.notify(f"{path.name} is now {now.role_of(path)}.", title=_LIT_WORKING_FILE)
+
+    def _repaint_roles(self, files: SessionFiles) -> None:
+        """Make the editor show *files*: the model's roles, the lock glyphs, the chip, the detail pane."""
+        self._unlocked_files = list(files.unlocked)
+        apply_roles(self.tax, files)
+        self._refresh_for_new_model()
+        self._refresh_working_file_chip()
+        self._show(self._detail_uri)
 
     # ── performing the switch ─────────────────────────────────────────────────
 

@@ -78,6 +78,7 @@ layers:
       - link_opener
       - edit_target
       - session_files
+      - session
       - graph_api
       - graph_source
       - knowledge

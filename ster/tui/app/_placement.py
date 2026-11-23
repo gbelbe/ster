@@ -11,8 +11,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
-from ster.edit_target import CREATE, Ask, Choice, Intent, choose_target
-from ster.session_files import SessionFiles, file_facts, kind_of
+from ster.edit_target import Ask, Choice
+from ster.session import place_new, record_placement
+from ster.session_files import SessionFiles
 
 from ..choice_modal import ChoiceModal
 from ._state import _AppState
@@ -26,14 +27,9 @@ class _PlacementMixin(_AppState):
     def _place_created(self, uri: str) -> None:
         """Put the new entity *uri* in the file the policy chooses, asking only when it cannot."""
         files = self.session_files()
-        if files is None or not files.unlocked:
+        if files is None:
             return
-        decision = choose_target(
-            Intent(CREATE, new_uri=uri, entity_kind=kind_of(self.tax, uri)),
-            file_facts(self.tax, files, uri),
-            self.tax.context_source.get,
-            self._last_edited_file,
-        )
+        decision = place_new(self.tax, files, uri, self._last_edited_file)
         if isinstance(decision, Choice):
             self._save_in(uri, decision.file, files)
         elif isinstance(decision, Ask):
@@ -52,8 +48,7 @@ class _PlacementMixin(_AppState):
     def _save_in(self, uri: str, target: Path, files: SessionFiles) -> None:
         """Record that *uri* is saved in *target* (the main file needs no record), and say so."""
         self._last_edited_file = target
-        if target == files.main:
+        if not record_placement(self.tax, files, uri, target):
             return
-        self.tax.context_source[uri] = target
         self._schedule_save()
         self.notify(f"{target.name} will hold this new entity.", title="Files")
