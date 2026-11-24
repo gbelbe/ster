@@ -41,6 +41,7 @@ May import the layers after it: application, domain. `architecture.yaml` lists t
 - [viz_graph](viz-graph.md): The graph viz tool: draws the triples of a CONSTRUCT or DESCRIBE result as nodes and edges.
 - [viz_map](viz-map.md): The map viz tool: placing the entities of a result on the earth, the page that draws them, and the rules behind both.
 - [viz](viz-py.md): Graph visualization helpers — label formatting and node detail builders.
+- [vendored](vendored.md): The third-party browser libraries the graph and timeline pages need, shipped as files so a first run downloads nothing.
 - [viz_shared](viz-shared-py.md): Primitives every visualisation needs — graph, map, timeline.
 - [viz_timeline](viz-timeline.md): The timeline viz tool: dating the entities of a result, the page that draws them, and the rules behind both.
 - [viz_vowl](viz-vowl.md): Public surface of ster.viz_vowl, now split across submodules.

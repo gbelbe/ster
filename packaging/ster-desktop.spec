@@ -3,6 +3,7 @@
 # macOS: dist/ster.app. Windows: dist/ster/ster.exe (plus dist/ster/ster-console.exe, which the smoke test uses
 # because a windowed program has no console to print to). Neither is signed.
 import sys
+from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 
@@ -45,6 +46,13 @@ if sys.platform == "win32":
     )
 
 collected = COLLECT(*executables, analysis.binaries, analysis.datas, name="ster")
+
+if sys.platform == "win32":
+    # A downloaded zip's DLLs are marked "from the internet"; this lets .NET load them (see dotnet_config.py).
+    sys.path.insert(0, str(Path(SPECPATH)))  # SPECPATH: PyInstaller's folder of this spec
+    from dotnet_config import write_runtime_configs
+
+    write_runtime_configs(Path(DISTPATH) / "ster", ["ster", "ster-console"])  # DISTPATH: PyInstaller's dist/
 
 if sys.platform == "darwin":
     app = BUNDLE(

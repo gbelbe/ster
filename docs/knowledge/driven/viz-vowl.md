@@ -12,6 +12,7 @@ relations:
   - /driven/server-settings-py.md
   - /driven/taxonomy-treemap-py.md
   - /driven/viz-py.md
+  - /driven/viz-shared-py.md
   - /shared/branding-py.md
   - /shared/init-py.md
   - /shared/paths-py.md
@@ -21,4 +22,4 @@ relations:
 
 Public surface of ster.viz_vowl, now split across submodules.
 
-Imports: [link_opener](../application/link-opener-py.md), [model](../domain/model-py.md), [api_server](api-server-py.md), [server_settings](server-settings-py.md), [taxonomy_treemap](taxonomy-treemap-py.md), [viz](viz-py.md), [branding](../shared/branding-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [_version](../shared/version-py.md).
+Imports: [link_opener](../application/link-opener-py.md), [model](../domain/model-py.md), [api_server](api-server-py.md), [server_settings](server-settings-py.md), [taxonomy_treemap](taxonomy-treemap-py.md), [viz](viz-py.md), [viz_shared](viz-shared-py.md), [branding](../shared/branding-py.md), [__init__](../shared/init-py.md), [paths](../shared/paths-py.md), [_version](../shared/version-py.md).

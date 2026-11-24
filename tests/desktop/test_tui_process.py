@@ -36,8 +36,8 @@ def spawn(monkeypatch):
     """Replace the child process; record how it was started."""
     spawned: dict = {}
 
-    def popen(command, env):
-        spawned.update(command=command, env=env)
+    def popen(command, env, creationflags):
+        spawned.update(command=command, env=env, creationflags=creationflags)
         return spawned.setdefault("child", FakeChild(spawned.get("exits_with")))
 
     monkeypatch.setattr(tui_process.subprocess, "Popen", popen)
@@ -63,6 +63,22 @@ def test_the_child_gets_the_environment_it_was_given_on_top_of_ours(
     tui_process.start(SERVE, "the-tui", tmp_path, 1, LINKS)
 
     assert spawn["env"]["STER_OPEN_URL"] == OPEN_URL
+
+
+@pytest.mark.parametrize(
+    ("platform", "flags"), [("win32", 0x08000000), ("darwin", 0), ("linux", 0)]
+)
+def test_only_on_windows_the_child_is_started_without_a_console_window_regression(
+    spawn, monkeypatch, tmp_path, platform, flags
+) -> None:
+    # Root cause: the child (a program of its own) was started with no flags, so Windows opened a console
+    # window for it beside the app's window. CREATE_NO_WINDOW (0x08000000) hides it; elsewhere there is none.
+    monkeypatch.setattr(tui_process, "_answers", lambda url: True)
+    monkeypatch.setattr(tui_process.sys, "platform", platform)
+
+    tui_process.start(SERVE, "the-tui", tmp_path, 1, LINKS)
+
+    assert spawn["creationflags"] == flags
 
 
 def test_stopping_terminates_the_child_and_waits_for_it(spawn, monkeypatch, tmp_path) -> None:

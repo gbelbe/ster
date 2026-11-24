@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
@@ -13,6 +14,7 @@ from pathlib import Path
 
 from .serve import HOST, SCHEME
 
+CREATE_NO_WINDOW = 0x08000000  # Windows: start the child without opening a console window for it
 READY_TIMEOUT_SECONDS = 15.0
 POLL_SECONDS = 0.2
 ANSWER_TIMEOUT_SECONDS = 1.0
@@ -69,6 +71,11 @@ def address_of(port: int) -> str:
     return f"{SCHEME}://{HOST}:{port}"
 
 
+def _no_console_window() -> int:
+    """The process-creation flags that keep the child from opening a console window (only Windows has one)."""
+    return CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
+
 def start(
     serve_command: Sequence[str],
     command: str,
@@ -84,6 +91,7 @@ def start(
     child = subprocess.Popen(  # noqa: S603  # our own interpreter and module
         [*serve_command, str(folder), str(port), command],
         env={**os.environ, **environment},
+        creationflags=_no_console_window(),
     )
 
     def stop() -> None:

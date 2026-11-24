@@ -25,6 +25,8 @@ export default [
       "ster/viz_charts/assets/chart.umd.min.js",
       // Cytoscape, vendored the same way (ster/viz_graph/assets/vendored.json records its hash).
       "ster/viz_graph/assets/cytoscape.min.js",
+      // The other third-party libraries the pages inline, as their authors ship them (vendored.json records the hashes).
+      "ster/vendored/assets/**",
     ],
   },
   js.configs.recommended,

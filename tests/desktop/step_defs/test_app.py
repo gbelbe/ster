@@ -111,8 +111,8 @@ def child(monkeypatch):
         def wait(self) -> None:
             return None
 
-    def popen(command, env):
-        spawned.update(command=command, env=env)
+    def popen(command, env, creationflags):
+        spawned.update(command=command, env=env, creationflags=creationflags)
         return Child()
 
     monkeypatch.setattr(tui_process.subprocess, "Popen", popen)

@@ -10,12 +10,33 @@ from typing import Final
 from ..viz import (
     _label_for,  # noqa: F401  (re-exported for potential callers)
 )
+from ..viz_shared import bundled_text
 from . import _query_result
 
 _LIT_SRC_CLOSE: Final = '"></script>'
 _LIT_SCRIPT_CLOSE: Final = "</script>"
 _LIT_SCRIPT_SRC: Final = '<script src="'
 _LIT_SCRIPT_OPEN: Final = "<script>"
+
+
+def _library_tag(bundled: str, cdn: str, cache_file: str) -> str:
+    """An inline <script> tag with one library.
+
+    The copy shipped inside ster (*bundled*, a path under the ``ster`` package) is used whenever it is
+    there, so a first run needs no network. Only an install without it downloads *cdn* once into the cache
+    and, failing that, hands the page the CDN address.
+    """
+    shipped = bundled_text(bundled)
+    if shipped is not None:
+        return f"{_LIT_SCRIPT_OPEN}{shipped}{_LIT_SCRIPT_CLOSE}"
+    cached = _query_result._ster_cache_dir() / cache_file
+    if not cached.exists():
+        try:
+            with urllib.request.urlopen(cdn, timeout=15) as resp:  # type: ignore[attr-defined]
+                cached.write_bytes(resp.read())
+        except Exception:
+            return f"{_LIT_SCRIPT_SRC}{cdn}{_LIT_SRC_CLOSE}"
+    return f"{_LIT_SCRIPT_OPEN}{cached.read_text()}{_LIT_SCRIPT_CLOSE}"
 
 
 _CY_VERSION = "3.35.0"
@@ -44,15 +65,7 @@ def _cytoscape_script_tag() -> str:
     own graph code (:func:`_app_js`): swapping the library here — e.g. on a
     version bump — must never touch the application layer.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    cy_path = cache_dir / _CY_CACHE_FILE
-    if not cy_path.exists():
-        try:
-            with urllib.request.urlopen(_CY_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                cy_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_CY_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{cy_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("viz_graph/assets/cytoscape.min.js", _CY_CDN, _CY_CACHE_FILE)
 
 
 _D3_HIERARCHY_VERSION = "3.1.3"
@@ -74,15 +87,9 @@ def _d3_hierarchy_script_tag() -> str:
     bump here can never touch the application layer, and the treemap keeps
     working offline once this file is cached.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    d3_path = cache_dir / _D3_HIERARCHY_CACHE_FILE
-    if not d3_path.exists():
-        try:
-            with urllib.request.urlopen(_D3_HIERARCHY_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                d3_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_D3_HIERARCHY_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{d3_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag(
+        "vendored/assets/d3-hierarchy.min.js", _D3_HIERARCHY_CDN, _D3_HIERARCHY_CACHE_FILE
+    )
 
 
 _D3_PATH_VERSION = "3.1.1"
@@ -99,15 +106,7 @@ def _d3_path_script_tag() -> str:
     dependency (see :func:`_d3_shape_script_tag`) — nothing in ster's own code
     calls into it directly.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    d3_path_path = cache_dir / _D3_PATH_CACHE_FILE
-    if not d3_path_path.exists():
-        try:
-            with urllib.request.urlopen(_D3_PATH_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                d3_path_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_D3_PATH_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{d3_path_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("vendored/assets/d3-path.min.js", _D3_PATH_CDN, _D3_PATH_CACHE_FILE)
 
 
 _D3_SHAPE_VERSION = "3.2.1"
@@ -129,15 +128,7 @@ def _d3_shape_script_tag() -> str:
     module for the one thing it does better costs little and removes a whole
     class of bug the hand-rolled version already hit once.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    d3_path = cache_dir / _D3_SHAPE_CACHE_FILE
-    if not d3_path.exists():
-        try:
-            with urllib.request.urlopen(_D3_SHAPE_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                d3_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_D3_SHAPE_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{d3_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("vendored/assets/d3-shape.min.js", _D3_SHAPE_CDN, _D3_SHAPE_CACHE_FILE)
 
 
 _LAYOUT_BASE_VERSION = "2.0.1"
@@ -155,15 +146,7 @@ def _layout_base_script_tag() -> str:
     A dependency of cose-base/fcose (see :func:`_fcose_script_tag`) — nothing in
     ster's own code calls into it directly. Mirrors :func:`_cytoscape_script_tag`.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    lb_path = cache_dir / _LAYOUT_BASE_CACHE_FILE
-    if not lb_path.exists():
-        try:
-            with urllib.request.urlopen(_LAYOUT_BASE_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                lb_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_LAYOUT_BASE_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{lb_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("vendored/assets/layout-base.js", _LAYOUT_BASE_CDN, _LAYOUT_BASE_CACHE_FILE)
 
 
 _COSE_BASE_VERSION = "2.2.0"
@@ -182,15 +165,7 @@ def _cose_base_script_tag() -> str:
     on :func:`_layout_base_script_tag` — load order matters, see
     :func:`_cytoscape_script_tag` for the vendored-library rationale.
     """
-    cache_dir = _query_result._ster_cache_dir()
-    cb_path = cache_dir / _COSE_BASE_CACHE_FILE
-    if not cb_path.exists():
-        try:
-            with urllib.request.urlopen(_COSE_BASE_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                cb_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_COSE_BASE_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{cb_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("vendored/assets/cose-base.js", _COSE_BASE_CDN, _COSE_BASE_CACHE_FILE)
 
 
 _FCOSE_VERSION = "2.2.0"
@@ -214,15 +189,7 @@ def _fcose_script_tag() -> str:
     `cytoscape` automatically in a plain-script context (no `cytoscape.use()`
     call needed).
     """
-    cache_dir = _query_result._ster_cache_dir()
-    fc_path = cache_dir / _FCOSE_CACHE_FILE
-    if not fc_path.exists():
-        try:
-            with urllib.request.urlopen(_FCOSE_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                fc_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_FCOSE_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{fc_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag("vendored/assets/cytoscape-fcose.js", _FCOSE_CDN, _FCOSE_CACHE_FILE)
 
 
 _EXPAND_COLLAPSE_VERSION = "4.1.1"
@@ -247,15 +214,11 @@ def _expand_collapse_script_tag() -> str:
     the canvas — the class-hierarchy equivalent of the individual-collapsing
     the graph view already does (see docs/architecture/graph-editor.md).
     """
-    cache_dir = _query_result._ster_cache_dir()
-    ec_path = cache_dir / _EXPAND_COLLAPSE_CACHE_FILE
-    if not ec_path.exists():
-        try:
-            with urllib.request.urlopen(_EXPAND_COLLAPSE_CDN, timeout=15) as resp:  # type: ignore[attr-defined]
-                ec_path.write_bytes(resp.read())
-        except Exception:
-            return f"{_LIT_SCRIPT_SRC}{_EXPAND_COLLAPSE_CDN}{_LIT_SRC_CLOSE}"
-    return f"{_LIT_SCRIPT_OPEN}{ec_path.read_text()}{_LIT_SCRIPT_CLOSE}"
+    return _library_tag(
+        "vendored/assets/cytoscape-expand-collapse.js",
+        _EXPAND_COLLAPSE_CDN,
+        _EXPAND_COLLAPSE_CACHE_FILE,
+    )
 
 
 @functools.lru_cache(maxsize=1)

@@ -54,6 +54,16 @@ def ster_cache_dir() -> Path:
     return path
 
 
+def bundled_text(relative: str) -> str | None:
+    """The text of a file shipped inside the ``ster`` package (e.g. ``vendored/assets/x.js``), or None if absent."""
+    from importlib.resources import files  # noqa: PLC0415
+
+    try:
+        return (files("ster") / relative).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
 def vendored(filename: str, url: str, timeout: int = 20) -> str | None:
     """A third-party asset's text, fetched once and cached, or None when offline.
 

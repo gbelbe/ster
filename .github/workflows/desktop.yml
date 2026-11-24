@@ -64,6 +64,11 @@ jobs:
         timeout-minutes: 3
         run: ${{ matrix.smoke }} --smoke
 
+      - name: Check the Windows app ships its .NET settings
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/ster/ster.exe.config && test -f dist/ster/ster-console.exe.config
+
       - name: Zip it
         shell: bash
         run: ${{ matrix.zip }}
@@ -82,7 +87,7 @@ jobs:
             echo "### ster for ${{ matrix.name }}: \`${{ matrix.archive }}\`"
             echo "Download it from this run's artifacts (or the release, for a tag), unzip it, open it."
             echo "It is not signed. macOS: right-click ster.app, Open, Open; or \`xattr -dr com.apple.quarantine ster.app\`."
-            echo "Windows: SmartScreen, More info, Run anyway. The WebView2 runtime must be installed (it is on Windows 11)."
+            echo "Windows: SmartScreen, More info, Run anyway (the exe is not signed). The WebView2 runtime must be installed (it is on Windows 11)."
           } >> "$GITHUB_STEP_SUMMARY"
 
   attach:

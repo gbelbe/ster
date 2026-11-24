@@ -23,7 +23,7 @@ import html
 import json
 from typing import TypedDict, Unpack
 
-from ..viz_shared import embed_style, vendored
+from ..viz_shared import bundled_text, embed_style, vendored
 
 # Pinned, like the Cytoscape vendoring: a library that changes under a cached
 # file is a bug report nobody can reproduce.
@@ -36,6 +36,8 @@ _VIS_CSS_CDN = (
     f"https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/{_VIS_VERSION}/"
     "vis-timeline-graph2d.min.css"
 )
+_VIS_JS_FILE = "vendored/assets/vis-timeline-graph2d.min.js"  # shipped inside ster
+_VIS_CSS_FILE = "vendored/assets/vis-timeline-graph2d.min.css"
 _VIS_JS_CACHE = f"vis-timeline-{_VIS_VERSION}.js"
 _VIS_CSS_CACHE = f"vis-timeline-{_VIS_VERSION}.css"
 
@@ -89,13 +91,13 @@ LIMIT 5000
 
 def _vis_script_tag() -> str:
     """Inline vis-timeline, or a CDN tag when it could not be cached."""
-    source = vendored(_VIS_JS_CACHE, _VIS_JS_CDN)
+    source = bundled_text(_VIS_JS_FILE) or vendored(_VIS_JS_CACHE, _VIS_JS_CDN)
     return f"<script>{source}</script>" if source else f'<script src="{_VIS_JS_CDN}"></script>'
 
 
 def _vis_style_tag() -> str:
     """Inline vis-timeline's stylesheet, or a CDN link when it could not be cached."""
-    source = vendored(_VIS_CSS_CACHE, _VIS_CSS_CDN)
+    source = bundled_text(_VIS_CSS_FILE) or vendored(_VIS_CSS_CACHE, _VIS_CSS_CDN)
     if source:
         return f"<style>{source}</style>"
     return f'<link rel="stylesheet" href="{_VIS_CSS_CDN}">'

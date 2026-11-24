@@ -1,0 +1,58 @@
+{
+  "d3-hierarchy": {
+    "version": "3.1.3",
+    "file": "d3-hierarchy.min.js",
+    "sha512": "sha512-BypjI4+h1I2Kewp6GRhbuUZfjVLo9hQm7msitcRb4CnBg9BGPODfLD2qdoMSJTIeMSsWjVxA4woybSGVKlqbwA==",
+    "license": "ISC",
+    "source": "https://cdn.jsdelivr.net/npm/d3-hierarchy@3.1.3/dist/d3-hierarchy.min.js"
+  },
+  "d3-path": {
+    "version": "3.1.1",
+    "file": "d3-path.min.js",
+    "sha512": "sha512-53RfyfbiaM/mjgBFgkaQglcoSIaPAl2vvZf7gAxO/hmhPUBNAC1Jsa8mqwEzHEUckzcDk0olZzxmotkfLIhOVw==",
+    "license": "ISC",
+    "source": "https://cdn.jsdelivr.net/npm/d3-path@3.1.1/dist/d3-path.min.js"
+  },
+  "d3-shape": {
+    "version": "3.2.1",
+    "file": "d3-shape.min.js",
+    "sha512": "sha512-ySOYfz3uRN4pO1nwBwCE8uYevxMkWk2ke6dXNG9nvTtaP7vkmgXxrHw6O4brmVF0m9SO3B6Sdcmp1znhd6gVvg==",
+    "license": "ISC",
+    "source": "https://cdn.jsdelivr.net/npm/d3-shape@3.2.1/dist/d3-shape.min.js"
+  },
+  "layout-base": {
+    "version": "2.0.1",
+    "file": "layout-base.js",
+    "sha512": "sha512-3QjpeCBhZ3yEArsOt12EqgfXoQjlH9RhU2o+Y7zu2G3COjWD4kbcwY0pd9ExrIwGB0RT69BEhQIKrnu2VQXhvQ==",
+    "license": "MIT",
+    "source": "https://cdn.jsdelivr.net/npm/layout-base@2.0.1/layout-base.js"
+  },
+  "cose-base": {
+    "version": "2.2.0",
+    "file": "cose-base.js",
+    "sha512": "sha512-wxZH0Y/3GE1Xx2eC0b++JqX7aLO96mykVCuzEpJQPyYXT4ZoGROZmMlcXpfSLgqW57yznXw36jB8DCdH3bjzEg==",
+    "license": "MIT",
+    "source": "https://cdn.jsdelivr.net/npm/cose-base@2.2.0/cose-base.js"
+  },
+  "cytoscape-fcose": {
+    "version": "2.2.0",
+    "file": "cytoscape-fcose.js",
+    "sha512": "sha512-RJqr1GzAaYbgpUAEvIzqTNMSTaVsAjcrK2JWOQ1suACA1LS4QSqhNelbAi+BT0GAeO4+nqVl19JaRA8R8TsDUw==",
+    "license": "MIT",
+    "source": "https://cdn.jsdelivr.net/npm/cytoscape-fcose@2.2.0/cytoscape-fcose.js"
+  },
+  "cytoscape-expand-collapse": {
+    "version": "4.1.1",
+    "file": "cytoscape-expand-collapse.js",
+    "sha512": "sha512-Y4xrMrT2bxkzeJ46yAf6wD6RK9hPK5nSCnhrYwBOgZTp/8PGXonvFKGRKREpKGLXY8M8ZMAV6X0M1itYcu7uCA==",
+    "license": "MIT",
+    "source": "https://cdn.jsdelivr.net/npm/cytoscape-expand-collapse@4.1.1/cytoscape-expand-collapse.js"
+  },
+  "vis-timeline": {
+    "version": "8.5.6",
+    "file": "vis-timeline-graph2d.min.js",
+    "sha512": "sha512-RW71FXkSODlYrUDbjBcJzCiSPHtZDIuEl0JFFQ74ISUqqDyYQnwrRJEmuRJJzsTWP2E9gL7lDNzfGeYN4mwxlA==",
+    "license": "(Apache-2.0 OR MIT)",
+    "source": "https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.5.6/vis-timeline-graph2d.min.js"
+  }
+}
