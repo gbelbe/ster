@@ -97,3 +97,21 @@ def given_address(ctx: dict[str, Any]) -> None:
 @then("there is no text")  # noqa: V103
 def no_text(ctx: dict[str, Any]) -> None:
     assert ctx["text"] is None
+
+
+@when("the map page is opened")  # noqa: V103
+def map_page_opened(ctx: dict[str, Any]) -> None:
+    from ster.viz_map import geo_map_html  # noqa: PLC0415
+
+    with patch("ster.viz_shared.urllib.request.urlopen", ctx["urlopen"]):
+        ctx["map_page"] = geo_map_html.render_map_html("SELECT * WHERE {}")
+
+
+@then("the map page carries Leaflet itself")  # noqa: V103
+def map_page_has_leaflet(ctx: dict[str, Any]) -> None:
+    assert "Leaflet 1.9.4" in ctx["map_page"]
+
+
+@then("the map page names no download address for it")  # noqa: V103
+def map_page_no_cdn(ctx: dict[str, Any]) -> None:
+    assert "unpkg.com" not in ctx["map_page"]

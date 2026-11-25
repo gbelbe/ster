@@ -54,5 +54,12 @@
     "sha512": "sha512-RW71FXkSODlYrUDbjBcJzCiSPHtZDIuEl0JFFQ74ISUqqDyYQnwrRJEmuRJJzsTWP2E9gL7lDNzfGeYN4mwxlA==",
     "license": "(Apache-2.0 OR MIT)",
     "source": "https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.5.6/vis-timeline-graph2d.min.js"
+  },
+  "leaflet": {
+    "version": "1.9.4",
+    "file": "leaflet.js",
+    "sha512": "sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==",
+    "license": "BSD-2-Clause",
+    "source": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
   }
 }

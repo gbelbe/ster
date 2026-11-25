@@ -26,3 +26,9 @@ Feature: The browser libraries a page needs ship with ster
   Scenario: A file ster does not ship is reported as missing
     When a file ster does not ship is asked for
     Then there is no text
+
+  Scenario: The map page carries Leaflet without the network
+    Given the network refuses every download
+    When the map page is opened
+    Then the map page carries Leaflet itself
+    And the map page names no download address for it

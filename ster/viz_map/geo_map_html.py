@@ -11,8 +11,8 @@ default, since editing it is the point), map centre, groups table right, and a
 "cluster by" control built from whatever the result offers. Clicking a cluster
 drills into it, with a breadcrumb back out.
 
-Leaflet and the OpenStreetMap tiles come from a CDN, so the page needs a network
-connection when opened. Kept in its own module so the HTML lives in one place.
+Leaflet ships inside ster and is inlined into the page; the OpenStreetMap tiles still come from the
+network, so the base map needs a connection when opened. Kept in its own module so the HTML lives in one place.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import html
 import json
 
 from ..branding import FAVICON_LINK_TAG
-from ..viz_shared import embed_style
+from ..viz_shared import bundled_text, embed_style
 
 # Starter query for the map page when none is supplied: anything with WGS84
 # coordinates, in any vocabulary.
@@ -64,6 +64,18 @@ LIMIT 5000
 
 DEFAULT_LOCATE_URL = "/api/locate"
 
+_LEAFLET_JS_FILE = "vendored/assets/leaflet.js"
+_LEAFLET_CSS_FILE = "vendored/assets/leaflet.css"
+_LEAFLET_CDN = "https://unpkg.com/leaflet@1.9.4/dist/"
+# Leaflet's stylesheet points at image files that are not shipped; the one a visitor sees is the layers
+# button, so it is drawn here instead of fetched.
+_LAYERS_ICON = (
+    '<style>.leaflet-control-layers-toggle{background-image:url("data:image/svg+xml;utf8,'
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M13 4 3 9l10 5 10-5z' "
+    "fill='%23555'/><path d='m3 13 10 5 10-5M3 17l10 5 10-5' fill='none' stroke='%23555' stroke-width='2'/>"
+    '</svg>")!important;background-size:26px 26px}</style>'
+)
+
 _PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -71,8 +83,7 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ster — query map</title>
 __FAVICON__
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+__LEAFLET__
 <style>
 #facets { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center;
            padding:6px 12px; border-bottom:1px solid var(--line); background:var(--panel); }
@@ -1572,6 +1583,17 @@ _PAGE = _PAGE.replace("__FAVICON__", FAVICON_LINK_TAG)
 _EMBED_HIDDEN = ("header", "#query-panel", "aside")
 
 
+def _leaflet_tags() -> str:
+    """Leaflet's stylesheet and script inline, or links to the CDN when the shipped copy is missing."""
+    script, style = bundled_text(_LEAFLET_JS_FILE), bundled_text(_LEAFLET_CSS_FILE)
+    if script is None or style is None:
+        return (
+            f'<link rel="stylesheet" href="{_LEAFLET_CDN}leaflet.css">\n'
+            f'<script src="{_LEAFLET_CDN}leaflet.js"></script>'
+        )
+    return f"<style>{style}</style>{_LAYERS_ICON}\n<script>{script}</script>"
+
+
 def render_map_html(
     query: str,
     show_all: bool = False,
@@ -1589,7 +1611,8 @@ def render_map_html(
     *locate_url* is where the page asks for the places of the rows it holds.
     """
     return (
-        _PAGE.replace("__QUERY__", _escape(query))
+        _PAGE.replace("__LEAFLET__", _leaflet_tags())
+        .replace("__QUERY__", _escape(query))
         .replace("__LOCATE_URL__", json.dumps(locate_url))
         .replace("__SHOW_ALL__", "true" if show_all else "false")
         .replace("__EMBED__", embed_style(_EMBED_HIDDEN) if embed else "")
