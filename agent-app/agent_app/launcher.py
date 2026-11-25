@@ -110,6 +110,16 @@ def _no_port_message(ports: range) -> str:
     )
 
 
+FROZEN_ROLE = "--agent-page"  # what a built app is started with to be the page: it has no "-m" to run a module by
+
+
+def page_command() -> list[str]:
+    """The command that starts the page: its module under Python, or a built app (which is ster itself) with a flag."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, FROZEN_ROLE]
+    return [sys.executable, "-m", "agent_app"]
+
+
 def ensure_running(
     project: Path,
     ster_host: str,
@@ -126,9 +136,7 @@ def ensure_running(
     log = project / ".ster" / "agent-app" / "page.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
-        sys.executable,
-        "-m",
-        "agent_app",
+        *page_command(),
         "--project",
         str(project),
         "--port",

@@ -266,6 +266,33 @@ class StartCommand(unittest.TestCase):  # noqa: V102
             cli._warm_ster(server)  # prints, does not raise
 
 
+class PageCommand(unittest.TestCase):  # noqa: V102
+    """How the page's own process is started: Python runs the module, a built app runs itself with a flag."""
+
+    def test_from_source_it_is_the_module_under_python(self):
+        with mock.patch.object(sys, "frozen", False, create=True):
+            self.assertEqual(launcher.page_command(), [sys.executable, "-m", "agent_app"])
+
+    def test_a_built_app_starts_itself_with_the_page_flag_regression(self):
+        # Root cause: a built app's sys.executable is ster itself, which ignores "-m agent_app": "open the agent"
+        # started a second ster that asked for a file again, and no page ever answered.
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.assertEqual(launcher.page_command(), [sys.executable, "--agent-page"])
+
+    def test_the_page_is_started_with_that_command_and_its_options(self):
+        project = Path(tempfile.mkdtemp()).resolve()
+        with (
+            mock.patch.object(sys, "frozen", True, create=True),
+            mock.patch.object(launcher.subprocess, "Popen") as popen,
+        ):
+            popen.return_value.poll.return_value = 1
+            start = free_range()  # once: two calls can give a start after the end, an empty range
+            launcher.ensure_running(project, "127.0.0.1", 8765, ports=range(start, start + 4))
+        command = popen.call_args.args[0]
+        self.assertEqual(command[:2], [sys.executable, "--agent-page"])
+        self.assertEqual(command[2:4], ["--project", str(project)])
+
+
 class Starting(unittest.TestCase):  # noqa: V102
     def setUp(self):
         self.project = Path(tempfile.mkdtemp()).resolve()

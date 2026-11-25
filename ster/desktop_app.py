@@ -15,6 +15,7 @@ from . import compose, host_link, server_settings
 SERVE_TUI = "--serve-tui"
 TUI = "--tui"
 SMOKE = "--smoke"
+AGENT_PAGE = "--agent-page"  # the talk-to-graph page, which a built app starts as itself (agent_app.launcher.FROZEN_ROLE)
 HOME = Path("~").expanduser()  # the folder a launch from the dock or the start menu opens in
 
 
@@ -52,6 +53,10 @@ def main(argv: list[str]) -> None:
 
         compose.wire()
         launch_file(None, source="ontology")
+    elif role == [AGENT_PAGE]:
+        from agent_app.cli import main as agent_page  # noqa: PLC0415
+
+        sys.exit(agent_page(argv[1:]))
     elif role == [SMOKE]:
         from .desktop.smoke import SmokeWindow  # noqa: PLC0415
 

@@ -103,3 +103,13 @@ Feature: The desktop app shows ster in a window and stops with it
     Given a saved viewer-server port of 9000
     When the environment names the viewer-server port "not-a-port"
     Then the server settings answer port 9000
+
+  Scenario: A built app starts the agent page as itself
+    Given the program is a built app
+    When the agent page's start command is asked for
+    Then it is the app itself with the agent-page flag
+
+  Scenario: The agent-page flag runs the agent page instead of the window
+    When the app is started with the agent-page flag and the project "notes"
+    Then the agent page ran for the project "notes"
+    And no window was opened

@@ -441,3 +441,38 @@ def environment_not_a_port(ctx: dict[str, Any], text: str) -> None:
 @then(parsers.parse("the server settings answer port {port:d}"))  # noqa: V103
 def settings_answer(port: int) -> None:
     assert server_settings.configured_server()[1] == port
+
+
+@when("the agent page's start command is asked for")  # noqa: V103
+def agent_command_asked(ctx: dict[str, Any]) -> None:
+    from agent_app import launcher as agent_launcher  # noqa: PLC0415
+
+    ctx["agent_command"] = agent_launcher.page_command()
+
+
+@then("it is the app itself with the agent-page flag")  # noqa: V103
+def agent_command_is_the_app(ctx: dict[str, Any]) -> None:
+    assert ctx["agent_command"] == [sys.executable, desktop_app.AGENT_PAGE]
+
+
+@when(parsers.parse('the app is started with the agent-page flag and the project "{project}"'))  # noqa: V103
+def started_as_agent_page(ctx: dict[str, Any], project: str) -> None:
+    import agent_app.cli  # noqa: PLC0415
+
+    ctx["agent_args"], ctx["window_opened"] = [], []
+    ctx["patch"].setattr(
+        agent_app.cli, "main", lambda argv: ctx["agent_args"].append(list(argv)) or 0
+    )
+    ctx["patch"].setattr(launcher, "run", lambda *a: ctx["window_opened"].append(a))
+    with pytest.raises(SystemExit):
+        desktop_app.main([desktop_app.AGENT_PAGE, "--project", project])
+
+
+@then(parsers.parse('the agent page ran for the project "{project}"'))  # noqa: V103
+def agent_page_ran(ctx: dict[str, Any], project: str) -> None:
+    assert ctx["agent_args"] == [["--project", project]]
+
+
+@then("no window was opened")  # noqa: V103
+def no_window_opened(ctx: dict[str, Any]) -> None:
+    assert ctx["window_opened"] == []

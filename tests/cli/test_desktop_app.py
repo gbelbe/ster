@@ -94,3 +94,26 @@ def test_the_terminal_ui_is_told_to_use_a_server_port_of_its_own(monkeypatch, ru
     desktop_app.run(Path("notes"), object())
 
     assert runs[0][0].server_port_variable == server_settings.SERVER_PORT_ENV
+
+
+def test_the_agent_page_flag_runs_the_agent_page_with_the_rest_of_the_arguments_regression(
+    monkeypatch,
+) -> None:
+    # Root cause: a built app started "open the agent" as itself with "-m agent_app", which it took for no role and
+    # answered by opening its window again.
+    import agent_app.cli
+
+    seen: list = []
+    monkeypatch.setattr(agent_app.cli, "main", lambda argv: seen.append(list(argv)) or 0)
+
+    with pytest.raises(SystemExit) as stopped:
+        desktop_app.main(["--agent-page", "--project", "/p", "--port", "8781"])
+
+    assert seen == [["--project", "/p", "--port", "8781"]]
+    assert stopped.value.code == 0
+
+
+def test_the_flag_a_built_app_starts_the_page_with_is_the_one_it_answers_to() -> None:
+    from agent_app import launcher as agent_launcher
+
+    assert agent_launcher.FROZEN_ROLE == desktop_app.AGENT_PAGE
