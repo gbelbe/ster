@@ -103,6 +103,25 @@ def test_the_shown_stderr_is_put_back_even_when_the_tracker_fails(monkeypatch):
     assert sys.stderr is shown
 
 
+@pytest.mark.parametrize("shown", [_Stream(BROKEN), _Stream(2)], ids=["swapped", "left alone"])
+def test_a_stderr_installed_while_the_tracker_starts_is_not_overwritten_regression(
+    monkeypatch, shown
+):
+    # Root cause: this runs on a warm-up thread, and it put the stderr it had seen back unconditionally. A test
+    # runner (or anything else) that installed its own stderr in the meantime lost it: the capture lost its only
+    # reference, was collected, and closed the buffer ("I/O operation on closed file" in test_serve_contract).
+    installed_meanwhile = _Stream(2)
+    monkeypatch.setattr(sys, "stderr", shown)
+
+    def someone_else_replaces_stderr() -> None:
+        sys.stderr = installed_meanwhile
+
+    monkeypatch.setattr(_sandbox.resource_tracker, "ensure_running", someone_else_replaces_stderr)
+    _sandbox._start_resource_tracker()
+
+    assert sys.stderr is installed_meanwhile
+
+
 def test_a_worker_starts_in_a_process_whose_stderr_is_the_tuis_capture():
     """The real thing, in a process of its own so that no tracker is running yet."""
     pytest.importorskip("pyoxigraph")

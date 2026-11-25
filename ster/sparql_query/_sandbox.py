@@ -76,12 +76,16 @@ def _start_resource_tracker() -> None:
     """
     shown = sys.stderr
     own = sys.__stderr__
-    if not _has_descriptor(shown) and _has_descriptor(own):
+    swapped = not _has_descriptor(shown) and _has_descriptor(own)
+    if swapped:
         sys.stderr = own
     try:
         resource_tracker.ensure_running()
     finally:
-        sys.stderr = shown
+        # Put it back only when it is still ours: this runs on a thread, and whoever installed a stderr of their own
+        # meanwhile (a test runner's capture, say) must keep it.
+        if swapped and sys.stderr is own:
+            sys.stderr = shown
 
 
 class _Worker:
