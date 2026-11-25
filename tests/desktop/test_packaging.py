@@ -57,3 +57,25 @@ def test_a_config_already_there_is_replaced(dotnet_config, tmp_path) -> None:
     dotnet_config.write_runtime_configs(tmp_path, ["ster"])
 
     assert (tmp_path / "ster.exe.config").read_text(encoding="utf-8") == dotnet_config.CONFIG_XML
+
+
+SPEC = Path(__file__).parents[2] / "packaging" / "ster-desktop.spec"
+PYPROJECT = Path(__file__).parents[2] / "pyproject.toml"
+
+
+def test_the_desktop_build_collects_the_semantic_diff_engine_regression() -> None:
+    # Root cause: semanticdiff is loaded by the history screen only when asked for, which PyInstaller cannot see.
+    assert (
+        '"semanticdiff"'
+        in SPEC.read_text(encoding="utf-8").split("PACKAGES =", 1)[1].splitlines()[0]
+    )
+
+
+def test_the_semantic_diff_engine_is_not_an_optional_extra_regression() -> None:
+    # Root cause: rdfdiff lived in the `rdfdiff` extra, which the desktop build never installed.
+    import tomllib  # noqa: PLC0415
+
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+
+    assert any(spec.startswith("rdfdiff") for spec in project["dependencies"])
+    assert "rdfdiff" not in project["optional-dependencies"]

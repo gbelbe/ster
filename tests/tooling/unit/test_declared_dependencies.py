@@ -25,7 +25,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 _SOURCE = _ROOT / "ster"
 # Extras that are plugin (or, for desktop, front-end) dependencies: not core, so not in [project].dependencies,
 # but imported by the code that only runs once the plugin is active.
-_OPTIONAL_PLUGIN_EXTRAS = ("semanticlint", "rdfdiff", "desktop")
+_OPTIONAL_PLUGIN_EXTRAS = ("semanticlint", "desktop")
 # A module whose distribution has another name, for an extra the test environment does not install.
 _DISTRIBUTION_OF = {"webview": "pywebview"}
 

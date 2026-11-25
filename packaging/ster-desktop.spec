@@ -8,8 +8,8 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 # Packages that load code or data by name at run time (viz tools by entry point, rdflib plugins, textual's
-# stylesheets, textual-serve's page and static files, the web view), which static analysis cannot see.
-PACKAGES = ("ster", "agent_app", "textual", "textual_serve", "rdflib", "webview")
+# stylesheets, textual-serve's page and static files, the web view, the semantic history's diff engine), which static analysis cannot see.
+PACKAGES = ("ster", "agent_app", "textual", "textual_serve", "rdflib", "webview", "semanticdiff")
 
 datas, binaries, hiddenimports = [], [], []
 for package in PACKAGES:

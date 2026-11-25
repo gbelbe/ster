@@ -1,4 +1,4 @@
-"""The optional rdfdiff-backed semantic history plugin."""
+"""The rdfdiff-backed semantic history plugin (rdfdiff ships with ster)."""
 
 from __future__ import annotations
 

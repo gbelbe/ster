@@ -19,12 +19,12 @@ DIFF, LINT = "semanticdiff", "semanticlint"
 
 def test_a_plugin_whose_package_is_missing_says_what_and_how(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: False)
-    message = plugins.missing_dependency(DIFF)
+    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    message = plugins.missing_dependency(LINT)
     assert message is not None
-    assert "Semantic History" in message
-    assert "rdfdiff package" in message
-    assert message.endswith("Run: pip install 'ster[rdfdiff]'")
+    assert "Semantic Lint" in message
+    assert "semanticlint package" in message
+    assert message.endswith("Run: pip install 'ster[semanticlint]'")
 
 
 def test_a_plugin_whose_package_is_there_has_nothing_missing(monkeypatch):
@@ -42,9 +42,11 @@ def test_a_plugin_with_no_package_and_an_unknown_one_have_nothing_missing():
 
 def test_the_plugins_tab_puts_the_problem_under_the_card(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: False)
-    [line] = _PluginsMixin._plugin_problem(None, DIFF)  # type: ignore[arg-type]
-    assert "pip install 'ster[rdfdiff]'" in str(line.render())  # the brackets are text, not markup
+    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    [line] = _PluginsMixin._plugin_problem(None, LINT)  # type: ignore[arg-type]
+    assert "pip install 'ster[semanticlint]'" in str(
+        line.render()
+    )  # the brackets are text, not markup
 
 
 def test_the_plugins_tab_adds_nothing_when_nothing_is_missing(monkeypatch):
@@ -62,9 +64,9 @@ def _toggle(plugin_id: str, value: bool):
 
 def test_switching_on_a_plugin_that_cannot_run_warns(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: False)
-    [(message, kw)] = _toggle(DIFF, True)
-    assert "pip install 'ster[rdfdiff]'" in message
+    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    [(message, kw)] = _toggle(LINT, True)
+    assert "pip install 'ster[semanticlint]'" in message
     assert kw["severity"] == "warning"
 
 

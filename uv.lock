@@ -2592,6 +2592,7 @@ dependencies = [
     { name = "pyoxigraph" },
     { name = "python-multipart" },
     { name = "pyyaml" },
+    { name = "rdfdiff" },
     { name = "rdflib" },
     { name = "rich" },
     { name = "starlette" },
@@ -2620,7 +2621,6 @@ all = [
     { name = "pytest-textual-snapshot" },
     { name = "pytest-xdist" },
     { name = "radon" },
-    { name = "rdfdiff" },
     { name = "requests" },
     { name = "ruff" },
     { name = "semanticlint" },
@@ -2658,7 +2658,6 @@ dev = [
     { name = "pytest-textual-snapshot" },
     { name = "pytest-xdist" },
     { name = "radon" },
-    { name = "rdfdiff" },
     { name = "requests" },
     { name = "ruff" },
     { name = "semanticlint" },
@@ -2668,9 +2667,6 @@ dev = [
 ]
 mutation = [
     { name = "mutmut" },
-]
-rdfdiff = [
-    { name = "rdfdiff" },
 ]
 semanticlint = [
     { name = "semanticlint" },
@@ -2726,9 +2722,7 @@ requires-dist = [
     { name = "radon", marker = "extra == 'all'", specifier = ">=6.0" },
     { name = "radon", marker = "extra == 'complexity'", specifier = ">=6.0" },
     { name = "radon", marker = "extra == 'dev'", specifier = ">=6.0" },
-    { name = "rdfdiff", marker = "extra == 'all'", specifier = ">=0.1.2" },
-    { name = "rdfdiff", marker = "extra == 'dev'", specifier = ">=0.1.2" },
-    { name = "rdfdiff", marker = "extra == 'rdfdiff'", specifier = ">=0.1.2" },
+    { name = "rdfdiff", specifier = ">=0.1.2" },
     { name = "rdflib", specifier = ">=7.0" },
     { name = "requests", marker = "extra == 'all'", specifier = ">=2.32.2" },
     { name = "requests", marker = "extra == 'dev'", specifier = ">=2.32.2" },
@@ -2754,7 +2748,7 @@ requires-dist = [
     { name = "vulture", marker = "extra == 'dev'", specifier = ">=2.14" },
     { name = "watchfiles", specifier = ">=0.21" },
 ]
-provides-extras = ["all", "complexity", "craftcov", "desktop", "dev", "mutation", "rdfdiff", "semanticlint"]
+provides-extras = ["all", "complexity", "craftcov", "desktop", "dev", "mutation", "semanticlint"]
 
 [[package]]
 name = "syrupy"

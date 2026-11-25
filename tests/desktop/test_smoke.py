@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib
+
 import pytest
 
 from ster.desktop import serve, smoke
@@ -125,3 +127,20 @@ def test_a_turtle_file_is_read_with_the_turtle_parser(monkeypatch) -> None:
 
 def test_the_sample_turtle_really_is_turtle() -> None:
     smoke._read_turtle()
+
+
+def test_a_build_without_the_semantic_diff_engine_is_refused_regression(monkeypatch) -> None:
+    # Root cause: rdfdiff was an optional extra the desktop build never installed, so the packaged app
+    # could not open the semantic history; the smoke check now imports it, so a build lacking it fails in CI.
+    real = importlib.import_module
+
+    def without_the_engine(name: str):
+        if name == "ster.plugins.semanticdiff.history":
+            raise ModuleNotFoundError("No module named 'semanticdiff'")
+        return real(name)
+
+    monkeypatch.setattr(smoke.importlib, "import_module", without_the_engine)
+
+    assert smoke.installation_problems() == [
+        "ster.plugins.semanticdiff.history: ModuleNotFoundError: No module named 'semanticdiff'"
+    ]

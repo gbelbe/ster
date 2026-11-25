@@ -259,8 +259,8 @@ Release notes live in the [GitHub releases](https://github.com/gbelbe/ster/relea
 ## Optional plugins
 
 - `ster[semanticlint]` enables live ontology-quality checks.
-- `ster[rdfdiff]` enables Semantic History, which reads a tracked RDF file's Git
-  history as additions, modifications, renames, deprecations, and removals.
+- Semantic History reads a tracked RDF file's Git history as additions, modifications, renames,
+  deprecations, and removals. It ships with ster (and with the desktop apps); it needs `git` on the path.
 
 ### Semantic History keybindings
 

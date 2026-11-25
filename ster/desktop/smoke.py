@@ -11,7 +11,12 @@ TIMEOUT_SECONDS = 10
 OK = 200
 VIZ_TOOLS = "ster.viz_tools"
 # What a built app loads only when a person asks for it, so a missing piece shows up here and not in front of them.
-LOADED_ON_DEMAND = ("ster.tui.app", "ster.api", "ster.mcp_server")
+LOADED_ON_DEMAND = (
+    "ster.tui.app",
+    "ster.api",
+    "ster.mcp_server",
+    "ster.plugins.semanticdiff.history",
+)
 TURTLE = "<http://example.org/a> <http://example.org/b> <http://example.org/c> ."
 
 
