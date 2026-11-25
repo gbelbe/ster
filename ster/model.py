@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -326,6 +327,26 @@ class Taxonomy:  # pylint: disable=too-many-instance-attributes  # a record: one
     context_baseline: dict[Path, set[tuple]] = field(
         default_factory=dict, compare=False, repr=False
     )
+
+    def context_file_of(self, uri: str) -> Path | None:
+        """The context file that defines *uri*; None for an entity the editable file defines, or one nothing does."""
+        return self.context_source.get(uri)
+
+    def context_owners(self) -> dict[str, Path]:
+        """Every entity a context file defines, with that file: a copy, so a caller cannot change the model."""
+        return dict(self.context_source)
+
+    def move_to_context_file(self, uri: str, path: Path) -> None:
+        """Record that *uri* is defined, and saved, in the context file *path*."""
+        self.context_source[uri] = path
+
+    def is_unlocked(self, path: Path) -> bool:
+        """Whether the context file *path* may be edited."""
+        return path in self.unlocked_files
+
+    def set_unlocked(self, paths: Iterable[Path]) -> None:
+        """Make exactly *paths* the context files that may be edited."""
+        self.unlocked_files = set(paths)
 
     def is_locked(self, uri: str) -> bool:
         """True for an entity a locked context file defines: visible, but not to be edited."""

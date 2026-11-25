@@ -2,7 +2,7 @@
 
 A session loads several files and keeps exactly one writable; the rest are
 read-only context (see ``store.load``'s *context* argument and
-``Taxonomy.context_source``). Changing that choice mid-session is a fact about
+``Taxonomy.context_file_of``). Changing that choice mid-session is a fact about
 *paths*, not about the model: no taxonomy is mutated here, and nothing is
 parsed. Keeping it that way is what lets the editor, the API and the tests all
 reach the same decision without any of them owning it.

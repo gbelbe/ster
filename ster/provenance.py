@@ -68,7 +68,7 @@ def _context_files(taxonomy: Taxonomy) -> list[Path]:
     not — a taxonomy built by hand rather than by ``load``."""
     ordered = dict.fromkeys(taxonomy.context_files)
     for table in (
-        taxonomy.context_source.values(),
+        taxonomy.context_owners().values(),
         taxonomy.context_statements,
         taxonomy.context_residue,
     ):
@@ -92,7 +92,7 @@ def provenance(taxonomy: Taxonomy) -> Provenance:
     return Provenance(
         files=tuple(files),
         _main=main,
-        _defined_by=dict(taxonomy.context_source),
+        _defined_by=taxonomy.context_owners(),
         _added_by=added,
         _keyed=dict(taxonomy.context_keys),
     )

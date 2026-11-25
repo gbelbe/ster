@@ -59,8 +59,8 @@ class InMemoryRepository:
             taxonomy = copy.deepcopy(self._taxonomies[Path(path)])
         except KeyError:
             raise FileNotFoundError(path) from None
-        taxonomy.unlocked_files = set(map(Path, unlock)) & set(
-            map(Path, context or ())
+        taxonomy.set_unlocked(
+            set(map(Path, unlock)) & set(map(Path, context or ()))
         )  # as store.load
         return taxonomy
 

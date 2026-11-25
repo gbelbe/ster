@@ -171,7 +171,7 @@ def _fields_for(
 
 def _file_row(tax: Taxonomy, uri: str) -> list[DetailField]:
     """The row naming the context file *uri* is defined in, and whether it may be edited; none for the main file's own."""
-    source = tax.context_source.get(uri)
+    source = tax.context_file_of(uri)
     if source is None:
         return []
     state = "read-only" if tax.is_locked(uri) else "editable"

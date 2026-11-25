@@ -347,7 +347,7 @@ def _model_to_graph(taxonomy: Taxonomy, *, include_context: bool = False) -> Gra
     def own(registry: dict) -> list:
         if include_context:
             return list(registry.items())
-        return [(u, e) for u, e in registry.items() if u not in taxonomy.context_source]
+        return [(u, e) for u, e in registry.items() if taxonomy.context_file_of(u) is None]
 
     for uri, scheme in own(taxonomy.schemes):
         _serialize_scheme(g, uri, scheme, taxonomy.inferred_top_concepts)

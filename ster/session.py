@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 def apply_roles(taxonomy: Taxonomy, files: SessionFiles) -> None:
     """Make *taxonomy* agree with *files* about which context files may be edited."""
-    taxonomy.unlocked_files = set(files.unlocked)
+    taxonomy.set_unlocked(files.unlocked)
 
 
 def change_lock(
@@ -57,7 +57,7 @@ def place_new(
         return Choice(files.main)
     intent = Intent(CREATE, new_uri=uri, entity_kind=kind_of(taxonomy, uri))
     return choose_target(
-        intent, file_facts(taxonomy, files, uri), taxonomy.context_source.get, last_edited
+        intent, file_facts(taxonomy, files, uri), taxonomy.context_file_of, last_edited
     )
 
 
@@ -65,5 +65,5 @@ def record_placement(taxonomy: Taxonomy, files: SessionFiles, uri: str, target: 
     """Save *uri* in *target*: True when that moves it out of the main file, which needs no record."""
     if target == files.main:
         return False
-    taxonomy.context_source[uri] = target
+    taxonomy.move_to_context_file(uri, target)
     return True

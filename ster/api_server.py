@@ -169,7 +169,7 @@ def publish_session(taxonomy: Any, file_path: Path, context: list[Path]) -> None
     ``push_taxonomy``'s sibling: the model alone is not enough, because "what
     may be edited" is answered from three places that each cache it.
 
-    * ``taxonomy`` — its ``context_source`` is what ``_require_editable`` reads,
+    * ``taxonomy`` — its ``context_file_of`` is what ``_require_editable`` reads,
       so the 403s move with it.
     * ``file_path`` — the save target and the raw-ontology view. It is read from
       this state on every use rather than closed over, so that republishing here
@@ -367,7 +367,7 @@ def serve(
     """Start the ster API server and graph viewer on an ontology file.
 
     *context* names files merged in, exactly as ``ster edit`` does it — same ``store.load`` call, same
-    ``Taxonomy.context_source``, so a context entity is locked here for the same reason and by the same
+    ``Taxonomy.context_file_of``, so a context entity is locked here for the same reason and by the same
     mechanism it is locked in the TUI. Only *file_path* is written, and the *unlock*ed context files.
 
     Blocks until the server is stopped (Ctrl-C).

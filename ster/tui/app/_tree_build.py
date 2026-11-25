@@ -114,7 +114,7 @@ class _TreeBuildMixin(_AppState):
 
     def _ownership_mark(self, uri: str) -> str:
         """The lock for an entity of a read-only file, the file's name for one of an editable context file."""
-        source = self.tax.context_source.get(uri)
+        source = self.tax.context_file_of(uri)
         if source is None:
             return ""
         if self.tax.is_locked(uri):

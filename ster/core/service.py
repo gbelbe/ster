@@ -197,7 +197,7 @@ class TaxonomyService:
                 )
             # What is on disk and what may be edited belong to the session, not to the model put back.
             step.model.context_baseline = copy.deepcopy(current.context_baseline)
-            step.model.unlocked_files = set(current.unlocked_files)
+            step.model.set_unlocked(current.unlocked_files)
             if persist:
                 self._persistence.save(step.model, path)
             self._workspace.taxonomies[path] = step.model
@@ -213,7 +213,7 @@ class TaxonomyService:
         """A context file the change is in that is read-only now, if any."""
         uris = (*step.affected, *step.renames, *step.renames.values())
         touched = files_touched(current, step.model, uris, path)
-        return next((f for f in sorted(touched) if f not in current.unlocked_files), None)
+        return next((f for f in sorted(touched) if not current.is_unlocked(f)), None)
 
     def _tell_renames(self, path: Path, renamed: dict[str, str]) -> None:
         if renamed:

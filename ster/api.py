@@ -643,7 +643,9 @@ def _require_editable(tax: Taxonomy, uri: str) -> None:
     other front-end, or it is a convention rather than a rule.
     """
     if tax.is_locked(uri):
-        name = Path(tax.context_source[uri]).name
+        source = tax.context_file_of(uri)
+        assert source is not None  # a locked entity is one a context file defines
+        name = source.name
         raise HTTPException(
             status_code=409,
             detail=f"{uri} is read-only context: it belongs to {name}, which is not unlocked.",

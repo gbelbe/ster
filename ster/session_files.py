@@ -140,14 +140,14 @@ def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[F
     """What :func:`ster.edit_target.choose_target` needs to know about each open file, read from *taxonomy*.
 
     A file's namespaces and its count of each kind come from the entities it defines: those a context file
-    defines (``context_source``), and the rest for the main file. The entity *new* that is being placed is
+    defines (``context_file_of``), and the rest for the main file. The entity *new* that is being placed is
     left out: it is in the model already, and counting it would tip the file it has not reached yet.
     """
     counts: dict[Path, Counter[str]] = {path: Counter() for path in files.paths}
     namespaces: dict[Path, set[str]] = {path: set() for path in files.paths}
     for kind, attr in _KINDS:
         for uri in (u for u in getattr(taxonomy, attr) if u != new):
-            owner = taxonomy.context_source.get(uri, files.main)
+            owner = taxonomy.context_file_of(uri) or files.main
             if owner in counts:
                 counts[owner][kind] += 1
                 namespaces[owner].add(namespace_of(uri))
