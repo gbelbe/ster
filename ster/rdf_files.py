@@ -6,6 +6,7 @@ file chooser offers the same files. Neither may import the other, so the answer 
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final
 
@@ -49,3 +50,13 @@ def discover_rdf_files(root: Path, *, include_subfolders: bool = False) -> list[
     """*root*'s RDF files, then — when asked — those one level down; each list sorted."""
     top = sorted(rdf_files_in(root))
     return top + subfolder_rdf_files(root) if include_subfolders else top
+
+
+def rdf_files_under(root: Path) -> list[Path]:
+    """Every RDF file under *root*, at any depth, listed by path; folders ster never searches are skipped."""
+    found: list[Path] = []
+    for folder, subfolders, names in os.walk(root):
+        here = Path(folder)
+        subfolders[:] = [name for name in subfolders if is_searchable_folder(here / name)]
+        found.extend(path for path in map(here.joinpath, names) if is_rdf_file(path))
+    return sorted(found)

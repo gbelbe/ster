@@ -21,10 +21,15 @@ Feature: Opening a folder opens every RDF file in it
     When the folder is opened
     Then "b.ttl" is read-only and "c.ttl" is editable
 
-  Scenario: Subfolders are included only when asked
-    Given a folder holding "a.ttl" and "vocab/v.ttl"
-    When the folder is opened with its subfolders
-    Then the open files are "a.ttl" and "v.ttl", both editable
+  Scenario: Files in subfolders at any depth are open too
+    Given a folder holding "a.ttl", "vocab/v.ttl" and "vocab/deeper/w.ttl"
+    When the folder is opened
+    Then the open files are "a.ttl", "w.ttl" and "v.ttl", both editable
+
+  Scenario: Hidden and tooling folders are never looked in
+    Given a folder holding "a.ttl", ".git/x.ttl" and "node_modules/y.ttl"
+    When the folder is opened
+    Then the open files are "a.ttl", both editable
 
   Scenario: A folder with no RDF file opens nothing
     Given a folder holding "notes.md"

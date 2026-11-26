@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Final
 
 from .edit_target import FileFacts
 from .project import Project, _git_root
-from .rdf_files import discover_rdf_files
+from .rdf_files import rdf_files_under
 
 if TYPE_CHECKING:
     from .model import Taxonomy
@@ -174,16 +174,15 @@ def opening(
 def opening_folder(
     folder: Path,
     *,
-    include_subfolders: bool,
     metamodel: Path | None = None,
     locked: Sequence[Path] = (),
 ) -> SessionFiles | None:
-    """The files a session opens on *folder*: every RDF file in it, all editable except those *locked*.
+    """The files a session opens on *folder*: every RDF file under it, all editable except those *locked*.
 
     The *metamodel* file, when it is one of them, is read first and the rest follow by name; with none, the first
     by name is read first. That file is always editable. None when the folder holds no RDF file.
     """
-    found = discover_rdf_files(folder, include_subfolders=include_subfolders)
+    found = rdf_files_under(folder)
     if not found:
         return None
     first = metamodel if metamodel in found else found[0]

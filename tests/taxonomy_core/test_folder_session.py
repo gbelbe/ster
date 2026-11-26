@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ster.rdf_files import discover_rdf_files
+from ster.rdf_files import discover_rdf_files, rdf_files_under
 from ster.session_files import Role, opening_folder
 
 pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
@@ -45,13 +45,40 @@ def test_hidden_and_tooling_folders_are_never_looked_in(tmp_path) -> None:
     assert [p.name for p in discover_rdf_files(folder, include_subfolders=True)] == ["a.ttl"]
 
 
+def test_every_level_of_a_folder_is_looked_in_and_files_are_listed_by_path(tmp_path) -> None:
+    folder = _folder(tmp_path, "b.ttl", "a.ttl", "vocab/v.ttl", "vocab/deeper/w.ttl", "z.ttl")
+
+    assert [p.relative_to(folder).as_posix() for p in rdf_files_under(folder)] == [
+        "a.ttl",
+        "b.ttl",
+        "vocab/deeper/w.ttl",
+        "vocab/v.ttl",
+        "z.ttl",
+    ]
+
+
+def test_hidden_and_tooling_folders_are_skipped_at_every_depth(tmp_path) -> None:
+    folder = _folder(
+        tmp_path, "a.ttl", ".git/x.ttl", "node_modules/y.ttl", "sub/.venv/z.ttl", "sub/ok.ttl"
+    )
+
+    assert [p.relative_to(folder).as_posix() for p in rdf_files_under(folder)] == [
+        "a.ttl",
+        "sub/ok.ttl",
+    ]
+
+
+def test_a_folder_that_does_not_exist_holds_nothing(tmp_path) -> None:
+    assert rdf_files_under(tmp_path / "missing") == []
+
+
 # ── the files a session opens ─────────────────────────────────────────────────
 
 
 def test_every_file_is_open_and_editable_with_nothing_remembered(tmp_path) -> None:
     folder = _folder(tmp_path, "b.ttl", "a.ttl", "c.ttl")
 
-    files = opening_folder(folder, include_subfolders=False)
+    files = opening_folder(folder)
 
     assert files is not None
     assert [(p.name, str(role)) for p, role in files.rows()] == [
@@ -64,7 +91,7 @@ def test_every_file_is_open_and_editable_with_nothing_remembered(tmp_path) -> No
 def test_the_metamodel_file_is_read_first_and_the_rest_follow_by_name(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "b.ttl", "model.ttl")
 
-    files = opening_folder(folder, include_subfolders=False, metamodel=folder / "model.ttl")
+    files = opening_folder(folder, metamodel=folder / "model.ttl")
 
     assert files is not None
     assert [p.name for p in files.paths] == ["model.ttl", "a.ttl", "b.ttl"]
@@ -73,7 +100,7 @@ def test_the_metamodel_file_is_read_first_and_the_rest_follow_by_name(tmp_path) 
 def test_a_metamodel_that_is_not_in_the_folder_is_ignored(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "b.ttl")
 
-    files = opening_folder(folder, include_subfolders=False, metamodel=tmp_path / "elsewhere.ttl")
+    files = opening_folder(folder, metamodel=tmp_path / "elsewhere.ttl")
 
     assert files is not None
     assert [p.name for p in files.paths] == ["a.ttl", "b.ttl"]
@@ -82,7 +109,7 @@ def test_a_metamodel_that_is_not_in_the_folder_is_ignored(tmp_path) -> None:
 def test_locked_files_open_read_only_and_the_others_stay_editable(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "b.ttl", "c.ttl")
 
-    files = opening_folder(folder, include_subfolders=False, locked=[folder / "b.ttl"])
+    files = opening_folder(folder, locked=[folder / "b.ttl"])
 
     assert files is not None
     assert files.role_of(folder / "b.ttl") is Role.READ_ONLY
@@ -92,7 +119,7 @@ def test_locked_files_open_read_only_and_the_others_stay_editable(tmp_path) -> N
 def test_the_file_read_first_is_always_editable_even_when_it_was_locked(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "b.ttl")
 
-    files = opening_folder(folder, include_subfolders=False, locked=[folder / "a.ttl"])
+    files = opening_folder(folder, locked=[folder / "a.ttl"])
 
     assert files is not None
     assert files.role_of(folder / "a.ttl") is Role.EDITABLE
@@ -101,20 +128,20 @@ def test_the_file_read_first_is_always_editable_even_when_it_was_locked(tmp_path
 def test_a_locked_file_that_is_not_in_the_folder_is_ignored(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "b.ttl")
 
-    files = opening_folder(folder, include_subfolders=False, locked=[tmp_path / "x.ttl"])
+    files = opening_folder(folder, locked=[tmp_path / "x.ttl"])
 
     assert files is not None
     assert files.unlocked == (folder / "b.ttl",)
 
 
-def test_subfolder_files_are_open_when_asked(tmp_path) -> None:
-    folder = _folder(tmp_path, "a.ttl", "vocab/v.ttl")
+def test_files_in_subfolders_at_any_depth_are_open(tmp_path) -> None:
+    folder = _folder(tmp_path, "a.ttl", "vocab/v.ttl", "vocab/deeper/w.ttl")
 
-    files = opening_folder(folder, include_subfolders=True)
+    files = opening_folder(folder)
 
     assert files is not None
-    assert [p.name for p in files.paths] == ["a.ttl", "v.ttl"]
+    assert [p.name for p in files.paths] == ["a.ttl", "w.ttl", "v.ttl"]
 
 
 def test_a_folder_with_no_rdf_file_opens_nothing(tmp_path) -> None:
-    assert opening_folder(_folder(tmp_path, "notes.md"), include_subfolders=False) is None
+    assert opening_folder(_folder(tmp_path, "notes.md")) is None

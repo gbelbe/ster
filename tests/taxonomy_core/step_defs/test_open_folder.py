@@ -48,14 +48,7 @@ def was_locked(ctx: dict[str, Any], name: str) -> None:
 
 @when("the folder is opened")  # noqa: V103
 def opened(ctx: dict[str, Any]) -> None:
-    ctx["files"] = opening_folder(
-        ctx["folder"], include_subfolders=False, metamodel=ctx["metamodel"], locked=ctx["locked"]
-    )
-
-
-@when("the folder is opened with its subfolders")  # noqa: V103
-def opened_with_subfolders(ctx: dict[str, Any]) -> None:
-    ctx["files"] = opening_folder(ctx["folder"], include_subfolders=True)
+    ctx["files"] = opening_folder(ctx["folder"], metamodel=ctx["metamodel"], locked=ctx["locked"])
 
 
 @then(parsers.parse("the open files are {listing}, both editable"))  # noqa: V103
