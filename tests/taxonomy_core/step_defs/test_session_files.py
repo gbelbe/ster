@@ -65,11 +65,6 @@ def locked(ctx, name):
     _change(ctx, SessionFiles.lock, name)
 
 
-@when(parsers.parse('"{name}" is made the main file'))  # noqa: V103  # pytest-bdd reads it
-def made_main(ctx, name):
-    _change(ctx, SessionFiles.make_main, name)
-
-
 @given("the choice is remembered")  # noqa: V103  # pytest-bdd reads it
 def given_remembered(ctx):
     remember(ctx[_FILES])

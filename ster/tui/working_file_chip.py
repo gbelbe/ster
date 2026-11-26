@@ -149,18 +149,10 @@ class WorkingFileMenu(OptionList):
 
     BINDINGS = [
         Binding("escape", "close", "Close"),
-        Binding("m", "make_main", "Make main"),
     ]
 
     class Chosen(Message):
         """A file was picked (Enter) — the app locks or unlocks it."""
-
-        def __init__(self, path: Path) -> None:
-            self.path = path
-            super().__init__()
-
-    class MakeMain(Message):
-        """``m`` on a file — the app makes it the main file."""
 
         def __init__(self, path: Path) -> None:
             self.path = path
@@ -175,9 +167,7 @@ class WorkingFileMenu(OptionList):
         self.clear_options()
         self._paths = list(files.paths)
         self.border_title = "Open files"
-        # Stated up front: making a file the main one re-parses it, which on a large
-        # ontology is the same wait that opening it cost, and an unexplained pause reads as a hang.
-        self.border_subtitle = "enter lock/unlock · m make main (re-reads it)"
+        self.border_subtitle = "enter lock/unlock"
         self.add_options([Option(self._row(path, role)) for path, role in files.rows()])
         self.styles.offset = self._position(anchor, len(self._paths))
         self.add_class("open")
@@ -210,12 +200,6 @@ class WorkingFileMenu(OptionList):
     def on_blur(self) -> None:
         """Clicking away dismisses, like the right-click menu."""
         self.close()
-
-    def action_make_main(self) -> None:  # noqa: V105  # Textual calls it for the m binding
-        row = self.highlighted
-        if row is not None and row < len(self._paths):
-            self.close()
-            self.post_message(self.MakeMain(self._paths[row]))
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         event.stop()

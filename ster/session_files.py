@@ -83,14 +83,6 @@ class SessionFiles:
         unlocked = tuple(p for p in self.unlocked if p != path)
         return SessionFiles(self.main, self.context, unlocked)
 
-    def make_main(self, path: Path) -> SessionFiles:
-        """*path* becomes the main file; the former main file is read beside it, read-only."""
-        if path == self.main:
-            return self
-        self.role_of(path)  # it must be open
-        context = tuple(p for p in self.paths if p != path)
-        return SessionFiles(path, context, tuple(p for p in self.unlocked if p != path))
-
     def _beside_the_main(self, path: Path) -> None:
         if path == self.main:
             raise SessionFilesError(f"{path.name} is the main file: it is always editable")

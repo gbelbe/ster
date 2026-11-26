@@ -31,6 +31,12 @@ TTL = (
 )
 
 
+def _paths_of(app) -> list:
+    """The files open in *app*; none while no file is open."""
+    files = app.session_files()
+    return [] if files is None else list(files.paths)
+
+
 @pytest.fixture  # noqa: V103  # pytest hands it to the steps that name it
 def ctx(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -185,7 +191,7 @@ def _start_empty_then(ctx, act):
             await act(app, pilot)
             ctx["running"] = app.is_running
             ctx["path"] = app._path
-            ctx["loaded_files"] = app.loaded_files()
+            ctx["loaded_files"] = _paths_of(app)
             ctx["context"] = app._context_files
             ctx[_UNLOCKED] = set(app.tax.unlocked_files)
 
@@ -243,7 +249,7 @@ def when_running_then_other(ctx, name, other):
             await _choose(pilot, other, [], ctx["folder"])
             await _settle(pilot, lambda: app._path == ctx["folder"] / other)
             ctx["path"] = app._path
-            ctx["loaded_files"] = app.loaded_files()
+            ctx["loaded_files"] = _paths_of(app)
             ctx["context"] = app._context_files
 
     _run(scenario())

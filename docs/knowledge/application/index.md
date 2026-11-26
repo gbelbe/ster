@@ -42,4 +42,4 @@ May import the layers after it: domain. `architecture.yaml` lists the breaches t
 - [viz_registry](viz-registry-py.md): The registry of viz tools: holds the tools it is given and applies the settings.
 - [viz_tool](viz-tool-py.md): The contract of a viz tool: what a tool declares, offers and mounts.
 - [warmup](warmup-py.md): Load a graph's expensive answers in the background, and say so while that is still going on.
-- [working_file](working-file-py.md): Which of the open files is the writable one — the working-file role swap.
+- [working_file](working-file-py.md): Opening a session's files in the only safe order, flushing the pending edit, loading, then applying.

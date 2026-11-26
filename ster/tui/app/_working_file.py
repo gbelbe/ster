@@ -9,13 +9,12 @@ the UI thread, and repainting what the new roles changed.
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 from typing import Final
 
 from ster.session import apply_roles, change_lock
 from ster.session_files import SessionFiles, SessionFilesError
-from ster.working_file import WorkingFileError, switch
+from ster.working_file import WorkingFileError
 
 from ..working_file_chip import WorkingFileChip, WorkingFileMenu
 from ._constants import _READ_ONLY_MESSAGE
@@ -31,16 +30,6 @@ class _WorkingFileMixin(_AppState):
     reload that swapping the writable file costs."""
 
     # ── what the control shows ────────────────────────────────────────────────
-
-    def loaded_files(self) -> list[Path]:
-        """Every file open this session, the main file first.
-
-        This order is the menu's order and it never changes while the session
-        is open, so the rows do not move under the cursor between openings.
-        """
-        if self._path is None:
-            return []
-        return [self._path, *(self._context_files or [])]
 
     def session_files(self) -> SessionFiles | None:
         """The open files with their roles, or None while no file is open."""
@@ -100,10 +89,6 @@ class _WorkingFileMixin(_AppState):
         event.stop()
         self.toggle_lock(event.path)
 
-    def on_working_file_menu_make_main(self, event: WorkingFileMenu.MakeMain) -> None:  # noqa: V105
-        event.stop()
-        self.switch_working_file(event.path)
-
     # ── locking and unlocking ─────────────────────────────────────────────────
 
     def toggle_lock(self, path: Path) -> None:
@@ -136,48 +121,6 @@ class _WorkingFileMixin(_AppState):
         self._refresh_for_new_model()
         self._refresh_working_file_chip()
         self._show(self._detail_uri)
-
-    # ── performing the switch ─────────────────────────────────────────────────
-
-    def switch_working_file(self, chosen: Path) -> None:
-        """Make *chosen* writable, re-reading it off the UI thread.
-
-        The parse is the expensive half, and it is the same parse that opening
-        the file cost in the first place — on a large ontology, seconds. Running
-        it inline would freeze the editor mid-switch, which is precisely why
-        ``_reload_from_disk`` cannot be reused here: that one is deliberately
-        synchronous *because* its browser is still empty.
-
-        Only the work goes to the thread. The decision, and the no-op when the
-        chosen file is already the working one, stay here so that picking the
-        row you are already on costs nothing at all.
-        """
-        if self._path is None or chosen == self._path:
-            return
-        self.run_worker(
-            partial(self._switch_worker, chosen),
-            thread=True,
-            exclusive=True,
-            group="working-file-switch",
-            name="ster-working-file-switch",
-        )
-
-    def _switch_worker(self, chosen: Path) -> None:
-        """Run the switch off the UI thread, marshalling every effect back onto it."""
-        assert self._path is not None
-        self._change_session(
-            partial(
-                switch,
-                chosen,
-                current=self._path,
-                loaded=self.loaded_files(),
-                flush=self._flush_save,
-                load=self._load_for_switch,
-                apply=self._apply_from_worker,
-            ),
-            done=f"{chosen.name} is now the main file.",
-            failed=f"Could not read {chosen.name}",
-        )
 
     def _change_session(self, change: Callable[[], object], done: str, failed: str) -> None:
         """Run *change* (a session change) on a worker thread and tell the person how it went.

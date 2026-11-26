@@ -153,7 +153,7 @@ def test_the_file_picked_first_is_read_as_if_it_had_been_given(
             assert app._context_files is None
             assert app.source == "gear.ttl"
             assert app._needs_file is False
-            assert app.loaded_files() == [folder / "gear.ttl"]
+            assert list(app.session_files().paths) == [folder / "gear.ttl"]
 
     _run(scenario)
 
@@ -166,7 +166,7 @@ def test_further_files_picked_are_read_beside_it_read_only(
     async def scenario() -> None:
         async with _app_that_opened(folder, settle, "parts.ttl", "gear.ttl") as app:
             assert app._path == folder / "parts.ttl"
-            assert app.loaded_files() == [folder / "parts.ttl", folder / "gear.ttl"]
+            assert list(app.session_files().paths) == [folder / "parts.ttl", folder / "gear.ttl"]
             assert app._context_files == [folder / "gear.ttl"]
             assert app.configured_langs == [app.lang]
             assert app._loading_from_file is True
@@ -201,7 +201,7 @@ def test_picking_other_files_replaces_the_open_ones(folder: Path, settle) -> Non
         async with _running_app_with_chooser(folder, settle) as (app, pilot):
             await _pick(app, pilot, folder / "parts.ttl")
             assert await settle(pilot, lambda: app._path == folder / "parts.ttl")
-            assert app.loaded_files() == [folder / "parts.ttl"]
+            assert list(app.session_files().paths) == [folder / "parts.ttl"]
             assert app._needs_file is False
 
     _run(scenario)

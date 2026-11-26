@@ -32,15 +32,6 @@ Feature: The files a session holds, and what each may do
     When "other.ttl" is unlocked
     Then the change is refused: "other.ttl is not open in this session"
 
-  Scenario: Making another file the main one
-    Given "places.ttl" is unlocked
-    When "parts.ttl" is made the main file
-    Then "parts.ttl" is main, "gear.ttl" is read-only and "places.ttl" is editable
-
-  Scenario: Making the main file the main one changes nothing
-    When "gear.ttl" is made the main file
-    Then "gear.ttl" is main, "parts.ttl" is read-only and "places.ttl" is read-only
-
   Scenario: Listing the files with their roles
     Given "parts.ttl" is unlocked
     Then the files are listed as "gear.ttl" main, "parts.ttl" editable, "places.ttl" read-only
