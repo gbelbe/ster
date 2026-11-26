@@ -18,9 +18,9 @@ Feature: Changing a session's files, in the same order whatever front-end asks
     Then "parts.ttl" is read-only
     And the steps ran in this order: flush, apply, remember
 
-  Scenario: Locking the main file is refused and nothing runs
+  Scenario: Locking the first file is refused and nothing runs
     When "gear.ttl" is locked
-    Then the change is refused: "gear.ttl is the main file: it is always editable"
+    Then the change is refused: "gear.ttl is always editable: entities that belong to no other file are saved in it"
     And no step ran
 
   Scenario: Making the taxonomy agree with the roles
@@ -28,7 +28,7 @@ Feature: Changing a session's files, in the same order whatever front-end asks
     When the taxonomy is made to agree with the roles
     Then the taxonomy lets "parts.ttl" be edited
 
-  Scenario: A new entity stays in the main file when nothing else is editable
+  Scenario: A new entity stays in the first file when nothing else is editable
     When a new class is placed in the namespace "parts"
     Then it is saved in "gear.ttl"
 
@@ -52,6 +52,6 @@ Feature: Changing a session's files, in the same order whatever front-end asks
     When "https://example.org/parts#Nut" is recorded in "parts.ttl"
     Then the taxonomy says "parts.ttl" defines "https://example.org/parts#Nut"
 
-  Scenario: Recording a placement in the main file leaves no record
+  Scenario: Recording a placement in the first file leaves no record
     When "https://example.org/parts#Nut" is recorded in "gear.ttl"
     Then the taxonomy keeps no record for "https://example.org/parts#Nut"

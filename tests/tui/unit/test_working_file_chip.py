@@ -93,25 +93,28 @@ def test_truncate_survives_a_name_without_an_extension():
 # ── what the chip says ────────────────────────────────────────────────────────
 
 
-def test_chip_shows_the_working_file_name(tmp_path):
+def test_chip_says_how_many_files_are_open(tmp_path):
     async def scenario() -> None:
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             chip = app.query_one(CHIP, WorkingFileChip)
-            assert "gear.ttl" in chip.render_text()
+            assert (
+                chip.render_text()
+                == "[dim]Files[/dim] [$accent b]▾ 2 files[/][dim] · 1 editable · 1 read-only[/dim]"
+            )
 
     asyncio.run(scenario())
 
 
-def test_chip_counts_the_files_beside_the_main_one_by_what_they_may_do(tmp_path):
+def test_chip_counts_the_open_files_by_what_they_may_do(tmp_path):
     async def scenario() -> None:
         app = _app(tmp_path)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             chip = app.query_one(CHIP, WorkingFileChip)
             assert "1 read-only" in chip.render_text()
-            assert "editable" not in chip.render_text()  # nothing is unlocked: a zero is not said
+            assert "1 editable" in chip.render_text()  # the file read first is always editable
 
     asyncio.run(scenario())
 
@@ -193,9 +196,7 @@ def test_menu_marks_which_file_is_writable(tmp_path):
 
             files = app.session_files()
             assert files is not None
-            assert (
-                menu._row(gear, files.role_of(gear)) == "[$accent b]✎ gear.ttl[/]  [dim]main[/dim]"
-            )
+            assert menu._row(gear, files.role_of(gear)) == "✎ gear.ttl  [dim]editable[/dim]"
             assert menu._row(places, files.role_of(places)) == "🔒 places.ttl  [dim]read-only[/dim]"
 
     asyncio.run(scenario())
@@ -256,7 +257,7 @@ def test_chip_renders_before_it_is_mounted():
     chip = WorkingFileChip()
     chip.update_files(SessionFiles(Path("gear.ttl"), (Path("a.ttl"), Path("b.ttl"))))
 
-    assert "gear.ttl" in chip.render_text()
+    assert "3 files" in chip.render_text()
 
 
 def test_a_broken_chip_never_stops_the_app_starting(tmp_path, monkeypatch):
@@ -314,7 +315,7 @@ def test_enter_on_a_read_only_row_unlocks_it_without_reading_anything_again(tmp_
             assert app._path == list(app.session_files().paths)[0]
             assert store.is_editable(app.tax, NS + "Alps")  # the row is no longer locked
             assert "✎ places.ttl" in app._row_text(NS + "Alps", CONCEPT, "Alps")
-            assert "1 editable" in app.query_one(CHIP, WorkingFileChip).render_text()
+            assert "2 editable" in app.query_one(CHIP, WorkingFileChip).render_text()
             assert app.session_files().unlocked == (places,)  # type: ignore[union-attr]
 
     asyncio.run(scenario())

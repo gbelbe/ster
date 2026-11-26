@@ -35,7 +35,7 @@ def change_lock(
 ) -> SessionFiles:
     """Lock or unlock *path*, and return the session's files as they are now.
 
-    The change is checked first, so a refusal (the main file, a file that is not open) changes nothing.
+    The change is checked first, so a refusal (the first file, a file that is not open) changes nothing.
     Edits not yet written are flushed before the roles move, so locking a file never strands one; the
     choice is remembered last, once the change has been applied.
     """
@@ -51,7 +51,7 @@ def place_new(
 ) -> Decision:
     """Where the new entity *uri*, already in *taxonomy*, is saved: a file, a list to choose from, or a refusal.
 
-    With no file beside the main one editable there is nothing to decide, and nothing is read.
+    With no file beside the first one editable there is nothing to decide, and nothing is read.
     """
     if not files.unlocked:
         return Choice(files.main)
@@ -62,7 +62,7 @@ def place_new(
 
 
 def record_placement(taxonomy: Taxonomy, files: SessionFiles, uri: str, target: Path) -> bool:
-    """Save *uri* in *target*: True when that moves it out of the main file, which needs no record."""
+    """Save *uri* in *target*: True when that moves it out of the first file, which needs no record."""
     if target == files.main:
         return False
     taxonomy.move_to_context_file(uri, target)

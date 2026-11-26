@@ -1,6 +1,6 @@
 """Which files a session holds and what each may do: a value any front-end can read, change and remember.
 
-A session has one **main** file (always editable), and other files read beside it. Each of those is
+A session has a first file (always editable), and other files read beside it. Each of those is
 **editable** or **read-only**. The terminal editor, the HTTP API and a script all change the files the same
 way, through :class:`SessionFiles`: every change returns a new value and touches no file, and
 :func:`remember` / :func:`recalled` keep the choice in the folder's ster project so the same files open the
@@ -35,7 +35,6 @@ _KINDS: Final = (
 class Role(StrEnum):
     """What a file in the session may do."""
 
-    MAIN = "main"
     EDITABLE = "editable"
     READ_ONLY = "read-only"
 
@@ -46,7 +45,7 @@ class SessionFilesError(ValueError):
 
 @dataclass(frozen=True)
 class SessionFiles:
-    """The open files: the main file, the files beside it, and which of those may be edited."""
+    """The open files: the file read first (always editable), the files beside it, and which of those may be edited."""
 
     main: Path
     context: tuple[Path, ...] = ()
@@ -54,13 +53,13 @@ class SessionFiles:
 
     @property
     def paths(self) -> tuple[Path, ...]:
-        """Every open file, the main one first."""
+        """Every open file, the one read first first."""
         return (self.main, *self.context)
 
     def role_of(self, path: Path) -> Role:
         """The role of *path*; a file that is not open is an error."""
         if path == self.main:
-            return Role.MAIN
+            return Role.EDITABLE
         if path not in self.context:
             raise SessionFilesError(f"{path.name} is not open in this session")
         return Role.EDITABLE if path in self.unlocked else Role.READ_ONLY
@@ -85,12 +84,14 @@ class SessionFiles:
 
     def _beside_the_main(self, path: Path) -> None:
         if path == self.main:
-            raise SessionFilesError(f"{path.name} is the main file: it is always editable")
+            raise SessionFilesError(
+                f"{path.name} is always editable: entities that belong to no other file are saved in it"
+            )
         self.role_of(path)
 
 
 def remember(files: SessionFiles) -> None:
-    """Keep the choice beside the main file; a folder that cannot be written is left as it was.
+    """Keep the choice beside the first file; a folder that cannot be written is left as it was.
 
     A folder that was never a project does not become one for an empty choice.
     """
@@ -132,7 +133,7 @@ def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[F
     """What :func:`ster.edit_target.choose_target` needs to know about each open file, read from *taxonomy*.
 
     A file's namespaces and its count of each kind come from the entities it defines: those a context file
-    defines (``context_file_of``), and the rest for the main file. The entity *new* that is being placed is
+    defines (``context_file_of``), and the rest for the first file. The entity *new* that is being placed is
     left out: it is in the model already, and counting it would tip the file it has not reached yet.
     """
     counts: dict[Path, Counter[str]] = {path: Counter() for path in files.paths}

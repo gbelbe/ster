@@ -3,7 +3,7 @@
 A new class, property or concept belongs in one file. :func:`ster.edit_target.choose_target` decides from the
 facts: the file whose namespace the new URI belongs to, else the one holding most entities of that kind, with
 the file edited last as the tiebreaker. Only when that leaves several files does the person choose. With no
-editable file beside the main one there is nothing to decide, and the entity stays in the main file.
+editable file beside the first one there is nothing to decide, and the entity stays in the first file.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class _PlacementMixin(_AppState):
             self._ask_where(uri, decision.candidates, files)
 
     def _ask_where(self, uri: str, candidates: tuple[Path, ...], files: SessionFiles) -> None:
-        """Nothing stands out: it stays in the main file unless one of *candidates* is chosen."""
+        """Nothing stands out: it stays in the first file unless one of *candidates* is chosen."""
         options = [(path.name, str(index)) for index, path in enumerate(candidates)]
 
         def chosen(value: str | None) -> None:
@@ -46,7 +46,7 @@ class _PlacementMixin(_AppState):
         self.push_screen(ChoiceModal(_SAVE_TO, options), chosen)
 
     def _save_in(self, uri: str, target: Path, files: SessionFiles) -> None:
-        """Record that *uri* is saved in *target* (the main file needs no record), and say so."""
+        """Record that *uri* is saved in *target* (the first file needs no record), and say so."""
         self._last_edited_file = target
         if not record_placement(self.tax, files, uri, target):
             return

@@ -71,7 +71,7 @@ class WorkingFileChip(Static):
         self._files: SessionFiles | None = None
 
     def update_files(self, files: SessionFiles | None) -> None:
-        """Show *files*: the main file by name, and how many beside it can be edited or only read."""
+        """Show *files*: how many are open, and how many of them can be edited or only read."""
         self._files = files
         self.set_class(self.switchable, "-switchable")
         self.update(self.render_text())
@@ -89,16 +89,17 @@ class WorkingFileChip(Static):
     def render_text(self) -> str:
         if self._files is None:
             return ""
-        name = truncate_name(self._files.main.name, self._name_width())
         if not self.switchable:
+            name = truncate_name(self._files.main.name, self._name_width())
             return f"[dim]File[/dim] {name}"
-        return f"[dim]Files[/dim] [$accent b]▾ {name}[/][dim]{self._counts()}[/dim]"
+        count = len(self._files.paths)
+        return f"[dim]Files[/dim] [$accent b]▾ {count} files[/][dim]{self._counts()}[/dim]"
 
     def _counts(self) -> str:
-        """``· 1 editable · 2 read-only``: what is beside the main file, leaving out what is zero."""
+        """``· 2 editable · 1 read-only``: what the open files may do, leaving out what is zero."""
         assert self._files is not None
-        editable = len(self._files.unlocked)
-        read_only = len(self._files.context) - editable
+        editable = 1 + len(self._files.unlocked)  # the first file is always editable
+        read_only = len(self._files.context) - len(self._files.unlocked)
         parts = [(editable, "editable"), (read_only, "read-only")]
         return "".join(f" · {count} {word}" for count, word in parts if count)
 
@@ -123,7 +124,7 @@ class WorkingFileChip(Static):
 
 
 class WorkingFileMenu(OptionList):
-    """The drop-down layer listing every open file and its role: main, editable or read-only."""
+    """The drop-down layer listing every open file and its role: editable or read-only."""
 
     DEFAULT_CSS = """
     WorkingFileMenu {
@@ -176,8 +177,6 @@ class WorkingFileMenu(OptionList):
 
     @staticmethod
     def _row(path: Path, role: Role) -> str:
-        if role is Role.MAIN:
-            return f"[$accent b]✎ {path.name}[/]  [dim]main[/dim]"
         if role is Role.EDITABLE:
             return f"✎ {path.name}  [dim]editable[/dim]"
         return f"🔒 {path.name}  [dim]read-only[/dim]"
