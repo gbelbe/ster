@@ -21,6 +21,7 @@ from ..model import Taxonomy
 from .commands import Command
 from .commands.base import renames_of
 from .history import History, Step, depth_for, files_touched, label_for
+from .locked_references import dangling_message, locked_references
 from .ports import Persistence, Validator, Workspace
 from .validation import ValidationReport
 
@@ -117,6 +118,9 @@ class TaxonomyService:
             except SkostaxError as exc:
                 return CommandResult(_FAILED, error=str(exc))
 
+            if (dangling := self._dangling_rename(command, taxonomy)) is not None:
+                return CommandResult(_FAILED, error=dangling)
+
             report = self._validate_delta(taxonomy, working)
             if report is not None and report.blocks():
                 return CommandResult(
@@ -135,6 +139,13 @@ class TaxonomyService:
             return CommandResult(
                 "ok", version=new_version, affected_uris=affected, validation=report
             )
+
+    @staticmethod
+    def _dangling_rename(command: Command, before: Taxonomy) -> str | None:
+        """Why *command* must not run: it renames something a read-only file still refers to; None when it may."""
+        renames = renames_of(command, before)
+        found = locked_references(before, renames) if renames else {}
+        return dangling_message(renames, found) if found else None
 
     # ── undo and redo ──────────────────────────────────────────────────────────
 

@@ -1216,3 +1216,59 @@ def test_execute_persists_by_default() -> None:
     svc, _ws, pers = _service()
     assert svc.execute(OwlMoveClass(PATH, f"{NS}Dog", f"{NS}Mammal")).ok
     assert len(pers.saved) == 1  # default persist=True writes
+
+
+# ── a rename a read-only file would be left behind by ─────────────────────────
+
+
+def _service_with_a_read_only_file_using(uri: str, *, unlocked: bool):
+    from rdflib import URIRef
+
+    places = Path("/tmp/places.ttl")
+    taxonomy = _taxonomy()
+    taxonomy.context_files = [places]
+    taxonomy.context_baseline = {
+        places: {
+            (
+                URIRef(f"{NS}alice"),
+                URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+                URIRef(uri),
+            )
+        }
+    }
+    taxonomy.set_unlocked([places] if unlocked else [])
+    ws = _FakeWorkspace({PATH: taxonomy})
+    pers = _FakePersistence()
+    return TaxonomyService(ws, pers), ws, pers
+
+
+def test_a_rename_a_read_only_file_would_be_left_behind_by_is_refused_and_changes_nothing() -> None:
+    service, ws, pers = _service_with_a_read_only_file_using(f"{NS}Animal", unlocked=False)
+
+    result = service.execute(RenameEntity(PATH, f"{NS}Animal", f"{NS}Creature"))
+
+    assert result.status == "failed"
+    assert result.error == (
+        "Renaming Animal would leave 1 statement in places.ttl pointing at the old name, "
+        "and places.ttl is read-only. Unlock it first."
+    )
+    assert f"{NS}Animal" in ws.taxonomies[PATH].owl_classes
+    assert (service.version(PATH), pers.saved) == (0, [])
+
+
+def test_the_same_rename_goes_through_once_that_file_is_unlocked() -> None:
+    service, ws, _pers = _service_with_a_read_only_file_using(f"{NS}Animal", unlocked=True)
+
+    result = service.execute(RenameEntity(PATH, f"{NS}Animal", f"{NS}Creature"))
+
+    assert result.ok
+    assert f"{NS}Creature" in ws.taxonomies[PATH].owl_classes
+
+
+def test_a_rename_of_something_the_read_only_file_does_not_mention_goes_through() -> None:
+    service, ws, _pers = _service_with_a_read_only_file_using(f"{NS}Elsewhere", unlocked=False)
+
+    result = service.execute(RenameEntity(PATH, f"{NS}Animal", f"{NS}Creature"))
+
+    assert result.ok
+    assert f"{NS}Creature" in ws.taxonomies[PATH].owl_classes
