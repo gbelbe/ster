@@ -8,8 +8,48 @@ from typing import Final
 
 from ster import paths
 from ster.metadata_coverage import MetaProp
+from ster.project import _git_root
 
 _STER_CONFIG_DIR: Final = paths.config_dir()
+
+# ── per-project settings ──────────────────────────────────────────────────────
+# A display language and the configured languages belong to the project the files are in: the git repository's
+# root, else the folder they are in. Files split over subfolders share them, and no one file stands for the
+# others. An earlier version kept them per file: that entry is still read when the project has none, and saving
+# replaces it.
+
+
+def _folder_key(file_path: Path) -> str:
+    """What a per-project setting is kept under: the root of the repository *file_path* is in, else its folder."""
+    folder = file_path.resolve().parent
+    return str(_git_root(folder) or folder)
+
+
+def _read_store(store: Path) -> dict:
+    """The settings kept in *store*; empty when there are none or they cannot be read."""
+    try:
+        return json.loads(store.read_text()) if store.exists() else {}
+    except Exception:
+        return {}
+
+
+def _setting_for(store: Path, file_path: Path) -> object | None:
+    """The project's setting for *file_path*, else the one an earlier version kept for the file itself."""
+    data = _read_store(store)
+    return data.get(_folder_key(file_path), data.get(str(file_path.resolve())))
+
+
+def _save_setting(store: Path, file_path: Path, value: object) -> None:
+    """Keep *value* for the project of *file_path*, dropping the file's own earlier entry (best effort)."""
+    try:
+        data = _read_store(store)
+        data.pop(str(file_path.resolve()), None)
+        data[_folder_key(file_path)] = value
+        store.parent.mkdir(parents=True, exist_ok=True)
+        store.write_text(json.dumps(data, indent=2))
+    except Exception:
+        pass
+
 
 # ── lang persistence ──────────────────────────────────────────────────────────
 
@@ -19,33 +59,17 @@ def _lang_prefs_path() -> Path:
 
 
 def _load_lang_pref(file_path: Path) -> str | None:
-    p = _lang_prefs_path()
-    if p.exists():
-        try:
-            data = json.loads(p.read_text())
-            return data.get(str(file_path.resolve()))
-        except Exception:
-            pass
-    return None
+    value = _setting_for(_lang_prefs_path(), file_path)
+    return value if isinstance(value, str) else None
 
 
 def _save_lang_pref(file_path: Path, lang: str) -> None:
-    p = _lang_prefs_path()
-    try:
-        data: dict = {}
-        if p.exists():
-            data = json.loads(p.read_text())
-        data[str(file_path.resolve())] = lang
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data, indent=2))
-    except Exception:
-        pass
+    _save_setting(_lang_prefs_path(), file_path, lang)
 
 
-# ── configured languages (per file) ──────────────────────────────────────────
+# ── configured languages (per project) ────────────────────────────────────────
 # The set of language codes the user authors in — drives how many label / prefLabel
-# / comment fields language-dependent create flows offer. Stored per taxonomy file,
-# like the display-language preference.
+# / comment fields language-dependent create flows offer.
 
 
 def _configured_langs_path() -> Path:
@@ -53,31 +77,14 @@ def _configured_langs_path() -> Path:
 
 
 def load_configured_langs(file_path: Path) -> list[str]:
-    """Return the configured language codes for *file_path* (empty if unset)."""
-    p = _configured_langs_path()
-    if p.exists():
-        try:
-            data = json.loads(p.read_text())
-            value = data.get(str(file_path.resolve()))
-            if isinstance(value, list):
-                return [str(code) for code in value]
-        except Exception:
-            pass
-    return []
+    """Return the configured language codes for the project of *file_path* (empty if unset)."""
+    value = _setting_for(_configured_langs_path(), file_path)
+    return [str(code) for code in value] if isinstance(value, list) else []
 
 
 def save_configured_langs(file_path: Path, langs: list[str]) -> None:
-    """Persist the configured language codes for *file_path*."""
-    p = _configured_langs_path()
-    try:
-        data: dict = {}
-        if p.exists():
-            data = json.loads(p.read_text())
-        data[str(file_path.resolve())] = langs
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data, indent=2))
-    except Exception:
-        pass
+    """Persist the configured language codes for the project of *file_path*."""
+    _save_setting(_configured_langs_path(), file_path, langs)
 
 
 # ── metadata predicate catalogs (global) ──────────────────────────────────────
