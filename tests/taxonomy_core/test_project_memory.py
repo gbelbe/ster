@@ -81,3 +81,65 @@ def test_an_older_project_file_without_these_keys_still_loads(tmp_path) -> None:
     (tmp_path / STER_DIR / "project.json").write_text('{"files": [], "lang": "fr"}')
     loaded = _reload(tmp_path)
     assert (loaded.lang, loaded.include_subfolders, loaded.context) == ("fr", None, {})
+
+
+# ── the metamodel file and the locked files, kept for the project ─────────────
+
+
+def test_no_metamodel_is_remembered_until_one_is_chosen(tmp_path) -> None:
+    assert _project(tmp_path).remembered_metamodel() is None
+
+
+def test_the_metamodel_survives_a_reload_and_is_stored_relative_to_the_project(tmp_path) -> None:
+    metamodel = tmp_path / "meta" / "model.ttl"
+    metamodel.parent.mkdir()
+    metamodel.write_text("", encoding=UTF_8)
+    project = _project(tmp_path)
+
+    project.remember_metamodel(metamodel)
+    project.save()
+
+    stored = json.loads((tmp_path / STER_DIR / "project.json").read_text())
+    assert stored["metamodel"] == "meta/model.ttl"
+    assert _reload(tmp_path).remembered_metamodel() == metamodel
+
+
+def test_choosing_no_metamodel_is_remembered_as_none_and_not_asked_again(tmp_path) -> None:
+    project = _project(tmp_path)
+    assert project.metamodel_answered is False
+
+    project.remember_metamodel(None)
+    project.save()
+
+    reloaded = _reload(tmp_path)
+    assert (reloaded.metamodel_answered, reloaded.remembered_metamodel()) == (True, None)
+
+
+def test_a_metamodel_that_was_deleted_is_not_offered(tmp_path) -> None:
+    project = _project(tmp_path)
+    project.remember_metamodel(tmp_path / "gone.ttl")
+
+    assert project.remembered_metamodel() is None
+
+
+def test_the_locked_files_survive_a_reload_relative_and_minus_deleted_ones(tmp_path) -> None:
+    kept, gone = tmp_path / "kept.ttl", tmp_path / "gone.ttl"
+    kept.write_text("", encoding=UTF_8)
+    project = _project(tmp_path)
+
+    project.remember_locked([kept, gone])
+    project.save()
+
+    stored = json.loads((tmp_path / STER_DIR / "project.json").read_text())
+    assert stored["locked"] == ["kept.ttl", "gone.ttl"]
+    assert _reload(tmp_path).remembered_locked() == [kept]
+
+
+def test_forgetting_the_choices_forgets_the_metamodel_and_the_locked_files_too(tmp_path) -> None:
+    project = _project(tmp_path)
+    project.remember_metamodel(tmp_path / "model.ttl")
+    project.remember_locked([tmp_path / "a.ttl"])
+
+    project.forget_choices()
+
+    assert (project.metamodel_answered, project.locked) == (False, [])

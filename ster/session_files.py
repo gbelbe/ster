@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Final
 
 from .edit_target import FileFacts
 from .project import Project, _git_root
+from .rdf_files import discover_rdf_files
 
 if TYPE_CHECKING:
     from .model import Taxonomy
@@ -167,4 +168,27 @@ def opening(
     wanted = {path.resolve() for path in chosen}
     return SessionFiles(
         main, tuple(context), tuple(path for path in context if path.resolve() in wanted)
+    )
+
+
+def opening_folder(
+    folder: Path,
+    *,
+    include_subfolders: bool,
+    metamodel: Path | None = None,
+    locked: Sequence[Path] = (),
+) -> SessionFiles | None:
+    """The files a session opens on *folder*: every RDF file in it, all editable except those *locked*.
+
+    The *metamodel* file, when it is one of them, is read first and the rest follow by name; with none, the first
+    by name is read first. That file is always editable. None when the folder holds no RDF file.
+    """
+    found = discover_rdf_files(folder, include_subfolders=include_subfolders)
+    if not found:
+        return None
+    first = metamodel if metamodel in found else found[0]
+    context = tuple(path for path in found if path != first)
+    locked_here = {path.resolve() for path in locked}
+    return SessionFiles(
+        first, context, tuple(path for path in context if path.resolve() not in locked_here)
     )

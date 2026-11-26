@@ -19,6 +19,7 @@ from . import graph_origin
 
 STER_DIR = ".ster"  # a project's state folder, beside its files
 PROJECT_FILE = "project.json"  # what marks a folder as a ster project
+_METAMODEL_KEY = "metamodel"  # absent from project.json until the person has answered
 
 
 def home_of(file: Path) -> Path:
@@ -79,6 +80,13 @@ class Project:
     context: dict[str, list[str]] = field(default_factory=dict)
     # Which of those may be edited too, in the same shape: ``{"gear.ttl": ["vocab/labels.ttl"]}``.
     unlocked: dict[str, list[str]] = field(default_factory=dict)
+    # The metamodel file the person chose for this project (relative to *root*), which is read first and wins
+    # when two files define the same entity. ``metamodel_answered`` tells "chose none" from "never asked",
+    # which is what lets ster ask exactly once.
+    metamodel: str | None = None
+    metamodel_answered: bool = False
+    # The files the person locked, so the next launch opens them read-only (relative to *root*).
+    locked: list[str] = field(default_factory=list)
 
     # ── class-level path helpers ──────────────────────────────────────────────
 
@@ -109,6 +117,9 @@ class Project:
                 include_subfolders=data.get("include_subfolders"),
                 context=dict(data.get("context", {})),
                 unlocked=dict(data.get("unlocked", {})),
+                metamodel=data.get(_METAMODEL_KEY),
+                metamodel_answered=_METAMODEL_KEY in data,
+                locked=list(data.get("locked", [])),
             )
         except Exception:
             return None
@@ -128,6 +139,10 @@ class Project:
             data["context"] = self.context
         if self.unlocked:
             data["unlocked"] = self.unlocked
+        if self.metamodel_answered:
+            data[_METAMODEL_KEY] = self.metamodel
+        if self.locked:
+            data["locked"] = self.locked
         p.write_text(json.dumps(data, indent=2))
 
     # ── file list helpers ─────────────────────────────────────────────────────
@@ -165,6 +180,7 @@ class Project:
         self.include_subfolders = None
         self.context = {}
         self.unlocked = {}
+        self.metamodel, self.metamodel_answered, self.locked = None, False, []
 
     def remember_context(self, editable: Path, chosen: list[Path]) -> None:
         """Record *chosen* as the read-only context last loaded beside *editable*."""
@@ -184,6 +200,27 @@ class Project:
         """The context files last unlocked for *editable*, minus files that no longer exist."""
         stored = self.unlocked.get(str(self._relative(editable)), [])
         paths = [self.root / name for name in stored]
+        return [path for path in paths if path.exists()]
+
+    def remember_metamodel(self, metamodel: Path | None) -> None:
+        """Record the metamodel file chosen for this project, or that there is none."""
+        self.metamodel = None if metamodel is None else str(self._relative(metamodel))
+        self.metamodel_answered = True
+
+    def remembered_metamodel(self) -> Path | None:
+        """The metamodel file chosen for this project, when it still exists."""
+        if self.metamodel is None:
+            return None
+        path = self.root / self.metamodel
+        return path if path.exists() else None
+
+    def remember_locked(self, locked: list[Path]) -> None:
+        """Record which files are locked, so they open read-only next time."""
+        self.locked = [str(self._relative(p)) for p in locked]
+
+    def remembered_locked(self) -> list[Path]:
+        """The files locked last time, minus those no longer on disk."""
+        paths = [self.root / name for name in self.locked]
         return [path for path in paths if path.exists()]
 
     def set_lang(self, lang: str) -> None:

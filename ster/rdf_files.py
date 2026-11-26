@@ -30,3 +30,22 @@ def rdf_files_in(folder: Path) -> list[Path]:
     except OSError:
         return []
     return [path for path in entries if is_rdf_file(path)]
+
+
+def _searchable_subfolders(root: Path) -> list[Path]:
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return []
+    return sorted(path for path in entries if is_searchable_folder(path))
+
+
+def subfolder_rdf_files(root: Path) -> list[Path]:
+    """The RDF files exactly one level below *root*, in folders ster searches."""
+    return sorted(path for folder in _searchable_subfolders(root) for path in rdf_files_in(folder))
+
+
+def discover_rdf_files(root: Path, *, include_subfolders: bool = False) -> list[Path]:
+    """*root*'s RDF files, then — when asked — those one level down; each list sorted."""
+    top = sorted(rdf_files_in(root))
+    return top + subfolder_rdf_files(root) if include_subfolders else top

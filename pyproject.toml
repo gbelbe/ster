@@ -218,6 +218,8 @@ pytest_add_cli_args_test_selection = [
     "tests/taxonomy_core/step_defs/test_session_files.py",
     "tests/taxonomy_core/step_defs/test_session.py",
     "tests/taxonomy_core/test_history.py",
+    "tests/taxonomy_core/test_folder_session.py",
+    "tests/taxonomy_core/step_defs/test_open_folder.py",
     "tests/taxonomy_core/test_locked_references.py",
     "tests/taxonomy_core/step_defs/test_undo.py",
     "tests/tui/step_defs/test_new_entity_placement.py",

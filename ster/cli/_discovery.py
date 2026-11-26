@@ -15,28 +15,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..rdf_files import RDF_SUFFIXES, is_searchable_folder, rdf_files_in
+from ..rdf_files import RDF_SUFFIXES, discover_rdf_files, subfolder_rdf_files
 
 __all__ = ["RDF_SUFFIXES", "discover_rdf_files", "shown", "subfolder_rdf_files"]
-
-
-def _searchable_subfolders(root: Path) -> list[Path]:
-    try:
-        entries = list(root.iterdir())
-    except OSError:
-        return []
-    return sorted(path for path in entries if is_searchable_folder(path))
-
-
-def subfolder_rdf_files(root: Path) -> list[Path]:
-    """The RDF files exactly one level below *root*, in folders ster searches."""
-    return sorted(path for folder in _searchable_subfolders(root) for path in rdf_files_in(folder))
-
-
-def discover_rdf_files(root: Path, *, include_subfolders: bool = False) -> list[Path]:
-    """*root*'s RDF files, then — when asked — those one level down; each list sorted."""
-    top = sorted(rdf_files_in(root))
-    return top + subfolder_rdf_files(root) if include_subfolders else top
 
 
 def shown(path: Path) -> str:
