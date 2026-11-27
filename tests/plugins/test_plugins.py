@@ -27,7 +27,14 @@ def test_unknown_plugin_is_none() -> None:
     assert plugins.get("nope") is None
 
 
-def test_plugins_are_disabled_by_default() -> None:
+def test_semantic_lint_is_on_by_default_and_the_others_are_off() -> None:
+    assert plugins.is_enabled("semanticlint") is True
+    assert plugins.is_enabled("semanticdiff") is False
+    assert plugins.is_enabled("something-new") is False
+
+
+def test_semantic_lint_stays_off_once_the_user_switched_it_off() -> None:
+    plugins.set_enabled("semanticlint", False)
     assert plugins.is_enabled("semanticlint") is False
 
 

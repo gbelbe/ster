@@ -16,6 +16,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
+from ster import plugins as _plugins
 from ster import server_settings, store
 from ster.tui.app import EntitySearch, OntologyApp
 
@@ -1085,6 +1086,7 @@ ex:C1 a skos:Concept ;
 
 def test_lint_is_gated_off_when_the_plugin_is_disabled(tmp_path) -> None:
     """With the semanticlint plugin off (default), no lint runs — _ontology_lint is None."""
+    _plugins.set_enabled("semanticlint", False)
 
     async def scenario() -> None:
         src = tmp_path / "o.ttl"
@@ -1116,6 +1118,7 @@ def test_lint_runs_when_the_plugin_is_enabled(tmp_path, semanticlint_enabled) ->
 
 def test_tree_icon_plain_when_the_plugin_is_disabled(tmp_path) -> None:
     """With the plugin off, node icons carry no severity colour."""
+    _plugins.set_enabled("semanticlint", False)
 
     async def scenario() -> None:
         src = tmp_path / "o.ttl"
@@ -1248,6 +1251,8 @@ def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path, semanticlint
 
 
 def test_detail_has_no_quality_issues_when_plugin_disabled(tmp_path) -> None:
+    _plugins.set_enabled("semanticlint", False)
+
     async def scenario() -> None:
         from ster.tui.detail_view import DetailRow
 
@@ -2833,6 +2838,8 @@ def test_browser_snapshot(snap_compare, monkeypatch) -> None:
     # The header renders "STER version <v>", so the live package version would be
     # baked into the snapshot and every release bump would break this test. Pin it.
     monkeypatch.setattr("ster._version.__version__", "0.0.0-test")
+    # the snapshot is of the plain layout, without lint colours
+    _plugins.set_enabled("semanticlint", False)
 
     async def jump(pilot) -> None:
         await pilot.pause()
@@ -3052,8 +3059,9 @@ def test_add_superclass_only_offered_on_top_level_classes() -> None:
 
 def test_context_menu_hides_shacl_actions_when_enforce_feature_off() -> None:
     """The property context menu's Enforce/Remove SHACL items are gated on semanticlint's
-    opt-in 'enforce' feature — filtered out when it's off (the default)."""
-    app = _app()  # plugin/feature off (prefs isolated)
+    'enforce' feature and plugin — filtered out when the plugin is off."""
+    _plugins.set_enabled("semanticlint", False)
+    app = _app()  # plugin off (prefs isolated)
     items = [
         ("◆ Enforce with SHACL rule", "enforce_shacl"),
         ("◇ Remove SHACL rule", "unenforce_shacl"),
