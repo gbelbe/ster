@@ -35,14 +35,24 @@ class SemanticLint:
     def enforce_active(self) -> bool:
         return plugin.enforce_active()
 
-    def overview(self, path: Path) -> tuple[dict[str, int], list[dict[str, str]]]:
-        """The file's lint, from the disk cache while the file and the config are unchanged.
+    def overview(
+        self, path: Path, context: tuple[Path, ...] = ()
+    ) -> tuple[dict[str, int], list[dict[str, str]]]:
+        """The lint of *path* read with the *context* files, from the disk cache while none of them, none of the
+        project's shapes files and not the config has changed.
 
         The runner imports the semanticlint library, so it is imported here and not when the root wires this in:
         a library that is present but broken must fail inside the caller's guard, not stop ster from starting.
         """
         from . import lint_cache  # noqa: PLC0415
-        from .runner import lint_overview  # noqa: PLC0415
+        from .project_lint import lint_project, project_shapes_files  # noqa: PLC0415
 
-        key = lint_cache.config_hash(config.load_config())
-        return lint_cache.get_or_compute(path, key, compute=lambda: lint_overview(path))
+        shapes = project_shapes_files(path)
+        key = lint_cache.config_hash(
+            {**config.load_config(), "with": lint_cache.files_hash([*context, *shapes])}
+        )
+        return lint_cache.get_or_compute(
+            path,
+            key,
+            compute=lambda: lint_project(path, context, shapes, config.build_check_config()),
+        )

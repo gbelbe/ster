@@ -99,7 +99,11 @@ class Lint(Protocol):  # noqa: V102  # the lint plugin implements it
 
     def enforce_active(self) -> bool: ...  # noqa: V105  # the lint plugin implements it
 
-    def overview(self, path: Path) -> tuple[dict[str, int], list[dict[str, str]]]: ...  # noqa: V105  # implemented by the plugin
+    def overview(  # noqa: V105  # implemented by the plugin
+        self,
+        path: Path,  # noqa: V107  # implemented by the plugin
+        context: tuple[Path, ...] = (),  # noqa: V107  # implemented by the plugin
+    ) -> tuple[dict[str, int], list[dict[str, str]]]: ...
 
 
 class _NoConfig:
@@ -157,7 +161,9 @@ class NoLint:
     def enforce_active(self) -> bool:
         return False
 
-    def overview(self, _path: Path) -> tuple[dict[str, int], list[dict[str, str]]]:
+    def overview(
+        self, _path: Path, _context: tuple[Path, ...] = ()
+    ) -> tuple[dict[str, int], list[dict[str, str]]]:
         return {}, []
 
     def __getattr__(self, name: str) -> Any:

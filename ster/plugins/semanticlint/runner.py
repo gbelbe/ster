@@ -51,7 +51,7 @@ def load_config(search_dir: Path) -> tuple[CheckConfig, Severity]:
     return CheckConfig(), Severity.ERROR
 
 
-def _check_included(check_id: str, cfg: CheckConfig) -> bool:
+def check_included(check_id: str, cfg: CheckConfig) -> bool:
     """Apply ster's default ignores + the config's ``select`` / ``ignore`` (ids or
     prefixes). Enforced here because ster runs both the SHACL pass and the registry."""
     ignore = (*_DEFAULT_IGNORE, *cfg.ignore)
@@ -73,20 +73,24 @@ def _language_label_shapes(cfg: CheckConfig):  # type: ignore[no-untyped-def]
     )
 
 
-def _graph_violations(graph, cfg: CheckConfig, path: Path) -> list[Violation]:  # type: ignore[no-untyped-def]
+def graph_violations(  # type: ignore[no-untyped-def]
+    graph, cfg: CheckConfig, path: Path, shapes_files: list[Path] | None = None
+) -> list[Violation]:
     """Violations for one parsed *graph*: the SHACL pass (built-in shapes since
-    semanticlint 0.5 + any sibling ``*.shapes.ttl`` business rules) plus the registered
-    Python checks, each filtered by select/ignore."""
+    semanticlint 0.5 + the business rules in *shapes_files*, by default the ``*.shapes.ttl``
+    beside *path*) plus the registered Python checks, each filtered by select/ignore."""
     vtype = detect_vocab_type(graph)
-    local_shapes = load_shapes(discover_shapes_files(path))  # project-owned rules next to the file
+    local_shapes = load_shapes(  # project-owned rules
+        discover_shapes_files(path) if shapes_files is None else shapes_files
+    )
     local_shapes += _language_label_shapes(cfg)  # ster-authored per-language rdfs:label rules
     out: list[Violation] = [
         v
         for v in run_shapes(graph, cfg, vtype, extra_shapes=local_shapes)
-        if _check_included(v.check_id, cfg)
+        if check_included(v.check_id, cfg)
     ]
     for check_cls in CheckRegistry.for_vocab(vtype):
-        if _check_included(check_cls.id, cfg):
+        if check_included(check_cls.id, cfg):
             out.extend(check_cls().run(graph, cfg))
     return out
 
@@ -97,9 +101,9 @@ def lint_files(paths: list[Path], cfg: CheckConfig) -> list[Violation]:
     all_violations: list[Violation] = []
     for path in paths:
         graph, syntax_violations = lint_syntax(path)
-        violations = [v for v in syntax_violations if _check_included(v.check_id, cfg)]
+        violations = [v for v in syntax_violations if check_included(v.check_id, cfg)]
         if graph is not None and len(graph) > 0:
-            violations.extend(_graph_violations(graph, cfg, path))
+            violations.extend(graph_violations(graph, cfg, path))
         all_violations.extend(violations)
     return all_violations
 

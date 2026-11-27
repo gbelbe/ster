@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ster.lint_lines import SHAPE_APPLIES, SHAPE_LINES
+
 from .. import lint
 from ..detail_view import DetailRow
 from ._constants import _TREE_SELECTOR
@@ -32,7 +34,7 @@ class _LintMixin(_AppState):
         try:
             # Inside the try: a present-but-broken lint must degrade to "no lint", never
             # crash the view — it can fail on the way in, not just in the computation.
-            return lint.current().overview(path)
+            return lint.current().overview(path, tuple(self._context_files or ()))
         except Exception:  # noqa: BLE001
             return None
 
@@ -135,11 +137,14 @@ class _LintMixin(_AppState):
 
         result = self._ontology_lint()
         issues = result[1] if result else []
+        shapes = [] if severity else [i for i in issues if i.get("check_id") in SHAPE_LINES]
+        issues = [i for i in issues if i.get("check_id") != SHAPE_APPLIES]
         if severity:
             issues = [i for i in issues if i.get("severity") == severity]
         kind = {"error": "Errors", "warning": "Warnings"}.get(severity or "", "semanticlint")
         self.push_screen(
-            LintModal(issues, set(self._uri_nodes), kind=kind), self._goto_lint_subject
+            LintModal(issues, set(self._uri_nodes), kind=kind, shapes=shapes),
+            self._goto_lint_subject,
         )
 
     def _goto_lint_subject(self, subject: str | None) -> None:

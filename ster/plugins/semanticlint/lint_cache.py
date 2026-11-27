@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from ... import paths
@@ -39,6 +39,12 @@ def _file_hash(path: Path) -> str:
         return hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()
     except OSError:
         return ""
+
+
+def files_hash(paths: Iterable[Path]) -> str:
+    """One hash for the names and contents of *paths*: it changes when any of them does, or when one is added."""
+    blob = "\n".join(f"{path}:{_file_hash(path)}" for path in sorted(paths)).encode()
+    return hashlib.md5(blob, usedforsecurity=False).hexdigest()
 
 
 def config_hash(config: dict) -> str:

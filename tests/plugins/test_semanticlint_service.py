@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import pytest
 
-from ster.plugins.semanticlint import config, fixes, lint_cache, report, runner, shapes_author
+from ster.plugins.semanticlint import config, fixes, lint_cache, report, shapes_author
 from ster.plugins.semanticlint.service import SemanticLint
 
 SUMMARY = ({"error": 1}, [{"severity": "error", "subject": "ex:a"}])
+
+pytestmark = [pytest.mark.mutation]  # noqa: V107  # pytest reads it to select the mutation tests
 
 
 def test_the_facets_are_the_plugins_modules() -> None:
@@ -37,12 +39,23 @@ def test_it_enforces_when_the_plugin_does(monkeypatch) -> None:
     assert SemanticLint().enforce_active() is True
 
 
-def test_the_overview_is_computed_through_the_cache_keyed_by_the_config(monkeypatch) -> None:
+def test_the_overview_is_computed_through_the_cache_keyed_by_the_config_and_the_project_files(
+    monkeypatch, tmp_path
+) -> None:
+    from ster.plugins.semanticlint import project_lint
+
     calls: list = []
+    path, other = tmp_path / "a.ttl", tmp_path / "b.ttl"
+    shapes = tmp_path / "r.shapes.ttl"
     monkeypatch.setattr(config, "load_config", lambda: {"k": 1})
-    monkeypatch.setattr(lint_cache, "config_hash", lambda cfg: f"hash-of-{cfg['k']}")
+    monkeypatch.setattr(config, "build_check_config", lambda: "the-config")
+    monkeypatch.setattr(project_lint, "project_shapes_files", lambda p: [shapes])
+    monkeypatch.setattr(lint_cache, "files_hash", lambda files: f"files-{[f.name for f in files]}")
+    monkeypatch.setattr(lint_cache, "config_hash", lambda cfg: f"hash-of-{cfg}")
     monkeypatch.setattr(
-        runner, "lint_overview", lambda path: calls.append(("lint", path)) or SUMMARY
+        project_lint,
+        "lint_project",
+        lambda *args: calls.append(("lint", *args)) or SUMMARY,
     )
 
     def through_the_cache(path, key, compute):
@@ -51,5 +64,12 @@ def test_the_overview_is_computed_through_the_cache_keyed_by_the_config(monkeypa
 
     monkeypatch.setattr(lint_cache, "get_or_compute", through_the_cache)
 
-    assert SemanticLint().overview(Path("a.ttl")) == SUMMARY
-    assert calls == [("cache", Path("a.ttl"), "hash-of-1"), ("lint", Path("a.ttl"))]
+    assert SemanticLint().overview(path, (other,)) == SUMMARY
+    assert calls == [
+        (
+            "cache",
+            path,
+            "hash-of-{'k': 1, 'with': \"files-['b.ttl', 'r.shapes.ttl']\"}",
+        ),
+        ("lint", path, (other,), [shapes], "the-config"),
+    ]

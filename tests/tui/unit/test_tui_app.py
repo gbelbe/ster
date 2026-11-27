@@ -3257,7 +3257,10 @@ def test_compute_lint_degrades_to_none_when_the_semanticlint_import_fails() -> N
         patch.object(deps, "is_installed", return_value=True),  # slips past is_active
         patch.dict(sys.modules, {"semanticlint": None}),  # `import semanticlint` now raises
     ):
-        sys.modules.pop("ster.plugins.semanticlint.runner", None)  # force a re-import
+        for name in ("runner", "project_lint"):  # force a re-import
+            sys.modules.pop(f"ster.plugins.semanticlint.{name}", None)
+        for name in [n for n in sys.modules if n.startswith("semanticlint.")]:
+            del sys.modules[name]  # a submodule already loaded would import without the package
         assert app._compute_lint() is None  # degraded, not crashed
 
 
@@ -3774,15 +3777,19 @@ def test_normal_browser_open_paints_immediately(tmp_path) -> None:
 
 def test_lint_is_served_from_the_disk_cache_on_reopen(tmp_path, monkeypatch, semanticlint_enabled):
     """Opening an unchanged file a second time serves its semanticlint result from the
-    md5 disk cache — lint_overview runs once across both opens, not twice."""
-    from ster.plugins.semanticlint import lint_cache, runner
+    md5 disk cache — the lint runs once across both opens, not twice."""
+    import importlib
 
+    from ster.plugins.semanticlint import lint_cache
+
+    # by import path: the module the service imports, whatever an earlier test did to the package's attribute
+    project_lint = importlib.import_module("ster.plugins.semanticlint.project_lint")
     monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
     calls: list[int] = []
     monkeypatch.setattr(
-        runner,
-        "lint_overview",
-        lambda p: calls.append(1) or ({"error": 0, "warning": 0, "info": 0}, []),
+        project_lint,
+        "lint_project",
+        lambda *args: calls.append(1) or ({"error": 0, "warning": 0, "info": 0}, []),
     )
     src = tmp_path / "o.ttl"
     src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
@@ -3795,7 +3802,7 @@ def test_lint_is_served_from_the_disk_cache_on_reopen(tmp_path, monkeypatch, sem
 
     _run(open_once)  # first open → computes + caches
     _run(open_once)  # second open, file unchanged → cache hit
-    assert calls == [1]  # lint_overview ran exactly once across both opens
+    assert calls == [1]  # the lint ran exactly once across both opens
 
 
 def test_compute_lint_returns_none_without_a_file_path() -> None:

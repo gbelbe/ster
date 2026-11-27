@@ -247,6 +247,12 @@ pytest_add_cli_args_test_selection = [
     "tests/tui_widgets/test_remembered_context.py",
     "tests/taxonomy_core/test_rdf_files.py",
     "tests/plugins/test_project_shapes.py",
+    "tests/plugins/test_project_lint.py",
+    "tests/tui/unit/test_lint_panel.py",
+    "tests/plugins/test_lint_cache.py",
+    "tests/plugins/test_semanticlint_service.py",
+    "tests/tui_widgets/test_tui_lint_modal.py",
+    "tests/plugins/step_defs/test_project_lint.py",
     "tests/plugins/step_defs/test_project_shapes.py",
     "tests/taxonomy_store/test_context_files.py",
     "tests/taxonomy_store/test_context_load_cache.py",
@@ -457,6 +463,7 @@ ignore_imports = [
     "ster.plugins.semanticlint.checks -> semanticlint",
     "ster.plugins.semanticlint.config -> semanticlint",
     "ster.plugins.semanticlint.commit_check -> semanticlint",
+    "ster.plugins.semanticlint.project_lint -> semanticlint",
 ]
 
 [[tool.importlinter.contracts]]

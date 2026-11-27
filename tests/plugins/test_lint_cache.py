@@ -10,6 +10,8 @@ from ster.plugins.semanticlint import lint_cache
 
 _RESULT = ({"error": 1, "warning": 2}, [{"severity": "error", "check_id": "x", "subject": "s"}])
 
+pytestmark = [pytest.mark.mutation]  # noqa: V107  # pytest reads it to select the mutation tests
+
 
 @pytest.fixture(autouse=True)
 def _isolate_cache(tmp_path, monkeypatch):
@@ -102,3 +104,17 @@ def test_a_corrupt_cache_file_is_ignored(tmp_path):
 def test_set_cached_is_a_noop_for_a_missing_file(tmp_path):
     lint_cache.set_cached(tmp_path / "gone.ttl", "cfg", _RESULT)  # no md5 → no entry, no crash
     assert lint_cache._load_raw() == {}
+
+
+def test_files_hash_changes_when_a_file_changes_is_added_or_is_missing(tmp_path):
+    a = _ttl(tmp_path, "one")
+    b = tmp_path / "b.ttl"
+    b.write_text("two", encoding="utf-8")
+    base = lint_cache.files_hash([a, b])
+
+    assert lint_cache.files_hash([b, a]) == base  # the order of the list does not matter
+    assert lint_cache.files_hash([a]) != base  # a file added
+    b.write_text("changed", encoding="utf-8")
+    assert lint_cache.files_hash([a, b]) != base  # a file changed
+    assert lint_cache.files_hash([a, tmp_path / "missing.ttl"]) != lint_cache.files_hash([a])
+    assert lint_cache.files_hash([]) == lint_cache.files_hash([])

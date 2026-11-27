@@ -22,6 +22,8 @@ from textual.binding import Binding
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
+from ster.lint_lines import SHAPE_MATCHES_NOTHING
+
 from .hint_bar import Hint
 from .modal import ModalBase
 
@@ -46,6 +48,18 @@ def _issue_text(issue: dict[str, str]) -> Text:
     return Text(line, style=_SEVERITY_STYLE.get(sev, ""))
 
 
+def _shapes_text(lines: list[dict[str, str]]) -> Text:
+    """The "Shapes" section: one line per shape, a warning for one that applies to nothing."""
+    text = Text("Shapes", style="bold")
+    for line in lines:
+        nothing = line.get("check_id") == SHAPE_MATCHES_NOTHING
+        text.append(
+            f"\n{'⚠' if nothing else '✓'} {line.get('message', '')}",
+            style="black" if nothing else "",
+        )
+    return text
+
+
 class LintModal(ModalBase[str | None]):
     """Modal listing every semanticlint error / warning / info.
 
@@ -68,8 +82,10 @@ class LintModal(ModalBase[str | None]):
         issues: list[dict[str, str]],
         navigable: set[str] | None = None,
         kind: str = "semanticlint",
+        shapes: list[dict[str, str]] | None = None,
     ) -> None:
         super().__init__()
+        self._shapes = shapes or []  # what each SHACL shape applies to, shown below the issues
         self._issues = sorted(
             issues, key=lambda i: _SEVERITY_ORDER.get(i.get("severity", "info"), 3)
         )
@@ -97,6 +113,8 @@ class LintModal(ModalBase[str | None]):
                 )
             else:
                 yield Static("[green]✓ No issues found.[/green]")
+            if self._shapes:
+                yield Static(_shapes_text(self._shapes), id="lint-shapes")
 
     def footer_hints(self) -> list[Hint]:
         hints = [Hint("↑↓", "move"), Hint("esc / q", "close", "dismiss")]

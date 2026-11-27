@@ -16,6 +16,7 @@ exhaustive = true
 exhaustive_ignores =
     paths
     rdf_files
+    lint_lines
     ask
     dependencies
     branding
