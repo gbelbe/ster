@@ -342,3 +342,38 @@ def test_opening_a_file_alone_leaves_no_ster_folder_behind(
             assert not (folder / ".ster").exists()
 
     _run(scenario)
+
+
+def test_the_chooser_is_given_the_folder_helpers_that_remember_and_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ster.tui import remembered_context as remembered
+
+    app = OntologyApp(None, source="gear.ttl", path=DEMO, progressive_startup=True)
+    pushed: list[tuple] = []
+    app.push_screen = lambda screen, callback: pushed.append((screen, callback))  # type: ignore[method-assign]
+
+    app.action_open_files()
+
+    ((modal, callback),) = pushed
+    assert modal._remember_metamodel is remembered.remember_metamodel
+    assert modal._folder_choice is remembered.folder_choice
+    assert modal._plan_of is remembered.folder_plan
+    assert callback == app._on_files_chosen
+
+
+def test_a_chosen_folder_is_remembered_with_its_locks_and_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ster.tui.app import _open_files
+
+    app = OntologyApp(None, source="gear.ttl", path=DEMO, progressive_startup=True)
+    app._replace_session = lambda choice: None  # type: ignore[method-assign]
+    seen: list[tuple] = []
+    monkeypatch.setattr(_open_files, "remember_context", lambda *args: seen.append(args))
+    choice = OpenChoice(DEMO, (tmp_path / "a.ttl",), (tmp_path / "a.ttl",), tmp_path)
+
+    app._on_files_chosen(choice)
+
+    assert seen == [(DEMO, [tmp_path / "a.ttl"], [tmp_path / "a.ttl"], tmp_path)]
+    assert app._unlocked_files == [tmp_path / "a.ttl"]

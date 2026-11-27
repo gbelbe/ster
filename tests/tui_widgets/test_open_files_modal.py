@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -396,7 +397,7 @@ def test_the_window_has_a_title_and_puts_the_cursor_in_the_tree(tmp_path: Path) 
 
     async def scenario() -> None:
         async with _chooser(folder, []) as (app, pilot, modal):
-            assert modal.query_one("#of-box").border_title == "Open a file"
+            assert modal.query_one("#of-box").border_title == "Open files"
             assert app.focused is modal.query_one("#of-tree", RdfTree)
 
     _run(scenario)
@@ -409,8 +410,13 @@ def test_each_step_offers_its_buttons(tmp_path: Path) -> None:
         async with _chooser(folder, []) as (app, pilot, modal):
             buttons = {b.id: (str(b.label), b.variant) for b in modal.query(Button)}
             assert buttons == {
+                "of-all": ("Open all", "primary"),
+                "of-pick": ("Pick files…", "default"),
+                "of-start-cancel": ("Cancel", "default"),
+                "of-meta-back": ("Back", "default"),
                 "of-open": ("Open", "primary"),
                 "of-up": ("Up one folder", "default"),
+                "of-use-folder": ("Use this folder", "default"),
                 "of-cancel": ("Cancel", "default"),
                 "of-context-open": ("Open", "primary"),
                 "of-back": ("Back", "default"),
@@ -650,5 +656,296 @@ def test_filling_the_choices_lists_each_offered_file_with_its_label_value_and_ti
                 (f"{nested}  (editable)", nested, False),
             ]
             assert choices.option_count == len(modal._offered)
+
+    _run(scenario)
+
+
+# ── the folder, opened as a whole ────────────────────────────────────────────
+
+_ROOT_DIR = tempfile.TemporaryDirectory(
+    prefix="ster-chooser-"
+)  # the tree needs a folder that exists
+_NONE_ROW_INDEX = 2  # after the two files: the "None" row
+_BUTTON_ROWS = 4  # the folder, metamodel, tree and context steps each end in a row of buttons
+ROOT = Path(_ROOT_DIR.name).resolve()
+
+
+@asynccontextmanager
+async def _folder_chooser(plan, *, kept=None, choices=None):  # noqa: ANN001, ANN202
+    """A host app with the chooser open on ROOT, offering *plan*; yields (app, pilot, modal)."""
+    from ster.tui.open_choice import FolderPlan  # noqa: F401, PLC0415
+
+    results: list = []
+    handed = [] if choices is None else choices
+    app = _Host()
+
+    def choice_for(folder, metamodel):  # noqa: ANN001, ANN202
+        handed.append((folder, metamodel))
+        return OpenChoice(folder / "first.ttl")
+
+    async with app.run_test() as pilot:
+        modal = OpenFilesModal(
+            ROOT,
+            plan=lambda folder: plan,
+            remember_metamodel=lambda folder, metamodel: (kept if kept is not None else []).append(
+                (folder, metamodel)
+            ),
+            folder_choice=choice_for,
+        )
+        app.push_screen(modal, results.append)
+        await pilot.pause()
+        await pilot.pause()
+        yield app, pilot, app.screen, results
+
+
+def test_a_fresh_chooser_offers_its_start_folder_and_no_files_yet() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    modal = OpenFilesModal(Path("start"))
+
+    assert modal._folder == Path("start")
+    assert modal._plan == FolderPlan()
+
+
+def test_the_folder_is_listed_by_path_with_its_locked_files_marked(tmp_path: Path) -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "sub" / "b.ttl"), (ROOT / "sub" / "b.ttl",))
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (_app, _pilot, modal, _results):
+            assert str(modal.query_one("#of-start-folder", Static).render()) == str(ROOT)
+            assert (
+                str(modal.query_one("#of-start-files", Static).render()) == "✎ a.ttl\n🔒 sub/b.ttl"
+            )
+            assert str(modal.query_one("#of-all", Button).label) == "Open all 2"
+            assert modal.query_one("#of-box").has_class("-start")
+            assert _app.focused is modal.query_one("#of-all", Button)
+
+    _run(scenario)
+
+
+def test_a_folder_with_nothing_to_open_starts_on_the_file_tree() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    async def scenario() -> None:
+        async with _folder_chooser(FolderPlan()) as (app, _pilot, modal, _results):
+            assert not modal.query_one("#of-box").has_class("-start")
+            assert app.focused is modal.query_one("#of-tree", RdfTree)
+            assert modal._show_folder(ROOT) is False
+
+    _run(scenario)
+
+
+def test_showing_a_folder_that_holds_files_says_so() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    async def scenario() -> None:
+        async with _folder_chooser(FolderPlan((ROOT / "a.ttl",))) as (
+            _app,
+            _pilot,
+            modal,
+            _results,
+        ):
+            assert modal._show_folder(ROOT) is True
+
+    _run(scenario)
+
+
+@pytest.mark.parametrize(
+    ("count", "more"), [(200, None), (201, "… and 1 more"), (205, "… and 5 more")]
+)
+def test_a_long_folder_is_summarised_after_two_hundred_files(count: int, more: str | None) -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan(tuple(ROOT / f"f{n:03}.ttl" for n in range(count)))
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (_app, _pilot, modal, _results):
+            lines = str(modal.query_one("#of-start-files", Static).render()).splitlines()
+            assert len(lines) == 200 + (more is not None)
+            assert lines[-1] == (more or "✎ f199.ttl")
+
+    _run(scenario)
+
+
+def test_several_files_and_no_answer_yet_ask_for_the_metamodel_with_none_last() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "b.ttl"), asked=False)
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (app, pilot, modal, _results):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            meta = modal.query_one("#of-meta-list")
+            assert [str(meta.get_option_at_index(i).prompt) for i in range(meta.option_count)] == [
+                "a.ttl",
+                "b.ttl",
+                "None: there is no metamodel file",
+            ]
+            assert meta.highlighted == _NONE_ROW_INDEX  # no earlier choice
+            assert modal.query_one("#of-box").has_class("-meta")
+            assert not modal.query_one("#of-box").has_class("-start")
+            assert app.focused is meta
+
+    _run(scenario)
+
+
+def test_the_metamodel_chosen_before_is_the_row_the_question_starts_on() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "b.ttl"), metamodel=ROOT / "b.ttl", asked=False)
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (_app, pilot, modal, _results):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            assert modal.query_one("#of-meta-list").highlighted == 1
+
+    _run(scenario)
+
+
+@pytest.mark.parametrize(
+    ("row", "metamodel"),
+    [(1, ROOT / "b.ttl"), (_NONE_ROW_INDEX, None)],  # the second file, and the "None" row
+)
+def test_the_metamodel_answer_is_kept_and_the_folder_opens_with_it(
+    row: int, metamodel: Path | None
+) -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "b.ttl"), asked=False)
+    kept: list = []
+    handed: list = []
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan, kept=kept, choices=handed) as (
+            _app,
+            pilot,
+            modal,
+            results,
+        ):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            meta = modal.query_one("#of-meta-list")
+            meta.highlighted = row
+            meta.action_select()
+            await pilot.pause()
+            assert (kept, handed) == ([(ROOT, metamodel)], [(ROOT, metamodel)])
+            assert results == [OpenChoice(ROOT / "first.ttl")]
+
+    _run(scenario)
+
+
+@pytest.mark.parametrize(
+    "plan_args",
+    [
+        {"files": (ROOT / "a.ttl",), "asked": False},  # one file: nothing to choose between
+        {"files": (ROOT / "a.ttl", ROOT / "b.ttl"), "asked": True, "metamodel": ROOT / "b.ttl"},
+    ],
+)
+def test_a_single_file_or_an_answered_question_opens_straight_away(plan_args: dict) -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    handed: list = []
+
+    async def scenario() -> None:
+        async with _folder_chooser(FolderPlan(**plan_args), choices=handed) as (
+            _app,
+            pilot,
+            modal,
+            results,
+        ):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            assert handed == [(ROOT, plan_args.get("metamodel"))]
+            assert results == [OpenChoice(ROOT / "first.ttl")]
+
+    _run(scenario)
+
+
+def test_going_back_from_the_metamodel_question_shows_the_folder_again() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "b.ttl"), asked=False)
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (_app, pilot, modal, results):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            modal.query_one("#of-meta-back", Button).press()
+            await pilot.pause()
+            box = modal.query_one("#of-box")
+            assert (box.has_class("-start"), box.has_class("-meta")) == (True, False)
+            assert results == []
+
+    _run(scenario)
+
+
+def test_escape_goes_back_from_the_question_and_then_leaves() -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl", ROOT / "b.ttl"), asked=False)
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (_app, pilot, modal, results):
+            modal.query_one("#of-all", Button).press()
+            await pilot.pause()
+            await pilot.press("escape")
+            await pilot.pause()
+            assert modal.query_one("#of-box").has_class("-start")
+            await pilot.press("escape")
+            await pilot.pause()
+            assert results == [None]
+
+    _run(scenario)
+
+
+def test_picking_files_shows_the_tree_and_using_a_folder_offers_it_as_a_whole(
+    tmp_path: Path,
+) -> None:
+    from ster.tui.open_choice import FolderPlan
+
+    plan = FolderPlan((ROOT / "a.ttl",))
+
+    async def scenario() -> None:
+        async with _folder_chooser(plan) as (app, pilot, modal, _results):
+            modal.query_one("#of-pick", Button).press()
+            await pilot.pause()
+            assert not modal.query_one("#of-box").has_class("-start")
+            assert app.focused is modal.query_one("#of-tree", RdfTree)
+            modal.query_one("#of-use-folder", Button).press()
+            await pilot.pause()
+            assert modal.query_one("#of-box").has_class("-start")
+
+    _run(scenario)
+
+
+def test_the_folder_and_metamodel_steps_are_composed_with_their_widgets(tmp_path: Path) -> None:
+    from textual.containers import Vertical, VerticalScroll
+    from textual.widgets import OptionList
+
+    folder = _folder(tmp_path)
+
+    async def scenario() -> None:
+        async with _chooser(folder, []) as (_app, _pilot, modal):
+            box = modal.query_one("#of-box")
+            assert [child.id for child in box.children if child.id] == [
+                "of-start",
+                "of-meta",
+                "of-browse",
+                "of-context",
+            ]
+            assert isinstance(modal.query_one("#of-start-scroll"), VerticalScroll)
+            assert isinstance(modal.query_one("#of-meta-list"), OptionList)
+            assert isinstance(modal.query_one("#of-start"), Vertical)
+            assert str(modal.query_one("#of-start-folder", Static).render()) == ""
+            assert str(modal.query_one("#of-start-files", Static).render()) == ""
+            assert str(modal.query_one("#of-meta-title", Static).render()) == (
+                "Is there a metamodel file? It is read first, and wins when two files define"
+                " the same thing."
+            )
+            assert len(modal.query(".of-buttons")) == _BUTTON_ROWS
 
     _run(scenario)

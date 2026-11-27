@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ster.session_files import SessionFiles, recalled, remember
+from ster.project import Project, _git_root
+from ster.rdf_files import rdf_files_under
+from ster.session_files import SessionFiles, opening_folder, recalled, remember
+
+from .open_choice import FolderPlan, OpenChoice
 
 
 def remembered_context(main: Path) -> list[Path]:
@@ -22,6 +26,43 @@ def remembered_unlocked(main: Path) -> list[Path]:
     return list(recalled(main).unlocked)
 
 
-def remember_context(main: Path, context: list[Path], unlocked: list[Path] | None = None) -> None:
-    """Keep *context*, and which of it was *unlocked*, as the choice beside *main*."""
-    remember(SessionFiles(main, tuple(context), tuple(unlocked or ())))
+def remember_context(
+    main: Path,
+    context: list[Path],
+    unlocked: list[Path] | None = None,
+    folder: Path | None = None,
+) -> None:
+    """Keep *context*, and which of it was *unlocked*, as the choice beside *main* (in *folder*'s project)."""
+    remember(SessionFiles(main, tuple(context), tuple(unlocked or ())), folder)
+
+
+def folder_plan(folder: Path) -> FolderPlan:
+    """What opening *folder* as a whole starts from: its files, the locked ones, the metamodel, and whether asked."""
+    files = tuple(rdf_files_under(folder))
+    project = Project.load(folder)
+    if project is None:
+        return FolderPlan(files, (), None, False)
+    return FolderPlan(
+        files,
+        tuple(project.remembered_locked()),
+        project.remembered_metamodel(),
+        project.metamodel_answered,
+    )
+
+
+def remember_metamodel(folder: Path, metamodel: Path | None) -> None:
+    """Keep the metamodel chosen for *folder*'s project, or that there is none, so it is not asked again."""
+    project = Project.load(folder) or Project(root=_git_root(folder) or folder)
+    project.remember_metamodel(metamodel)
+    try:
+        project.save()
+    except OSError:
+        pass  # remembering is a convenience: a read-only folder must not stop ster
+
+
+def folder_choice(folder: Path, metamodel: Path | None) -> OpenChoice | None:
+    """The choice that opens *folder* as a whole with *metamodel* read first; None when it holds no RDF file."""
+    files = opening_folder(folder, metamodel=metamodel, locked=folder_plan(folder).locked)
+    if files is None:
+        return None
+    return OpenChoice(files.main, files.context, files.unlocked, folder)

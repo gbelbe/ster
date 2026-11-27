@@ -22,6 +22,17 @@ class OpenChoice:  # noqa: V102  # a record of what the chooser hands back
     unlocked: tuple[
         Path, ...
     ] = ()  # the context files that may be edited too, a subset of *context*
+    folder: Path | None = None  # the folder it was opened as a whole from, when it was
+
+
+@dataclass(frozen=True)
+class FolderPlan:  # noqa: V102  # a record of what opening a folder as a whole would do
+    """What opening a folder as a whole starts from: its files, what was locked, the metamodel and whether asked."""
+
+    files: tuple[Path, ...] = ()
+    locked: tuple[Path, ...] = ()
+    metamodel: Path | None = None
+    asked: bool = True  # whether the metamodel question was already answered
 
 
 def context_offered(

@@ -121,3 +121,46 @@ def test_the_entity_being_placed_is_left_out_of_the_facts(tmp_path: Path) -> Non
     assert facts[PARTS].counts == {"class": 1}
     assert facts[PARTS].namespaces == ("https://a.org/p#",)
     assert facts[PARTS].writable is True
+
+
+def test_the_files_beside_the_first_that_are_read_only_are_remembered_as_locked(
+    tmp_path: Path,
+) -> None:
+    main, parts, places = _files(tmp_path, GEAR, PARTS, "places.ttl")
+
+    remember(SessionFiles(main, (parts, places), (places,)))
+
+    project = Project.load(tmp_path)
+    assert project is not None
+    assert project.remembered_locked() == [parts]
+
+
+def test_a_folder_opened_as_a_whole_keeps_its_choice_in_the_projects_of_that_folder(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "sub").mkdir()
+    main, parts = tmp_path / "sub" / GEAR, tmp_path / "sub" / PARTS
+    for path in (main, parts):
+        path.write_text("", encoding="utf-8")
+
+    remember(SessionFiles(main, (parts,)), tmp_path)
+
+    assert Project.load(tmp_path) is not None
+    assert not (tmp_path / "sub" / ".ster").exists()
+
+
+def test_a_first_file_in_a_subfolder_of_a_repository_keeps_the_choice_at_the_repository_root(
+    tmp_path: Path,
+) -> None:
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "sub").mkdir()
+    main, parts = tmp_path / "sub" / GEAR, tmp_path / "sub" / PARTS
+    for path in (main, parts):
+        path.write_text("", encoding="utf-8")
+
+    remember(SessionFiles(main, (parts,)))
+
+    assert (tmp_path.resolve() / ".ster" / "project.json").exists()
+    assert not (tmp_path / "sub" / ".ster").exists()

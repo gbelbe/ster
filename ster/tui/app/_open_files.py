@@ -16,7 +16,14 @@ from ster.working_file import open_session
 
 from ..open_choice import OpenChoice
 from ..open_files_modal import OpenFilesModal
-from ..remembered_context import remember_context, remembered_context, remembered_unlocked
+from ..remembered_context import (
+    folder_choice,
+    folder_plan,
+    remember_context,
+    remember_metamodel,
+    remembered_context,
+    remembered_unlocked,
+)
 from ._state import _AppState
 
 _ASKING: Final = "Choose a file to open."
@@ -39,7 +46,15 @@ class _OpenFilesMixin(_AppState):
             return
         start = self._path.parent if self._path is not None else Path.cwd()
         self.push_screen(
-            OpenFilesModal(start, remembered_context, remembered_unlocked), self._on_files_chosen
+            OpenFilesModal(
+                start,
+                remembered_context,
+                remembered_unlocked,
+                plan=folder_plan,
+                remember_metamodel=remember_metamodel,
+                folder_choice=folder_choice,
+            ),
+            self._on_files_chosen,
         )
 
     def _on_files_chosen(self, choice: OpenChoice | None) -> None:
@@ -48,7 +63,7 @@ class _OpenFilesMixin(_AppState):
                 self.exit()
             return
         # offered ticked, and marked editable, the next time it is chosen
-        remember_context(choice.main, list(choice.context), list(choice.unlocked))
+        remember_context(choice.main, list(choice.context), list(choice.unlocked), choice.folder)
         if self._needs_file:
             self._begin_first_load(choice)
         else:

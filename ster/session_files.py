@@ -91,18 +91,22 @@ class SessionFiles:
         self.role_of(path)
 
 
-def remember(files: SessionFiles) -> None:
-    """Keep the choice beside the first file; a folder that cannot be written is left as it was.
+def remember(files: SessionFiles, folder: Path | None = None) -> None:
+    """Keep the choice beside the first file, and which files are locked; a folder that cannot be written is left
+    as it was. The project is the one of *folder* when it is given (a folder opened as a whole), else of the first
+    file.
 
     A folder that was never a project does not become one for an empty choice.
     """
-    project = Project.load(files.main.parent)
+    home = folder or files.main.parent
+    project = Project.load(home)
     if project is None:
         if not files.context:
             return
-        project = Project(root=_git_root(files.main.parent) or files.main.parent)
+        project = Project(root=_git_root(home) or home)
     project.remember_context(files.main, list(files.context))
     project.remember_unlocked(files.main, list(files.unlocked))
+    project.remember_locked([path for path in files.context if path not in files.unlocked])
     try:
         project.save()
     except OSError:
