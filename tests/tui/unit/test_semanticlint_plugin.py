@@ -49,7 +49,7 @@ def test_load_config_fills_defaults() -> None:
         "detail": True,
         "quality_block": True,
         "check_on_open": True,  # scan the file for errors on open
-        "enforce": False,  # write-side authoring, opt-in
+        "enforce": True,  # write-side authoring: shapes are enforced unless turned off
     }
 
 
@@ -163,3 +163,20 @@ def test_class_and_property_label_language_shapes_flag_missing_languages() -> No
 
     baseline = CheckConfig(quality={"class_label_languages": [], "property_label_languages": []})
     assert not any(v.check_id in {"STER001", "STER002"} for v in lint_files([_DEMO], baseline))
+
+
+def test_shapes_are_enforced_when_nothing_was_configured() -> None:
+    assert config.feature_enabled("enforce") is True
+
+
+def test_enforcement_can_still_be_turned_off_and_back_on() -> None:
+    config.set_feature("enforce", False)
+    assert config.feature_enabled("enforce") is False
+    assert config.load_config()["features"]["enforce"] is False
+
+    config.set_feature("enforce", True)
+    assert config.feature_enabled("enforce") is True
+
+
+def test_an_unknown_feature_stays_off() -> None:
+    assert config.feature_enabled("something-new") is False

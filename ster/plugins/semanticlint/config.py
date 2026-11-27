@@ -36,13 +36,14 @@ DEFAULT_THRESHOLDS: dict = {
 }
 
 # The plugin's UI features, each independently toggleable. Read-side features default
-# on; "enforce" (authoring/mutating shapes.ttl — the write side) defaults off (opt-in).
+# on, and so does "enforce" (authoring/mutating shapes.ttl — the write side): shapes are
+# enforced unless the user turns it off.
 DEFAULT_FEATURES: dict = {
     "icons": True,
     "detail": True,
     "quality_block": True,
     "check_on_open": True,
-    "enforce": False,
+    "enforce": True,
 }
 
 DEFAULT_FAIL_ON = "error"
