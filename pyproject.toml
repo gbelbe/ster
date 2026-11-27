@@ -246,6 +246,8 @@ pytest_add_cli_args_test_selection = [
     "tests/tui_widgets/test_open_choice.py",
     "tests/tui_widgets/test_remembered_context.py",
     "tests/taxonomy_core/test_rdf_files.py",
+    "tests/plugins/test_project_shapes.py",
+    "tests/plugins/step_defs/test_project_shapes.py",
     "tests/taxonomy_store/test_context_files.py",
     "tests/taxonomy_store/test_context_load_cache.py",
     "tests/mcp/unit/test_mcp_context.py",

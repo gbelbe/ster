@@ -12,11 +12,18 @@ from typing import Final
 
 RDF_SUFFIXES: Final = frozenset({".ttl", ".rdf", ".jsonld", ".owl", ".n3", ".trig", ".nt"})
 NEVER_SEARCHED: Final = frozenset({"node_modules", "__pycache__"})
+#: A SHACL shapes file ends like this; it holds rules about the ontology, not ontology statements.
+SHAPES_SUFFIX: Final = ".shapes.ttl"
+
+
+def is_shapes_file(path: Path) -> bool:
+    """True when *path* is named like a SHACL shapes file (any letter case)."""
+    return path.name.lower().endswith(SHAPES_SUFFIX)
 
 
 def is_rdf_file(path: Path) -> bool:
-    """True when *path* is a file whose suffix ster reads as RDF (any letter case)."""
-    return path.is_file() and path.suffix.lower() in RDF_SUFFIXES
+    """True when *path* is an ontology file: a suffix ster reads as RDF (any letter case), and not a shapes file."""
+    return path.is_file() and path.suffix.lower() in RDF_SUFFIXES and not is_shapes_file(path)
 
 
 def is_searchable_folder(path: Path) -> bool:
@@ -59,4 +66,16 @@ def rdf_files_under(root: Path) -> list[Path]:
         here = Path(folder)
         subfolders[:] = [name for name in subfolders if is_searchable_folder(here / name)]
         found.extend(path for path in map(here.joinpath, names) if is_rdf_file(path))
+    return sorted(found)
+
+
+def shapes_files_under(root: Path) -> list[Path]:
+    """Every SHACL shapes file under *root*, at any depth, listed by path; folders ster never searches are skipped."""
+    found: list[Path] = []
+    for folder, subfolders, names in os.walk(root):
+        here = Path(folder)
+        subfolders[:] = [name for name in subfolders if is_searchable_folder(here / name)]
+        found.extend(
+            path for path in map(here.joinpath, names) if is_shapes_file(path) and path.is_file()
+        )
     return sorted(found)

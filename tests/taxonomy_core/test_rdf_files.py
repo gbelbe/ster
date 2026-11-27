@@ -82,3 +82,41 @@ def test_a_file_or_a_missing_path_is_not_a_folder_worth_looking_in(tmp_path: Pat
     (tmp_path / "vocab").write_text("x")
     assert rdf_files.is_searchable_folder(tmp_path / "vocab") is False
     assert rdf_files.is_searchable_folder(tmp_path / "missing") is False
+
+
+def test_a_shapes_file_is_named_by_its_ending_in_any_letter_case() -> None:
+    assert rdf_files.is_shapes_file(Path("rules/zoo.shapes.ttl"))
+    assert rdf_files.is_shapes_file(Path("ZOO.SHAPES.TTL"))
+    assert not rdf_files.is_shapes_file(Path("zoo.ttl"))
+    assert not rdf_files.is_shapes_file(Path("shapes.ttl"))
+
+
+def test_a_shapes_file_is_not_an_ontology_file(tmp_path: Path) -> None:
+    shapes = tmp_path / "zoo.shapes.ttl"
+    shapes.write_text("", encoding="utf-8")
+    ontology = tmp_path / "zoo.ttl"
+    ontology.write_text("", encoding="utf-8")
+
+    assert not is_rdf_file(shapes)
+    assert is_rdf_file(ontology)
+    assert rdf_files_in(tmp_path) == [ontology]
+    assert rdf_files.rdf_files_under(tmp_path) == [ontology]
+
+
+def test_shapes_files_are_found_at_any_depth_and_hidden_folders_are_skipped(tmp_path: Path) -> None:
+    for name in (
+        "top.shapes.ttl",
+        "a/b/deep.shapes.ttl",
+        ".git/x.shapes.ttl",
+        "node_modules/y.shapes.ttl",
+        "a/zoo.ttl",
+    ):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    (tmp_path / "dir.shapes.ttl").mkdir()
+
+    assert rdf_files.shapes_files_under(tmp_path) == [
+        tmp_path / "a/b/deep.shapes.ttl",
+        tmp_path / "top.shapes.ttl",
+    ]

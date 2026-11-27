@@ -15,8 +15,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-#: semanticlint discovers any ``*.shapes.ttl`` sibling — match that suffix exactly.
-SHAPES_SUFFIX = ".shapes.ttl"
+from ster.rdf_files import (
+    SHAPES_SUFFIX,
+)  # semanticlint discovers any ``*.shapes.ttl`` — match that suffix exactly
+
 _SH = "http://www.w3.org/ns/shacl#"  # NOSONAR - RDF namespace IRI
 _SH_PREFIX = f"@prefix sh: <{_SH}> ."
 
