@@ -8,9 +8,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from ster.plugins.semanticlint import shapes_author as shacl
 
 ZOO = "https://example.org/zoo/"
+
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the mutation tests
 
 
 def test_shapes_path_for_is_a_sibling_shapes_ttl() -> None:
@@ -182,3 +186,47 @@ def test_append_rules_writes_one_block_per_domain(tmp_path) -> None:
     text = path.read_text(encoding="utf-8")
     assert text.count("a sh:NodeShape") == 2
     assert text.count("@prefix sh:") == 1  # header written once
+
+
+# ── where a new rule goes ─────────────────────────────────────────────────────────
+
+
+def _shapes(folder: Path, name: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    path.write_text("# shapes\n", encoding="utf-8")
+    return path
+
+
+def test_a_rule_goes_to_the_nearest_shapes_file(tmp_path: Path) -> None:
+    near = _shapes(tmp_path, "team.shapes.ttl")
+    _shapes(tmp_path / "deep" / "er", "far.shapes.ttl")
+    assert shacl.shapes_homes(tmp_path / "o.ttl", tmp_path / "o.ttl") == [near]
+
+
+def test_equally_near_shapes_files_are_all_offered(tmp_path: Path) -> None:
+    first = _shapes(tmp_path / "a", "x.shapes.ttl")
+    second = _shapes(tmp_path / "b", "y.shapes.ttl")
+    assert shacl.shapes_homes(tmp_path / "o.ttl", tmp_path / "o.ttl") == [first, second]
+
+
+def test_without_a_shapes_file_the_rule_goes_to_a_new_one_beside_the_entity_file(
+    tmp_path: Path,
+) -> None:
+    assert shacl.shapes_homes(tmp_path / "sub" / "p.ttl", tmp_path / "o.ttl") == [
+        tmp_path / "sub" / "p.shapes.ttl"
+    ]
+
+
+def test_a_rule_is_never_written_outside_the_project(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "elsewhere" / "z.ttl"
+    assert shacl.shapes_homes(outside, project / "o.ttl") == [project / "o.shapes.ttl"]
+
+
+def test_the_shapes_files_of_a_project_are_found_at_any_depth(tmp_path: Path) -> None:
+    top = _shapes(tmp_path, "a.shapes.ttl")
+    deep = _shapes(tmp_path / "x" / "y", "b.shapes.ttl")
+    (tmp_path / "o.ttl").write_text("", encoding="utf-8")
+    assert shacl.shapes_files_of(tmp_path / "o.ttl") == [top, deep]

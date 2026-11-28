@@ -16,8 +16,11 @@ import re
 from pathlib import Path
 
 from ster.rdf_files import (
-    SHAPES_SUFFIX,
-)  # semanticlint discovers any ``*.shapes.ttl`` — match that suffix exactly
+    SHAPES_SUFFIX,  # semanticlint discovers any ``*.shapes.ttl`` — match that suffix exactly
+    shapes_files_under,
+)
+
+from .project_shapes import nearest_shapes_files, project_root_of
 
 _SH = "http://www.w3.org/ns/shacl#"  # NOSONAR - RDF namespace IRI
 _SH_PREFIX = f"@prefix sh: <{_SH}> ."
@@ -27,6 +30,23 @@ def shapes_path_for(ontology_path: Path) -> Path:
     """The sibling ``<stem>.shapes.ttl`` file for *ontology_path* (e.g. ``zoo.ttl`` →
     ``zoo.shapes.ttl``), which semanticlint picks up and enforces."""
     return ontology_path.with_name(ontology_path.stem + SHAPES_SUFFIX)
+
+
+def shapes_files_of(project_file: Path) -> list[Path]:
+    """Every shapes file of the project *project_file* belongs to."""
+    return shapes_files_under(project_root_of(project_file))
+
+
+def shapes_homes(entity_file: Path, project_file: Path) -> list[Path]:
+    """Where a new rule about an entity defined in *entity_file* goes: the nearest shapes file of the project
+    (several when they are equally near, so the caller asks), else a new ``<stem>.shapes.ttl`` beside the
+    entity's file. Never a file outside the project: an entity file outside it falls back to the project file's."""
+    root = project_root_of(project_file)
+    near = nearest_shapes_files(entity_file, shapes_files_under(root))
+    if near:
+        return near
+    beside = shapes_path_for(entity_file)
+    return [beside if beside.is_relative_to(root) else shapes_path_for(project_file)]
 
 
 def _local(uri: str) -> str:

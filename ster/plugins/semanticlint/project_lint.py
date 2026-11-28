@@ -15,16 +15,10 @@ from semanticlint.checks.base import CheckConfig, Severity
 from semanticlint.checks.lint.syntax import lint_syntax
 
 from ster.lint_lines import SHAPE_APPLIES, SHAPE_MATCHES_NOTHING
-from ster.project import _git_root
 from ster.rdf_files import shapes_files_under
 
 from . import runner
-from .project_shapes import ShapeUse, targets_in, uses_of
-
-
-def project_root_of(path: Path) -> Path:
-    """The folder a project's shapes files are searched in: the git root, else the folder of *path*."""
-    return _git_root(path.parent) or path.parent
+from .project_shapes import ShapeUse, project_root_of, targets_in, uses_of
 
 
 def _read_into(graph: Graph, files: Iterable[Path]) -> None:

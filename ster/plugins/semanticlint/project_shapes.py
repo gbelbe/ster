@@ -14,6 +14,8 @@ from pathlib import Path
 from rdflib import RDF, RDFS, Graph, URIRef
 from rdflib.namespace import OWL, SH
 
+from ster.project import _git_root
+
 
 @dataclass(frozen=True)
 class ShapeTarget:
@@ -82,3 +84,8 @@ def nearest_shapes_files(entity_file: Path, shapes_files: Iterable[Path]) -> lis
         return []
     best = ranked[0][0]
     return [f for distance, f in ranked if distance == best]
+
+
+def project_root_of(path: Path) -> Path:
+    """The folder a project's shapes files are searched in: the git root, else the folder of *path*."""
+    return _git_root(path.parent) or path.parent

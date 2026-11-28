@@ -51,7 +51,9 @@ class LintFixes(Protocol):  # noqa: V102  # the lint plugin implements it
 class LintShapes(Protocol):  # noqa: V102  # the lint plugin implements it
     """The SHACL rules the user can add to the file's shapes, and take away."""
 
-    def shapes_path_for(self, ontology_path: Path) -> Path: ...  # noqa: V105  # implemented by the plugin
+    def shapes_homes(self, entity_file: Path, project_file: Path) -> list[Path]: ...  # noqa: V105  # implemented by the plugin
+
+    def shapes_files_of(self, project_file: Path) -> list[Path]: ...  # noqa: V105  # implemented by the plugin
 
     def shape_iri(self, target_uri: str, prop_uri: str) -> str: ...  # noqa: V105  # implemented by the plugin
 

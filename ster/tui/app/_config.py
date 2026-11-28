@@ -111,19 +111,24 @@ class _ConfigMixin(_AppState):
         if not targets:
             self.notify("No ontology node to enforce on.", severity=_LIT_WARNING)
             return
-        shapes_path = shacl.shapes_path_for(self._path)
         if message.enforce:
             today = datetime.date.today().isoformat()
             rules = [
                 self._annotation_rule(t, t_label, message.predicate, message.label, today)
                 for t, t_label in targets
             ]
-            shacl.append_rules(shapes_path, rules)
-            self.notify(f"Enforced “{message.label}” via SHACL.")
-        else:
-            iris = [shacl.shape_iri(t, message.predicate) for t, _ in targets]
-            shacl.remove_rules(shapes_path, iris)
-            self.notify(f"Removed the SHACL rule for “{message.label}”.")
+
+            def write(home: Path) -> None:
+                shacl.append_rules(home, rules)
+                self.notify(f"Enforced “{message.label}” via SHACL.")
+                self._invalidate_lint()
+                self._refresh_lint_async()
+
+            self._choose_shapes_home(self._path, write)
+            return
+        iris = [shacl.shape_iri(t, message.predicate) for t, _ in targets]
+        self._remove_shapes_rules(iris)
+        self.notify(f"Removed the SHACL rule for “{message.label}”.")
         self._invalidate_lint()
         self._refresh_lint_async()
 
