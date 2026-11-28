@@ -43,15 +43,15 @@ class QuerySession(Protocol):
     """One loaded graph, as the MCP sees it. The composition root builds one per request."""
 
     @property
-    def is_endpoint(self) -> bool: ...                       # replaces live_endpoint_of(tax) is not None
+    def is_endpoint(self) -> bool: ...  # replaces live_endpoint_of(tax) is not None
     def run(self, query: str, window: Window | None, timeout: float | None) -> Answer: ...
-    def prefixes(self) -> dict[str, str]: ...                # replaces _prefix_table(tax)
-    def vocabulary(self) -> dict[str, Any]: ...              # replaces mcp_context.vocabulary(tax)
-    def known_names(self) -> list[str]: ...                  # replaces _known_names(tax), for the schema check
+    def prefixes(self) -> dict[str, str]: ...  # replaces _prefix_table(tax)
+    def vocabulary(self) -> dict[str, Any]: ...  # replaces mcp_context.vocabulary(tax)
+    def known_names(self) -> list[str]: ...  # replaces _known_names(tax), for the schema check
     def overview(self, lang: str) -> dict[str, Any]: ...
     def entity(self, uri: str, lang: str) -> dict[str, Any]: ...
     def search(self, text: str, **options: Any) -> dict[str, Any]: ...
-    def trace_folder(self) -> Path | None: ...               # where this graph's traces are kept
+    def trace_folder(self) -> Path | None: ...  # where this graph's traces are kept
 ```
 
 `Window`, `Answer` and `Failure` are small value types the MCP owns (today `query_shaping.Window`,

@@ -72,9 +72,6 @@ class Project:
     root: Path  # git root or CWD
     files: list[Path] = field(default_factory=list)  # paths relative to *root*
     lang: str = "en"
-    # Whether to offer RDF files one level down. None until the user answers,
-    # which is what lets ster ask exactly once.
-    include_subfolders: bool | None = None
     # The read-only context last chosen for each editable file, all relative to
     # *root*: ``{"gear.ttl": ["vocab/labels.ttl"]}``. Offered pre-ticked.
     context: dict[str, list[str]] = field(default_factory=dict)
@@ -114,7 +111,6 @@ class Project:
                 root=root,
                 files=[Path(f) for f in data.get("files", [])],
                 lang=data.get("lang", "en"),
-                include_subfolders=data.get("include_subfolders"),
                 context=dict(data.get("context", {})),
                 unlocked=dict(data.get("unlocked", {})),
                 metamodel=data.get(_METAMODEL_KEY),
@@ -133,8 +129,6 @@ class Project:
             "files": [str(f) for f in self.files],
             "lang": self.lang,
         }
-        if self.include_subfolders is not None:
-            data["include_subfolders"] = self.include_subfolders
         if self.context:
             data["context"] = self.context
         if self.unlocked:
@@ -176,8 +170,7 @@ class Project:
     # ── remembered context ────────────────────────────────────────────────────
 
     def forget_choices(self) -> None:
-        """Forget the subfolder answer and every remembered context, so both are asked again."""
-        self.include_subfolders = None
+        """Forget every remembered answer (context, locks, metamodel), so each is asked again."""
         self.context = {}
         self.unlocked = {}
         self.metamodel, self.metamodel_answered, self.locked = None, False, []

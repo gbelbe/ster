@@ -244,22 +244,26 @@ def prompt_for_context_files(
     return parse_context_choice(answer, options)
 
 
-def _select_home_file(found: list[Path]) -> Path | None:
-    """Step 1 of the home menu: pick the file every action will operate on — from the local
-    files *plus* a 'Load demo' entry. Always shown (even for one file), so the demo is always
-    reachable. Returns the chosen file, ``_constants._DEMO_SENTINEL`` (load a fresh demo), or ``None`` on
-    Quit / Ctrl+C.
-    """
-    import sys
-
-    console.print("[bold]Select a file:[/bold]\n")
-    # Local files, then the (fresh-each-time) demo, then Quit.
-    item_values: list[Path | None] = [
-        *found,
+def _home_entries(found: list[Path]) -> list[Path]:
+    """The first menu's rows: the folder itself (when it holds RDF files), the demo, an endpoint, Quit."""
+    folder = [_constants._FOLDER_SENTINEL] if found else []
+    return [
+        *folder,
         _constants._DEMO_SENTINEL,
         _constants._ENDPOINT_SENTINEL,
         _constants._QUIT_SENTINEL,
     ]
+
+
+def _select_home_file(found: list[Path]) -> Path | None:
+    """Step 1 of the home menu: what to open. The folder is one entry — every RDF file under it opens together,
+    all editable — beside a 'Load demo' entry and an endpoint. Returns ``_constants._FOLDER_SENTINEL``,
+    ``_constants._DEMO_SENTINEL``, ``_constants._ENDPOINT_SENTINEL``, or ``None`` on Quit / Ctrl+C.
+    """
+    import sys
+
+    console.print(f"[bold]Open:[/bold]  {len(found)} RDF file(s) under {Path.cwd().name}/\n")
+    item_values: list[Path | None] = list(_home_entries(found))
 
     if sys.stdin.isatty() and sys.stdout.isatty():
         try:
@@ -274,32 +278,31 @@ def _select_home_file(found: list[Path]) -> Path | None:
     return _select_home_file_numeric(found)
 
 
+_HOME_ENTRY_LABELS: dict[Path, str] = {
+    _constants._FOLDER_SENTINEL: "[bold cyan]📁 Open this folder (every RDF file under it)[/bold cyan]",
+    _constants._DEMO_SENTINEL: "[green]🎒 Load demo ontology / taxonomy[/green]",
+    _constants._ENDPOINT_SENTINEL: "[green]🌐 Open a SPARQL endpoint (read-only)[/green]",
+    _constants._QUIT_SENTINEL: "[red]✕  Quit[/red]",
+}
+
+
 def _select_home_file_numeric(found: list[Path]) -> Path | None:
     """Numbered-prompt fallback for :func:`_select_home_file` when no arrow-key TTY is
-    available. Files 1..n, then the demo, then Quit; a non-numeric reply picks the default
-    (first file, or the demo when the folder is empty)."""
-    for i, f in enumerate(found, 1):
-        console.print(f"{_LIT_CYAN_OPEN}{i}{_LIT_CYAN_CLOSE}{f.name}")
-    demo_idx, endpoint_idx, quit_idx = len(found) + 1, len(found) + 2, len(found) + 3
-    console.print(
-        f"{_LIT_CYAN_OPEN}{demo_idx}[/cyan]  [green]🎒 Load demo ontology / taxonomy[/green]"
-    )
-    console.print(
-        f"{_LIT_CYAN_OPEN}{endpoint_idx}[/cyan]  [green]🌐 Open a SPARQL endpoint (read-only)[/green]"
-    )
-    console.print(f"{_LIT_CYAN_OPEN}{quit_idx}[/cyan]  [red]✕  Quit[/red]")
-    choice = ask.text(f"Select (1–{quit_idx})", default=str(demo_idx if not found else 1))
+    available. A non-numeric reply picks the default (the folder, or the demo when it holds no RDF file)."""
+    entries = _home_entries(found)
+    for i, entry in enumerate(entries, 1):
+        console.print(f"{_LIT_CYAN_OPEN}{i}{_LIT_CYAN_CLOSE}{_HOME_ENTRY_LABELS[entry]}")
+    choice = ask.text(f"Select (1–{len(entries)})", default="1")
     try:
-        idx = int(choice.strip()) - 1
-    except ValueError:
-        return _constants._DEMO_SENTINEL if not found else found[0]
-    if idx == quit_idx - 1:
-        return None  # Quit
-    if idx == demo_idx - 1:
-        return _constants._DEMO_SENTINEL
-    if idx == endpoint_idx - 1:
-        return _constants._ENDPOINT_SENTINEL
-    return found[idx] if 0 <= idx < len(found) else _constants._DEMO_SENTINEL
+        picked = entries[int(choice.strip()) - 1]
+    except (ValueError, IndexError):
+        picked = entries[0]
+    return None if picked == _constants._QUIT_SENTINEL else picked
+
+
+def home_label(selected: Path) -> str:
+    """What the menus call *selected*: the folder's name for the folder entry, else the file's."""
+    return f"{Path.cwd().name}/" if selected == _constants._FOLDER_SENTINEL else selected.name
 
 
 def _home_actions() -> list[tuple[object, str]]:
@@ -339,7 +342,7 @@ def _home_actions() -> list[tuple[object, str]]:
 
 def _home_menu_fallback(selected: Path, actions: list[tuple[object, str]]) -> object:
     """Non-TTY action menu: a plain numbered prompt. Returns the chosen action sentinel."""
-    console.print(f"  [green]✓[/green]  [bold]{selected.name}[/bold]\n")
+    console.print(f"  [green]✓[/green]  [bold]{home_label(selected)}[/bold]\n")
     for i, (_s, label) in enumerate(actions, 1):
         console.print(f"{_LIT_CYAN_OPEN}{i}{_LIT_CYAN_CLOSE}{label}")
     console.print()
@@ -367,7 +370,7 @@ def _render_arrow_menu(
     if not first:
         sys.stdout.write(f"\033[{len(actions) + 3}A")
     sys.stdout.write(
-        f"{_app._CLEAR_LINE}  {green}✓{reset}  {bold}{selected.name}{reset}\r\n{_app._CLEAR_LINE}\r\n"
+        f"{_app._CLEAR_LINE}  {green}✓{reset}  {bold}{home_label(selected)}{reset}\r\n{_app._CLEAR_LINE}\r\n"
     )
     for index, (sentinel, label) in enumerate(actions):
         color = _constants._MENU_COLOURS.get(sentinel, cyan)
@@ -514,15 +517,3 @@ def _load_workspace(
     workspace = TaxonomyWorkspace.from_files(files, FileRepository())
     _resolve_broken_mappings_at_load(workspace, all_found)
     return workspace
-
-
-def ask_include_subfolders(below: list[Path]) -> bool:
-    """Ask whether to offer *below*, the RDF files one level down. No by default."""
-    folders = sorted({path.parent.name for path in below})
-    names = ", ".join(f"{name}/" for name in folders)
-    noun = "subfolder" if len(folders) == 1 else "subfolders"
-    console.print(f"\n  Found {len(below)} RDF file(s) in {len(folders)} {noun} ({names}).")
-    try:
-        return ask.confirm("  Include them?", default=False)
-    except (KeyboardInterrupt, EOFError):
-        return False

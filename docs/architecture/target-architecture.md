@@ -339,8 +339,8 @@ through `mount` into the page host that `graph-http` implements):
 ```python
 # sketch: owned by graph-api, implemented by each viz-* brick
 class VizTool(Protocol):
-    contract_version: int                         # 1; the kit refuses a tool built for another one
-    descriptor: ViewDescriptor                    # name, label, description, parameters (JSON Schema), accepts
+    contract_version: int  # 1; the kit refuses a tool built for another one
+    descriptor: ViewDescriptor  # name, label, description, parameters (JSON Schema), accepts
 
     # driven role: the core asks the catalog
     def offer(self, profile: ResultProfile) -> ViewOffer | None:
@@ -450,8 +450,9 @@ the right-hand column; turning it on is a setting.
 ```python
 from ster_viz_kit.testing import VizToolConformance
 
+
 class TestCharts(VizToolConformance):
-    tool = "charts"            # its entry-point name
+    tool = "charts"  # its entry-point name
 ```
 
 | # | Check | What it proves |

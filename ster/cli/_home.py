@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -10,6 +11,7 @@ import typer
 from .. import ask, paths
 from ..display import console
 from ..project import Project, _git_root
+from ..rdf_files import rdf_files_under
 from . import (
     _app,
     _constants,
@@ -20,7 +22,6 @@ from . import (
     _viewer,
     _workspace_ui,
 )
-from ._discovery import discover_rdf_files, subfolder_rdf_files
 from ._exit import ExitCode
 
 
@@ -48,6 +49,7 @@ def _is_path_like(arg: str) -> bool:
 # then start as usual, so both are asked afresh. Handled here rather than by
 # Typer because it applies to every way of starting ster, bare launch included.
 ASK_AGAIN: Final = "--ask-again"
+_CONTINUE: Final = "continue"  # a home action finished: show the menu again
 
 
 def _take_flag(flag: str) -> bool:
@@ -160,30 +162,8 @@ def _run_command(args: list[str]) -> None:
 
 
 def _found_taxonomy_files() -> list[Path]:
-    """Every taxonomy file in the current folder, and one level down if agreed."""
-    root = Path.cwd()
-    return discover_rdf_files(root, include_subfolders=_include_subfolders(root))
-
-
-def _include_subfolders(root: Path) -> bool:
-    """Whether to offer files one level down — asked once per project, then remembered.
-
-    No question when no subfolder holds an RDF file, and none without a
-    terminal: an answer nobody gave is not saved, so it is asked for real later.
-    """
-    import sys  # noqa: PLC0415
-
-    below = subfolder_rdf_files(root)
-    if not below:
-        return False
-    project = Project.load(root) or Project(root=_git_root(root) or root)
-    if project.include_subfolders is not None:
-        return project.include_subfolders
-    if not sys.stdin.isatty():
-        return False
-    project.include_subfolders = _workspace_ui.ask_include_subfolders(below)
-    _workspace_ui._save_quietly(project)
-    return project.include_subfolders
+    """Every RDF file under the current folder, at any depth: opening a folder opens all of them."""
+    return rdf_files_under(Path.cwd())
 
 
 def _print_home_intro() -> None:
@@ -207,14 +187,10 @@ def _open_selected_in_viewer(
 ) -> None:
     """Persist the project, validate the workspace, then open the primary file in the viewer."""
     git_root = _git_root(Path.cwd()) or Path.cwd()
-    # Rebuilt for the new file list, but carrying what the user already answered:
-    # a fresh Project here would forget the subfolder answer and every context.
-    updated_project = Project(
-        root=git_root,
-        files=[],
-        lang=project.lang if project else "en",
-        include_subfolders=project.include_subfolders if project else None,
-        context=dict(project.context) if project else {},
+    # Rebuilt for the new file list, but carrying everything the user already answered
+    # (language, metamodel, locks, remembered context): a fresh Project would forget it all.
+    updated_project = (
+        replace(project, root=git_root, files=[]) if project else Project(root=git_root)
     )
     for f in selected:
         updated_project.add_file(f)
@@ -225,7 +201,7 @@ def _open_selected_in_viewer(
     try:
         _workspace_ui._load_workspace(selected, found)  # raises on broken mappings
     except Exception as exc:
-        _app.err.print(f"[red]Failed to load workspace: {exc}[/red]")
+        _report_error("Failed to load workspace", exc)
         return
     primary = selected[0]
     _file_picker._save_session(primary)
@@ -236,7 +212,21 @@ def _open_selected_in_viewer(
     try:
         _viewer._open_viewer(primary, lang=updated_project.lang, context=context)
     except Exception as exc:
-        _app.err.print(f"[red]Viewer error: {exc}[/red]")
+        _report_error("Viewer error", exc)
+
+
+def _report_error(what: str, exc: Exception) -> None:
+    """Say, in red on stderr, what failed and why."""
+    _app.err.print(f"[red]{what}: {exc}[/red]")
+
+
+def _open_folder_in_viewer(project: Project | None) -> None:
+    """Open the editor on the folder: it lists every RDF file, asks for the metamodel file the first time,
+    and opens them together, all editable."""
+    try:
+        _viewer._open_viewer_choosing(project.lang if project else "en")
+    except Exception as exc:
+        _report_error("Viewer error", exc)
 
 
 def _home_obtain_action(
@@ -251,7 +241,9 @@ def _home_obtain_action(
     if pending_open is not None:  # ster PATH/file.ttl → open that file directly
         return pending_open, [pending_open]
     _print_home_intro()
-    if selected_file is None or selected_file not in found:
+    if selected_file is None or not (
+        selected_file == _constants._FOLDER_SENTINEL or selected_file in found
+    ):
         choice = _workspace_ui._select_home_file(found)
         if choice is None:  # Quit / cancel
             return None, _constants._QUIT_SENTINEL
@@ -261,9 +253,9 @@ def _home_obtain_action(
         if choice == _constants._DEMO_SENTINEL:  # a fresh demo, opened directly
             demo = _query_launcher._load_demo_into_cwd()
             return demo, [demo]
-        # A freshly picked file opens straight in the viewer — no action menu in
-        # between. The menu (SPARQL / graph / import / change file) is shown
-        # only after the viewer closes, on the next loop turn for the same file.
+        # The folder opens straight in the viewer — no action menu in between. The menu
+        # (graph / agent / history / change) is shown only after the viewer closes, on the
+        # next loop turn for the same folder.
         return choice, [choice]
     return selected_file, _workspace_ui._home_action_menu(selected_file)
 
@@ -280,13 +272,18 @@ def _home_perform(
     if action is _constants._CHANGE_FILE_SENTINEL:  # go back to file selection
         return "change"
     assert selected_file is not None  # set before any menu is shown
+    folder = selected_file == _constants._FOLDER_SENTINEL
     if _query_launcher._dispatch_menu_action(
-        action, [selected_file]
-    ):  # actions act on the chosen file
-        return "continue"
-    selected = action if isinstance(action, list) else [selected_file]
-    _open_selected_in_viewer(selected, found, project)
-    return "continue"
+        action, found if folder else [selected_file]
+    ):  # actions act on the whole folder, or the one file named at launch
+        return _CONTINUE
+    if folder:
+        _open_folder_in_viewer(project)
+    else:
+        _open_selected_in_viewer(
+            action if isinstance(action, list) else [selected_file], found, project
+        )
+    return _CONTINUE
 
 
 def _home_screen(initial_file: Path | None = None) -> None:

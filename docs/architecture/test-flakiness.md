@@ -73,7 +73,7 @@ Both `scan_on_open` failures were:
 ```python
 shown = await settle(pilot, lambda: isinstance(app.screen, ProblemsModal))
 assert shown
-assert len(app.screen.query(ProblemRow)) == 1     # assert 0 == 1
+assert len(app.screen.query(ProblemRow)) == 1  # assert 0 == 1
 ```
 
 Textual swaps the screen, then mounts its children on a later turn. The wait

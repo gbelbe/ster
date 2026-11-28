@@ -20,6 +20,7 @@ _FILE_OPTION_HINT = "Pass --file <path>."
 _LIT_CYAN: Final = "  [cyan]"
 
 
+from ..rdf_files import rdf_files_under
 from . import _app, _constants, _rdfxml, _state
 from ._discovery import discover_rdf_files, shown
 from ._tty_input import _read_after_escape
@@ -53,9 +54,7 @@ def _save_session(path: Path) -> None:
 def nothing_to_open() -> bool:
     """True when :func:`_resolve_file` would find no file: none named, remembered or in this folder."""
     return (
-        _state.session_file is None
-        and _load_session() is None
-        and not discover_rdf_files(Path.cwd())
+        _state.session_file is None and _load_session() is None and not rdf_files_under(Path.cwd())
     )
 
 
@@ -273,6 +272,9 @@ def _picker_item_label(
     if val == _constants._QUIT_SENTINEL:
         plain = "✕  Quit"
         coloured = f"{_app._ANSI_RED}{plain}{R}"
+    elif val == _constants._FOLDER_SENTINEL:
+        plain = "📁 Open this folder (every RDF file under it)"
+        coloured = f"{BCY}{plain}{R}"
     elif val == _constants._DEMO_SENTINEL:
         plain = "🎒 Load demo ontology / taxonomy"
         coloured = f"{GR}{plain}{R}"

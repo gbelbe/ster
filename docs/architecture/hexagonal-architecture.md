@@ -176,16 +176,23 @@ have a contract against the other). They meet only at the root and at the `Edito
 `ster.compose.wire()` is the module that names the concrete adapters for the editor and the command line (the web app has a second wiring point, see [section 11](#11-where-it-is-not-yet-clean)):
 
 ```python
-install_ports(Ports(
-    repository=FileRepository(),    graphs=StoreGraphs(),
-    view_catalog=ApiViews(server),  viewer_server=server,
-    file_activity=GitActivity(),    lint=SemanticLint(),
-    agent=TalkToGraph(),            sparql=GraphQueryRunner(),
-    lint_screens=SemanticLintScreens(), trace_screens=QueryTraceScreens(),
-))
+install_ports(
+    Ports(
+        repository=FileRepository(),
+        graphs=StoreGraphs(),
+        view_catalog=ApiViews(server),
+        viewer_server=server,
+        file_activity=GitActivity(),
+        lint=SemanticLint(),
+        agent=TalkToGraph(),
+        sparql=GraphQueryRunner(),
+        lint_screens=SemanticLintScreens(),
+        trace_screens=QueryTraceScreens(),
+    )
+)
 install_editor(TuiEditor())
 if web_app:
-    install_server_app(load_server_app)   # the web app is imported only when a server starts
+    install_server_app(load_server_app)  # the web app is imported only when a server starts
 ```
 
 Three habits keep the root honest:

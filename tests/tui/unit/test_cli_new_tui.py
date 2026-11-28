@@ -23,6 +23,7 @@ from ster.cli import (
     _select_home_file,
     app,
 )
+from ster.cli._constants import _DEMO_SENTINEL, _ENDPOINT_SENTINEL, _FOLDER_SENTINEL
 
 pytestmark = pytest.mark.tui  # noqa: V107
 PICKS_BEFORE_QUIT = 2
@@ -327,28 +328,34 @@ def test_action_menu_selects_connect_mcp(tmp_path, monkeypatch):
         assert _home_action_menu(f) == _MCP_SENTINEL
 
 
-def test_select_home_file_single_file_still_shows_the_picker(tmp_path, monkeypatch):
-    """The picker always shows (so the demo is reachable); picking file 1 returns it."""
-    _no_tty(monkeypatch)
-    f = tmp_path / "only.ttl"
-    with patch("ster.cli.Prompt.ask", return_value="1"):
-        assert _select_home_file([f]) == f
-
-
-def test_select_home_file_picks_from_multiple(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("1", _FOLDER_SENTINEL),  # the folder is one entry, however many files it holds
+        ("2", _DEMO_SENTINEL),
+        ("3", _ENDPOINT_SENTINEL),
+        ("4", None),  # Quit
+        ("abc", _FOLDER_SENTINEL),  # not a number: the first entry
+        ("9", _FOLDER_SENTINEL),  # out of range: the first entry
+    ],
+)
+def test_select_home_file_offers_the_folder_not_its_files(tmp_path, monkeypatch, answer, expected):
     _no_tty(monkeypatch)
     files = [tmp_path / "a.ttl", tmp_path / "b.ttl", tmp_path / "c.ttl"]
-    with patch("ster.cli.Prompt.ask", return_value="2"):  # pick the 2nd file
-        assert _select_home_file(files) == files[1]
+    with patch("ster.cli.Prompt.ask", return_value=answer):
+        assert _select_home_file(files) == expected
 
 
-def test_select_home_file_quit_returns_none(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [("1", _DEMO_SENTINEL), ("2", _ENDPOINT_SENTINEL), ("3", None), ("abc", _DEMO_SENTINEL)],
+)
+def test_select_home_file_of_an_empty_folder_offers_no_folder(
+    tmp_path, monkeypatch, answer, expected
+):
     _no_tty(monkeypatch)
-    files = [tmp_path / "a.ttl", tmp_path / "b.ttl"]
-    with patch(
-        "ster.cli.Prompt.ask", return_value="5"
-    ):  # 5 = Quit (2 files, then demo at 3, endpoint at 4)
-        assert _select_home_file(files) is None
+    with patch("ster.cli.Prompt.ask", return_value=answer):
+        assert _select_home_file([]) == expected
 
 
 def test_show_command_opens_the_new_tui():
@@ -548,13 +555,6 @@ def test_open_selected_in_viewer_reports_a_workspace_error(tmp_path, monkeypatch
     ):
         _open_selected_in_viewer([src], [src], None)
     open_viewer.assert_not_called()  # a workspace error aborts before opening the viewer
-
-
-def test_select_home_file_non_numeric_defaults_to_first(tmp_path, monkeypatch):
-    _no_tty(monkeypatch)
-    files = [tmp_path / "a.ttl", tmp_path / "b.ttl"]
-    with patch("ster.cli.Prompt.ask", return_value="abc"):  # ValueError → default to first
-        assert _select_home_file(files) == files[0]
 
 
 def test_action_menu_non_numeric_defaults_to_open(tmp_path, monkeypatch):

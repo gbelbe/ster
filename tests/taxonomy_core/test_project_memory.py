@@ -26,17 +26,6 @@ def _reload(tmp_path) -> Project:
     return loaded
 
 
-def test_the_subfolder_answer_is_unset_until_given(tmp_path) -> None:
-    assert _project(tmp_path).include_subfolders is None
-
-
-def test_the_subfolder_answer_survives_a_reload(tmp_path) -> None:
-    project = _project(tmp_path)
-    project.include_subfolders = True
-    project.save()
-    assert _reload(tmp_path).include_subfolders is True
-
-
 def test_the_context_chosen_for_a_file_survives_a_reload(tmp_path) -> None:
     editable, context = tmp_path / GEAR_TTL, tmp_path / "vocab" / LABELS_TTL
     context.parent.mkdir()
@@ -80,7 +69,7 @@ def test_an_older_project_file_without_these_keys_still_loads(tmp_path) -> None:
     (tmp_path / STER_DIR).mkdir()
     (tmp_path / STER_DIR / "project.json").write_text('{"files": [], "lang": "fr"}')
     loaded = _reload(tmp_path)
-    assert (loaded.lang, loaded.include_subfolders, loaded.context) == ("fr", None, {})
+    assert (loaded.lang, loaded.context) == ("fr", {})
 
 
 # ── the metamodel file and the locked files, kept for the project ─────────────

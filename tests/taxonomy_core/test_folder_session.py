@@ -29,20 +29,16 @@ def test_a_folder_holds_its_rdf_files_by_name_and_nothing_else(tmp_path) -> None
     assert [p.name for p in discover_rdf_files(folder)] == ["a.ttl", "b.ttl", "c.JSONLD"]
 
 
-def test_subfolders_are_looked_in_only_when_asked_and_one_level_deep(tmp_path) -> None:
+def test_a_folders_own_listing_leaves_its_subfolders_out(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", "vocab/v.ttl", "vocab/deeper/w.ttl")
 
     assert [p.name for p in discover_rdf_files(folder)] == ["a.ttl"]
-    assert [p.name for p in discover_rdf_files(folder, include_subfolders=True)] == [
-        "a.ttl",
-        "v.ttl",
-    ]
 
 
 def test_hidden_and_tooling_folders_are_never_looked_in(tmp_path) -> None:
     folder = _folder(tmp_path, "a.ttl", ".git/x.ttl", "node_modules/y.ttl")
 
-    assert [p.name for p in discover_rdf_files(folder, include_subfolders=True)] == ["a.ttl"]
+    assert [p.name for p in rdf_files_under(folder)] == ["a.ttl"]
 
 
 def test_every_level_of_a_folder_is_looked_in_and_files_are_listed_by_path(tmp_path) -> None:
