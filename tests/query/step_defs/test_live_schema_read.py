@@ -12,7 +12,7 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.support.live_schema_parts import BRIEF_BUDGET, MOMENT, _serve
+from tests.support.live_schema_parts import MOMENT, _serve, a_budget_only_the_hanging_part_can_spend
 
 scenarios("../../features/mcp/live_schema_read.feature")
 
@@ -48,7 +48,7 @@ def holding(ctx: dict[str, Any]) -> None:
 
 @given("an endpoint whose object property question never answers in time")  # noqa: V103
 def object_properties_hang(ctx: dict[str, Any]) -> None:
-    ctx["monkeypatch"].setattr(live_schema, "SCHEMA_BUDGET_S", BRIEF_BUDGET)
+    a_budget_only_the_hanging_part_can_spend(ctx["monkeypatch"])
     _keep(ctx, _serve(slow_for=[str(OWL.ObjectProperty)]))
 
 

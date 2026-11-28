@@ -6,6 +6,7 @@ build/
 .venv/
 venv/
 .ci-passed
+.ci-logs/
 .pytest_cache/
 .coverage
 *.pickle

@@ -69,7 +69,7 @@ def test_the_quick_gate_uses_the_selector_and_can_be_told_not_to(needle: str) ->
 
 def test_the_full_gate_still_runs_every_test() -> None:
     text = CI.read_text()
-    full = text[text.index("else\n  uv run pytest tests/ -q") :]
+    full = text[text.index("else\n  run_pytest tests/ -q") :]
 
-    assert full.startswith("else\n  uv run pytest tests/ -q --tb=short -n auto")
+    assert full.startswith("else\n  run_pytest tests/ -q --tb=short -n auto")
     assert "--cov=ster" in full.split("fi\n", 1)[0]

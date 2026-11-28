@@ -235,6 +235,17 @@ ok "pip-audit"
 #             thread-safety flake that previously blocked xdist is fixed.
 #   --fast  → skip coverage entirely (tracing ~doubles runtime); the full gate
 #             keeps it for the diff-cover patch-coverage check.
+# Every test run keeps its own output in .ci-logs/ (the last ten), so a test that fails once and passes
+# again can still be read afterwards: its traceback is what says whether it raced a clock or a port.
+run_pytest() {
+  local log
+  mkdir -p .ci-logs
+  log=".ci-logs/pytest-$(date +%Y%m%d-%H%M%S).log"
+  uv run pytest "$@" 2>&1 | tee "$log"
+  local old
+  for old in $(ls -1t .ci-logs/pytest-*.log | tail -n +11); do rm -f "$old"; done
+}
+
 step "Tests (current Python $(uv run python --version | awk '{print $2}'))"
 if [[ $FAST -eq 1 ]]; then
   PYTEST_TARGETS=(tests/)
@@ -249,11 +260,11 @@ if [[ $FAST -eq 1 ]]; then
     if [[ "${PYTEST_TARGETS[0]}" != "tests/" ]]; then
       echo "the import graph selects ${#PYTEST_TARGETS[@]} test files for this change (--all-tests runs every one)"
     fi
-    uv run pytest "${PYTEST_TARGETS[@]}" -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"}
+    run_pytest "${PYTEST_TARGETS[@]}" -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"}
     ok "pytest (fast, no coverage)"
   fi
 else
-  uv run pytest tests/ -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"} \
+  run_pytest tests/ -q --tb=short -n auto ${MARKER_ARGS[@]+"${MARKER_ARGS[@]}"} \
     --cov=ster --cov-report=term-missing --cov-report=xml
   ok "pytest"
 fi

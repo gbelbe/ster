@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from types import SimpleNamespace
 
 from rdflib.namespace import OWL, RDF
 
@@ -19,6 +20,18 @@ MOMENT = 0.1  # "takes a moment": long enough for questions to overlap, no longe
 
 
 BRIEF_BUDGET = 1.0
+
+
+def a_budget_only_the_hanging_part_can_spend(monkeypatch) -> None:  # noqa: ANN001
+    """Give the schema read a brief budget that a loaded machine cannot make the other parts lose.
+
+    The budget is shared by every part and counted on the clock: left running, the seven parts that do answer race
+    it, and a busy machine loses. Frozen, each part has the whole budget to itself, so only the one that hangs
+    runs out of it."""
+    from ster import live_schema  # noqa: PLC0415
+
+    monkeypatch.setattr(live_schema, "SCHEMA_BUDGET_S", BRIEF_BUDGET)
+    monkeypatch.setattr(live_schema, "time", SimpleNamespace(monotonic=lambda: 0.0))
 
 
 def _kind_of(query: str) -> str:

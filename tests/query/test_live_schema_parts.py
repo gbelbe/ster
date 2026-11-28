@@ -11,7 +11,7 @@ from ster import live_schema
 from ster import sparql_endpoint as ep
 from ster.sparql_endpoint import EndpointSource
 from tests.support.fake_endpoint import FakeEndpoint
-from tests.support.live_schema_parts import BRIEF_BUDGET, MOMENT, _serve
+from tests.support.live_schema_parts import MOMENT, _serve, a_budget_only_the_hanging_part_can_spend
 from tests.support.live_session import SCHEMA_TTL
 
 BLANK_NODES_KEPT_APART = 2  # one per document merged
@@ -51,7 +51,7 @@ def test_no_more_parts_are_in_flight_than_the_workers_allow(served):
 
 
 def test_a_part_that_never_answers_in_time_leaves_the_others_in_the_model(served, monkeypatch):
-    monkeypatch.setattr(live_schema, "SCHEMA_BUDGET_S", BRIEF_BUDGET)
+    a_budget_only_the_hanging_part_can_spend(monkeypatch)
     server = served(slow_for=[str(OWL.ObjectProperty)])
 
     snapshot = ep.load(_live(server.url))
@@ -62,7 +62,7 @@ def test_a_part_that_never_answers_in_time_leaves_the_others_in_the_model(served
 
 
 def test_the_missing_parts_are_named_in_the_note(served, monkeypatch):
-    monkeypatch.setattr(live_schema, "SCHEMA_BUDGET_S", BRIEF_BUDGET)
+    a_budget_only_the_hanging_part_can_spend(monkeypatch)
     server = served(slow_for=[str(OWL.ObjectProperty)])
 
     snapshot = ep.load(_live(server.url))
