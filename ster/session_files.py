@@ -187,9 +187,15 @@ def opening_folder(
     by name is read first. That file is always editable. None when the folder holds no RDF file.
     """
     found = rdf_files_under(folder)
-    if not found:
-        return None
-    first = metamodel if metamodel in found else found[0]
+    return opening_files(found, metamodel=metamodel, locked=locked) if found else None
+
+
+def opening_files(
+    found: Sequence[Path], *, metamodel: Path | None = None, locked: Sequence[Path] = ()
+) -> SessionFiles:
+    """*found*, which holds at least one file, as one session: the *metamodel* (or the first) read first, the
+    rest beside it, all editable except those *locked*."""
+    first = metamodel if metamodel is not None and metamodel in found else found[0]
     context = tuple(path for path in found if path != first)
     locked_here = {path.resolve() for path in locked}
     return SessionFiles(
@@ -208,4 +214,22 @@ def opening_remembered_folder(folder: Path) -> SessionFiles | None:
         return opening_folder(folder)
     return opening_folder(
         folder, metamodel=project.remembered_metamodel(), locked=project.remembered_locked()
+    )
+
+
+def opening_these(files: Sequence[Path]) -> SessionFiles | None:
+    """The session the home menu's actions run on, from the files it lists; None when it lists none.
+
+    One file is opened as it was last time (the context chosen beside it); several are one graph, as a folder
+    is, with the project's metamodel read first and its locked files read-only.
+    """
+    if not files:
+        return None
+    if len(files) == 1:
+        return recalled(files[0])
+    project = Project.load(files[0].parent)
+    if project is None:
+        return opening_files(files)
+    return opening_files(
+        files, metamodel=project.remembered_metamodel(), locked=project.remembered_locked()
     )

@@ -269,27 +269,11 @@ def test_load_safe_returns_none_on_missing_file(tmp_path):
     assert result is None
 
 
-def test_graph_viz_file_prompt_can_be_cancelled(tmp_path):
-    from ster.cli import _run_graph_viz_interactive
-
-    files = [tmp_path / "one.ttl", tmp_path / "two.ttl"]
-    with patch("ster.cli.Prompt.ask", side_effect=EOFError):
-        _run_graph_viz_interactive(files)
-
-
 def test_graph_viz_no_files_prints_error():
     from ster.cli import _run_graph_viz_interactive
 
     with patch("ster.cli._export.console"):
         _run_graph_viz_interactive([])  # should return without raising
-
-
-def test_graph_viz_invalid_choice_prints_error(tmp_path):
-    from ster.cli import _run_graph_viz_interactive
-
-    files = [tmp_path / "one.ttl", tmp_path / "two.ttl"]
-    with patch("rich.prompt.Prompt.ask", return_value="not-a-number"):
-        _run_graph_viz_interactive(files)  # should return without raising
 
 
 def test_graph_viz_single_file_opens_directly(tmp_ttl):
@@ -314,7 +298,7 @@ def test_graph_viz_reports_error_from_viz_backend(tmp_ttl):
         _run_graph_viz_interactive([tmp_ttl])  # should not raise
 
 
-def test_graph_viz_multi_file_numeric_selection(tmp_path, tmp_ttl):
+def test_graph_viz_of_several_files_opens_them_as_one_graph(tmp_path, tmp_ttl):
     from ster.cli import _run_graph_viz_interactive
 
     second = tmp_path / "second.ttl"
@@ -323,12 +307,12 @@ def test_graph_viz_multi_file_numeric_selection(tmp_path, tmp_ttl):
         patch("ster.viz_vowl.open_in_browser", return_value="http://127.0.0.1:8765/vowl") as opener,
         patch("ster.viz_vowl.is_live_server", return_value=True),
         patch("ster.cli._export._free_graph_port"),
-        patch("rich.prompt.Prompt.ask", return_value="2"),
     ):
         _run_graph_viz_interactive([tmp_ttl, second])
     opener.assert_called_once()
-    called_file = opener.call_args[0][1]
-    assert called_file == second
+    taxonomy, called_file = opener.call_args[0]
+    assert called_file == tmp_ttl  # the first file is read first
+    assert taxonomy.context_files == [second]  # the others are in the graph beside it
 
 
 def test_load_warns_on_format_mismatch(tmp_path, monkeypatch):

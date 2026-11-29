@@ -6,9 +6,9 @@ import re
 from pathlib import Path
 from typing import Final
 
-from .. import ask
 from ..display import console
 from ..model import Taxonomy
+from ..session_files import opening_these
 
 _LIT_GREEN: Final = "  [green]✓[/green]  "
 _LIT_BOLD: Final = "[/bold]…"
@@ -67,38 +67,15 @@ def _collect_reachable(taxonomy: Taxonomy, uri: str, visited: set[str]) -> None:
 
 
 def _run_graph_viz_interactive(files: list[Path]) -> None:
-    """Open the graph visualisation for a chosen file."""
+    """Open the graph visualisation of the files the menu lists, as one graph."""
     from .. import viz_vowl as _viz
 
-    if not files:
+    session = opening_these(files)
+    if session is None:
         _app.err.print("[red]No taxonomy files found.[/red]")
         return
-
-    # Pick the file to visualise
-    taxonomy_file: Path
-    if len(files) == 1:
-        taxonomy_file = files[0]
-    else:
-        console.print()
-        for i, f in enumerate(files, 1):
-            console.print(f"  [cyan]{i:>2}[/cyan]  {f.name}")
-        console.print()
-        try:
-            choice = ask.text(
-                "File to visualise",
-                default="1",
-            )
-        except (KeyboardInterrupt, EOFError):
-            console.print(_app._CANCELLED_MESSAGE)
-            return
-        try:
-            idx = int(choice.strip()) - 1
-            taxonomy_file = files[idx]
-        except (ValueError, IndexError):
-            _app.err.print("[red]Invalid choice.[/red]")
-            return
-
-    taxonomy = _taxonomy_io._load_safe(taxonomy_file)
+    taxonomy_file = session.main
+    taxonomy = _taxonomy_io._load_safe(taxonomy_file, session)
     if taxonomy is None:
         return
     console.print(f"\n[dim]Opening graph for[/dim] [bold]{taxonomy_file.name}{_LIT_BOLD}")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..session_files import opening_these
 from . import _app
 
 
@@ -14,13 +15,14 @@ def _run_agent_page_interactive(files: list[Path]) -> None:  # pragma: no cover 
     from ..plugins import talk_to_graph
     from . import _publish
 
-    if not files:
+    session = opening_these(files)
+    if session is None:
         _app.err.print("[red]No taxonomy files found.[/red]")
         return
-    if not _publish._reuse_or_start_server(files[0]):
+    if not _publish._reuse_or_start_server(session):
         return
     url, port = load_server_config()
-    address, why = talk_to_graph.page_url(files[0], url, port)
+    address, why = talk_to_graph.page_url(session.main, url, port)
     if address is None:
         _app.err.print(f"[red]{why}[/red]")
         return

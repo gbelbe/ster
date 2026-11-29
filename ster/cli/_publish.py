@@ -9,6 +9,7 @@ from typing import Final
 
 from .. import ask
 from ..display import console
+from ..session_files import SessionFiles, opening_these
 from . import _app
 
 
@@ -143,8 +144,10 @@ def _resolve_port_conflict(
     return _START_FRESH
 
 
-def _reuse_or_start_server(taxonomy_file: Path) -> str | None:  # pragma: no cover - interactive tty
-    """The running server's base URL for *taxonomy_file*, starting one if needed.
+def _reuse_or_start_server(
+    session: SessionFiles,
+) -> str | None:  # pragma: no cover - interactive tty
+    """The running server's base URL for *session*'s files, starting one if needed.
 
     Ster's own server is idempotent in-process — a second ``ensure_published_server``
     call just republishes onto it. But a *separate* ster process — an earlier
@@ -154,16 +157,16 @@ def _reuse_or_start_server(taxonomy_file: Path) -> str | None:  # pragma: no cov
     perfectly good MCP endpoint was sitting right there.
 
     Detect that case via :func:`_resolve_port_conflict`: a healthy server already
-    serving *taxonomy_file* is reused as-is (nothing to ask), one serving a
+    serving the session's first file is reused as-is (nothing to ask), one serving a
     different file is offered a restart, and anything else falls back to the
     same accurate reason :func:`ster.viz_vowl.unavailable_reason` gives the
     graph viewer.
     """
     from .. import store
     from ..api_server import is_running, load_server_config
-    from ..project import Project
     from ..viz_vowl import ensure_published_server
 
+    taxonomy_file = session.main
     url, port = load_server_config()
     host = url.split("://", 1)[-1]
     base_url = f"{url}:{port}"
@@ -173,22 +176,18 @@ def _reuse_or_start_server(taxonomy_file: Path) -> str | None:  # pragma: no cov
         if outcome is not _START_FRESH:
             return outcome  # type: ignore[return-value]  # a reused URL, or None (abandoned)
 
-    # An MCP agent queries the whole connected graph, same as the graph viewer —
-    # not just the one writable file. The other files a project already merges
-    # in read-only beside it (ster edit / ster serve -x, remembered per-project
-    # in .ster/project.json) come along here too, or SPARQL against an ontology
-    # or provenance file split out from the taxonomy would silently see nothing.
-    project = Project.load(Path.cwd())
-    context = project.remembered_context(taxonomy_file) if project else []
+    # An MCP agent queries the whole connected graph, same as the graph viewer: every file of the session,
+    # or SPARQL against an ontology or provenance file split out from the taxonomy would see nothing.
+    context = list(session.context)
     context_note = (
-        f" [dim](+ {', '.join(f.name for f in context)} as read-only context)[/dim]"
-        if context
-        else ""
+        f" [dim](+ {', '.join(f.name for f in context)} beside it)[/dim]" if context else ""
     )
     console.print(
         f"\n  Starting the ster server for [bold]{taxonomy_file.name}[/bold]{context_note}…"
     )
-    result = ensure_published_server(store.load(taxonomy_file, context=context), taxonomy_file)
+    result = ensure_published_server(
+        store.load(taxonomy_file, context=context, unlock=session.unlocked), taxonomy_file
+    )
     if not result:
         _report_unavailable(host, port)
     return result
@@ -197,18 +196,17 @@ def _reuse_or_start_server(taxonomy_file: Path) -> str | None:  # pragma: no cov
 def _run_mcp_connect_interactive(files: list[Path]) -> None:  # pragma: no cover - interactive tty
     """Start the live server if needed, then show and copy the MCP endpoint.
 
-    The action menu has already narrowed the session to one file — this
-    connects *that* file rather than asking again which one to use.
+    The menu lists the files of the session: they are connected as one graph.
     """
     from ..clipboard import copy_to_system_clipboard
     from ..server_settings import load_token
 
-    if not files:
+    session = opening_these(files)
+    if session is None:
         _app.err.print("[red]No taxonomy files found.[/red]")
         return
-    taxonomy_file = files[0]
 
-    base_url = _reuse_or_start_server(taxonomy_file)
+    base_url = _reuse_or_start_server(session)
     if not base_url:
         return
 

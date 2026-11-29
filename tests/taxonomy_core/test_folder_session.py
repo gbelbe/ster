@@ -204,3 +204,62 @@ def test_a_remembered_folder_with_no_rdf_file_opens_nothing(tmp_path) -> None:
     from ster.session_files import opening_remembered_folder
 
     assert opening_remembered_folder(_folder(tmp_path, "notes.md")) is None
+
+
+# ── the files the home menu lists, as one session ─────────────────────────────
+
+
+def test_no_files_make_no_session() -> None:
+    from ster.session_files import opening_these
+
+    assert opening_these([]) is None
+
+
+def test_one_file_is_opened_as_it_was_last_time(tmp_path) -> None:
+    from ster.session_files import SessionFiles, opening_these, remember
+
+    folder = _folder(tmp_path, "a.ttl", "b.ttl", "c.ttl")
+    remember(SessionFiles(folder / "a.ttl", (folder / "b.ttl",), ()))
+
+    files = opening_these([folder / "a.ttl"])
+
+    assert files is not None
+    assert (files.main, files.context, files.unlocked) == (
+        folder / "a.ttl",
+        (folder / "b.ttl",),
+        (),
+    )
+
+
+def test_several_files_are_one_graph_all_editable_without_a_project(tmp_path) -> None:
+    from ster.session_files import opening_these
+
+    folder = _folder(tmp_path, "a.ttl", "b.ttl", "c.ttl")
+
+    files = opening_these([folder / "a.ttl", folder / "b.ttl", folder / "c.ttl"])
+
+    assert files is not None
+    assert (files.main, files.context, files.unlocked) == (
+        folder / "a.ttl",
+        (folder / "b.ttl", folder / "c.ttl"),
+        (folder / "b.ttl", folder / "c.ttl"),
+    )
+
+
+def test_several_files_follow_the_projects_metamodel_and_locks(tmp_path) -> None:
+    from ster.session_files import opening_these
+
+    folder = _folder(tmp_path, "a.ttl", "b.ttl", "c.ttl")
+    project = _project(folder)
+    project.remember_metamodel(folder / "c.ttl")
+    project.remember_locked([folder / "a.ttl"])
+    project.save()
+
+    files = opening_these([folder / "a.ttl", folder / "b.ttl", folder / "c.ttl"])
+
+    assert files is not None
+    assert (files.main, files.context, files.unlocked) == (
+        folder / "c.ttl",
+        (folder / "a.ttl", folder / "b.ttl"),
+        (folder / "b.ttl",),
+    )

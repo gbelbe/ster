@@ -151,3 +151,28 @@ def then_context(ctx):
     assert ctx[_RESULT].exit_code != 0
     assert "opens every RDF file under it" in _said(ctx)
     assert ctx[_CALLS] == []
+
+
+@when("the graph view is opened on the files of the folder")  # noqa: V103  # pytest-bdd reads it
+def when_graph(ctx, monkeypatch):
+    from unittest.mock import patch
+
+    from ster.cli import _run_graph_viz_interactive
+    from ster.rdf_files import rdf_files_under
+
+    drawn: list[Any] = []
+    with (
+        patch("ster.viz_vowl.open_in_browser", side_effect=lambda t, f, *_a: drawn.append((t, f))),
+        patch("ster.cli._export._free_graph_port", return_value=True),
+    ):
+        _run_graph_viz_interactive(rdf_files_under(ctx[_FOLDER]))
+    ctx["drawn"] = drawn
+
+
+@then(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse('the graph is drawn from "{main}" with {beside} beside it')
+)
+def then_drawn(ctx, main, beside):
+    ((taxonomy, file),) = ctx["drawn"]
+    assert file == ctx[_FOLDER] / main
+    assert taxonomy.context_files == [ctx[_FOLDER] / n for n in names_in(beside)]

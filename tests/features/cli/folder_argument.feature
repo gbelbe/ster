@@ -33,3 +33,12 @@ Feature: ster show and ster serve take a folder as well as a file
   Scenario: A folder already holds its context
     When ster serve is run on the folder with "parts.ttl" as context
     Then the command is refused saying a folder opens every file under it
+
+  Scenario: The graph view of a folder shows every file in it
+    When the graph view is opened on the files of the folder
+    Then the graph is drawn from "gear.ttl" with "parts.ttl" and "sub/places.ttl" beside it
+
+  Scenario: The graph view of a folder follows the project's metamodel
+    Given "parts.ttl" is the project's metamodel
+    When the graph view is opened on the files of the folder
+    Then the graph is drawn from "parts.ttl" with "gear.ttl" and "sub/places.ttl" beside it

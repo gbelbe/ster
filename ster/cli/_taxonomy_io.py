@@ -11,6 +11,7 @@ from .. import operations, store
 from ..display import console
 from ..exceptions import SkostaxError
 from ..model import Taxonomy
+from ..session_files import SessionFiles
 from ._exit import ExitCode
 
 _LIT_RED_CLOSE: Final = "[/red]"
@@ -22,8 +23,8 @@ from . import _app
 # ──────────────────────────── helpers ────────────────────────────────────────
 
 
-def _load_safe(path: Path) -> Taxonomy | None:
-    """Load *path*, printing errors and returning None on failure (never raises)."""
+def _load_safe(path: Path, session: SessionFiles | None = None) -> Taxonomy | None:
+    """Load *path* (with the files beside it in *session*), printing errors and returning None on failure."""
     mismatch = store.detect_format_mismatch(path)
     if mismatch:
         _, actual = mismatch
@@ -35,7 +36,9 @@ def _load_safe(path: Path) -> Taxonomy | None:
         )
     try:
         with console.status(f"Loading {path.name}…"):
-            return store.load(path)
+            if session is None:
+                return store.load(path)
+            return store.load(path, context=list(session.context), unlock=session.unlocked)
     except Exception as exc:
         _app.err.print(f"{_LIT_RED_OPEN}{store.format_parse_error(exc, path)}{_LIT_RED_CLOSE}")
         return None
