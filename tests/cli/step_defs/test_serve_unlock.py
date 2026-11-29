@@ -10,6 +10,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner
 
 from ster.session_files import SessionFiles, remember
+from tests.support.serve_recorder import names_in, record_serve_calls
 
 scenarios("../../features/cli/serve_unlock.feature")
 
@@ -18,25 +19,14 @@ _FOLDER, _CALLS, _RESULT = "folder", "calls", "result"
 
 @pytest.fixture
 def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    monkeypatch.setattr("ster.cli._serve._claim_serve_port", lambda *_a, **_k: None)
-    monkeypatch.setattr("ster.cli._serve._warn_about_other_servers", lambda: None)
+    calls = record_serve_calls(monkeypatch)
     monkeypatch.setattr("ster.cli._serve._require_explicit_context", lambda *_a: None)
-    calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(
-        "ster.api_server.serve", lambda file, **options: calls.append({"file": file, **options})
-    )
     return {_FOLDER: tmp_path, _CALLS: calls}
-
-
-def _names(quoted: str) -> list[str]:
-    return [
-        part.strip().strip('"') for part in quoted.replace(" and ", ", ").split(",") if part.strip()
-    ]
 
 
 @given(parsers.parse("a folder holding {names}"))  # noqa: V103  # pytest-bdd reads it
 def given_folder(ctx, names):
-    for name in _names(names):
+    for name in names_in(names):
         (ctx[_FOLDER] / name).write_text("@prefix : <https://example.org/o#> .\n", encoding="utf-8")
 
 

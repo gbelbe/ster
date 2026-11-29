@@ -10,7 +10,9 @@ import typer
 from .. import ask, graph_layout, operations, store
 from ..display import console, render_handle_list, render_tree
 from ..model import LabelType, Taxonomy
+from ..session_files import remember
 from ._exit import ExitCode
+from ._folder_arg import files_of_folder
 
 _LIT_FILE: Final = "--file"
 _LIT_LANG: Final = "--lang"
@@ -35,7 +37,8 @@ from . import (
 @_app.app.command("show")
 def cmd_show(  # noqa: PLR0913  # NOSONAR - every CLI option is a parameter; the signature is the interface
     file: Path | None = typer.Argument(  # NOSONAR - the signature is the CLI's option list
-        None, help="Taxonomy file (.ttl / .rdf / .jsonld / .trig). Auto-detected if omitted."
+        None,
+        help="Taxonomy file (.ttl / .rdf / .jsonld / .trig), or a folder opened whole. Auto-detected if omitted.",
     ),
     concept: str | None = typer.Option(
         None,
@@ -93,6 +96,9 @@ def cmd_show(  # noqa: PLR0913  # NOSONAR - every CLI option is a parameter; the
         return
     if _viewer.open_chooser_if_nothing_to_open(file, lang, print_only=handles or plain):
         return
+    if file is not None and file.is_dir():
+        _open_folder(file, context_files)
+        return
     taxonomy_file = _file_picker._resolve_file(file)
     # The interactive viewer diagnoses an unreadable file itself, in a modal that
     # can also apply the fix; only the printing paths need the text report.
@@ -112,6 +118,13 @@ def cmd_show(  # noqa: PLR0913  # NOSONAR - every CLI option is a parameter; the
     # No prompt on this path: `ster show file.ttl` names what it wants, so the
     # context is whatever --context-files gave and nothing else.
     _viewer._open_viewer(taxonomy_file, lang=lang, context=list(context_files or []))
+
+
+def _open_folder(folder: Path, context_files: list[Path] | None) -> None:
+    """``ster show FOLDER``: the editor on every RDF file under it, the first by name (or the metamodel) read first."""
+    files = files_of_folder(folder.resolve(), context_files)
+    remember(files, folder.resolve())
+    _viewer._open_viewer(files.main, context=list(files.context))
 
 
 def _show_endpoint(  # noqa: PLR0913  # the CLI's own options, passed through

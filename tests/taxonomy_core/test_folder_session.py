@@ -141,3 +141,66 @@ def test_files_in_subfolders_at_any_depth_are_open(tmp_path) -> None:
 
 def test_a_folder_with_no_rdf_file_opens_nothing(tmp_path) -> None:
     assert opening_folder(_folder(tmp_path, "notes.md")) is None
+
+
+# ── opening a folder from the command line: the project's own answers ─────────
+
+
+def _project(folder: Path):
+    from ster.project import Project
+
+    return Project.load(folder) or Project(root=folder)
+
+
+def test_a_folder_without_a_project_opens_with_the_first_file_by_name_and_all_editable(
+    tmp_path,
+) -> None:
+    from ster.session_files import opening_remembered_folder
+
+    folder = _folder(tmp_path, "b.ttl", "a.ttl")
+
+    files = opening_remembered_folder(folder)
+
+    assert files is not None
+    assert (files.main, files.context, files.unlocked) == (
+        folder / "a.ttl",
+        (folder / "b.ttl",),
+        (folder / "b.ttl",),
+    )
+
+
+def test_the_projects_locked_files_open_read_only(tmp_path) -> None:
+    from ster.session_files import opening_remembered_folder
+
+    folder = _folder(tmp_path, "a.ttl", "b.ttl", "c.ttl")
+    project = _project(folder)
+    project.remember_locked([folder / "b.ttl"])
+    project.save()
+
+    files = opening_remembered_folder(folder)
+
+    assert files is not None
+    assert (files.context, files.unlocked) == (
+        (folder / "b.ttl", folder / "c.ttl"),
+        (folder / "c.ttl",),
+    )
+
+
+def test_the_projects_metamodel_is_read_first(tmp_path) -> None:
+    from ster.session_files import opening_remembered_folder
+
+    folder = _folder(tmp_path, "a.ttl", "b.ttl")
+    project = _project(folder)
+    project.remember_metamodel(folder / "b.ttl")
+    project.save()
+
+    files = opening_remembered_folder(folder)
+
+    assert files is not None
+    assert (files.main, files.context) == (folder / "b.ttl", (folder / "a.ttl",))
+
+
+def test_a_remembered_folder_with_no_rdf_file_opens_nothing(tmp_path) -> None:
+    from ster.session_files import opening_remembered_folder
+
+    assert opening_remembered_folder(_folder(tmp_path, "notes.md")) is None

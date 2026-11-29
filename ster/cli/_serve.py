@@ -12,10 +12,11 @@ from rich.markup import escape
 from ..dependencies import Dependency, first_missing
 from ..display import console
 from ..project import Project
-from ..session_files import opening
+from ..session_files import SessionFiles, opening
 from ..sparql_endpoint import EndpointError, EndpointSource, NotRdfError
 from . import _app, _endpoint, _mcp_option, _options
 from ._exit import ExitCode
+from ._folder_arg import files_of_folder
 
 
 @_app.app.command("init-ci")
@@ -121,9 +122,19 @@ def _require_explicit_context(file: Path, context_files: list[Path] | None) -> N
     names = ", ".join(str(path) for path in unique)
     raise typer.BadParameter(
         "This project contains multiple ontology files, but no context files were "
-        "provided. Choose one writable FILE and pass the others explicitly with "
-        f"--context-files/-x. Candidates: {names}"
+        "provided. Serve the folder to open them all, or choose one FILE and pass the "
+        f"others explicitly with --context-files/-x. Candidates: {names}"
     )
+
+
+def _files_to_serve(
+    file: Path, context_files: list[Path] | None, unlock: list[Path] | None
+) -> SessionFiles:
+    """The files ``ster serve`` starts with: a folder opened whole, or FILE with the context it was given."""
+    if file.is_dir():
+        return files_of_folder(file, context_files)
+    _require_explicit_context(file, context_files)
+    return opening(file, [c.resolve() for c in (context_files or [])], unlock)
 
 
 def _require_unlock_in_context(context_files: list[Path] | None, unlock: list[Path] | None) -> None:
@@ -139,7 +150,8 @@ def _require_unlock_in_context(context_files: list[Path] | None, unlock: list[Pa
 @_app.app.command("serve")
 def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
     file: Path | None = typer.Argument(
-        None, help="Ontology file (.ttl / .rdf / .jsonld), or use --endpoint."
+        None,
+        help="Ontology file (.ttl / .rdf / .jsonld), a folder of them, or use --endpoint.",
     ),
     host: str | None = typer.Option(None, "--host", help="Bind host."),
     port: int | None = typer.Option(None, "--port", "-p", help="Bind port."),
@@ -154,7 +166,7 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
 ) -> None:
     """Start the live graph viewer and ontology REST API, with the MCP server.
 
-    Serves FILE, or a SPARQL endpoint with ``--endpoint URL``: an endpoint is kept live (nothing is copied, an
+    Serves FILE, a folder (every RDF file under it, as one graph), or a SPARQL endpoint with ``--endpoint URL``: an endpoint is kept live (nothing is copied, an
     agent's queries go to it) and cannot be edited from here.
 
     The browser view auto-refreshes when the file is edited via the ster CLI.
@@ -183,9 +195,8 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
     if file is None:
         raise typer.BadParameter("Give a FILE, or --endpoint URL.")
     _warn_about_other_servers()
-    _require_explicit_context(file.resolve(), context_files)
-    _claim_serve_port(file.resolve(), host, port)
-    files = opening(file.resolve(), [c.resolve() for c in (context_files or [])], unlock)
+    files = _files_to_serve(file.resolve(), context_files, unlock)
+    _claim_serve_port(files.main, host, port)
     serve(
         files.main,
         host=host,

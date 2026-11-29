@@ -243,6 +243,8 @@ pytest_add_cli_args_test_selection = [
     "tests/cli/unit/test_viewer_requires_a_terminal.py",
     "tests/tui/unit/test_open_files_app.py",
     "tests/cli/unit/test_home_folder.py",
+    "tests/cli/unit/test_folder_arg.py",
+    "tests/cli/step_defs/test_folder_argument.py",
     "tests/cli/step_defs/test_home_folder.py",
     "tests/tui/unit/test_shapes_home_app.py",
     "tests/plugins/test_shapes_author.py",

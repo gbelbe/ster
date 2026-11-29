@@ -195,3 +195,17 @@ def opening_folder(
     return SessionFiles(
         first, context, tuple(path for path in context if path.resolve() not in locked_here)
     )
+
+
+def opening_remembered_folder(folder: Path) -> SessionFiles | None:
+    """What ``ster show``/``ster serve`` open on *folder*: :func:`opening_folder` with the project's own answers.
+
+    The metamodel file the project chose is read first and the files it locked open read-only. No question is
+    asked here: a project that never answered has none, and the first file by name is read first.
+    """
+    project = Project.load(folder)
+    if project is None:
+        return opening_folder(folder)
+    return opening_folder(
+        folder, metamodel=project.remembered_metamodel(), locked=project.remembered_locked()
+    )
