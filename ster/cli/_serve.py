@@ -114,7 +114,7 @@ def _require_explicit_context(file: Path, context_files: list[Path] | None) -> N
     project = Project.load(file.parent)
     if project is None:
         return
-    remembered = project.remembered_context(file)
+    remembered = project.remembered_beside(file)
     candidates = [*project.resolved_files(), *remembered]
     unique = list(dict.fromkeys(path.resolve() for path in candidates))
     if len(unique) <= 1:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -173,3 +174,31 @@ def when_opened_locked(ctx):
 def then_beside(ctx, first, second):
     roles = {path.name: str(role) for path, role in ctx[_FILES].rows()}
     assert (roles["parts.ttl"], roles[_PLACES]) == (first, second)
+
+
+@given(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'a project file from an older ster that read "{one}" and "{two}" beside "{first}", with "{unlocked}" unlocked'
+    )
+)
+def given_older_project_file(ctx, one, two, first, unlocked):
+    folder = ctx[_FOLDER]
+    for name in (first, one, two):
+        (folder / name).write_text("x")
+    older = {"files": [], "context": {first: [one, two]}, "unlocked": {first: [unlocked]}}
+    (folder / ".ster").mkdir()
+    (folder / ".ster" / "project.json").write_text(json.dumps(older))
+
+
+@given(parsers.parse('"{first}" with "{other}" beside it is remembered'))  # noqa: V103  # pytest-bdd reads it
+def given_remembered_beside(ctx, first, other):
+    folder = ctx[_FOLDER]
+    (folder / _PLACES).write_text("x")
+    for name in (first, other):
+        (folder / name).write_text("x")
+    remember(SessionFiles(folder / first, (folder / other,)))
+
+
+@when(parsers.parse('"{name}" is opened again'))  # noqa: V103  # pytest-bdd reads it
+def when_opened_again(ctx, name):
+    ctx[_FILES] = recalled(ctx[_FOLDER] / name)

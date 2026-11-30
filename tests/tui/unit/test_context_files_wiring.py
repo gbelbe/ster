@@ -72,7 +72,7 @@ def test_the_files_chosen_last_time_start_ticked(folder, monkeypatch) -> None:
     from ster.project import Project
 
     project = Project(root=folder)
-    project.remember_context(folder / "main.ttl", [folder / "products.ttl"])
+    project.remember_session(folder / "main.ttl", [folder / "products.ttl"])
     seen: dict = {}
 
     def spy(editable, found, ticked=()):
@@ -95,14 +95,14 @@ def test_the_confirmed_choice_is_saved_for_next_time(folder, monkeypatch) -> Non
     )
     cli.context_files_for(folder / "main.ttl", sorted(folder.glob("*.ttl")), project)
 
-    assert Project.load(folder).remembered_context(folder / "main.ttl") == [folder / "places.ttl"]
+    assert Project.load(folder).remembered_beside(folder / "main.ttl") == [folder / "places.ttl"]
 
 
 def test_a_remembered_file_no_longer_offered_is_not_ticked(folder, monkeypatch) -> None:
     from ster.project import Project
 
     project = Project(root=folder)
-    project.remember_context(folder / "main.ttl", [folder / "places.ttl"])
+    project.remember_session(folder / "main.ttl", [folder / "places.ttl"])
     seen: dict = {}
     monkeypatch.setattr(
         cli._workspace_ui,

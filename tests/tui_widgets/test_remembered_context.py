@@ -36,10 +36,10 @@ def test_what_was_chosen_beside_a_file_comes_back_in_order(files: dict[str, Path
     assert remembered_context(files["gear.ttl"]) == [files["places.ttl"], files["parts.ttl"]]
 
 
-def test_each_file_remembers_its_own_context(files: dict[str, Path]) -> None:
+def test_only_the_last_session_is_remembered(files: dict[str, Path]) -> None:
     remember_context(files["gear.ttl"], [files["parts.ttl"]])
     remember_context(files["parts.ttl"], [files["places.ttl"]])
-    assert remembered_context(files["gear.ttl"]) == [files["parts.ttl"]]
+    assert remembered_context(files["gear.ttl"]) == []  # the project remembers one session
     assert remembered_context(files["parts.ttl"]) == [files["places.ttl"]]
 
 
@@ -68,7 +68,7 @@ def test_the_choice_is_kept_in_the_folders_ster_project(
     remember_context(files["gear.ttl"], [files["parts.ttl"]])
     project = Project.load(tmp_path)
     assert project is not None
-    assert project.context == {"gear.ttl": ["parts.ttl"]}
+    assert project.session == ["gear.ttl", "parts.ttl"]
 
 
 def test_a_folder_that_cannot_be_written_does_not_stop_the_choice(

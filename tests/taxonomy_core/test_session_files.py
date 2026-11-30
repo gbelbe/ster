@@ -37,25 +37,27 @@ def test_a_choice_with_nothing_beside_the_main_file_makes_no_project(tmp_path: P
     assert not (tmp_path / ".ster").exists()
 
 
-def test_the_unlocked_files_are_kept_in_the_project_file_beside_the_context(tmp_path: Path) -> None:
+def test_the_files_and_the_locked_ones_are_kept_in_the_project_file(tmp_path: Path) -> None:
     main, parts, places = _files(tmp_path, GEAR, PARTS, "places.ttl")
 
     remember(SessionFiles(main, (parts, places), (places,)))
 
     data = json.loads((tmp_path / ".ster" / "project.json").read_text())
-    assert data["context"] == {GEAR: [PARTS, "places.ttl"]}
-    assert data["unlocked"] == {GEAR: ["places.ttl"]}
+    assert data["session"] == [GEAR, PARTS, "places.ttl"]
+    assert data["locked"] == [PARTS]
 
 
-def test_a_file_unlocked_but_no_longer_beside_the_main_file_is_not_recalled(tmp_path: Path) -> None:
+def test_a_locked_file_that_is_no_longer_beside_the_main_file_is_not_recalled(
+    tmp_path: Path,
+) -> None:
     main, parts, places = _files(tmp_path, GEAR, PARTS, "places.ttl")
     remember(SessionFiles(main, (parts,), (parts,)))
     project = Project.load(tmp_path)
     assert project is not None
-    project.remember_unlocked(main, [places])  # unlocked, yet not read beside the main file
+    project.remember_locked([places])  # locked, yet not read beside the main file
     project.save()
 
-    assert recalled(main) == SessionFiles(main, (parts,))
+    assert recalled(main) == SessionFiles(main, (parts,), (parts,))
 
 
 def test_a_read_only_folder_does_not_stop_the_choice_being_used(
@@ -71,7 +73,7 @@ def test_a_read_only_folder_does_not_stop_the_choice_being_used(
     remember(SessionFiles(main, (parts,)))  # does not raise
 
 
-def test_forgetting_the_choices_forgets_what_was_unlocked(tmp_path: Path) -> None:
+def test_forgetting_the_choices_forgets_the_session_and_the_locks(tmp_path: Path) -> None:
     main, parts = _files(tmp_path, GEAR, PARTS)
     remember(SessionFiles(main, (parts,), (parts,)))
     project = Project.load(tmp_path)
@@ -79,7 +81,7 @@ def test_forgetting_the_choices_forgets_what_was_unlocked(tmp_path: Path) -> Non
 
     project.forget_choices()
 
-    assert project.unlocked == {}
+    assert (project.session, project.locked) == ([], [])
 
 
 @pytest.mark.parametrize(

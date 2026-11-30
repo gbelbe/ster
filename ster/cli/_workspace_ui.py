@@ -189,11 +189,12 @@ def context_files_for(
     offered = [f for f in found if f != editable]
     if not offered:
         return []
-    remembered = project.remembered_context(editable) if project else []
+    remembered = project.remembered_beside(editable) if project else []
     ticked = [path for path in remembered if path in offered]
     chosen = prompt_for_context_files(editable, found, ticked=ticked)
     if project is not None:
-        project.remember_context(editable, chosen)
+        project.remember_session(editable, chosen)
+        project.remember_locked(chosen)  # the chooser offers read-only context
         _save_quietly(project)
     return chosen
 

@@ -104,8 +104,7 @@ def remember(files: SessionFiles, folder: Path | None = None) -> None:
         if not files.context:
             return
         project = Project(root=_git_root(home) or home)
-    project.remember_context(files.main, list(files.context))
-    project.remember_unlocked(files.main, list(files.unlocked))
+    project.remember_session(files.main, list(files.context))
     project.remember_locked([path for path in files.context if path not in files.unlocked])
     try:
         project.save()
@@ -118,8 +117,9 @@ def recalled(main: Path) -> SessionFiles:
     project = Project.load(main.parent)
     if project is None:
         return SessionFiles(main)
-    context = tuple(project.remembered_context(main))
-    unlocked = tuple(p for p in project.remembered_unlocked(main) if p in context)
+    context = tuple(project.remembered_beside(main))
+    locked = {path.resolve() for path in project.remembered_locked()}
+    unlocked = tuple(path for path in context if path.resolve() not in locked)
     return SessionFiles(main, context, unlocked)
 
 

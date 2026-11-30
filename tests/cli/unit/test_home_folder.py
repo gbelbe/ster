@@ -118,8 +118,7 @@ def test_opening_one_file_keeps_every_answer_given_for_the_project(tmp_path, mon
     project = Project(
         root=tmp_path,
         lang="fr",
-        context={"a.ttl": ["b.ttl"]},
-        unlocked={"a.ttl": ["b.ttl"]},
+        session=["a.ttl", "b.ttl"],
         metamodel="b.ttl",
         metamodel_answered=True,
         locked=["b.ttl"],
@@ -133,10 +132,6 @@ def test_opening_one_file_keeps_every_answer_given_for_the_project(tmp_path, mon
         _home._open_selected_in_viewer([tmp_path / "a.ttl"], [tmp_path / "a.ttl"], project)
     kept = Project.load(tmp_path)
     assert kept is not None
-    assert (kept.lang, kept.context, kept.unlocked) == (
-        "fr",
-        {"a.ttl": ["b.ttl"]},
-        {"a.ttl": ["b.ttl"]},
-    )
+    assert (kept.lang, kept.session) == ("fr", ["a.ttl", "b.ttl"])
     assert (kept.metamodel, kept.metamodel_answered, kept.locked) == ("b.ttl", True, ["b.ttl"])
     assert kept.files == [Path("a.ttl")]

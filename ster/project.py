@@ -19,6 +19,8 @@ from . import graph_origin
 
 STER_DIR = ".ster"  # a project's state folder, beside its files
 PROJECT_FILE = "project.json"  # what marks a folder as a ster project
+_SESSION_KEY = "session"
+_LOCKED_KEY = "locked"
 _METAMODEL_KEY = "metamodel"  # absent from project.json until the person has answered
 
 
@@ -62,6 +64,29 @@ def _git_root(cwd: Path) -> Path | None:
     return None
 
 
+def _remembered_session(data: dict) -> tuple[list[str], list[str]]:
+    """The last session's files and the locked ones, read from a project file of the current or an older shape.
+
+    Older files kept one list of context files per file opened (``context``) and the ones that could be edited
+    (``unlocked``). A project now remembers one session, so the older shape is folded into it: the entry with
+    the most files (the last of equals) is the session, and its context files that were not unlocked are locked.
+    """
+    if _SESSION_KEY in data or not isinstance(data.get("context"), dict):
+        return list(data.get(_SESSION_KEY, [])), list(data.get(_LOCKED_KEY, []))
+    first, context = max(
+        reversed(list(data["context"].items())), key=lambda item: len(item[1]), default=("", [])
+    )
+    if not first:
+        return [], list(data.get(_LOCKED_KEY, []))
+    unlocked = set((data.get("unlocked") or {}).get(first, []))
+    locked = (
+        data[_LOCKED_KEY]
+        if _LOCKED_KEY in data
+        else [name for name in context if name not in unlocked]
+    )
+    return [first, *context], list(locked)
+
+
 # ──────────────────────────── Project ────────────────────────────────────────
 
 
@@ -72,11 +97,8 @@ class Project:
     root: Path  # git root or CWD
     files: list[Path] = field(default_factory=list)  # paths relative to *root*
     lang: str = "en"
-    # The read-only context last chosen for each editable file, all relative to
-    # *root*: ``{"gear.ttl": ["vocab/labels.ttl"]}``. Offered pre-ticked.
-    context: dict[str, list[str]] = field(default_factory=dict)
-    # Which of those may be edited too, in the same shape: ``{"gear.ttl": ["vocab/labels.ttl"]}``.
-    unlocked: dict[str, list[str]] = field(default_factory=dict)
+    # The files the last session held, relative to *root*, the one read first first. Offered pre-ticked.
+    session: list[str] = field(default_factory=list)
     # The metamodel file the person chose for this project (relative to *root*), which is read first and wins
     # when two files define the same entity. ``metamodel_answered`` tells "chose none" from "never asked",
     # which is what lets ster ask exactly once.
@@ -107,15 +129,15 @@ class Project:
         try:
             data = json.loads(p.read_text())
             root = _git_root(cwd) or cwd
+            session, locked = _remembered_session(data)
             return Project(
                 root=root,
                 files=[Path(f) for f in data.get("files", [])],
                 lang=data.get("lang", "en"),
-                context=dict(data.get("context", {})),
-                unlocked=dict(data.get("unlocked", {})),
+                session=session,
                 metamodel=data.get(_METAMODEL_KEY),
                 metamodel_answered=_METAMODEL_KEY in data,
-                locked=list(data.get("locked", [])),
+                locked=locked,
             )
         except Exception:
             return None
@@ -129,14 +151,12 @@ class Project:
             "files": [str(f) for f in self.files],
             "lang": self.lang,
         }
-        if self.context:
-            data["context"] = self.context
-        if self.unlocked:
-            data["unlocked"] = self.unlocked
+        if self.session:
+            data[_SESSION_KEY] = self.session
         if self.metamodel_answered:
             data[_METAMODEL_KEY] = self.metamodel
         if self.locked:
-            data["locked"] = self.locked
+            data[_LOCKED_KEY] = self.locked
         p.write_text(json.dumps(data, indent=2))
 
     # ── file list helpers ─────────────────────────────────────────────────────
@@ -170,30 +190,22 @@ class Project:
     # ── remembered context ────────────────────────────────────────────────────
 
     def forget_choices(self) -> None:
-        """Forget every remembered answer (context, locks, metamodel), so each is asked again."""
-        self.context = {}
-        self.unlocked = {}
+        """Forget every remembered answer (files, locks, metamodel), so each is asked again."""
+        self.session = []
         self.metamodel, self.metamodel_answered, self.locked = None, False, []
 
-    def remember_context(self, editable: Path, chosen: list[Path]) -> None:
-        """Record *chosen* as the read-only context last loaded beside *editable*."""
-        self.context[str(self._relative(editable))] = [str(self._relative(p)) for p in chosen]
+    def remember_session(self, first: Path, context: list[Path]) -> None:
+        """Record *first* and the *context* files read beside it as the last session's files."""
+        self.session = [str(self._relative(p)) for p in (first, *context)]
 
-    def remembered_context(self, editable: Path) -> list[Path]:
-        """The context last chosen for *editable*, minus files that no longer exist."""
-        stored = self.context.get(str(self._relative(editable)), [])
-        paths = [self.root / name for name in stored]
-        return [path for path in paths if path.exists()]
-
-    def remember_unlocked(self, editable: Path, chosen: list[Path]) -> None:
-        """Record which context files may be edited too beside *editable*."""
-        self.unlocked[str(self._relative(editable))] = [str(self._relative(p)) for p in chosen]
-
-    def remembered_unlocked(self, editable: Path) -> list[Path]:
-        """The context files last unlocked for *editable*, minus files that no longer exist."""
-        stored = self.unlocked.get(str(self._relative(editable)), [])
-        paths = [self.root / name for name in stored]
-        return [path for path in paths if path.exists()]
+    def remembered_beside(self, first: Path) -> list[Path]:
+        """The files the last session read beside *first*, minus those no longer on disk; none when that
+        session was about another first file."""
+        paths = [self.root / name for name in self.session]
+        existing = [path for path in paths if path.exists()]
+        if not existing or existing[0].resolve() != first.resolve():
+            return []
+        return existing[1:]
 
     def remember_metamodel(self, metamodel: Path | None) -> None:
         """Record the metamodel file chosen for this project, or that there is none."""

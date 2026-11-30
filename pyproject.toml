@@ -214,6 +214,7 @@ pytest_add_cli_args_test_selection = [
     "tests/taxonomy_store/step_defs/test_ownership.py",
     "tests/taxonomy_store/test_source_provenance.py",
     "tests/taxonomy_core/test_edit_target.py",
+    "tests/taxonomy_core/test_project_memory.py",
     "tests/taxonomy_core/test_session_files.py",
     "tests/taxonomy_core/step_defs/test_session_files.py",
     "tests/taxonomy_core/step_defs/test_session.py",
