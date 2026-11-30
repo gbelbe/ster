@@ -225,6 +225,7 @@ pytest_add_cli_args_test_selection = [
     "tests/taxonomy_core/test_locked_references.py",
     "tests/taxonomy_core/step_defs/test_undo.py",
     "tests/tui/step_defs/test_new_entity_placement.py",
+    "tests/tui/unit/test_placement_options.py",
     "tests/tui/unit/test_placement_record.py",
     "tests/taxonomy_core/step_defs/test_edit_target.py",
     "tests/desktop/test_tabs.py",

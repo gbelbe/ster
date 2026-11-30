@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import socket
 import time
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -17,6 +19,16 @@ SCAN_BUDGET_S = 2.0
 OBJECT = "object"
 PROPERTIES = "properties"
 STRING = "string"
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def no_real_network(monkeypatch):
+    """A tool that phones home does it in every check that offers, not only the one that blocks the network.
+
+    Reaching a real host there fails on the name lookup when the machine is offline and waits on a stranger when
+    it is not, so each test gets a connection that opens and does nothing. The offer check blocks it itself.
+    """
+    monkeypatch.setattr(socket, "create_connection", MagicMock())
 
 
 def suite_for(tool_class, name="fake"):

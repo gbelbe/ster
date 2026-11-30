@@ -27,3 +27,9 @@ Feature: A new class goes in the open file it belongs in
     When a class is created in the namespace "elsewhere" and the person chooses "parts.ttl"
     Then the person was asked where to save it
     And it is saved in "parts.ttl" and not in "gear.ttl"
+
+  Scenario: A question the person leaves unanswered says where the class stays
+    Given "parts.ttl" may be edited too
+    When a class is created in the namespace "elsewhere" and the person dismisses the question
+    Then the person is told "gear.ttl" keeps it
+    And it is saved in "gear.ttl" and not in "parts.ttl"

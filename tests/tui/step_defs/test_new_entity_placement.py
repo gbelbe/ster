@@ -63,6 +63,9 @@ async def _settle(pilot, predicate, tries: int = 200) -> None:  # noqa: ANN001
         await pilot.pause(0.05)
 
 
+_DISMISS = "<dismiss>"  # stands for leaving the question with Escape
+
+
 def _create(ctx, ns: str, chosen: str | None) -> None:
     """Create a class in *ns* in an app on the two files; answer the question with *chosen* when it is asked."""
     main, other, unlocked = ctx["main"], ctx[_OTHER], ctx[_UNLOCKED]
@@ -86,13 +89,17 @@ def _create(ctx, ns: str, chosen: str | None) -> None:
                 )
             await pilot.pause()
             ctx[_ASKED] = isinstance(app.screen, ChoiceModal)
-            if ctx[_ASKED] and chosen is not None:
+            if ctx[_ASKED] and chosen == _DISMISS:
+                await pilot.press("escape")
+                await pilot.pause()
+            elif ctx[_ASKED] and chosen is not None:
                 offered = [str(o.id) for o in app.screen.query(Button)]
                 index = [ctx["main"].name, ctx[_OTHER].name].index(chosen)
                 app.screen.query_one(f"#opt-{index}", Button).press()
                 assert f"opt-{index}" in offered
                 await pilot.pause()
             await app.workers.wait_for_complete()
+            ctx["told"] = [note.message for note in app._notifications]
 
     asyncio.run(scenario())
 
@@ -107,6 +114,20 @@ def when_created(ctx, ns):
 )
 def when_created_and_chosen(ctx, ns, name):
     _create(ctx, ns, name)
+
+
+@when(  # noqa: V103  # pytest-bdd reads it
+    parsers.parse(
+        'a class is created in the namespace "{ns}" and the person dismisses the question'
+    )
+)
+def when_created_and_dismissed(ctx, ns):
+    _create(ctx, ns, _DISMISS)
+
+
+@then(parsers.parse('the person is told "{name}" keeps it'))  # noqa: V103  # pytest-bdd reads it
+def then_told(ctx, name):
+    assert f"{name} keeps this new entity." in ctx["told"]
 
 
 def _saved_in(ctx) -> dict[str, bool]:

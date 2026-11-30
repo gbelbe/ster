@@ -3,11 +3,13 @@
 A new class, property or concept belongs in one file. :func:`ster.edit_target.choose_target` decides from the
 facts: the file whose namespace the new URI belongs to, else the one holding most entities of that kind, with
 the file edited last as the tiebreaker. Only when that leaves several files does the person choose. With no
-editable file beside the first one there is nothing to decide, and the entity stays in the first file.
+editable file beside the first one there is nothing to decide, and the entity stays in the first file. A
+question the person leaves unanswered is not a silent default: they are told where the entity stays.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final
 
@@ -36,12 +38,20 @@ class _PlacementMixin(_AppState):
             self._ask_where(uri, decision.candidates, files)
 
     def _ask_where(self, uri: str, candidates: tuple[Path, ...], files: SessionFiles) -> None:
-        """Nothing stands out: it stays in the first file unless one of *candidates* is chosen."""
-        options = [(path.name, str(index)) for index, path in enumerate(candidates)]
+        """Nothing stands out: the person chooses among *candidates*, or says where it stays when they do not."""
+        home = (
+            files.main.parent
+        )  # relative to the first file, so two files of one name are told apart
+        options = [
+            (os.path.relpath(path, home), str(index)) for index, path in enumerate(candidates)
+        ]
 
         def chosen(value: str | None) -> None:
             if value is not None:
                 self._save_in(uri, candidates[int(value)], files)
+                return
+            self._last_edited_file = files.main
+            self.notify(f"{files.main.name} keeps this new entity.", title="Files")
 
         self.push_screen(ChoiceModal(_SAVE_TO, options), chosen)
 

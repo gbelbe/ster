@@ -27,6 +27,9 @@ COOLDOWN_S = 60.0
 SHORT_WAIT_S = 0.5
 GENEROUS_WAIT_S = 10.0  # for an answer that must come: load must not turn it into a timeout
 SLOW_ANSWER_S = 1.5
+REQUESTS_PER_TIMEOUT = (
+    2  # the query, then the trivial ASK that tells a slow endpoint from a dead one
+)
 HEALTHY_RUN = 50
 FILE_AFTER = 3
 FILE_COOLDOWN_S = 15
@@ -385,8 +388,11 @@ def test_a_breaker_switched_off_in_the_settings_never_refuses(servers):
 def sick_session(live_endpoint, short_wait):
     del short_wait  # only here to shorten the wait
     server, taxonomy = live_endpoint(_silent)
-    for _ in range(2):
+    for _ in range(AFTER):
         call_tool(taxonomy, "run_sparql", query=QUERY)
+    # The server logs a request on its own thread, behind a client that gave up: a count taken now can miss
+    # the last one and then grow while the test checks that nothing more is sent.
+    server.wait_for_requests(AFTER * REQUESTS_PER_TIMEOUT)
     return server, taxonomy
 
 
