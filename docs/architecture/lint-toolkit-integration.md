@@ -181,6 +181,22 @@ The target is premise 4: an editor connected to the toolkit sees every finding t
 - May I download the toolkit release binary, and build turtle-lsp, to measure both on the same files?
 - Toolkit-served LSP first (option A), or should the first step be an upstream extension point in turtle-lsp (option C)?
 
+**Decisions taken**
+
+- **The toolkit is an optional, separately installed tool** for ster users until it is published. ster must work without it, as it does today.
+- **Auto-fix is kept.** The fixers move to the toolkit's rule IDs; nothing that works today is dropped. A fixer whose rule has no confirmed mapping stays inactive until the mapping is confirmed (`SKO003` today). Quick fixes in other editors are not planned: those editors only see the findings.
+- **The web editor ships inside ster**, as vendored assets, because that is the easiest to ship. Its size has not been measured yet; measure it before the vendoring PR.
+- **Who refuses what.** The editor (any LSP client) warns, ster refuses a bad save, and CI or a pre-commit hook is the safety net for everything else. An LSP can only report, never block a save.
+
+**Proposed, not yet confirmed**
+
+- ster's text save in the web editor refuses a save only when it adds errors the file did not have before, so a file that is already broken can still be fixed one step at a time. The reasons appear in the Problems modal. The alternative is to refuse any error.
+
+**Status**
+
+- Phase 2 is partly done in the toolkit: `lint --format json` (adeo/skai-ontology-toolkit PR #6, review requested) and, as a second commit on it, line and column locations. A syntax error has the parser's exact range. A finding about a named resource points at the statement that declares it (Turtle only), not at the value at fault. `github` and SARIF output, and stable exit codes, are still to do.
+- Phase 4 has a first, minimal version: `skai-ontology-toolkit lsp` (adeo/skai-ontology-toolkit PR #7, stacked on #6). It lints the whole project on start, open and save by running `lint --format json`, and publishes the findings with their positions. It follows what is saved, not each keystroke, forwards nothing from turtle-lsp yet, and has no code actions. ster does not use it yet.
+
 ## How this fits ster's architecture
 
 This section checks the plan against `CLAUDE.md`, `architecture.yaml` and `hexagonal-architecture.md`. I read `ster/tui/lint.py`,
@@ -245,6 +261,4 @@ This section checks the plan against `CLAUDE.md`, `architecture.yaml` and `hexag
 
 ### Open points for the phase 5 questions
 
-- Is it acceptable that the toolkit is an optional, separately installed tool for ster users until it is published?
-- Is losing semanticlint's auto-fix for the rules that have no ster-side fix acceptable in the first switch (g)?
-- Does the web editor ship inside ster, or is it fetched on first use?
+Answered, see "Decisions taken" above: the toolkit may be optional and separately installed; auto-fix is kept by re-keying the fixers; the web editor ships inside ster. Still open: whether the web editor's text save refuses only new errors or any error.
