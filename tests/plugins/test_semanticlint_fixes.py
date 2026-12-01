@@ -124,17 +124,34 @@ def test_sko010_moves_the_chosen_concept_to_the_top():
 # ── RDF003: malformed URI (edit) ────────────────────────────────────────────────
 
 
+def _tax_defining(uri: str) -> Taxonomy:
+    tax = Taxonomy()
+    tax.concepts[uri] = Concept(uri=uri)
+    return tax
+
+
 def test_rdf003_is_edit_with_a_sanitized_prefill():
     bad = "http://ex.org/a#b#c"
-    fix = fixes.fix_for(_issue("RDF003", subject=bad), Taxonomy())
+    fix = fixes.fix_for(_issue("RDF003", subject=bad), _tax_defining(bad))
     assert fix.kind == "edit"
     assert fix.prefill.count("#") == 1  # collapsed the extra fragment
 
 
 def test_rdf003_prefill_percent_encodes_a_space():
-    fix = fixes.fix_for(_issue("RDF003", subject="http://ex.org/my concept"), Taxonomy())
+    bad = "http://ex.org/my concept"
+    fix = fixes.fix_for(_issue("RDF003", subject=bad), _tax_defining(bad))
     assert " " not in fix.prefill
     assert "%20" in fix.prefill
+
+
+def test_rdf003_offers_no_prefill_for_a_uri_nothing_defines():
+    """Regression: a typo'd link target has no entity behind it, so a corrected-looking
+    URI is still undefined and the validator refuses it as a broken reference. Offering it
+    made Apply fail every time; the field starts empty, for an existing concept's URI."""
+    fix = fixes.fix_for(_issue("RDF003", subject="http://ex.org/my concept"), Taxonomy())
+    assert fix.kind == "edit"
+    assert fix.prefill == ""
+    assert "existing concept" in fix.suggestion
 
 
 def test_rdf003_renames_a_defined_entity_to_the_corrected_uri():

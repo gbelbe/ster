@@ -4,9 +4,28 @@ from __future__ import annotations
 
 from textual.widgets import Tree
 
+from ster.core.service import CommandResult
+
 from .. import lint, plugin_screens
 from ._constants import _DETAIL_SELECTOR, _READ_ONLY_MESSAGE, _TREE_SELECTOR
 from ._state import _AppState
+
+_IN_MEMORY_TAG = (
+    "[in-memory] "  # the validator's name for the taxonomy it was handed, noise on a row
+)
+
+
+def _failure_reason(result: CommandResult) -> str:
+    """Why a fix command failed, down to the validator's first error when it refused the change.
+
+    The service's own sentence ("change introduces 1 validation error(s)") says it was
+    refused but not what to change, so the row showed a failure nobody could act on.
+    """
+    reason = result.error or "Fix failed."
+    errors = result.validation.errors if result.validation is not None else ()
+    if errors:
+        reason += f": {errors[0].message.removeprefix(_IN_MEMORY_TAG)}"
+    return reason
 
 
 class _ProblemsMixin(_AppState):
@@ -108,7 +127,7 @@ class _ProblemsMixin(_AppState):
         for command in commands:
             result = self._service.execute(command, persist=False)  # type: ignore[arg-type]
             if not result.ok:
-                return result.error or "Fix failed."
+                return _failure_reason(result)
         self.tax = self._workspace.taxonomies[self._path]
         self._refresh_search_rows()
         self._invalidate_lint()

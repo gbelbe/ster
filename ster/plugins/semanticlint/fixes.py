@@ -213,15 +213,20 @@ class _Rdf003Fixer(_Fixer):
 
     def describe(self, issue: dict, tax: Taxonomy) -> Fix:
         subject = issue.get("subject", "")
-        defined = tax.uri_taken(subject)
+        if tax.uri_taken(subject):
+            return Fix(
+                "edit",
+                "Rename to a valid URI (no spaces, a single “#”, valid %-encoding).",
+                subject,
+                prefill=_sanitize_uri(subject),
+            )
+        # No prefill: a corrected-looking URI that nothing defines is still a broken
+        # link, and the validator refuses it, so only an existing concept can be a target.
         return Fix(
             "edit",
-            "Rename to a valid URI (no spaces, a single “#”, valid %-encoding)."
-            if defined
-            else "Nothing defines this URI — links to it will be repointed. "
-            "Enter a valid URI, or an existing concept's URI to link to it instead.",
+            "Nothing defines this URI — links to it will be repointed. "
+            "Enter the URI of an existing concept to link to.",
             subject,
-            prefill=_sanitize_uri(subject),
         )
 
     def commands(self, issue: dict, tax: Taxonomy, path: Path, choice: str) -> list:

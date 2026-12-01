@@ -144,3 +144,79 @@ def test_resolving_one_of_two_keeps_the_modal_open() -> None:
         assert len(app.screen.query(ProblemRow)) == 1  # one left, modal still open
 
     _run(scenario)
+
+
+# ── the keyboard reaches the fix ────────────────────────────────────────────────
+# Regression: focus began on the scroll area, so the footer's "↵ apply fix" did nothing
+# until Tab was pressed, and a person who pressed Enter saw no reaction and closed the modal.
+
+
+def test_the_first_fix_button_has_focus_when_the_modal_opens() -> None:
+    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+
+    async def scenario(app, pilot) -> None:
+        app.push_screen(ProblemsModal(problems, lambda i, c: None))
+        await pilot.pause()
+        await pilot.pause()
+        assert app.focused is app.screen.query_one(".problem-fix", Button)
+
+    _run(scenario)
+
+
+def test_enter_applies_the_fix_straight_after_the_modal_opens() -> None:
+    calls: list = []
+    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+
+    async def scenario(app, pilot) -> None:
+        app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
+        await pilot.pause()
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert [c for _, c in calls] == [""]
+
+    _run(scenario)
+
+
+def test_an_edit_row_starts_in_its_field_and_enter_submits_its_value() -> None:
+    calls: list = []
+    fix = Fix("edit", "rename", prefill="http://ex.org/x%20y")
+    problems = [(_issue("RDF003", subject="http://ex.org/x y"), fix)]
+
+    async def scenario(app, pilot) -> None:
+        app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
+        await pilot.pause()
+        await pilot.pause()
+        assert app.focused is app.screen.query_one(Input)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert [c for _, c in calls] == ["http://ex.org/x%20y"]
+
+    _run(scenario)
+
+
+def test_focus_goes_to_the_first_row_that_has_a_control_not_the_first_row() -> None:
+    problems = [
+        (_issue("RDF007", subject="http://ex.org/A"), Fix("suggest", "Give distinct URIs")),
+        (_issue("SKO003", subject="http://ex.org/B"), Fix("auto", "Remove dup")),
+    ]
+
+    async def scenario(app, pilot) -> None:
+        app.push_screen(ProblemsModal(problems, lambda i, c: None))
+        await pilot.pause()
+        await pilot.pause()
+        assert app.focused is app.screen.query_one(".problem-fix", Button)
+
+    _run(scenario)
+
+
+def test_a_modal_of_guidance_only_opens_without_a_focused_control() -> None:
+    problems = [(_issue("RDF007"), Fix("suggest", "Give distinct URIs"))]
+
+    async def scenario(app, pilot) -> None:
+        app.push_screen(ProblemsModal(problems, lambda i, c: None))
+        await pilot.pause()
+        await pilot.pause()
+        assert not isinstance(app.focused, (Button, Input))
+
+    _run(scenario)

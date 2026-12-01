@@ -6,13 +6,14 @@ import asyncio
 
 import pytest
 from pytest_bdd import given, scenarios, then, when
-from textual.widgets import Button
+from textual.widgets import Button, Static
 
 from ster import server_settings, store
 from ster.model import LabelType
 from ster.plugins.semanticlint import config
 from ster.tui.app import OntologyApp
 from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
+from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
 
 pytestmark = pytest.mark.tui
 
@@ -77,6 +78,13 @@ def _dup_file(ctx) -> None:
 @given("an ontology file with no blocking errors")
 def _clean_file(ctx) -> None:
     _write(ctx, CLEAN_TTL)
+
+
+@given("an ontology file with a link to an address that nothing defines")  # noqa: V103  # pytest-bdd reads it
+def _broken_link_file(ctx, monkeypatch) -> None:
+    _write(ctx, BROKEN_LINK_TTL)
+    # The scan itself is covered above; this fixes the one finding the steps below act on.
+    monkeypatch.setattr(OntologyApp, "_blocking_errors", lambda self: [dict(BAD_LINK_ISSUE)])
 
 
 @given("I have opened it in the TUI")
@@ -155,21 +163,68 @@ def _apply(ctx, settle) -> None:
     asyncio.run(scenario())
 
 
+def _type_into_the_field(ctx, settle, address: str, *, press_enter: bool) -> None:
+    """Open the file, type *address* into the field the modal focuses, optionally press Enter."""
+    from textual.widgets import Input
+
+    app = OntologyApp(store.load(ctx["path"]), source="onto.ttl", path=ctx["path"])
+    ctx["app"] = app
+
+    async def scenario() -> None:
+        async with app.run_test(size=(120, 40)) as pilot:
+            ready = await settle(pilot, lambda: bool(app.screen.query(".problem-edit")))
+            assert ready, "the Problems modal never rendered its edit field"
+            field = app.screen.query_one(Input)
+            assert app.focused is field  # no Tab needed
+            ctx["prefill"] = field.value
+            field.value = address
+            if press_enter:
+                await pilot.press("enter")
+                await settle(
+                    pilot,
+                    lambda: (
+                        not isinstance(app.screen, ProblemsModal)
+                        or bool(app.screen.query(".problem-failed"))
+                    ),
+                )
+            ctx["closed"] = not isinstance(app.screen, ProblemsModal)
+            ctx["related"] = list(app.tax.concepts["http://ex.org/Dog"].related)
+            if not ctx["closed"]:
+                ctx["status"] = str(app.screen.query_one(".problem-status", Static).render())
+
+    asyncio.run(scenario())
+
+
+@when("I open it and type the address of an existing concept into the focused field")  # noqa: V103  # pytest-bdd reads it
+def _type_existing(ctx, settle) -> None:
+    ctx["address"] = "http://ex.org/Cat"
+
+
+@when("I open it and type another address that nothing defines")  # noqa: V103  # pytest-bdd reads it
+def _type_undefined(ctx, settle) -> None:
+    ctx["address"] = "http://ex.org/Nothing"
+
+
+@when("I press Enter")  # noqa: V103  # pytest-bdd reads it
+def _press_enter(ctx, settle) -> None:
+    _type_into_the_field(ctx, settle, ctx["address"], press_enter=True)
+
+
 # ── Then ────────────────────────────────────────────────────────────────────────
 
 
-@then("the Problems modal lists 1 error")
+@then("the Problems modal lists 1 error")  # noqa: V103  # pytest-bdd reads it
 def _lists_one(ctx) -> None:
     assert ctx["modal_open"] is True
     assert ctx["rows"] == 1
 
 
-@then("no Problems modal appears")
+@then("no Problems modal appears")  # noqa: V103  # pytest-bdd reads it
 def _no_modal(ctx) -> None:
     assert ctx["modal_open"] is False
 
 
-@then("the duplicate label is removed")
+@then("the duplicate label is removed")  # noqa: V103  # pytest-bdd reads it
 def _removed(ctx) -> None:
     assert "Dog" not in ctx["alts"]
 
@@ -177,3 +232,16 @@ def _removed(ctx) -> None:
 @then("the Problems modal closes")
 def _closed(ctx) -> None:
     assert ctx["closed"] is True
+
+
+@then("the link points to that concept")  # noqa: V103  # pytest-bdd reads it
+def _repointed(ctx) -> None:
+    assert ctx["prefill"] == ""  # nothing is offered that the validator would refuse
+    assert ctx["related"] == ["http://ex.org/Cat"]
+
+
+@then("the row stays open and says which address is not loaded")  # noqa: V103  # pytest-bdd reads it
+def _refused(ctx) -> None:
+    assert ctx["closed"] is False
+    assert "references unloaded URI" in ctx["status"]
+    assert "http://ex.org/Nothing" in ctx["status"]

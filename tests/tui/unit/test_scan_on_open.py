@@ -14,6 +14,7 @@ from ster import server_settings, store
 from ster.plugins.semanticlint import config
 from ster.tui.app import OntologyApp
 from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
+from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
 
 pytestmark = pytest.mark.tui
 
@@ -215,3 +216,27 @@ def test_the_real_scan_reports_the_duplicate_label(_plugin_env):
     assert [e["check_id"] for e in errors] == ["SKO003"]
     assert errors[0]["severity"] == SKO003_ISSUE["severity"]
     assert errors[0]["subject"] == SKO003_ISSUE["subject"]
+
+
+def test_a_broken_link_is_repointed_with_the_keyboard_alone(_plugin_env, settle, monkeypatch):
+    """Regression: the field came pre-filled with a corrected address nothing defines, which the
+    validator refused, and Enter did nothing until Tab; the only way out was Esc."""
+    from textual.widgets import Input
+
+    monkeypatch.setattr(OntologyApp, "_blocking_errors", lambda self: [dict(BAD_LINK_ISSUE)])
+    app = _open(_plugin_env, BROKEN_LINK_TTL)
+
+    async def scenario():
+        async with app.run_test(size=(120, 40)) as pilot:
+            ready = await settle(pilot, lambda: bool(app.screen.query(".problem-edit")))
+            assert ready, "the problems modal never rendered its edit field"
+            field = app.screen.query_one(Input)
+            assert app.focused is field  # no Tab needed
+            assert field.value == ""  # nothing is offered that the validator would refuse
+            field.value = "http://ex.org/Cat"
+            await pilot.press("enter")
+            closed = await settle(pilot, lambda: not isinstance(app.screen, ProblemsModal))
+            assert closed
+            assert "http://ex.org/Cat" in app.tax.concepts["http://ex.org/Dog"].related
+
+    asyncio.run(scenario())

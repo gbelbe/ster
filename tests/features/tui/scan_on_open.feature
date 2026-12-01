@@ -28,3 +28,16 @@ Feature: Scan the ontology for errors when it opens
     And an ontology file that has a duplicate-label error
     When I open it in the TUI
     Then no Problems modal appears
+
+  Scenario: A broken link is repointed to an existing concept from the keyboard alone
+    Given an ontology file with a link to an address that nothing defines
+    When I open it and type the address of an existing concept into the focused field
+    And I press Enter
+    Then the link points to that concept
+    And the Problems modal closes
+
+  Scenario: A fix the validator refuses says why on its row
+    Given an ontology file with a link to an address that nothing defines
+    When I open it and type another address that nothing defines
+    And I press Enter
+    Then the row stays open and says which address is not loaded

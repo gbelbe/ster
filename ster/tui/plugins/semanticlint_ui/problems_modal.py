@@ -156,6 +156,11 @@ class ProblemsModal(ModalBase[None]):
 
     def on_mount(self) -> None:
         self.query_one("#problems-box").border_title = f"Problems · {len(self._problems)} error(s)"
+        # Focus the first control so the footer's "↵ apply fix" is true from the first key;
+        # with focus on the scroll area, Enter did nothing until the user pressed Tab.
+        controls = self.query(".problem-edit, .problem-fix")
+        if controls:
+            controls.first().focus()
 
     @on(Button.Pressed, ".problem-fix")
     async def _on_fix(self, event: Button.Pressed) -> None:
