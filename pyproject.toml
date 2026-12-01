@@ -210,6 +210,8 @@ only_mutate = [
 ]
 pytest_add_cli_args_test_selection = [
     "tests/taxonomy_store/test_multifile_save_units.py",
+    "tests/taxonomy_store/test_comments_carry.py",
+    "tests/taxonomy_store/step_defs/test_comments_kept.py",
     "tests/taxonomy_store/test_ownership_keys.py",
     "tests/taxonomy_store/step_defs/test_ownership.py",
     "tests/taxonomy_store/test_source_provenance.py",

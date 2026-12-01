@@ -156,8 +156,12 @@ class ProblemsModal(ModalBase[None]):
 
     def on_mount(self) -> None:
         self.query_one("#problems-box").border_title = f"Problems · {len(self._problems)} error(s)"
-        # Focus the first control so the footer's "↵ apply fix" is true from the first key;
-        # with focus on the scroll area, Enter did nothing until the user pressed Tab.
+        # After the first layout: a widget mounted a moment ago cannot take focus until it has been laid out.
+        self.call_after_refresh(self._focus_first_control)
+
+    def _focus_first_control(self) -> None:
+        """Focus the first control so the footer's "↵ apply fix" is true from the first key;
+        with focus on the scroll area, Enter did nothing until the user pressed Tab."""
         controls = self.query(".problem-edit, .problem-fix")
         if controls:
             controls.first().focus()

@@ -175,7 +175,8 @@ def _type_into_the_field(ctx, settle, address: str, *, press_enter: bool) -> Non
             ready = await settle(pilot, lambda: bool(app.screen.query(".problem-edit")))
             assert ready, "the Problems modal never rendered its edit field"
             field = app.screen.query_one(Input)
-            assert app.focused is field  # no Tab needed
+            focused = await settle(pilot, lambda: app.focused is field)
+            assert focused  # no Tab needed
             ctx["prefill"] = field.value
             field.value = address
             if press_enter:

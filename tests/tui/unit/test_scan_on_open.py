@@ -231,7 +231,8 @@ def test_a_broken_link_is_repointed_with_the_keyboard_alone(_plugin_env, settle,
             ready = await settle(pilot, lambda: bool(app.screen.query(".problem-edit")))
             assert ready, "the problems modal never rendered its edit field"
             field = app.screen.query_one(Input)
-            assert app.focused is field  # no Tab needed
+            focused = await settle(pilot, lambda: app.focused is field)
+            assert focused  # no Tab needed
             assert field.value == ""  # nothing is offered that the validator would refuse
             field.value = "http://ex.org/Cat"
             await pilot.press("enter")

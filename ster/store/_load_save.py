@@ -14,7 +14,7 @@ from rdflib.namespace import OWL, RDFS, SKOS
 from ..handles import assign_handles
 from ..model import Taxonomy
 from ..provenance import literal_key, provenance
-from . import _to_graph
+from . import _comments, _to_graph
 from ._cache import (
     _get_bin_cache_path,
     _get_context_cache_path,
@@ -604,6 +604,15 @@ class _Patch:
         self.path, self.added, self.removed, self.text = path, added, removed, text
 
 
+def _serialized(graph: Graph, path: Path) -> str:
+    """The text *graph* becomes in *path*'s format; a Turtle file keeps the comments it has now."""
+    fmt = _detect_format(path)
+    text = graph.serialize(format=fmt)
+    if fmt != "turtle" or not path.is_file():
+        return text
+    return _comments.carry_comments(path.read_text(encoding="utf-8"), text, graph)
+
+
 def _patches(taxonomy: Taxonomy, only: Path | None = None) -> list[_Patch]:
     """The change each context file needs, from the baseline taken at load; none for a file nothing touched.
 
@@ -635,7 +644,7 @@ def _patches(taxonomy: Taxonomy, only: Path | None = None) -> list[_Patch]:
             graph.remove(triple)
         for triple in added:
             graph.add(triple)
-        patches.append(_Patch(path, added, removed, graph.serialize(format=_detect_format(path))))
+        patches.append(_Patch(path, added, removed, _serialized(graph, path)))
     return patches
 
 
@@ -660,9 +669,7 @@ def save(taxonomy: Taxonomy, path: str | Path) -> None:
     g = _to_graph.taxonomy_to_graph(taxonomy)
     _drop_other_files_statements(g, taxonomy, path)
     patches = _patches(taxonomy) if path == taxonomy.file_path else []
-    _commit(
-        [(path, g.serialize(format=_detect_format(path))), *((p.path, p.text) for p in patches)]
-    )
+    _commit([(path, _serialized(g, path)), *((p.path, p.text) for p in patches)])
     _advance_baseline(taxonomy, patches)
 
 

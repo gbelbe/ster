@@ -113,6 +113,9 @@ def test_what_the_call_raises_is_raised_as_it_is(monkeypatch):
 @pytest.mark.usefixtures(QUICK)
 def test_a_heavy_query_on_an_endpoint_that_keeps_answering_is_given_time(monkeypatch):
     asked = _canary_answers(monkeypatch, healthy=True)
+    # The call ends after three ticks; the ceiling is far past that so a loaded machine, which can hold a
+    # thread back for a few ticks, does not reach it first (this test is about a call that ends in time).
+    monkeypatch.setattr(live_watch, "CEILING_S", 5.0)
 
     result = live_watch.run(SOURCE, lambda _wait: time.sleep(TICK_S * 3) or "late rows")
 
