@@ -166,7 +166,7 @@ def _reuse_or_start_server(
     from ..api_server import is_running, load_server_config
     from ..viz_vowl import ensure_published_server
 
-    taxonomy_file = session.main
+    taxonomy_file = session.first
     url, port = load_server_config()
     host = url.split("://", 1)[-1]
     base_url = f"{url}:{port}"

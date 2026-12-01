@@ -47,11 +47,11 @@ def depth_for(taxonomy: Taxonomy) -> int:
 
 
 def files_touched(
-    current: Taxonomy, restored: Taxonomy, uris: tuple[str, ...], main: Path
+    current: Taxonomy, restored: Taxonomy, uris: tuple[str, ...], first: Path
 ) -> frozenset[Path]:
     """The context files *uris* are defined in, in the model being replaced or the one put back."""
     owners = {m.context_file_of(uri) for m in (current, restored) for uri in uris}
-    return frozenset(path for path in owners if path is not None and path != main)
+    return frozenset(path for path in owners if path is not None and path != first)
 
 
 def label_for(command: object, affected: tuple[str, ...]) -> str:

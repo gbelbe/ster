@@ -67,7 +67,7 @@ _CSS: Final = """
 """
 
 
-def _nothing_remembered(_main: Path) -> list[Path]:
+def _nothing_remembered(_first: Path) -> list[Path]:
     return []
 
 
@@ -95,10 +95,10 @@ class RdfTree(DirectoryTree):
         return [path for path in paths if offered(path)]
 
 
-def context_title(main: Path) -> str:
+def context_title(first: Path) -> str:
     """What the second step says: which file is edited, and what is asked about the others."""
     return (
-        f"{main.name} is editable. Tick the files to read beside it (read-only);"
+        f"{first.name} is editable. Tick the files to read beside it (read-only);"
         " press e to let ster edit one of them too:"
     )
 

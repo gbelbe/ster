@@ -74,7 +74,7 @@ def _run_graph_viz_interactive(files: list[Path]) -> None:
     if session is None:
         _app.err.print("[red]No taxonomy files found.[/red]")
         return
-    taxonomy_file = session.main
+    taxonomy_file = session.first
     taxonomy = _taxonomy_io._load_safe(taxonomy_file, session)
     if taxonomy is None:
         return

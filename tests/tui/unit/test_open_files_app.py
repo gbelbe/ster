@@ -297,6 +297,59 @@ def test_picking_while_running_reads_the_files_on_a_worker_that_replaces_the_las
     assert work.args == (choice,)
 
 
+def test_the_worker_names_the_first_file_in_what_it_says_when_done_and_when_it_fails() -> None:
+    app = OntologyApp(None, source="gear.ttl", path=DEMO, progressive_startup=True)
+    told: list[dict] = []
+    app._change_session = lambda work, **words: told.append(words)  # type: ignore[method-assign]
+
+    app._open_worker(OpenChoice(Path("/x/gear.ttl"), (Path("other.ttl"),)))
+
+    assert told == [{"done": "Opened gear.ttl.", "failed": "Could not read gear.ttl"}]
+
+
+def _app_waiting_for_a_file() -> tuple[OntologyApp, list[tuple]]:
+    app = OntologyApp(None, source="", progressive_startup=True)
+    app._needs_file = True
+    seen: list[tuple] = []
+    app._lang_for = lambda path, lang: seen.append(("lang_for", path, lang)) or "fr"  # type: ignore[method-assign]
+    app._load_configured_langs = lambda path, lang: (
+        seen.append(("langs", path, lang)) or ["fr", "en"]
+    )  # type: ignore[method-assign]
+    app._set_loading_message = lambda text: seen.append(("message", text))  # type: ignore[method-assign]
+    app._start_spinner = lambda: seen.append(("spinner",))  # type: ignore[method-assign]
+    app._start_load_worker = lambda: seen.append(("worker",))  # type: ignore[method-assign]
+    return app, seen
+
+
+def test_the_first_file_chosen_is_read_as_a_file_given_at_the_start() -> None:
+    app, seen = _app_waiting_for_a_file()
+    first, other, third = Path("/x/gear.ttl"), Path("/x/a.ttl"), Path("/x/b.ttl")
+
+    app._begin_first_load(OpenChoice(first, (other, third), (third,)))
+
+    assert app._needs_file is False
+    assert app._path == first
+    assert app._context_files == [other, third]
+    assert app._unlocked_files == [third]
+    assert app.source == "gear.ttl"
+    assert app.lang == "fr"
+    assert app.configured_langs == ["fr", "en"]
+    assert app._loading_from_file is True
+    assert seen[0][:2] == ("lang_for", first)
+    assert ("langs", first, "fr") in seen
+    assert ("message", "Loading gear.ttl...") in seen
+    assert seen[-2:] == [("spinner",), ("worker",)]
+
+
+def test_a_first_file_with_nothing_beside_it_has_no_context_files() -> None:
+    app, _ = _app_waiting_for_a_file()
+
+    app._begin_first_load(OpenChoice(Path("/x/gear.ttl")))
+
+    assert app._context_files is None
+    assert app._unlocked_files == []
+
+
 def test_an_endpoint_session_says_why_there_is_no_file_to_open() -> None:
     app = OntologyApp(None, source="http://x", loader=_endpoint_loader, progressive_startup=True)
     told: list[tuple[tuple, dict]] = []

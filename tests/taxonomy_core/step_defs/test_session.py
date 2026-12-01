@@ -93,7 +93,7 @@ def when_agree(ctx):
 @when(parsers.parse('a new class is placed in the namespace "{ns}"'))  # noqa: V103  # pytest-bdd reads it
 def when_placed(ctx, ns):
     uri = f"https://example.org/{ns}#Nut"
-    OwlCreateClass(ctx[_FILES].main, uri, None, (("en", "Nut"),)).apply(ctx[_TAXONOMY])
+    OwlCreateClass(ctx[_FILES].first, uri, None, (("en", "Nut"),)).apply(ctx[_TAXONOMY])
     ctx[_CHOICE] = session.place_new(ctx[_TAXONOMY], ctx[_FILES], uri, ctx[_LAST])
 
 

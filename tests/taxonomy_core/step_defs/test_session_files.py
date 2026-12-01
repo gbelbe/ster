@@ -74,18 +74,18 @@ def given_remembered(ctx):
 @when("the choice is remembered and recalled")  # noqa: V103  # pytest-bdd reads it
 def when_remembered_and_recalled(ctx):
     remember(ctx[_FILES])
-    ctx[_FILES] = recalled(ctx[_FILES].main)
+    ctx[_FILES] = recalled(ctx[_FILES].first)
 
 
 @when(parsers.parse('"{name}" is deleted and the choice is recalled'))  # noqa: V103  # pytest-bdd reads it
 def when_deleted_and_recalled(ctx, name):
     (ctx[_FOLDER] / name).unlink()
-    ctx[_FILES] = recalled(ctx[_FILES].main)
+    ctx[_FILES] = recalled(ctx[_FILES].first)
 
 
 @when("the choice is recalled without having been remembered")  # noqa: V103  # pytest-bdd reads it
 def when_recalled_unremembered(ctx):
-    ctx[_FILES] = recalled(ctx[_FILES].main)
+    ctx[_FILES] = recalled(ctx[_FILES].first)
 
 
 def _roles(ctx) -> dict[str, str]:

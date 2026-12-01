@@ -90,7 +90,7 @@ class WorkingFileChip(Static):
         if self._files is None:
             return ""
         if not self.switchable:
-            name = truncate_name(self._files.main.name, self._name_width())
+            name = truncate_name(self._files.first.name, self._name_width())
             return f"[dim]File[/dim] {name}"
         count = len(self._files.paths)
         return f"[dim]Files[/dim] [$accent b]▾ {count} files[/][dim]{self._counts()}[/dim]"

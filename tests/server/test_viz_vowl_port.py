@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 import ster.viz_vowl as vv
+
+pytestmark = pytest.mark.server_own  # noqa: V107  # the subject is the real port lookup, which the autouse stand-in hides
 
 # ── _listening_pid (lsof parsing) ───────────────────────────────────────────────
 

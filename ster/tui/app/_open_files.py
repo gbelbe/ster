@@ -63,7 +63,7 @@ class _OpenFilesMixin(_AppState):
                 self.exit()
             return
         # offered ticked, and marked editable, the next time it is chosen
-        remember_context(choice.main, list(choice.context), list(choice.unlocked), choice.folder)
+        remember_context(choice.first, list(choice.context), list(choice.unlocked), choice.folder)
         if self._needs_file:
             self._begin_first_load(choice)
         else:
@@ -73,14 +73,14 @@ class _OpenFilesMixin(_AppState):
     def _begin_first_load(self, choice: OpenChoice) -> None:
         """The session was waiting for a file: it is read now exactly as a file given at the start."""
         self._needs_file = False
-        self._path = choice.main
+        self._path = choice.first
         self._context_files = list(choice.context) or None
         self._unlocked_files = list(choice.unlocked)
-        self.source = choice.main.name
-        self.lang = self._lang_for(choice.main, self.lang)
-        self.configured_langs = self._load_configured_langs(choice.main, self.lang)
+        self.source = choice.first.name
+        self.lang = self._lang_for(choice.first, self.lang)
+        self.configured_langs = self._load_configured_langs(choice.first, self.lang)
         self._loading_from_file = True
-        self._set_loading_message(f"Loading {choice.main.name}...")
+        self._set_loading_message(f"Loading {choice.first.name}...")
         self._start_spinner()
         self._start_load_worker()
 
@@ -98,12 +98,12 @@ class _OpenFilesMixin(_AppState):
         self._change_session(
             partial(
                 open_session,
-                choice.main,
+                choice.first,
                 list(choice.context),
                 flush=self._flush_save,
                 load=self._load_for_switch,
                 apply=self._apply_from_worker,
             ),
-            done=f"Opened {choice.main.name}.",
-            failed=f"Could not read {choice.main.name}",
+            done=f"Opened {choice.first.name}.",
+            failed=f"Could not read {choice.first.name}",
         )

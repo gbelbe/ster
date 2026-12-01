@@ -54,7 +54,7 @@ def place_new(
     With no file beside the first one editable there is nothing to decide, and nothing is read.
     """
     if not files.unlocked:
-        return Choice(files.main)
+        return Choice(files.first)
     intent = Intent(CREATE, new_uri=uri, entity_kind=kind_of(taxonomy, uri))
     return choose_target(
         intent, file_facts(taxonomy, files, uri), taxonomy.context_file_of, last_edited
@@ -63,7 +63,7 @@ def place_new(
 
 def record_placement(taxonomy: Taxonomy, files: SessionFiles, uri: str, target: Path) -> bool:
     """Save *uri* in *target*: True when that moves it out of the first file, which needs no record."""
-    if target == files.main:
+    if target == files.first:
         return False
     taxonomy.move_to_context_file(uri, target)
     return True

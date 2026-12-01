@@ -124,7 +124,7 @@ def _open_folder(folder: Path, context_files: list[Path] | None) -> None:
     """``ster show FOLDER``: the editor on every RDF file under it, the first by name (or the metamodel) read first."""
     files = files_of_folder(folder.resolve(), context_files)
     remember(files, folder.resolve())
-    _viewer._open_viewer(files.main, context=list(files.context))
+    _viewer._open_viewer(files.first, context=list(files.context))
 
 
 def _show_endpoint(  # noqa: PLR0913  # the CLI's own options, passed through

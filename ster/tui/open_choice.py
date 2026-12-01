@@ -17,7 +17,7 @@ from ster.rdf_files import is_rdf_file, is_searchable_folder
 class OpenChoice:  # noqa: V102  # a record of what the chooser hands back
     """The file to edit, the files shown beside it, and which of those may be edited too (the rest are read-only)."""
 
-    main: Path
+    first: Path
     context: tuple[Path, ...] = ()
     unlocked: tuple[
         Path, ...

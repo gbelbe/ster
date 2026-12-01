@@ -66,3 +66,26 @@ def _no_web_app_unless_asked():
     server would otherwise pass only when another test had installed one first.
     """
     server_app._loader = None
+
+
+@pytest.fixture(autouse=True)  # noqa: V103  # pytest runs autouse fixtures by itself
+def _no_process_holds_a_port(request, monkeypatch):
+    """What holds a port on the machine running the tests must not change what a test says.
+
+    ``port_holder`` asks the operating system who listens on the configured port (8765 by default). A
+    test that expects "the ster server isn't running" or the reason it was handed passed on a clean machine
+    and failed on a developer's with a stray ``http.server`` there, which cost a red gate on a change that
+    touched neither. Nothing holds the port unless the test says who does: those patch it themselves,
+    after this, and the tests about a server are left alone.
+    """
+    if "integration" in request.keywords or "server_own" in request.keywords:
+        return
+
+    from ster import viz_vowl
+    from ster.viz_vowl import _server
+
+    def nobody(host=None, port=None):  # noqa: V105  # it keeps the real function's signature
+        return None
+
+    monkeypatch.setattr(_server, "port_holder", nobody)
+    monkeypatch.setattr(viz_vowl, "port_holder", nobody)

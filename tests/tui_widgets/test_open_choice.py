@@ -15,7 +15,7 @@ A, B, C = Path("a.ttl"), Path("b.ttl"), Path("c.ttl")
 
 def test_a_choice_is_the_file_to_edit_and_the_files_read_beside_it() -> None:
     choice = OpenChoice(A, (B, C))
-    assert choice.main == A
+    assert choice.first == A
     assert choice.context == (B, C)
 
 

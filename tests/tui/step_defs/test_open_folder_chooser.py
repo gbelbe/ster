@@ -195,7 +195,7 @@ def lists_editable(ctx: dict[str, Any], listing: str) -> None:
 def hands_back_both(ctx: dict[str, Any], listing: str) -> None:
     names = _names(listing)
     choice = ctx["choice"]
-    assert [choice.main.name, *(p.name for p in choice.context)] == names
+    assert [choice.first.name, *(p.name for p in choice.context)] == names
     assert [p.name for p in choice.unlocked] == names[1:]
 
 
@@ -207,7 +207,7 @@ def hands_back_all(ctx: dict[str, Any], listing: str) -> None:
 @then(parsers.parse('the chooser hands back "{name}", editable'))  # noqa: V103
 def hands_back_one(ctx: dict[str, Any], name: str) -> None:
     choice = ctx["choice"]
-    assert (choice.main.name, choice.context, choice.unlocked) == (name, (), ())
+    assert (choice.first.name, choice.context, choice.unlocked) == (name, (), ())
 
 
 @then("the chooser asks for the metamodel file")  # noqa: V103

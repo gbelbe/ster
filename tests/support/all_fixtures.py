@@ -12,6 +12,7 @@ from tests.support.live_endpoints import live_endpoint, live_knowledge, servers
 from tests.support.live_state import fresh_live_state
 from tests.support.no_server import (
     _no_background_api_server,
+    _no_process_holds_a_port,
     _no_web_app_unless_asked,
     _the_viewer_server_is_installed,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "_a_terminal_is_present",
     "_mutation_tests_run_the_query_in_process",
     "_no_background_api_server",
+    "_no_process_holds_a_port",
     "_no_web_app_unless_asked",
     "_plain_help_output",
     "_the_update_check_is_off",

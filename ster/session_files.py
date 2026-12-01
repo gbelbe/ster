@@ -48,18 +48,18 @@ class SessionFilesError(ValueError):
 class SessionFiles:
     """The open files: the file read first (always editable), the files beside it, and which of those may be edited."""
 
-    main: Path
+    first: Path
     context: tuple[Path, ...] = ()
     unlocked: tuple[Path, ...] = ()  # the context files that may be edited; a subset of *context*
 
     @property
     def paths(self) -> tuple[Path, ...]:
         """Every open file, the one read first first."""
-        return (self.main, *self.context)
+        return (self.first, *self.context)
 
     def role_of(self, path: Path) -> Role:
         """The role of *path*; a file that is not open is an error."""
-        if path == self.main:
+        if path == self.first:
             return Role.EDITABLE
         if path not in self.context:
             raise SessionFilesError(f"{path.name} is not open in this session")
@@ -71,20 +71,20 @@ class SessionFiles:
 
     def unlock(self, path: Path) -> SessionFiles:
         """*path* may be edited too."""
-        self._beside_the_main(path)
+        self._beside_the_first(path)
         if path in self.unlocked:
             return self
         unlocked = tuple(p for p in self.context if p in {*self.unlocked, path})
-        return SessionFiles(self.main, self.context, unlocked)
+        return SessionFiles(self.first, self.context, unlocked)
 
     def lock(self, path: Path) -> SessionFiles:
         """*path* is read-only again."""
-        self._beside_the_main(path)
+        self._beside_the_first(path)
         unlocked = tuple(p for p in self.unlocked if p != path)
-        return SessionFiles(self.main, self.context, unlocked)
+        return SessionFiles(self.first, self.context, unlocked)
 
-    def _beside_the_main(self, path: Path) -> None:
-        if path == self.main:
+    def _beside_the_first(self, path: Path) -> None:
+        if path == self.first:
             raise SessionFilesError(
                 f"{path.name} is always editable: entities that belong to no other file are saved in it"
             )
@@ -98,13 +98,13 @@ def remember(files: SessionFiles, folder: Path | None = None) -> None:
 
     A folder that was never a project does not become one for an empty choice.
     """
-    home = folder or files.main.parent
+    home = folder or files.first.parent
     project = Project.load(home)
     if project is None:
         if not files.context:
             return
         project = Project(root=_git_root(home) or home)
-    project.remember_session(files.main, list(files.context))
+    project.remember_session(files.first, list(files.context))
     project.remember_locked([path for path in files.context if path not in files.unlocked])
     try:
         project.save()
@@ -112,15 +112,15 @@ def remember(files: SessionFiles, folder: Path | None = None) -> None:
         pass  # remembering is a convenience: a read-only folder must not stop ster
 
 
-def recalled(main: Path) -> SessionFiles:
-    """The files last chosen beside *main*, minus those no longer on disk."""
-    project = Project.load(main.parent)
+def recalled(first: Path) -> SessionFiles:
+    """The files last chosen beside *first*, minus those no longer on disk."""
+    project = Project.load(first.parent)
     if project is None:
-        return SessionFiles(main)
-    context = tuple(project.remembered_beside(main))
+        return SessionFiles(first)
+    context = tuple(project.remembered_beside(first))
     locked = {path.resolve() for path in project.remembered_locked()}
     unlocked = tuple(path for path in context if path.resolve() not in locked)
-    return SessionFiles(main, context, unlocked)
+    return SessionFiles(first, context, unlocked)
 
 
 def kind_of(taxonomy: Taxonomy, uri: str) -> str:
@@ -145,7 +145,7 @@ def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[F
     namespaces: dict[Path, set[str]] = {path: set() for path in files.paths}
     for kind, attr in _KINDS:
         for uri in (u for u in getattr(taxonomy, attr) if u != new):
-            owner = taxonomy.context_file_of(uri) or files.main
+            owner = taxonomy.context_file_of(uri) or files.first
             if owner in counts:
                 counts[owner][kind] += 1
                 namespaces[owner].add(namespace_of(uri))
@@ -161,17 +161,17 @@ def file_facts(taxonomy: Taxonomy, files: SessionFiles, new: str = "") -> list[F
 
 
 def opening(
-    main: Path, context: Sequence[Path] = (), unlock: Sequence[Path] | None = None
+    first: Path, context: Sequence[Path] = (), unlock: Sequence[Path] | None = None
 ) -> SessionFiles:
     """The files a session starts with, and which of the *context* files may be edited.
 
     The one rule every entry point shares: the *unlock* it was given decides, and with none given what was
-    last unlocked beside *main* does. A file is editable only if it is also in *context*.
+    last unlocked beside *first* does. A file is editable only if it is also in *context*.
     """
-    chosen = recalled(main).unlocked if unlock is None else tuple(unlock)
+    chosen = recalled(first).unlocked if unlock is None else tuple(unlock)
     wanted = {path.resolve() for path in chosen}
     return SessionFiles(
-        main, tuple(context), tuple(path for path in context if path.resolve() in wanted)
+        first, tuple(context), tuple(path for path in context if path.resolve() in wanted)
     )
 
 

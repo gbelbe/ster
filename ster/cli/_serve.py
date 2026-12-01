@@ -196,9 +196,9 @@ def cmd_serve(  # noqa: PLR0913  # the CLI's own options, passed through
         raise typer.BadParameter("Give a FILE, or --endpoint URL.")
     _warn_about_other_servers()
     files = _files_to_serve(file.resolve(), context_files, unlock)
-    _claim_serve_port(files.main, host, port)
+    _claim_serve_port(files.first, host, port)
     serve(
-        files.main,
+        files.first,
         host=host,
         port=port,
         context=list(files.context),

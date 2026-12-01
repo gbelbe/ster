@@ -22,7 +22,7 @@ def _run_agent_page_interactive(files: list[Path]) -> None:  # pragma: no cover 
     if not _publish._reuse_or_start_server(session):
         return
     url, port = load_server_config()
-    address, why = talk_to_graph.page_url(session.main, url, port)
+    address, why = talk_to_graph.page_url(session.first, url, port)
     if address is None:
         _app.err.print(f"[red]{why}[/red]")
         return

@@ -16,24 +16,24 @@ from ster.session_files import SessionFiles, opening_folder, recalled, remember
 from .open_choice import FolderPlan, OpenChoice
 
 
-def remembered_context(main: Path) -> list[Path]:
-    """The files last chosen beside *main*, minus those no longer on disk."""
-    return list(recalled(main).context)
+def remembered_context(first: Path) -> list[Path]:
+    """The files last chosen beside *first*, minus those no longer on disk."""
+    return list(recalled(first).context)
 
 
-def remembered_unlocked(main: Path) -> list[Path]:
+def remembered_unlocked(first: Path) -> list[Path]:
     """Of those, the files that were editable too."""
-    return list(recalled(main).unlocked)
+    return list(recalled(first).unlocked)
 
 
 def remember_context(
-    main: Path,
+    first: Path,
     context: list[Path],
     unlocked: list[Path] | None = None,
     folder: Path | None = None,
 ) -> None:
-    """Keep *context*, and which of it was *unlocked*, as the choice beside *main* (in *folder*'s project)."""
-    remember(SessionFiles(main, tuple(context), tuple(unlocked or ())), folder)
+    """Keep *context*, and which of it was *unlocked*, as the choice beside *first* (in *folder*'s project)."""
+    remember(SessionFiles(first, tuple(context), tuple(unlocked or ())), folder)
 
 
 def folder_plan(folder: Path) -> FolderPlan:
@@ -65,4 +65,4 @@ def folder_choice(folder: Path, metamodel: Path | None) -> OpenChoice | None:
     files = opening_folder(folder, metamodel=metamodel, locked=folder_plan(folder).locked)
     if files is None:
         return None
-    return OpenChoice(files.main, files.context, files.unlocked, folder)
+    return OpenChoice(files.first, files.context, files.unlocked, folder)

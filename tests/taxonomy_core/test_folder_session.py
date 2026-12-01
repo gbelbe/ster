@@ -162,7 +162,7 @@ def test_a_folder_without_a_project_opens_with_the_first_file_by_name_and_all_ed
     files = opening_remembered_folder(folder)
 
     assert files is not None
-    assert (files.main, files.context, files.unlocked) == (
+    assert (files.first, files.context, files.unlocked) == (
         folder / "a.ttl",
         (folder / "b.ttl",),
         (folder / "b.ttl",),
@@ -197,7 +197,7 @@ def test_the_projects_metamodel_is_read_first(tmp_path) -> None:
     files = opening_remembered_folder(folder)
 
     assert files is not None
-    assert (files.main, files.context) == (folder / "b.ttl", (folder / "a.ttl",))
+    assert (files.first, files.context) == (folder / "b.ttl", (folder / "a.ttl",))
 
 
 def test_a_remembered_folder_with_no_rdf_file_opens_nothing(tmp_path) -> None:
@@ -224,7 +224,7 @@ def test_one_file_is_opened_as_it_was_last_time(tmp_path) -> None:
     files = opening_these([folder / "a.ttl"])
 
     assert files is not None
-    assert (files.main, files.context, files.unlocked) == (
+    assert (files.first, files.context, files.unlocked) == (
         folder / "a.ttl",
         (folder / "b.ttl",),
         (),
@@ -239,7 +239,7 @@ def test_several_files_are_one_graph_all_editable_without_a_project(tmp_path) ->
     files = opening_these([folder / "a.ttl", folder / "b.ttl", folder / "c.ttl"])
 
     assert files is not None
-    assert (files.main, files.context, files.unlocked) == (
+    assert (files.first, files.context, files.unlocked) == (
         folder / "a.ttl",
         (folder / "b.ttl", folder / "c.ttl"),
         (folder / "b.ttl", folder / "c.ttl"),
@@ -258,7 +258,7 @@ def test_several_files_follow_the_projects_metamodel_and_locks(tmp_path) -> None
     files = opening_these([folder / "a.ttl", folder / "b.ttl", folder / "c.ttl"])
 
     assert files is not None
-    assert (files.main, files.context, files.unlocked) == (
+    assert (files.first, files.context, files.unlocked) == (
         folder / "c.ttl",
         (folder / "a.ttl", folder / "b.ttl"),
         (folder / "b.ttl",),

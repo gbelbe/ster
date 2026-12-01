@@ -40,7 +40,7 @@ class _PlacementMixin(_AppState):
     def _ask_where(self, uri: str, candidates: tuple[Path, ...], files: SessionFiles) -> None:
         """Nothing stands out: the person chooses among *candidates*, or says where it stays when they do not."""
         home = (
-            files.main.parent
+            files.first.parent
         )  # relative to the first file, so two files of one name are told apart
         options = [
             (os.path.relpath(path, home), str(index)) for index, path in enumerate(candidates)
@@ -50,8 +50,8 @@ class _PlacementMixin(_AppState):
             if value is not None:
                 self._save_in(uri, candidates[int(value)], files)
                 return
-            self._last_edited_file = files.main
-            self.notify(f"{files.main.name} keeps this new entity.", title="Files")
+            self._last_edited_file = files.first
+            self.notify(f"{files.first.name} keeps this new entity.", title="Files")
 
         self.push_screen(ChoiceModal(_SAVE_TO, options), chosen)
 
