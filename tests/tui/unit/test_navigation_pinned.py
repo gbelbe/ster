@@ -55,6 +55,7 @@ ACTIONS = [
     "cycle_theme",
     "expand_all",
     "help",
+    "lsp_setup",
     "menu",
     "menu_bar",
     "open_agent",

@@ -70,6 +70,7 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("problems", "Problems", "exclamation_mark", Menu.CHECK, "Problems"),
     ActionSpec("create_ci_workflow", "Create CI workflow", "", Menu.CHECK),
     ActionSpec("clear_saved_graphs", "Clear saved graphs", "", Menu.SETTINGS),
+    ActionSpec("lsp_setup", "Language server for .ttl files…", "", Menu.SETTINGS),
     # Ctrl+C / Cmd+C copy the selection or the focused value (quit stays on q / Ctrl+Q).
     ActionSpec("copy", "Copy", "ctrl+c,super+c", None, "Copy"),
     # Escape drops a mouse selection and its "copied" message. Priority so it wins while

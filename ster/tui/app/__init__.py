@@ -88,6 +88,7 @@ from ._helpers import (
 )
 from ._lifecycle import _LifecycleMixin
 from ._lint import _LintMixin
+from ._lsp_setup import _LspSetupMixin
 from ._menu_bar import _MenuBarMixin
 from ._ontology_identity import _OntologyIdentityMixin
 from ._open_files import _OpenFilesMixin
@@ -134,6 +135,7 @@ class OntologyApp(
     _ContextMenuMixin,
     _MenuBarMixin,
     _ProjectToolsMixin,
+    _LspSetupMixin,
     _CopyOnSelectMixin,
     _EditingModalsMixin,
     _OntologyIdentityMixin,

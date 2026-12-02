@@ -47,6 +47,7 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | --- | --- |
 | Preferences… | `,` |
 | Clear saved graphs |  |
+| Language server for .ttl files… |  |
 
 ## Help
 
