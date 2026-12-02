@@ -16,6 +16,7 @@ exhaustive = true
 exhaustive_ignores =
     paths
     rdf_files
+    file_stamps
     lsp_setup
     lint_lines
     ask

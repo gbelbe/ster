@@ -75,6 +75,7 @@ from ._copy_on_select import _CopyOnSelectMixin
 from ._detail import _DetailMixin
 from ._editing_modals import _EditingModalsMixin
 from ._entity_search import EntitySearch
+from ._file_watch import _FileWatchMixin
 from ._graph import _GraphMixin
 from ._helpers import (
     _add_prop_uri,
@@ -131,6 +132,7 @@ class OntologyApp(
     _RebuildMixin,
     _BusySaveMixin,
     _ProblemsMixin,
+    _FileWatchMixin,
     _RowActionsMixin,
     _ContextMenuMixin,
     _MenuBarMixin,

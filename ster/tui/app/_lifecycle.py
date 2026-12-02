@@ -17,6 +17,7 @@ from textual.widgets import ContentSwitcher, Footer, Header, Static, Tree
 from textual.widgets._header import HeaderIcon, HeaderTitle
 from textual.widgets.tree import TreeNode
 
+from ster import file_stamps
 from ster.core.ports import Progress, SourceLoader
 from ster.metadata_coverage import MetaProp
 from ster.model import Taxonomy
@@ -221,6 +222,10 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         # and each save writes the latest authority, so the disk converges to it.
         self._save_lock = threading.Lock()
         self._save_dirty = False
+        self._stamps: file_stamps.FileStamps | None = (
+            None  # what the open files held when last looked at
+        )
+        self._reloading = False  # a changed file is being read again
         self._lint_timer: Timer | None = None  # debounce handle for the heavy re-lint
         self._activities: dict[str, str] = {}  # running background jobs → label (Saving/Checking)
         self._busy_timer: Timer | None = None  # spinner animation handle
@@ -669,6 +674,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         """A file ster modelled nothing from owns the screen: no lint scan behind it."""
         if not self._maybe_block_unreadable():
             self._maybe_scan_on_open()
+        self._start_file_watch()
 
     def _reload_from_disk(self) -> None:
         """Re-parse the file and rebuild the browser around the new model.
@@ -683,9 +689,16 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         if self._path is None:
             return
         self._flush_save()
-        taxonomy = current().load(
-            self._path, context=self._context_files, unlock=self._unlocked_files
+        self._swap_in_reloaded(
+            current().load(self._path, context=self._context_files, unlock=self._unlocked_files)
         )
+
+    def _swap_in_reloaded(self, taxonomy: Taxonomy, *, keep_detail: bool = False) -> None:
+        """Make *taxonomy* (read again from the files) the model and rebuild the browser around it.
+
+        *keep_detail* stays on the entity being shown when it is still there, instead of going back to the overview.
+        """
+        shown = self._detail_uri
         self.tax = taxonomy
         self._service = self._make_service(taxonomy, self._path)
         self._individuals_by_class, self._untyped_individuals = data.individual_index(
@@ -693,7 +706,8 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         )
         self._navigation_index_built = True
         self._refresh_for_new_model()
-        self._show(detail.OVERVIEW_URI)
+        keep = keep_detail and shown is not None and shown in self._uri_nodes
+        self._show(shown if keep else detail.OVERVIEW_URI)
 
     def _refresh_for_new_model(self) -> None:
         """Repaint everything derived from ``self.tax`` after the model was swapped.

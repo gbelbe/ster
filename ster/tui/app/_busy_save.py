@@ -125,6 +125,7 @@ class _BusySaveMixin(_AppState):
                 tax, path = self.tax, self._path
                 if path is not None:
                     current().save(tax, path)
+                    self._note_own_write()
                     # Cleared only once the bytes are on disk, and only if this is
                     # still the authority. A save can be cancelled — run_worker is
                     # exclusive, so a later edit kills this one — or raise; clearing
@@ -145,6 +146,7 @@ class _BusySaveMixin(_AppState):
         with self._save_lock:
             if self._save_dirty and self._path is not None:
                 current().save(self.tax, self._path)
+                self._note_own_write()
                 self._save_dirty = False
 
     def _install_working_file(self, taxonomy, path, context) -> None:

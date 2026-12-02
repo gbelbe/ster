@@ -133,7 +133,7 @@ layers:
       - generated_prefixes
 
 # Used by every layer, belongs to none: file locations, the one prompt, optional-package guards.
-shared: [paths, rdf_files, lsp_setup, lint_lines, ask, dependencies, branding, _version]
+shared: [paths, rdf_files, file_stamps, lsp_setup, lint_lines, ask, dependencies, branding, _version]
 
 purposes:
   composition: The composition root. `compose.wire()` names the concrete adapters and installs them behind the ports.
