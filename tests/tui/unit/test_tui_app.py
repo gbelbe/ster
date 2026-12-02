@@ -343,7 +343,7 @@ def test_cursor_on_leaf_lights_parent_branch_column_not_the_leaf() -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # classes/individuals live in the ontology pane
             tree.focus()
-            await pilot.press("e")  # expand all so Rex (a leaf individual) is visible
+            await pilot.press("E")  # expand all so Rex (a leaf individual) is visible
             await pilot.pause()
             rex = app._uri_nodes[ZOO + "Rex"]  # individual under Dog
             tree.move_cursor(rex)
@@ -366,7 +366,7 @@ def test_branch_column_persists_when_moving_among_siblings() -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # classes live in the ontology pane
             tree.focus()
-            await pilot.press("e")
+            await pilot.press("E")
             await pilot.pause()
             cat = app._uri_nodes[ZOO + "Cat"]  # Cat and Dog are siblings under Mammal
             dog = app._uri_nodes[ZOO + "Dog"]
@@ -393,7 +393,7 @@ def test_moving_across_branches_clears_the_previous_column() -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # classes/individuals live in the ontology pane
             tree.focus()
-            await pilot.press("e")
+            await pilot.press("E")
             await pilot.pause()
             rex = app._uri_nodes[ZOO + "Rex"]  # parent: Dog
             alice = app._uri_nodes[ZOO + "Alice"]  # parent: Person
@@ -1456,7 +1456,7 @@ def test_footer_keeps_the_main_keys_and_the_theme_key_stays_in_the_menu() -> Non
         "f10",
         "g",
         "a",
-        "ctrl+e",
+        "e",
         "t",
         "m",
         "question_mark",
@@ -1496,7 +1496,7 @@ def test_g_focuses_the_graph_on_the_selected_class(monkeypatch) -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # classes live in the ontology pane
             tree.focus()
-            await pilot.press("e")
+            await pilot.press("E")
             await pilot.pause()
             tree.move_cursor(app._uri_nodes[ZOO + "Dog"])
             await pilot.pause()
@@ -1519,7 +1519,7 @@ def test_g_focuses_the_graph_on_the_selected_individual(monkeypatch) -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # classes/individuals live in the ontology pane
             tree.focus()
-            await pilot.press("e")
+            await pilot.press("E")
             await pilot.pause()
             tree.move_cursor(app._uri_nodes[ZOO + "Rex"])  # individual under Dog
             await pilot.pause()
@@ -2427,7 +2427,7 @@ def test_expand_collapse_keys_and_jump_to_deep_node() -> None:
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             app.query_one("#ont-tree", Tree).focus()  # deep classes live in the ontology pane
-            await pilot.press("e")  # expand all
+            await pilot.press("E")  # expand all
             await pilot.pause()
             assert app._uri_nodes[ZOO + "Dog"].line >= 0  # a deep node is now visible
             await pilot.press("c")  # collapse
@@ -2896,7 +2896,7 @@ def test_editing_keeps_tree_highlight_put_regression(tmp_path) -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # Dog (a class) lives in the ontology pane
             tree.focus()
-            await pilot.press("e")  # expand so Dog is a visible node
+            await pilot.press("E")  # expand so Dog is a visible node
             await pilot.pause()
             tree.move_cursor(app._uri_nodes[ZOO + "Dog"])
             app._show(ZOO + "Dog")  # detail pane on Dog
@@ -2957,7 +2957,7 @@ def test_renaming_a_class_follows_the_entity_regression(tmp_path) -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # Dog (a class) lives in the ontology pane
             tree.focus()
-            await pilot.press("e")
+            await pilot.press("E")
             await pilot.pause()
             tree.move_cursor(app._uri_nodes[ZOO + "Dog"])
             app._show(ZOO + "Dog")

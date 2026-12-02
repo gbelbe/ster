@@ -50,7 +50,7 @@ The menu bar (`menu_bar.py`, behaviour in `app/_menu_bar.py`) sits under the hea
 
 The header chip and the Files menu (`working_file_chip.py`, behaviour in `app/_working_file.py`) show the open files and what each may do (`ster.session_files`): Enter locks or unlocks a file without re-reading it, `m` makes it the main file, and the choice is remembered in the project. A row from an editable context file names its file; a row from a read-only one has the lock. A new entity is saved in the file `edit_target` chooses, and the person is asked (`app/_placement.py`) only when no file stands out.
 
-Explore ▸ "Open folder in editor" (ctrl+e, `app/_open_editor.py`) hands the open file's project folder to VS Code, or to Zed when `code` is not on `PATH` (`ster.editor_launch`), and says which it used; with no file open the entry is greyed out.
+Explore ▸ "Open folder in editor" (e, `app/_open_editor.py`) hands the open file's project folder to VS Code, or to Zed when `code` is not on `PATH` (`ster.editor_launch`), and says which it used; with no file open the entry is greyed out. When no editor command is on `PATH` but VS Code or Zed is installed as an application, a window gives the command that puts it on `PATH`. (Expand all is `E`: `e` is the editor.) A folder without the toolkit's `ontology.yml` shows no findings in the editor, so ster first offers to create one (named after the folder, checking every `.ttl` under it) or to open the folder as it is.
 
 Settings ▸ "Language server for .ttl files…" asks which editor (VS Code, Zed, Neovim), writes that editor's extension into `<ster config>/lsp/<editor>/` (`ster.lsp_setup`) and shows the steps to finish the setup in a scrollable window, with the toolkit's path filled in when it is on `PATH`.
 

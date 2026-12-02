@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from ster import paths
 
 CONFIG_DIR = ".config"
@@ -56,3 +58,9 @@ def test_no_other_module_spells_the_home_folder_itself() -> None:
     ]
 
     assert offenders == []
+
+
+def test_home_is_the_users_home_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    assert paths.home() == tmp_path

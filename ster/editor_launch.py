@@ -3,25 +3,40 @@
 ster edits Turtle through its model; an editor edits the text. Handing the project folder to VS Code or Zed lets the
 person work on the files there, with the toolkit's language server (see ``lsp_setup``) marking the problems, while
 ster follows the files on disk. The editor is the first of :data:`CODE_EDITORS` whose command is on ``PATH``.
+
+On a Mac an editor is often installed as an application with its command never put on ``PATH``. ster does not start
+it from inside the application: it finds it there (:func:`find_installed_editor`) and tells the person the one command
+that puts it on ``PATH`` (:func:`not_on_path_steps`), so the editor is found the same way from then on, by ster and by
+every other program.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-NOT_FOUND = "No code editor found: neither the `code` (VS Code) nor the `zed` command is on PATH."
+from . import paths
+
+NOT_FOUND = "No code editor found: VS Code and Zed are not installed, or their `code` and `zed` commands are not on PATH."
+SYSTEM_BIN = Path(
+    "/usr/local/bin"
+)  # where a command goes when no folder of the person's own is on PATH
 
 
 @dataclass(frozen=True)
 class CodeEditor:
-    """A code editor that opens a folder when its command is given one."""
+    """A code editor that opens a folder when its command is given one.
+
+    *in_application* is where that command is inside the macOS application, from the Applications folder.
+    """
 
     program: str
     label: str
+    in_application: str
 
 
 @dataclass(frozen=True)
@@ -32,7 +47,20 @@ class FoundEditor:
     command: str
 
 
-CODE_EDITORS = (CodeEditor("code", "VS Code"), CodeEditor("zed", "Zed"))
+@dataclass(frozen=True)
+class InstalledEditor:
+    """A code editor installed as an application, with *command* inside it and *program* the name it should have on PATH."""
+
+    program: str
+    label: str
+    command: str
+
+
+CODE_EDITORS = (
+    CodeEditor("code", "VS Code", "Visual Studio Code.app/Contents/Resources/app/bin/code"),
+    CodeEditor("zed", "Zed", "Zed.app/Contents/MacOS/cli"),
+)
+APPLICATION_FOLDERS = (Path("/Applications"), paths.home() / "Applications")
 
 
 def find_editor() -> FoundEditor | None:
@@ -42,6 +70,44 @@ def find_editor() -> FoundEditor | None:
         if command:
             return FoundEditor(editor.label, command)
     return None
+
+
+def find_installed_editor() -> InstalledEditor | None:
+    """The first code editor installed as an application whose command can be run, or None."""
+    for editor in CODE_EDITORS:
+        for folder in APPLICATION_FOLDERS:
+            inside = folder / editor.in_application
+            if inside.is_file() and os.access(inside, os.X_OK):
+                return InstalledEditor(editor.program, editor.label, str(inside))
+    return None
+
+
+def _own_folder_on_path() -> Path | None:
+    """A folder of the person's own that is on ``PATH`` and can be written to, or None."""
+    home = paths.home()
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        folder = Path(entry)
+        if entry and folder.is_dir() and folder.is_relative_to(home) and os.access(folder, os.W_OK):
+            return folder
+    return None
+
+
+def add_to_path_command(editor: InstalledEditor) -> str:
+    """The command that makes *editor*'s command available on ``PATH``: a link in a folder of the person's own
+    that is already on it, or else in :data:`SYSTEM_BIN`, which needs ``sudo``."""
+    own = _own_folder_on_path()
+    if own is not None:
+        return f'ln -s "{editor.command}" "{own / editor.program}"'
+    return f'sudo ln -s "{editor.command}" "{SYSTEM_BIN / editor.program}"'
+
+
+def not_on_path_steps(editor: InstalledEditor) -> str:
+    """What to tell the person when *editor* is installed but its command is not on ``PATH``."""
+    return (
+        f"{editor.label} is installed, but its `{editor.program}` command is not on PATH, so ster cannot start it.\n\n"
+        "Run this in a terminal, then press e again:\n\n"
+        f"    {add_to_path_command(editor)}"
+    )
 
 
 def open_folder(editor: FoundEditor, folder: Path) -> None:

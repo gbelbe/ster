@@ -14,6 +14,11 @@ CONFIG_HOME_ENV = "STER_CONFIG_HOME"
 CACHE_HOME_ENV = "STER_CACHE_HOME"
 
 
+def home() -> Path:
+    """The user's home folder: the one place that asks, for things that live in it but are not ster's own files."""
+    return Path.home()
+
+
 def config_dir() -> Path:
     """The folder of the user's ster settings (default ``~/.config/ster``)."""
     override = os.environ.get(CONFIG_HOME_ENV)

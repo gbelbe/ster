@@ -19,7 +19,7 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | --- | --- |
 | Search… | `/` |
 | Actions for the selected item… | `.` |
-| Expand all | `e` |
+| Expand all | `E` |
 | Collapse all | `c` |
 | Theme | `d` |
 | Overview / Source | `r` |
@@ -31,7 +31,7 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | Graph | `g` |
 | Query (SPARQL) | `s` |
 | Ask the agent | `a` |
-| Open folder in editor | `ctrl+e` |
+| Open folder in editor | `e` |
 | Timeline | `t` |
 | Map | `m` |
 

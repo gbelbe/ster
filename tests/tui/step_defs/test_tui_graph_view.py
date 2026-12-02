@@ -56,7 +56,7 @@ def _run(ctx: dict, monkeypatch, do: Drive) -> None:
         app = OntologyApp(store.load(DEMO), source="demo.ttl")
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            await pilot.press("e")  # expand so every entity is a visible node
+            await pilot.press("E")  # expand so every entity is a visible node
             await pilot.pause()
             await do(app, pilot, Tree)
             await pilot.pause()

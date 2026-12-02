@@ -8,11 +8,13 @@ text, writes them where the person can build them, and writes the steps that go 
 
 from __future__ import annotations
 
+import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 SERVER_PROGRAM = "skai-ontology-toolkit"
+PROJECT_FILE = "ontology.yml"  # the toolkit reads only a folder that holds this file, and says nothing in any other
 VSCODE = "vscode"
 ZED = "zed"
 NEOVIM = "neovim"
@@ -37,7 +39,7 @@ _VSCODE_PACKAGE = """\
   "publisher": "local",
   "engines": { "vscode": "^1.80.0" },
   "main": "./extension.js",
-  "activationEvents": ["workspaceContains:**/ontology.yml"],
+  "activationEvents": ["onStartupFinished"],
   "contributes": {
     "languages": [{ "id": "turtle", "aliases": ["Turtle"], "extensions": [".ttl"] }],
     "configuration": {
@@ -176,6 +178,30 @@ _NO_SERVER = (
 )
 
 
+def project_file_text(name: str) -> str:
+    """A project file that has the toolkit check every ``.ttl`` file under the folder; *name* is the project's."""
+    return (
+        "version: 1\n"
+        "project:\n"
+        f"  name: {json.dumps(name)}\n"  # a JSON string is a valid YAML one, whatever the folder is called
+        "sources:\n"
+        "  turtle:\n"
+        "    - '**/*.ttl'\n"
+    )
+
+
+def has_project_file(folder: Path) -> bool:
+    """True when *folder* holds the toolkit's project file."""
+    return (folder / PROJECT_FILE).is_file()
+
+
+def write_project_file(folder: Path) -> Path:
+    """Write the project file into *folder*, named after it, and return its path."""
+    target = folder / PROJECT_FILE
+    target.write_text(project_file_text(folder.name), encoding="utf-8")
+    return target
+
+
 def find_server() -> str | None:
     """Where the toolkit program is, when it is on PATH."""
     return shutil.which(SERVER_PROGRAM)
@@ -263,6 +289,7 @@ def instructions(editor_id: str, server: str | None, folder: Path) -> str:
     }
     body = steps[editor_id]()
     return (
-        f"{body}\n\nWhat you get: the findings of the toolkit (red and yellow marks with the rule and message on "
+        f"{body}\n\nThe toolkit reads only a folder that holds {PROJECT_FILE}, and shows nothing in any other. "
+        f"Pressing e in ster offers to create it for the folder of the open file.\n\nWhat you get: the findings of the toolkit (red and yellow marks with the rule and message on "
         "hover) when a .ttl file is opened and when it is saved. The server only reports: it cannot stop a save."
     )

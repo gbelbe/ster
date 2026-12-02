@@ -44,7 +44,7 @@ def test_hovering_a_flagged_node_shows_its_issue_counts() -> None:
             await pilot.pause()
             tree = app.query_one("#ont-tree", Tree)  # Dog (a class) lives in the ontology pane
             tree.focus()
-            await pilot.press("e")  # expand every node so each has a real line
+            await pilot.press("E")  # expand every node so each has a real line
             await pilot.pause()
             app._lint_issues = {ZOO + "Dog": [_iss("error"), _iss("warning")]}
 

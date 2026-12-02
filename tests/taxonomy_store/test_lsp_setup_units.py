@@ -108,3 +108,56 @@ def test_only_the_editors_that_need_an_extension_name_its_folder() -> None:
     assert str(FOLDER) in lsp_setup.instructions("vscode", SERVER, FOLDER)
     assert str(FOLDER) in lsp_setup.instructions("zed", SERVER, FOLDER)
     assert str(FOLDER) not in lsp_setup.instructions("neovim", SERVER, FOLDER)
+
+
+def test_the_vscode_extension_starts_with_vscode_not_only_in_a_folder_that_holds_a_project_file() -> (
+    None
+):
+    # Root cause of "nothing shows in VS Code": it woke only for a workspace holding ontology.yml.
+    manifest = json.loads(lsp_setup.extension_files("vscode")["package.json"])
+    assert manifest["activationEvents"] == ["onStartupFinished"]
+
+
+def test_the_project_file_checks_every_ttl_file_under_the_folder() -> None:
+    text = lsp_setup.project_file_text("antenne")
+    assert text == (
+        "version: 1\nproject:\n  name: \"antenne\"\nsources:\n  turtle:\n    - '**/*.ttl'\n"
+    )
+
+
+@pytest.mark.parametrize("name", ["my: onto", "it's #1", 'say "hi"', "caf\u00e9"])
+def test_the_project_file_is_valid_yaml_whatever_the_folder_is_called(name: str) -> None:
+    yaml = pytest.importorskip(
+        "yaml"
+    )  # only to read the text back; the toolkit reads it in production
+    loaded = yaml.safe_load(lsp_setup.project_file_text(name))
+    assert loaded["project"]["name"] == name
+    assert loaded["sources"]["turtle"] == ["**/*.ttl"]
+
+
+def test_write_project_file_names_the_project_after_the_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "antenne"
+    folder.mkdir()
+
+    written = lsp_setup.write_project_file(folder)
+
+    assert written == folder / "ontology.yml"
+    assert written.read_text(encoding="utf-8") == lsp_setup.project_file_text("antenne")
+
+
+def test_has_project_file_is_true_only_for_a_file_of_that_name(tmp_path: Path) -> None:
+    assert lsp_setup.has_project_file(tmp_path) is False
+    (tmp_path / "ontology.yml").mkdir()  # a folder of that name is not the project file
+    assert lsp_setup.has_project_file(tmp_path) is False
+    (tmp_path / "ontology.yml").rmdir()
+    (tmp_path / "ontology.yml").write_text("version: 1\n")
+    assert lsp_setup.has_project_file(tmp_path) is True
+
+
+@pytest.mark.parametrize("editor", ["vscode", "zed", "neovim"])
+def test_the_steps_say_the_toolkit_needs_a_project_file_and_that_ctrl_e_offers_one(
+    editor: str,
+) -> None:
+    text = lsp_setup.instructions(editor, SERVER, FOLDER)
+    assert "reads only a folder that holds ontology.yml" in text
+    assert "Pressing e in ster" in text

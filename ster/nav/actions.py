@@ -52,13 +52,13 @@ ACTIONS: tuple[ActionSpec, ...] = (
         "context_menu", "Actions for the selected item…", "full_stop", Menu.VIEW, "Actions", True
     ),
     ActionSpec("menu_bar", "Menu", "f10", None, "Menu", True),
-    ActionSpec("expand_all", "Expand all", "e", Menu.VIEW, "Expand all"),
+    ActionSpec("expand_all", "Expand all", "E", Menu.VIEW, "Expand all"),
     ActionSpec("collapse_all", "Collapse all", "c", Menu.VIEW, "Collapse"),
     # The footer shows these in this order: graph, agent, editor, timeline, map.
     ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView", True),
     ActionSpec("open_query", "Query (SPARQL)", "s", Menu.EXPLORE, "SPARQL"),
     ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent", True),
-    ActionSpec("open_editor", "Open folder in editor", "ctrl+e", Menu.EXPLORE, "Editor", True),
+    ActionSpec("open_editor", "Open folder in editor", "e", Menu.EXPLORE, "Editor", True),
     ActionSpec("open_timeline", "Timeline", "t", Menu.EXPLORE, "Timeline", True),
     ActionSpec("open_map", "Map", "m", Menu.EXPLORE, "Map", True),
     ActionSpec("cycle_theme", "Theme", "d", Menu.VIEW, "Theme"),
