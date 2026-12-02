@@ -29,6 +29,10 @@ HEALTHY_CANARY_WAIT_S = (
 )
 SHORT_WAIT_S = 0.5
 SLOW_ANSWER_S = 1.5
+# One timeout between answers: two in a row open the breaker, so the answers must not look late on a busy machine.
+# The wait is long against an answer and the silence longer than the wait.
+ONCE_WAIT_S = 2.0
+ONCE_SILENCE_S = 3.0
 COOLDOWN_S = 60.0
 ANSWER = paged_reply(["s"], [["https://example.org/zoo#A"]])
 
@@ -54,9 +58,11 @@ def ctx(monkeypatch, tmp_path) -> Any:
         state["server"].close()
 
 
-def _start(ctx: dict[str, Any], reply, *, times_out: bool = False) -> None:
+def _start(
+    ctx: dict[str, Any], reply, *, times_out: bool = False, wait_s: float = SHORT_WAIT_S
+) -> None:
     if times_out:  # only an endpoint that is meant to time out gets a short wait, so load cannot trip the others
-        short_live_waits(ctx["monkeypatch"], SHORT_WAIT_S)
+        short_live_waits(ctx["monkeypatch"], wait_s)
     ctx["server"] = FakeEndpoint(reply, threaded=True)
     ctx["taxonomy"] = Taxonomy()
     attach_live_endpoint(ctx["taxonomy"], EndpointSource(ctx["server"].url))
@@ -75,9 +81,15 @@ def _wait_for_asked(ctx: dict[str, Any], count: int) -> int:
     return len(_asked(ctx))
 
 
-def _silent(_query):
-    time.sleep(SLOW_ANSWER_S)
-    return 200, "text/plain", b""
+def _silent_for(seconds: float):
+    def silent(_query):
+        time.sleep(seconds)
+        return 200, "text/plain", b""
+
+    return silent
+
+
+_silent = _silent_for(SLOW_ANSWER_S)
 
 
 def _run(ctx: dict[str, Any], count: int = 1) -> None:
@@ -99,9 +111,9 @@ def times_out_once(ctx: dict[str, Any]) -> None:
 
     def reply(query: str):
         seen.append(query)
-        return _silent(query) if len(seen) == 1 else ANSWER(query)
+        return _silent_for(ONCE_SILENCE_S)(query) if len(seen) == 1 else ANSWER(query)
 
-    _start(ctx, reply, times_out=True)
+    _start(ctx, reply, times_out=True, wait_s=ONCE_WAIT_S)
 
 
 @given("a live SPARQL endpoint that times out on every query")  # noqa: V103

@@ -12,19 +12,20 @@ from textual.app import App
 from ster.tui import edits
 from ster.tui.app import OntologyApp
 
-# (keys, action, label in the footer, shown in the footer): the footer keeps the few keys
-# everyone needs; the menu bar lists the rest
+# (keys, action, label in the footer, shown in the footer): the footer keeps the main keys;
+# the menu bar lists the rest
 KEYS = [
     ("slash,divide", "command_palette", "Search", True),
     ("full_stop", "context_menu", "Actions", True),
     ("f10", "menu_bar", "Menu", True),
     ("e", "expand_all", "Expand all", False),
     ("c", "collapse_all", "Collapse", False),
-    ("g", "open_graph", "GraphView", False),
+    ("g", "open_graph", "GraphView", True),
     ("s", "open_query", "SPARQL", False),
-    ("m", "open_map", "Map", False),
-    ("t", "open_timeline", "Timeline", False),
-    ("a", "open_agent", "Agent", False),
+    ("a", "open_agent", "Agent", True),
+    ("ctrl+e", "open_editor", "Editor", True),
+    ("t", "open_timeline", "Timeline", True),
+    ("m", "open_map", "Map", True),
     ("d", "cycle_theme", "Theme", False),
     ("r", "toggle_source", "Source", False),
     ("o", "open_files", "Open file", False),
@@ -60,6 +61,7 @@ ACTIONS = [
     "menu_bar",
     "open_agent",
     "open_config",
+    "open_editor",
     "open_files",
     "open_graph",
     "open_map",

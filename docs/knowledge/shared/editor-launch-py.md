@@ -1,0 +1,17 @@
+---
+type: Tool
+title: editor_launch
+description: Hands a folder to the code editor on PATH (VS Code, else Zed) so the person edits the files
+  where the toolkit's findings show.
+code:
+- ster/editor_launch.py
+---
+# editor_launch
+
+How ster opens the project folder in a code editor (Explore ▸ "Open folder in editor", ctrl+e).
+
+`find_editor` returns the first of `CODE_EDITORS` (VS Code's `code`, then Zed's `zed`) whose command is on `PATH`.
+`open_folder` starts that command with the folder as its one argument, detached from ster's terminal, and returns at
+once; it raises `OSError` when the command cannot start. The editor then shows the files with the toolkit's language
+server (see [lsp_setup](lsp-setup-py.md)), while ster follows what the editor saves (see the file watch in
+[the terminal editor](../driving/tui.md)). The folder is the open file's project folder (`project.home_of`).

@@ -18,6 +18,7 @@ exhaustive_ignores =
     rdf_files
     file_stamps
     lsp_setup
+    editor_launch
     lint_lines
     ask
     dependencies

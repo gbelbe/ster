@@ -91,11 +91,16 @@ def test_the_app_binds_each_spec_with_its_keys_footer_word_and_priority() -> Non
     assert bound == [(s.keys, s.id, s.footer, s.in_footer, s.priority) for s in ACTIONS if s.keys]
 
 
-def test_the_footer_shows_only_the_few_keys_everyone_needs() -> None:
+def test_the_footer_shows_the_main_keys_in_this_order() -> None:
     assert [spec.id for spec in footer_specs()] == [
         "command_palette",
         "context_menu",
         "menu_bar",
+        "open_graph",
+        "open_agent",
+        "open_editor",
+        "open_timeline",
+        "open_map",
         "help",
         "quit",
     ]
@@ -170,7 +175,9 @@ def test_the_menu_letters_are_alt_keys_in_the_catalog() -> None:
 
 
 def test_option_f_reaches_the_file_menu_because_terminals_send_it_as_ctrl_right() -> None:
-    from textual._xterm_parser import XTermParser  # noqa: PLC0415  # what a terminal's Option+F becomes
+    from textual._xterm_parser import (
+        XTermParser,  # noqa: PLC0415  # what a terminal's Option+F becomes
+    )
 
     sent = [event.key for event in XTermParser(debug=False).feed("\x1bf")]
 

@@ -92,6 +92,7 @@ from ._lint import _LintMixin
 from ._lsp_setup import _LspSetupMixin
 from ._menu_bar import _MenuBarMixin
 from ._ontology_identity import _OntologyIdentityMixin
+from ._open_editor import _OpenEditorMixin
 from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
 from ._placement import _PlacementMixin
@@ -138,6 +139,7 @@ class OntologyApp(
     _MenuBarMixin,
     _ProjectToolsMixin,
     _LspSetupMixin,
+    _OpenEditorMixin,
     _CopyOnSelectMixin,
     _EditingModalsMixin,
     _OntologyIdentityMixin,

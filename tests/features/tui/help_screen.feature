@@ -8,7 +8,8 @@ Feature: The help screen lists the keys of the menus
     When the help is opened
     Then the help lists the "Explore" menu with "Graph" on "g"
     And the help lists the "File" menu with "Open file…" on "o"
+    And the help lists the "Explore" menu with "Open folder in editor" on "ctrl+e"
 
-  Scenario: The footer shows only the keys everyone needs
+  Scenario: The footer shows the main keys
     Given ster is showing an ontology
-    Then the footer shows "Search, Actions, Menu, Help, Quit"
+    Then the footer shows "Search, Actions, Menu, GraphView, Help, Quit"

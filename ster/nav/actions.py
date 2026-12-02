@@ -54,11 +54,13 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("menu_bar", "Menu", "f10", None, "Menu", True),
     ActionSpec("expand_all", "Expand all", "e", Menu.VIEW, "Expand all"),
     ActionSpec("collapse_all", "Collapse all", "c", Menu.VIEW, "Collapse"),
-    ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView"),
+    # The footer shows these in this order: graph, agent, editor, timeline, map.
+    ActionSpec("open_graph", "Graph", "g", Menu.EXPLORE, "GraphView", True),
     ActionSpec("open_query", "Query (SPARQL)", "s", Menu.EXPLORE, "SPARQL"),
-    ActionSpec("open_map", "Map", "m", Menu.EXPLORE, "Map"),
-    ActionSpec("open_timeline", "Timeline", "t", Menu.EXPLORE, "Timeline"),
-    ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent"),
+    ActionSpec("open_agent", "Ask the agent", "a", Menu.EXPLORE, "Agent", True),
+    ActionSpec("open_editor", "Open folder in editor", "ctrl+e", Menu.EXPLORE, "Editor", True),
+    ActionSpec("open_timeline", "Timeline", "t", Menu.EXPLORE, "Timeline", True),
+    ActionSpec("open_map", "Map", "m", Menu.EXPLORE, "Map", True),
     ActionSpec("cycle_theme", "Theme", "d", Menu.VIEW, "Theme"),
     ActionSpec("toggle_source", "Overview / Source", "r", Menu.VIEW, "Source"),
     ActionSpec("open_files", "Open file…", "o", Menu.FILE, "Open file"),
@@ -128,7 +130,7 @@ def menu_entries(menu: Menu, specs: tuple[ActionSpec, ...] = ACTIONS) -> list[Ac
     return [spec for spec in specs if spec.menu is menu]
 
 
-FOOTER_LIMIT = 6  # the footer is a reminder of the few keys everyone needs; the menu holds the rest
+FOOTER_LIMIT = 10  # the footer is a reminder of the main keys; the menu holds the rest
 
 
 def footer_specs(specs: tuple[ActionSpec, ...] = ACTIONS) -> list[ActionSpec]:
@@ -154,6 +156,7 @@ def shortcut_rows(
 # the entry, so nobody has to guess what to turn on.
 WHEN_UNAVAILABLE: dict[str, str] = {
     "open_agent": "Turn on the talk-to-graph plugin in Settings ▸ Plugins.",
+    "open_editor": "Open a file first: the editor opens its folder.",
     "open_map": "This ster does not offer the map view.",
     "open_timeline": "This ster does not offer the timeline view.",
 }

@@ -1444,19 +1444,24 @@ def test_view_graph_action_opens_browser(monkeypatch) -> None:
     _run(scenario)
 
 
-def test_footer_keeps_only_the_keys_everyone_needs_and_the_graph_key_stays_bound() -> None:
-    """The footer shows search, actions, menu, help and quit; theme and graph keys still work
-    and are listed in the menu bar instead."""
+def test_footer_keeps_the_main_keys_and_the_theme_key_stays_in_the_menu() -> None:
+    """The footer shows search, actions, menu, the view keys (graph, agent, editor, timeline, map), help and
+    quit; the theme key still works and is listed in the menu bar instead."""
     binds = {b.key: b for b in OntologyApp.BINDINGS}
     assert binds["d"].action == "cycle_theme" and binds["d"].show is False
-    assert binds["g"].action == "open_graph" and binds["g"].show is False
-    assert {b.key for b in OntologyApp.BINDINGS if b.show} == {
+    assert binds["g"].action == "open_graph" and binds["g"].show is True
+    assert [b.key for b in OntologyApp.BINDINGS if b.show] == [
         "slash,divide",
         "full_stop",
         "f10",
+        "g",
+        "a",
+        "ctrl+e",
+        "t",
+        "m",
         "question_mark",
         "q",
-    }
+    ]
 
 
 def _patch_graph(monkeypatch) -> list:

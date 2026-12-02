@@ -30,9 +30,10 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | --- | --- |
 | Graph | `g` |
 | Query (SPARQL) | `s` |
-| Map | `m` |
-| Timeline | `t` |
 | Ask the agent | `a` |
+| Open folder in editor | `ctrl+e` |
+| Timeline | `t` |
+| Map | `m` |
 
 ## Check
 

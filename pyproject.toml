@@ -211,6 +211,8 @@ only_mutate = [
 pytest_add_cli_args_test_selection = [
     "tests/taxonomy_store/test_multifile_save_units.py",
     "tests/taxonomy_store/test_lsp_setup_units.py",
+    "tests/taxonomy_store/test_editor_launch.py",
+    "tests/tui/step_defs/test_open_in_editor.py",
     "tests/tui/step_defs/test_lsp_setup.py",
     "tests/taxonomy_store/test_file_stamps.py",
     "tests/tui/unit/test_file_watch_notice.py",
