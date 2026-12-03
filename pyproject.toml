@@ -279,6 +279,7 @@ pytest_add_cli_args_test_selection = [
     "tests/taxonomy_store/test_context_schema_graph.py",
     "tests/taxonomy_store/test_load_progress_and_cache.py",
     "tests/taxonomy_store/test_promote_residue.py",
+    "tests/taxonomy_store/test_native_residue.py",
     "tests/mcp/unit/test_mcp_tool_journal.py",
     "tests/api/unit/test_query_endpoint.py",
     "tests/mcp/unit/test_query_failures_recorded.py",

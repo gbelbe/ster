@@ -3,7 +3,7 @@ individuals, the ontology node) from an indexed RDF graph."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Final
 
 from rdflib import RDF, Graph, Literal, URIRef
@@ -416,7 +416,7 @@ def graph_to_taxonomy(g: Graph) -> Taxonomy:
     return taxonomy
 
 
-def _capture_residue(taxonomy: Taxonomy, source: Graph) -> None:
+def _capture_residue(taxonomy: Taxonomy, source: Iterable[tuple]) -> None:
     """Keep every triple the model would not write back.
 
     Computed by difference rather than by listing what to keep: whatever the
@@ -444,4 +444,13 @@ def _capture_residue(taxonomy: Taxonomy, source: Graph) -> None:
         return (s, p, o)
 
     seen = {_key(t) for t in written}
-    taxonomy.residue = [t for t in source if _key(t) not in seen]
+    residue = []
+    for triple in source:
+        key = _key(triple)
+        if key in seen:
+            continue
+        # A graph is a set, so a statement the file makes twice is kept once; a stream of
+        # triples (the native parse) repeats it, so what is kept is remembered here.
+        seen.add(key)
+        residue.append(triple)
+    taxonomy.residue = residue

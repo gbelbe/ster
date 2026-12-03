@@ -125,12 +125,18 @@ def _bindings_graph(prefixes: dict[str, str]) -> Graph:
 
 
 def _native_index_from_stream(
-    stream: IO[bytes], ox_format: str, base_iri: str | None = None
+    stream: IO[bytes],
+    ox_format: str,
+    base_iri: str | None = None,
+    triples: list[tuple[Node, Node, Node]] | None = None,
 ) -> tuple[_Index, dict[str, str]] | None:
     """Parse *stream* in Rust into ster's index and the prefixes it declared.
 
     *base_iri* is what a relative IRI is resolved against, as rdflib resolves it
     against the file; without one the Rust parser rejects such a file outright.
+
+    *triples*, when given, receives every statement of the stream as rdflib terms, in file order. That is
+    what lets the residue be measured against the one parse this makes, not against a second one.
 
     None means "this parser cannot do it" — a missing pyoxigraph, or bytes it
     rejects — so the caller falls back to rdflib. Shared by the file path and by
@@ -151,14 +157,29 @@ def _native_index_from_stream(
         )
         for quad in parser:
             _index_quad(quad, index, subjects_by_type, class_refs, iris)
+            if triples is not None:
+                triples.append(_triple_of(quad, iris))
         prefixes = dict(parser.prefixes)
     except Exception:  # noqa: BLE001 — any parse failure falls back to rdflib
         return None
     return (index, subjects_by_type, class_refs), prefixes
 
 
-def _native_index(fmt: str, path: Path) -> tuple[_Index, Graph] | None:
+def _triple_of(quad: object, iris: _Iris) -> tuple[Node, Node, Node]:
+    """One pyoxigraph quad as an rdflib triple, its IRIs shared with the rest of the parse."""
+    return (
+        _node(quad.subject, iris),  # type: ignore[attr-defined]
+        _node(quad.predicate, iris),  # type: ignore[attr-defined]
+        _node(quad.object, iris),  # type: ignore[attr-defined]
+    )
+
+
+def _native_index(
+    fmt: str, path: Path, triples: list[tuple[Node, Node, Node]] | None = None
+) -> tuple[_Index, Graph] | None:
     """Parse *path* in Rust into ster's index, or None to use the rdflib path.
+
+    *triples* is filled as :func:`_native_index_from_stream` fills it.
 
     None means "this parser cannot do it" — an unmapped format, a missing
     pyoxigraph, or bytes it rejects — never a hard failure, so a file that only
@@ -169,7 +190,7 @@ def _native_index(fmt: str, path: Path) -> tuple[_Index, Graph] | None:
         return None
     try:
         with path.open("rb") as handle:
-            parsed = _native_index_from_stream(handle, ox_format, path.absolute().as_uri())
+            parsed = _native_index_from_stream(handle, ox_format, path.absolute().as_uri(), triples)
     except OSError:
         return None
     if parsed is None:

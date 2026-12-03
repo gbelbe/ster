@@ -10,6 +10,7 @@ from pathlib import Path
 
 from rdflib import RDF, BNode, Graph, URIRef
 from rdflib.namespace import OWL, RDFS, SKOS
+from rdflib.term import Node
 
 from ..handles import assign_handles
 from ..model import Taxonomy
@@ -48,16 +49,18 @@ def _parse_to_taxonomy(path: Path) -> Taxonomy:
         fmt = _detect_format(path)
     except ValueError:
         fmt = ""
-    if fmt and fmt not in _DATASET_FORMATS and (native := _native_index(fmt, path)) is not None:
+    triples: list[tuple[Node, Node, Node]] = []
+    if (
+        fmt
+        and fmt not in _DATASET_FORMATS
+        and (native := _native_index(fmt, path, triples)) is not None
+    ):
         parsed, ns_graph = native
         taxonomy = _taxonomy_from_index(parsed, ns_graph)
-        # The index the native parser builds is keyed by URIRef subject, so it
-        # cannot say what it dropped — a blank-node class expression never
-        # reaches it. Residue therefore has to be measured against the file
-        # itself, which costs one rdflib parse the fast path had avoided. That
-        # is the price of not losing data, and the binary cache means it is paid
-        # once per edit rather than once per open.
-        _capture_residue(taxonomy, _parse_graph(path))
+        # The index drops what the model has no place for (a blank-node class expression
+        # never reaches it), so the residue is measured against the statements of this same
+        # parse, not against the file read a second time.
+        _capture_residue(taxonomy, triples)
         return taxonomy
     return graph_to_taxonomy(_parse_graph(path))
 
