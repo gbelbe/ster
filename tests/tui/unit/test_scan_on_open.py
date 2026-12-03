@@ -1,7 +1,7 @@
 """Scan-on-open Problems modal — config flag + end-to-end app wiring.
 
 The end-to-end test enables the semanticlint plugin (installed in the dev env),
-opens a file carrying an SKO003 error, and drives the auto-fix from the modal.
+opens a file carrying an skos-label-overlap error, and drives the auto-fix from the modal.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ from ster.plugins.semanticlint import config
 from ster.tui.app import OntologyApp
 from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
 from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
+from tests.support.turtle_lsp_codes import needs_code
 
 pytestmark = pytest.mark.tui
 
-# A concept whose value is both prefLabel and altLabel → semanticlint SKO003 (error).
-SKO003_TTL = """\
+# A concept whose value is both prefLabel and altLabel → semanticlint skos-label-overlap (error).
+LABEL_OVERLAP_TTL = """\
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix ex: <http://ex.org/> .
 ex:Scheme a skos:ConceptScheme ; skos:hasTopConcept ex:Dog .
@@ -68,9 +69,9 @@ def _plugin_env(tmp_path, monkeypatch):
     return tmp_path
 
 
-SKO003_ISSUE = {
+LABEL_OVERLAP_ISSUE = {
     "severity": "error",
-    "check_id": "SKO003",
+    "check_id": "skos-label-overlap",
     "message": "Literal 'Dog' appears as both skos:prefLabel and skos:altLabel",
     "subject": "http://ex.org/Dog",
 }
@@ -89,11 +90,11 @@ def _scan_finds_one_error(monkeypatch):
     flaky: each one paid for a SHACL pass while competing with every other
     worker, and the 15-second settle deadline is a race nobody should have to
     win to get a true answer. The value returned here is a verbatim capture of
-    what the real scan produces for SKO003_TTL, so the stand-in cannot drift
+    what the real scan produces for LABEL_OVERLAP_TTL, so the stand-in cannot drift
     into testing a shape the engine never emits — the integration test below
     asserts that it still matches.
     """
-    monkeypatch.setattr(OntologyApp, "_blocking_errors", lambda self: [dict(SKO003_ISSUE)])
+    monkeypatch.setattr(OntologyApp, "_blocking_errors", lambda self: [dict(LABEL_OVERLAP_ISSUE)])
 
 
 @pytest.fixture
@@ -110,7 +111,7 @@ def _open(tmp_path, ttl: str) -> OntologyApp:
 def test_scan_on_open_shows_the_problems_modal_for_an_error(
     _plugin_env, settle, _scan_finds_one_error
 ):
-    app = _open(_plugin_env, SKO003_TTL)
+    app = _open(_plugin_env, LABEL_OVERLAP_TTL)
 
     async def scenario():
         async with app.run_test(size=(120, 40)) as pilot:
@@ -142,12 +143,13 @@ def test_clean_file_opens_silently(_plugin_env, _scan_finds_nothing):
     asyncio.run(scenario())
 
 
+@needs_code("skos-label-overlap")
 def test_auto_fix_removes_the_duplicate_label_and_closes(_plugin_env, settle):
     from textual.widgets import Button
 
     from ster.model import LabelType
 
-    app = _open(_plugin_env, SKO003_TTL)
+    app = _open(_plugin_env, LABEL_OVERLAP_TTL)
 
     async def scenario():
         async with app.run_test(size=(120, 40)) as pilot:
@@ -175,7 +177,7 @@ def test_auto_fix_removes_the_duplicate_label_and_closes(_plugin_env, settle):
 
 def test_scan_skipped_when_check_on_open_is_off(_plugin_env, _scan_finds_one_error):
     config.set_feature("check_on_open", False)
-    app = _open(_plugin_env, SKO003_TTL)
+    app = _open(_plugin_env, LABEL_OVERLAP_TTL)
 
     async def scenario():
         async with app.run_test(size=(120, 40)) as pilot:
@@ -188,7 +190,7 @@ def test_scan_skipped_when_check_on_open_is_off(_plugin_env, _scan_finds_one_err
 
 def test_problems_action_reopens_after_dismissal(_plugin_env, settle, _scan_finds_one_error):
     config.set_feature("check_on_open", False)  # no auto-open; test the '!' action
-    app = _open(_plugin_env, SKO003_TTL)
+    app = _open(_plugin_env, LABEL_OVERLAP_TTL)
 
     async def scenario():
         async with app.run_test(size=(120, 40)) as pilot:
@@ -205,17 +207,18 @@ def test_problems_action_reopens_after_dismissal(_plugin_env, settle, _scan_find
 # ── the real scanner, once ──────────────────────────────────────────────────
 
 
+@needs_code("skos-label-overlap")
 def test_the_real_scan_reports_the_duplicate_label(_plugin_env):
     """The engine itself, with no stand-in — and the contract the fixture above
     depends on. If pySHACL ever reports this differently, this fails and the
     stand-in above is shown to be stale, rather than quietly testing fiction."""
-    app = _open(_plugin_env, SKO003_TTL)
+    app = _open(_plugin_env, LABEL_OVERLAP_TTL)
 
     errors = app._blocking_errors()
 
-    assert [e["check_id"] for e in errors] == ["SKO003"]
-    assert errors[0]["severity"] == SKO003_ISSUE["severity"]
-    assert errors[0]["subject"] == SKO003_ISSUE["subject"]
+    assert [e["check_id"] for e in errors] == ["skos-label-overlap"]
+    assert errors[0]["severity"] == LABEL_OVERLAP_ISSUE["severity"]
+    assert errors[0]["subject"] == LABEL_OVERLAP_ISSUE["subject"]
 
 
 def test_a_broken_link_is_repointed_with_the_keyboard_alone(_plugin_env, settle, monkeypatch):

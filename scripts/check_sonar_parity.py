@@ -133,6 +133,90 @@ def repeated_ranges(tree: ast.AST) -> Iterator[tuple[int, int, str]]:
             yield node.lineno, end, "a repeated range under IGNORECASE (S5869)"
 
 
+def nested_conditionals(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    """``(line, message)`` for each ``a if c else b if d else e``: a conditional expression inside another."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.IfExp) and any(
+            isinstance(n, ast.IfExp) for n in (node.body, node.orelse)
+        ):
+            yield node.lineno, "extract this nested conditional expression (S3358)"
+
+
+_REGEX_CALLS = {"compile", "match", "search", "fullmatch", "sub", "findall", "finditer", "split"}
+_CLASS_ITEM = re.compile(r"\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\[sSdDwW]|\\.|.", re.DOTALL)
+_SPACE = {chr(c) for c in range(0x300) if chr(c).isspace()}
+
+
+def _char(item: str) -> int | None:
+    """The code of a single written character (``a``, ``\\x1f``, ``\\n``), or None for a ``\\s``-style escape."""
+    if len(item) == 1:
+        return ord(item)
+    if item[:2] in ("\\x", "\\u"):
+        return int(item[2:], 16)
+    return (
+        {"n": 10, "t": 9, "r": 13, "f": 12, "v": 11}.get(item[1:])
+        if item[1:] in "ntrfv"
+        else ord(item[1:])
+    )
+
+
+def _classes_of(pattern: str) -> Iterator[str]:
+    """The text inside each character class of *pattern*; an escaped ``[`` or ``]`` opens or closes none."""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == "\\":
+            i += 2
+        elif pattern[i] == "[":
+            j = i + 2 if pattern[i + 1 : i + 2] == "^" else i + 1
+            start = j
+            j += 1  # a ] right after [ or [^ is a literal member
+            while j < len(pattern) and pattern[j] != "]":
+                j += 2 if pattern[j] == "\\" else 1
+            yield pattern[start:j]
+            i = j + 1
+        else:
+            i += 1
+
+
+def _class_sets(body: str) -> list[set[str]]:
+    """The characters each entry of a character class matches; ``\\s`` is the space characters."""
+    items = _CLASS_ITEM.findall(body)
+    sets: list[set[str]] = []
+    i = 0
+    while i < len(items):
+        lo = (
+            _char(items[i])
+            if items[i][:2] not in ("\\s", "\\S", "\\d", "\\D", "\\w", "\\W")
+            else None
+        )
+        if items[i] == "\\s":
+            sets.append(_SPACE)
+        elif lo is None:
+            pass  # another category: not compared
+        elif i + 2 < len(items) and items[i + 1] == "-" and _char(items[i + 2]) is not None:
+            hi = _char(items[i + 2]) or lo
+            sets.append({chr(c) for c in range(lo, min(hi, 0x2FF) + 1)})
+            i += 2
+        else:
+            sets.append({chr(lo)})
+        i += 1
+    return sets
+
+
+def overlapping_classes(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    """``(line, message)`` for a regex whose character class lists the same character twice (``[\\s\\x00-\\x1f]``)."""
+    for call in ast.walk(tree):
+        node = call.args[0] if isinstance(call, ast.Call) and call.args else None
+        is_pattern = isinstance(call, ast.Call) and _name(call.func) in _REGEX_CALLS
+        if not (is_pattern and isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        for body in _classes_of(node.value):
+            sets = _class_sets(body)
+            if any(a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
+                yield node.lineno, "duplicates in this character class (S5869)"
+                break
+
+
 def findings_for(path: str, source: str, touched: set[int]) -> list[str]:
     """Every finding on the *touched* lines of one file, as ``path:line: message``."""
     out = [f"{path}:{n}: {m}" for n, m in token_findings(source, touched)]
@@ -144,6 +228,8 @@ def findings_for(path: str, source: str, touched: set[int]) -> list[str]:
     out.extend(
         f"{path}:{a}: {m}" for a, b, m in repeated_ranges(tree) if touched & set(range(a, b + 1))
     )
+    for check in (nested_conditionals, overlapping_classes):
+        out.extend(f"{path}:{n}: {m}" for n, m in check(tree) if n in touched)
     return out
 
 

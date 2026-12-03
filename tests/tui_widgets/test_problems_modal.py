@@ -19,8 +19,10 @@ def _issue(check_id: str, subject: str = "http://ex.org/C1", message: str = "m")
 
 
 def test_headline_shows_check_subject_message_and_suggestion() -> None:
-    text = _headline(_issue("SKO001", message="dup label"), Fix("pick", "Choose one")).plain
-    assert "SKO001" in text
+    text = _headline(
+        _issue("multiple-labels", message="dup label"), Fix("pick", "Choose one")
+    ).plain
+    assert "multiple-labels" in text
     assert "C1" in text
     assert "dup label" in text
     assert "Choose one" in text
@@ -46,7 +48,7 @@ def _run(coro_factory) -> None:
 
 def test_auto_row_fix_button_applies_and_drops_the_row() -> None:
     calls: list = []
-    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+    problems = [(_issue("skos-label-overlap"), Fix("auto", "Remove dup"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
@@ -66,7 +68,7 @@ def test_edit_row_passes_field_value_as_choice() -> None:
     calls: list = []
     problems = [
         (
-            _issue("RDF003", subject="http://ex.org/x y"),
+            _issue("invalid-iri", subject="http://ex.org/x y"),
             Fix("edit", "rename", prefill="http://ex.org/x%20y"),
         )
     ]
@@ -85,7 +87,7 @@ def test_edit_row_passes_field_value_as_choice() -> None:
 def test_pick_row_offers_a_button_per_option_and_passes_its_value() -> None:
     calls: list = []
     fix = Fix("pick", "choose", options=(("Dog", "Dog"), ("Hound", "Hound")))
-    problems = [(_issue("SKO001"), fix)]
+    problems = [(_issue("multiple-labels"), fix)]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
@@ -101,7 +103,7 @@ def test_pick_row_offers_a_button_per_option_and_passes_its_value() -> None:
 
 
 def test_suggest_row_has_no_fix_control() -> None:
-    problems = [(_issue("RDF007"), Fix("suggest", "Give distinct URIs"))]
+    problems = [(_issue("incompatible-entity-types"), Fix("suggest", "Give distinct URIs"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: None))
@@ -114,7 +116,7 @@ def test_suggest_row_has_no_fix_control() -> None:
 
 
 def test_failed_fix_keeps_the_row() -> None:
-    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+    problems = [(_issue("skos-label-overlap"), Fix("auto", "Remove dup"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: "Concept not found"))  # fix fails
@@ -130,8 +132,8 @@ def test_failed_fix_keeps_the_row() -> None:
 
 def test_resolving_one_of_two_keeps_the_modal_open() -> None:
     problems = [
-        (_issue("SKO003", subject="http://ex.org/A"), Fix("auto", "s")),
-        (_issue("SKO003", subject="http://ex.org/B"), Fix("auto", "s")),
+        (_issue("skos-label-overlap", subject="http://ex.org/A"), Fix("auto", "s")),
+        (_issue("skos-label-overlap", subject="http://ex.org/B"), Fix("auto", "s")),
     ]
 
     async def scenario(app, pilot) -> None:
@@ -152,7 +154,7 @@ def test_resolving_one_of_two_keeps_the_modal_open() -> None:
 
 
 def test_the_first_fix_button_has_focus_when_the_modal_opens() -> None:
-    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+    problems = [(_issue("skos-label-overlap"), Fix("auto", "Remove dup"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: None))
@@ -165,7 +167,7 @@ def test_the_first_fix_button_has_focus_when_the_modal_opens() -> None:
 
 def test_enter_applies_the_fix_straight_after_the_modal_opens() -> None:
     calls: list = []
-    problems = [(_issue("SKO003"), Fix("auto", "Remove dup"))]
+    problems = [(_issue("skos-label-overlap"), Fix("auto", "Remove dup"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
@@ -181,7 +183,7 @@ def test_enter_applies_the_fix_straight_after_the_modal_opens() -> None:
 def test_an_edit_row_starts_in_its_field_and_enter_submits_its_value() -> None:
     calls: list = []
     fix = Fix("edit", "rename", prefill="http://ex.org/x%20y")
-    problems = [(_issue("RDF003", subject="http://ex.org/x y"), fix)]
+    problems = [(_issue("invalid-iri", subject="http://ex.org/x y"), fix)]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: calls.append((i, c))))
@@ -197,8 +199,11 @@ def test_an_edit_row_starts_in_its_field_and_enter_submits_its_value() -> None:
 
 def test_focus_goes_to_the_first_row_that_has_a_control_not_the_first_row() -> None:
     problems = [
-        (_issue("RDF007", subject="http://ex.org/A"), Fix("suggest", "Give distinct URIs")),
-        (_issue("SKO003", subject="http://ex.org/B"), Fix("auto", "Remove dup")),
+        (
+            _issue("incompatible-entity-types", subject="http://ex.org/A"),
+            Fix("suggest", "Give distinct URIs"),
+        ),
+        (_issue("skos-label-overlap", subject="http://ex.org/B"), Fix("auto", "Remove dup")),
     ]
 
     async def scenario(app, pilot) -> None:
@@ -211,7 +216,7 @@ def test_focus_goes_to_the_first_row_that_has_a_control_not_the_first_row() -> N
 
 
 def test_a_modal_of_guidance_only_opens_without_a_focused_control() -> None:
-    problems = [(_issue("RDF007"), Fix("suggest", "Give distinct URIs"))]
+    problems = [(_issue("incompatible-entity-types"), Fix("suggest", "Give distinct URIs"))]
 
     async def scenario(app, pilot) -> None:
         app.push_screen(ProblemsModal(problems, lambda i, c: None))

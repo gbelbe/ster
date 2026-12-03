@@ -39,11 +39,8 @@ def _isolate_prefs(tmp_path, monkeypatch):
     from ster.plugins.semanticlint import config as sl_config
 
     monkeypatch.setattr(sl_config, "_config_path", lambda: tmp_path / "quality.json")
-    # Guarantee the plugin starts disabled (these tests assume off-by-default); prevents a
-    # cross-test flake where a prior test leaves semanticlint enabled in the shared prefs.
-    from ster import plugins
-
-    plugins.set_enabled("semanticlint", False)
+    # These tests assume the opt-in SHACL authoring feature starts off.
+    sl_config.set_feature("enforce", False)
 
 
 def _run(coro_factory) -> None:  # noqa: ANN001
@@ -486,6 +483,9 @@ def test_opens_on_tab_bar_and_space_switches_tabs(tmp_path) -> None:
             await pilot.press("space")  # → Plugins tab
             await pilot.pause()
             assert modal.query_one(TabbedContent).active == "cfg-tab-plugins"
+            await pilot.press("space")  # → Lint tab (always there: the lint is part of ster)
+            await pilot.pause()
+            assert modal.query_one(TabbedContent).active == "cfg-tab-semanticlint"
             await pilot.press("space")  # …and wrap back to General
             await pilot.pause()
             assert modal.query_one(TabbedContent).active == "cfg-tab-general"
@@ -881,7 +881,9 @@ def test_add_local_button_absent_without_an_open_file(tmp_path) -> None:
             modal = ConfigModal("en", ["en"], ["en"], can_declare=False, base_uri="")
             await host.push_screen(modal)
             await pilot.pause()
-            assert not modal.query(".cfg-mp-new")  # no create button anywhere
+            assert not modal.query(
+                "#cfg-tab-props .cfg-mp-new"
+            )  # no create button in the properties tab
 
     _run(scenario)
 
@@ -889,43 +891,14 @@ def test_add_local_button_absent_without_an_open_file(tmp_path) -> None:
 # ── Semantic Lint plugin tab ────────────────────────────────────────────────────
 
 
-def test_semanticlint_tab_appears_only_when_the_plugin_is_enabled(tmp_path) -> None:
+def test_the_lint_tab_is_always_there_and_has_no_plugin_card(tmp_path) -> None:
     async def scenario() -> None:
-        from ster import plugins
-
-        plugins.set_enabled("semanticlint", True)  # prefs are isolated by the fixture
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 48)) as pilot:
             modal = await _open_app_config(pilot, app)
-            assert modal.query("#cfg-tab-semanticlint")  # tab present
+            assert modal.query("#cfg-tab-semanticlint")  # tab present, nothing was switched on
             assert modal.query("#cfg-slfeat-icons")  # feature toggle present
-
-    _run(scenario)
-
-
-def test_toggling_the_plugin_adds_and_removes_its_tab(tmp_path, settle) -> None:
-    """Toggling the plugin mounts and unmounts its tab.
-
-    Waits on the tab, not on a turn. Ticking the checkbox schedules a reactive
-    watcher that mounts a widget, and a single pilot.pause() is one event-loop
-    turn — enough when the machine is idle, not when eight xdist workers are
-    competing. This test failed three times in one afternoon on unrelated
-    branches and passed every time in isolation, which is the signature.
-    """
-
-    async def scenario() -> None:
-        from textual.widgets import Checkbox
-
-        app, _src = _app(tmp_path)
-        async with app.run_test(size=(120, 48)) as pilot:
-            modal = await _open_app_config(pilot, app)
-            assert not modal.query("#cfg-tab-semanticlint")  # off by default
-
-            modal.query_one("#cfg-plugin-semanticlint", Checkbox).value = True
-            assert await settle(pilot, lambda: bool(modal.query("#cfg-tab-semanticlint")))
-
-            modal.query_one("#cfg-plugin-semanticlint", Checkbox).value = False
-            assert await settle(pilot, lambda: not modal.query("#cfg-tab-semanticlint"))
+            assert not modal.query("#cfg-plugin-semanticlint")  # the lint is not a plugin to switch
 
     _run(scenario)
 
@@ -934,10 +907,8 @@ def test_semanticlint_thresholds_and_features_persist_to_quality_json(tmp_path) 
     async def scenario() -> None:
         from textual.widgets import Checkbox, Input
 
-        from ster import plugins
         from ster.plugins.semanticlint import config
 
-        plugins.set_enabled("semanticlint", True)
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 48)) as pilot:
             modal = await _open_app_config(pilot, app)
@@ -968,10 +939,8 @@ def test_semanticlint_per_language_checkboxes_replace_the_comma_field(tmp_path) 
     stored requirement lists); the old comma-separated prefLabel-languages field is gone."""
 
     async def scenario() -> None:
-        from ster import plugins
         from ster.plugins.semanticlint import config
 
-        plugins.set_enabled("semanticlint", True)
         stored = config.load_config()["quality"]
         config.save_config(
             {"quality": {**stored, "languages": ["en"], "class_label_languages": ["fr"]}}
@@ -997,9 +966,7 @@ def test_semanticlint_per_language_checkboxes_persist_the_required_lists(tmp_pat
     class label / property label), scoped to the configured languages."""
 
     async def scenario() -> None:
-        from ster import plugins
 
-        plugins.set_enabled("semanticlint", True)
         app = _Host()
         async with app.run_test(size=(120, 48)) as pilot:
             app.push_screen(ConfigModal("en", ["en", "fr"], ["en", "fr"]))
@@ -1022,9 +989,6 @@ def test_write_onto_ci_button_exports_shared_config_to_the_repo(tmp_path) -> Non
     async def scenario() -> None:
         from textual.widgets import Button
 
-        from ster import plugins
-
-        plugins.set_enabled("semanticlint", True)
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 48)) as pilot:
             modal = await _open_app_config(pilot, app)
@@ -1143,10 +1107,8 @@ def test_enforce_button_toggles_its_label() -> None:
 def enforce_enabled(tmp_path, monkeypatch):
     """Enable semanticlint + its opt-in 'enforce' feature so the SHACL authoring UI
     (catalog buttons, context-menu items) is active."""
-    from ster import plugins
     from ster.plugins.semanticlint import config as sl_config
 
-    plugins.set_enabled("semanticlint", True)
     sl_config.set_feature("enforce", True)
 
 

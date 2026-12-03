@@ -38,14 +38,14 @@ def app(tmp_path, monkeypatch):
 
 def test_a_fix_that_lands_reports_no_reason(app):
     assert (
-        app._apply_fix({"check_id": "RDF003", "subject": BAD}, "https://example.org/t#Tent2")
+        app._apply_fix({"check_id": "invalid-iri", "subject": BAD}, "https://example.org/t#Tent2")
         is None
     )
 
 
 def test_a_choice_identical_to_the_subject_says_there_is_nothing_to_do(app):
     """Applying the prefill unchanged builds no command at all."""
-    reason = app._apply_fix({"check_id": "RDF003", "subject": BAD}, BAD)
+    reason = app._apply_fix({"check_id": "invalid-iri", "subject": BAD}, BAD)
 
     assert reason == "Nothing to apply for this fix."
 
@@ -53,9 +53,9 @@ def test_a_choice_identical_to_the_subject_says_there_is_nothing_to_do(app):
 def test_a_file_backed_by_nothing_reports_it_is_read_only(app):
     app._path = None
 
-    assert app._apply_fix({"check_id": "RDF003", "subject": BAD}, "https://example.org/t#T2") == (
-        _READ_ONLY_MESSAGE
-    )
+    assert app._apply_fix(
+        {"check_id": "invalid-iri", "subject": BAD}, "https://example.org/t#T2"
+    ) == (_READ_ONLY_MESSAGE)
 
 
 def test_commands_with_no_service_report_read_only(app):
@@ -125,7 +125,7 @@ def test_repointing_a_link_to_a_uri_nothing_defines_is_explained(tmp_path, monke
     monkeypatch.setattr(type(application), "_schedule_save", lambda self: None)
 
     reason = application._apply_fix(
-        {"check_id": "RDF003", "subject": "https://example.org/t#Ghost#"},
+        {"check_id": "invalid-iri", "subject": "https://example.org/t#Ghost#"},
         "https://example.org/t#Ghost2",
     )
 

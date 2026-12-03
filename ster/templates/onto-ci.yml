@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# onto-ci.yml  —  semanticlint configuration
+# onto-ci.yml  —  lint configuration
 # Place this file at the root of your ontology / taxonomy project.
 # All keys are optional; uncomment and adjust as needed.
 # ─────────────────────────────────────────────────────────────────────────────

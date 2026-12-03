@@ -53,3 +53,6 @@ snapshot_report.html
 # The saved SPARQL endpoint logins live in ~/.config/ster, never in the repo; this is the data file's own
 # name, exactly. Not a prefix: ster/endpoint_credentials.py is source code and has to be committed.
 endpoint_credentials.json
+
+# The turtle-lsp program a platform wheel carries (scripts/fetch_turtle_lsp.py); never committed.
+ster/_bin/

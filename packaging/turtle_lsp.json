@@ -1,0 +1,31 @@
+{
+  "version": "0.22.0",
+  "repository": "abhishekkundu25/turtle-lsp",
+  "note": "The turtle-lsp program that ster's wheels carry. To move to a new release: change the version, then copy each asset's SHA-256 from the release page (`gh release view vX.Y.Z -R abhishekkundu25/turtle-lsp --json assets`) and run scripts/fetch_turtle_lsp.py on each platform. A wheel is never built from a file whose SHA-256 differs.",
+  "platforms": {
+    "macosx_11_0_arm64": {
+      "asset": "turtle-lsp-darwin-arm64-0.22.0.tar.gz",
+      "sha256": "022c9dd54067757002aad523d5821420829f8a359c0b2d90bbef636590610982"
+    },
+    "macosx_10_13_x86_64": {
+      "asset": "turtle-lsp-darwin-x64-0.22.0.tar.gz",
+      "sha256": "00504fc6506d5dfc90c86bd8788bbadce60b4e0ec9a9371b7b10c85dab2948cd"
+    },
+    "manylinux_2_35_x86_64": {
+      "asset": "turtle-lsp-linux-x64-0.22.0.tar.gz",
+      "sha256": "2a6a142b680fccf4bd801982162d57e92aff7108bda169269b26474f4111415f"
+    },
+    "manylinux_2_35_aarch64": {
+      "asset": "turtle-lsp-linux-arm64-0.22.0.tar.gz",
+      "sha256": "bc8058e321078bcc87b2f9305608b87ce1ec2484f14fc8eff1e56ef0d1509af6"
+    },
+    "win_amd64": {
+      "asset": "turtle-lsp-win32-x64-0.22.0.zip",
+      "sha256": "7e16c75588712326f5076fbe9f15d5a9f4514221097cd675874e52b6d2e1cd9e"
+    },
+    "win_arm64": {
+      "asset": "turtle-lsp-win32-arm64-0.22.0.zip",
+      "sha256": "f7d62fdaa223e65f2440dac5ed74626c134f7c4b23227072aadf93496358d5fd"
+    }
+  }
+}

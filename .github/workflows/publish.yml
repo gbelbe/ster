@@ -14,6 +14,8 @@ permissions:
   contents: read
 
 jobs:
+  # One pure-Python wheel and the sdist: what a machine with no wheel of its own below installs, and then
+  # finds turtle-lsp on PATH (ster says so when it is not there).
   build:
     name: Build distribution
     runs-on: ubuntu-latest
@@ -29,12 +31,77 @@ jobs:
       - name: Store distribution packages
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: python-package-distributions
+          name: dist-pure
           path: dist/
+
+  # One wheel per platform, each carrying the pinned turtle-lsp program (packaging/turtle_lsp.json): fetched on
+  # that platform, accepted only with the SHA-256 recorded there, tagged for the platform by hatch_build.py, and
+  # run once before it is kept.
+  build-platform:
+    name: Wheel ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-14, platform: macosx_11_0_arm64}
+          - {runner: macos-15-intel, platform: macosx_10_13_x86_64}
+          - {runner: ubuntu-24.04, platform: manylinux_2_35_x86_64}
+          - {runner: ubuntu-24.04-arm, platform: manylinux_2_35_aarch64}
+          - {runner: windows-2025, platform: win_amd64}
+          - {runner: windows-11-arm, platform: win_arm64}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Fetch the pinned turtle-lsp
+        run: uv run --no-project python scripts/fetch_turtle_lsp.py --platform ${{ matrix.platform }}
+
+      - name: Build the wheel
+        env:
+          STER_WHEEL_PLATFORM: ${{ matrix.platform }}
+        run: uv build --wheel
+
+      - name: The wheel is tagged for the platform and carries the program
+        shell: bash
+        run: |
+          set -eu
+          wheel=$(ls dist/*.whl)
+          echo "$wheel"
+          case "$wheel" in *-py3-none-${{ matrix.platform }}.whl) ;; *) echo "wrong tag: $wheel"; exit 1;; esac
+          uv run --no-project python - "$wheel" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          assert any(n.startswith("ster/_bin/turtle-lsp") for n in names), "no program in the wheel"
+          PY
+
+      - name: The program runs
+        if: ${{ !startsWith(matrix.platform, 'manylinux') }}
+        shell: bash
+        run: |
+          uv venv smoke
+          uv pip install --python smoke dist/*.whl
+          smoke/*/python -c "from ster.plugins.turtle_lsp import binary; p = binary.find(); print(p); import subprocess; print(subprocess.run([str(p), '--version'], capture_output=True, text=True, check=True).stdout)"
+
+      # The oldest system the tag promises: a program that needs a newer glibc fails here, and the tag is raised.
+      - name: The program runs on Ubuntu 22.04 (glibc 2.35)
+        if: ${{ startsWith(matrix.platform, 'manylinux') }}
+        run: |
+          unzip -p dist/*.whl ster/_bin/turtle-lsp > turtle-lsp
+          chmod +x turtle-lsp
+          docker run --rm -v "$PWD:/w" ubuntu:22.04 /w/turtle-lsp --version
+
+      - name: Store distribution packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*.whl
 
   publish-to-pypi:
     name: Publish to PyPI
-    needs: build
+    needs: [build, build-platform]
     runs-on: ubuntu-latest
 
     # Trusted Publisher — configure once on pypi.org, no token secret needed
@@ -48,7 +115,8 @@ jobs:
       - name: Download distribution packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: python-package-distributions
+          pattern: dist-*
+          merge-multiple: true
           path: dist/
 
       - name: Publish to PyPI

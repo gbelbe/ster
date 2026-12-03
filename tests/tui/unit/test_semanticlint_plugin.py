@@ -1,4 +1,4 @@
-"""Unit tests for the semanticlint plugin's pure helpers + global config."""
+"""Unit tests for the lint's pure helpers + global config."""
 
 from __future__ import annotations
 
@@ -69,12 +69,6 @@ def test_feature_toggle_round_trips() -> None:
     assert config.feature_enabled("detail") is True  # untouched
 
 
-def test_build_check_config_uses_thresholds() -> None:
-    config.save_config({"quality": {"languages": ["en", "fr"]}})
-    cc = config.build_check_config()
-    assert cc.quality["languages"] == ["en", "fr"]
-
-
 def test_quality_summary_fields_counts_by_severity() -> None:
     from ster.tui.plugins.semanticlint_ui import hooks
 
@@ -93,19 +87,36 @@ def test_quality_summary_fields_clean_shows_no_issues_row() -> None:
 # ── quality.json ↔ onto-ci.yml alignment ────────────────────────────────────────
 
 
-def test_build_check_config_includes_select_and_ignore() -> None:
-    config.save_config({"select": ["SKO", "OWL"], "ignore": ["QUA002"]})
-    cc = config.build_check_config()
-    assert cc.select == ["SKO", "OWL"] and cc.ignore == ["QUA002"]
+PROJECT_DEFINITIONS, GLOBAL_LABELS = 0.1, 0.9
 
 
-def test_fail_on_severity_maps_and_defaults() -> None:
-    from semanticlint.checks.base import Severity
+def test_the_project_config_overlays_onto_ci_yml_on_the_global_one(tmp_path) -> None:
+    config.save_config(
+        {"fail_on": "warning", "select": ["skos"], "quality": {"min_label_coverage": 0.9}}
+    )
+    (tmp_path / "onto-ci.yml").write_text(
+        "fail_on: info\nignore: [multiple-labels]\nquality:\n  min_definition_coverage: 0.1\n",
+        encoding="utf-8",
+    )
+    cfg = config.load_project_config(tmp_path)
+    assert cfg["fail_on"] == "info"  # the project names it
+    assert cfg["ignore"] == ["multiple-labels"]
+    assert cfg["select"] == ["skos"]  # the project does not: the global one stays
+    assert cfg["quality"]["min_definition_coverage"] == PROJECT_DEFINITIONS
+    assert cfg["quality"]["min_label_coverage"] == GLOBAL_LABELS  # keys merge, not replace
+    assert cfg["features"] == config.load_config()["features"]
 
+
+@pytest.mark.parametrize("text", ["- a\n- b\n", "fail_on: [unclosed\n", ""])
+def test_a_project_file_that_is_not_a_mapping_leaves_the_global_config(tmp_path, text) -> None:
     config.save_config({"fail_on": "warning"})
-    assert config.fail_on_severity() == Severity.WARNING
-    config.save_config({"fail_on": "bogus"})
-    assert config.fail_on_severity() == Severity.ERROR  # unknown → error
+    (tmp_path / "onto-ci.yml").write_text(text, encoding="utf-8")
+    assert config.load_project_config(tmp_path) == config.load_config()
+
+
+def test_a_folder_without_onto_ci_yml_has_the_global_config(tmp_path) -> None:
+    config.save_config({"fail_on": "warning"})
+    assert config.load_project_config(tmp_path) == config.load_config()
 
 
 def test_write_onto_ci_exports_shared_keys_only(tmp_path) -> None:
@@ -126,43 +137,6 @@ def test_write_onto_ci_exports_shared_keys_only(tmp_path) -> None:
     assert data["select"] == ["SKO"] and data["ignore"] == ["QUA002"]
     assert data["quality"]["min_label_coverage"] == 0.5
     assert "features" not in data  # UI-only block is not exported to CI
-
-
-# ── per-language rdfs:label shapes (STER001 class / STER002 property) ────────────
-
-from pathlib import Path  # noqa: E402
-
-_DEMO = Path(__file__).resolve().parents[3] / "ster" / "tui" / "demo.ttl"
-
-
-def test_build_label_language_shapes_empty_when_no_languages_required() -> None:
-    from ster.plugins.semanticlint.language_shapes import build_label_language_shapes
-
-    assert len(build_label_language_shapes([], [])) == 0  # no requirement → no shapes
-
-
-def test_build_label_language_shapes_emits_a_shape_per_language() -> None:
-    from ster.plugins.semanticlint.language_shapes import build_label_language_shapes
-
-    graph = build_label_language_shapes(["en", "fr"], ["fr"])
-    assert len(graph) > 0
-    assert "language 'fr'" in graph.serialize(format="turtle")
-
-
-def test_class_and_property_label_language_shapes_flag_missing_languages() -> None:
-    """A class / property lacking an rdfs:label in a required language yields a per-entity
-    STER001 / STER002 warning (subject = the entity); none when no language is required."""
-    from semanticlint.checks.base import CheckConfig
-
-    from ster.plugins.semanticlint.runner import lint_files
-
-    cfg = CheckConfig(quality={"class_label_languages": ["fr"], "property_label_languages": ["fr"]})
-    hits = {(v.check_id, str(v.subject).rsplit("/", 1)[-1]) for v in lint_files([_DEMO], cfg)}
-    assert ("STER001", "Dog") in hits  # class Dog has only an en rdfs:label
-    assert ("STER002", "hasOwner") in hits  # property hasOwner too
-
-    baseline = CheckConfig(quality={"class_label_languages": [], "property_label_languages": []})
-    assert not any(v.check_id in {"STER001", "STER002"} for v in lint_files([_DEMO], baseline))
 
 
 def test_shapes_are_enforced_when_nothing_was_configured() -> None:

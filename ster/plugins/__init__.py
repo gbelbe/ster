@@ -10,9 +10,9 @@ disabled plugin costs nothing and leaves no UI or import behind.
 The public surface is intentionally tiny::
 
     plugins.all_plugins()          # -> list[PluginSpec]
-    plugins.get("semanticlint")    # -> PluginSpec | None
-    plugins.is_enabled("semanticlint")
-    plugins.set_enabled("semanticlint", True)
+    plugins.get("semanticdiff")    # -> PluginSpec | None
+    plugins.is_enabled("semanticdiff")
+    plugins.set_enabled("semanticdiff", True)
     plugins.missing_dependency("semanticdiff")   # -> why it cannot run and how to fix it, or None
 """
 

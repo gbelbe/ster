@@ -13,6 +13,8 @@ import pytest
 from scripts.check_sonar_parity import (
     comment_findings,
     findings_for,
+    nested_conditionals,
+    overlapping_classes,
     pattern_findings,
     redundant_exceptions,
     repeated_ranges,
@@ -122,3 +124,57 @@ def test_a_bad_comment_inside_a_string_is_not_a_bad_comment():
 
 def test_a_file_that_does_not_parse_is_not_a_crash():
     assert findings_for("m.py", "x = (\n", {1}) == []
+
+
+# -- S3358: a conditional expression inside another ------------------------------
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["x = a if b else c if d else e", "x = (a if b else c) if d else e"],
+)
+def test_a_nested_conditional_expression_is_found(source):
+    assert [m for _, m in nested_conditionals(ast.parse(source))] == [
+        "extract this nested conditional expression (S3358)"
+    ]
+
+
+def test_a_plain_conditional_expression_and_a_conditional_in_a_comprehension_are_left_alone():
+    assert not list(nested_conditionals(ast.parse("x = a if b else c")))
+    assert not list(nested_conditionals(ast.parse("x = [a for a in b if a]")))
+
+
+# -- S5869: the same character twice in a character class ------------------------
+
+
+def _overlaps(source):
+    return [line for line, _ in overlapping_classes(ast.parse(source))]
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    ["[\\s\\x00-\\x1f]", "[aa]", "[a-cb-d]", "[x-z\\x79]"],
+)
+def test_a_character_class_that_lists_a_character_twice_is_found(pattern):
+    assert _overlaps(f're.compile(r"{pattern}")') == [1]
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "[<>\\x7f]|\\s|[\\x00-\\x1f]",
+        "[-\\u2013\\u2014(]",
+        "\\[a\\]",
+        "[a-zA-Z0-9_.-]",
+        "(?:[a-c]|[b-d])",
+        "[abc]x[abc]",
+    ],
+)
+def test_distinct_entries_and_separate_classes_are_left_alone(pattern):
+    assert not _overlaps(f're.compile(r"{pattern}")')
+
+
+def test_only_the_pattern_of_a_regex_call_is_read():
+    assert not _overlaps('label = "[error]"')
+    assert not _overlaps('print("[hello]")')
+    assert _overlaps('re.sub(r"[aa]", "", text)') == [1]

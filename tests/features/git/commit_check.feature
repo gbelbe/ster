@@ -29,9 +29,9 @@ Feature: The commit is gated by the check the git manager was given
     And the user was not asked to confirm
     And the findings were shown 1 time(s)
 
-  Scenario Outline: the semanticlint plugin is one such check
+  Scenario Outline: the lint is one such check
     Given staged changes in a linked repository
-    And the semanticlint plugin is <state> and the file has SKOS errors
+    And the lint is <state> and the file has a duplicate label
     When the user commits and answers "no" to commit anyway
     Then the commit was <outcome>
 

@@ -21,7 +21,7 @@ HEAD = (
     "ex:Scheme a skos:ConceptScheme ; skos:hasTopConcept ex:Dog .\n"
 )
 DOG = 'ex:Dog a skos:Concept ; skos:inScheme ex:Scheme ; skos:topConceptOf ex:Scheme ; skos:prefLabel "Dog"@en .\n'
-ISSUE = {"severity": "error", "check_id": "RDF003", "message": "broken", "subject": "ex:Dog"}
+ISSUE = {"severity": "error", "check_id": "invalid-iri", "message": "broken", "subject": "ex:Dog"}
 EVERY_S = 0.05  # how often the app looks at its files in these scenarios
 
 

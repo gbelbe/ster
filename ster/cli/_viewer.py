@@ -13,29 +13,16 @@ from ..model import Taxonomy
 if TYPE_CHECKING:
     from ..git.manager import GitManager
 
-from . import _app, _editor, _export, _rdfxml, _state
+from . import _app, _editor, _export, _lint_gate, _rdfxml, _state
 from ._exit import ExitCode
 
 # ──────────────────────────── viewer helper ──────────────────────────────────
 
 
 def _prewarm_lint(path: Path) -> None:
-    """Compute and cache semanticlint before opening the browser, best-effort."""
-    try:
-        from ..plugins import semanticlint
-
-        if not semanticlint.is_active():
-            return
-        from ..plugins.semanticlint import config, lint_cache
-        from ..plugins.semanticlint.runner import lint_overview
-
-        cfg_hash = lint_cache.config_hash(config.load_config())
-        if lint_cache.get_cached(path, cfg_hash) is not None:
-            return
-        with console.status(f"Checking {path.name}…"):
-            lint_cache.get_or_compute(path, cfg_hash, compute=lambda: lint_overview(path))
-    except Exception:  # noqa: BLE001 — pre-warming must never block opening the file
-        pass
+    """Run the lint before opening the browser, so it is cached when the screen needs it; best-effort."""
+    with console.status(f"Checking {path.name}…"):
+        _lint_gate.current().prewarm(path)
 
 
 def _start_git_fetch(gm: GitManager) -> threading.Event | None:
@@ -167,13 +154,12 @@ def open_chooser_if_nothing_to_open(file: Path | None, lang: str, *, print_only:
 def _open_viewer_choosing(lang: str) -> None:
     """Open the editor asking which files to open, and handle git on the one that was chosen."""
     from ..git.manager import GitManager
-    from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
 
     taxonomy = _editor.current().open_file(None, lang=lang)
     if taxonomy is None or taxonomy.file_path is None:
         return
     chosen = taxonomy.file_path
-    gm = GitManager(chosen, commit_check=SemanticlintCommitCheck())
+    gm = GitManager(chosen, commit_check=_lint_gate.current().commit_check())
     _handle_viewer_git(gm, taxonomy, chosen, None)
 
 
@@ -184,7 +170,6 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
     screen while only *taxonomy_file* can be edited.
     """
     from ..git.manager import GitManager
-    from ..plugins.semanticlint.commit_check import SemanticlintCommitCheck
 
     # Without a terminal the Textual _app.app spins its event loop at ~100% CPU and
     # never exits: the input driver selects on a non-tty stdin that stays readable
@@ -194,7 +179,7 @@ def _open_viewer(taxonomy_file: Path, lang: str = "en", context: list[Path] | No
 
     _prewarm_lint(taxonomy_file)
     pre_hash = store.file_hash(taxonomy_file) if _state.converted_from else ""
-    gm = GitManager(taxonomy_file, commit_check=SemanticlintCommitCheck())
+    gm = GitManager(taxonomy_file, commit_check=_lint_gate.current().commit_check())
     fetch_event = _start_git_fetch(gm)
     taxonomy = _editor.current().open_file(
         taxonomy_file, source=taxonomy_file.name, lang=lang, context=context

@@ -23,13 +23,13 @@ def test_issue_text_renders_severity_check_and_message() -> None:
     text = _issue_text(
         {
             "severity": "error",
-            "check_id": "SKO001",
+            "check_id": "multiple-labels",
             "subject": "http://example.org/onto#C1",
             "message": "duplicate prefLabel",
         }
     ).plain
     assert "ERROR" in text
-    assert "SKO001" in text
+    assert "multiple-labels" in text
     assert "C1" in text
     assert "duplicate prefLabel" in text
 

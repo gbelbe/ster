@@ -433,20 +433,20 @@ def test_home_screen_actions_use_the_chosen_file_not_the_first(tmp_path, monkeyp
 
 
 def test_prewarm_lint_caches_then_skips_recompute(tmp_path, monkeypatch):
-    """`_prewarm_lint` computes + caches the lint on first call (cache miss), then serves
-    the cache on the second call for an unchanged file (no recompute)."""
-    from ster import plugins
+    """`_prewarm_lint` runs the lint on first call (cache miss), then serves the cache on the
+    second call for an unchanged file (no recompute)."""
     from ster.cli import _prewarm_lint
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config, lint_cache, runner
+    from ster.plugins.semanticlint import config, lint_cache
+    from ster.plugins.turtle_lsp import binary, runner
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
     monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
-    plugins.set_enabled("semanticlint", True)
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
 
     calls: list[int] = []
-    monkeypatch.setattr(runner, "lint_overview", lambda p: calls.append(1) or ({"error": 0}, []))
+    monkeypatch.setattr(runner, "check", lambda *a, **k: calls.append(1) or {"files": []})
     src = tmp_path / "o.ttl"
     src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -456,35 +456,36 @@ def test_prewarm_lint_caches_then_skips_recompute(tmp_path, monkeypatch):
     assert calls == [1]  # unchanged file → cache hit, not recomputed
 
 
-def test_prewarm_lint_is_a_noop_when_semanticlint_is_off(tmp_path, monkeypatch):
-    """With semanticlint disabled, pre-warming does nothing (no lint, no crash)."""
-    from ster import plugins
+def test_prewarm_lint_is_a_noop_when_turtle_lsp_is_missing(tmp_path, monkeypatch):
+    """Without the program, pre-warming does nothing (no lint, no crash)."""
     from ster.cli import _prewarm_lint
-    from ster.nav import prefs
+    from ster.plugins.turtle_lsp import binary, runner
 
-    monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
-    plugins.set_enabled("semanticlint", False)
+    monkeypatch.setattr(binary, "find", lambda: None)
+    calls: list[int] = []
+    monkeypatch.setattr(runner, "check", lambda *a, **k: calls.append(1) or {"files": []})
     src = tmp_path / "o.ttl"
     src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
     _prewarm_lint(src)  # must not raise
+    assert calls == []
 
 
 def test_prewarm_lint_swallows_lint_errors(tmp_path, monkeypatch):
     """A failure during pre-warm (e.g. lint raises) must never block opening the file."""
-    from ster import plugins
     from ster.cli import _prewarm_lint
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config, lint_cache, runner
+    from ster.plugins.semanticlint import config, lint_cache
+    from ster.plugins.turtle_lsp import binary, runner
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
     monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
-    plugins.set_enabled("semanticlint", True)
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
 
-    def _boom(_p):
+    def _boom(*_args, **_kwargs):
         raise RuntimeError("lint blew up")
 
-    monkeypatch.setattr(runner, "lint_overview", _boom)
+    monkeypatch.setattr(runner, "check", _boom)
     src = tmp_path / "o.ttl"
     src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
     _prewarm_lint(src)  # must not raise

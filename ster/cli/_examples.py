@@ -56,6 +56,10 @@ EXAMPLES: Final[dict[str, list[str]]] = {
         "ster handles --file gear.ttl",
         "ster handles --lang fr --file gear.ttl",
     ],
+    "lint": [
+        "ster lint .                          # check every RDF file under this folder",
+        "ster lint gear.ttl --fail-on warning # exit 1 on a warning too (CI)",
+    ],
     "validate": [
         "ster validate --file gear.ttl  # exit 0 if clean, 1 if issues were found",
         "ster validate --file gear.ttl || echo 'fix the issues above'",

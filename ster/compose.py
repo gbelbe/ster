@@ -58,8 +58,10 @@ def load_server_app() -> ServerApp:
 def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     """Install the real adapters. *viewer* stands in for the local viewer server; *web_app* installs the web app."""
     from .cli._editor import install as install_editor
-    from .plugins.semanticlint.service import SemanticLint
+    from .cli._lint_gate import install as install_lint_gate
     from .plugins.talk_to_graph.service import TalkToGraph
+    from .plugins.turtle_lsp.gate import TurtleLspGate
+    from .plugins.turtle_lsp.service import TurtleLint
     from .tui.plugins.query_trace_ui import QueryTraceScreens
     from .tui.plugins.semanticlint_ui import SemanticLintScreens
 
@@ -71,7 +73,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             view_catalog=ApiViews(server),
             viewer_server=server,
             file_activity=GitActivity(),
-            lint=SemanticLint(),
+            lint=TurtleLint(),
             agent=TalkToGraph(),
             sparql=GraphQueryRunner(),
             lint_screens=SemanticLintScreens(),
@@ -81,6 +83,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
         )
     )
     install_editor(TuiEditor())
+    install_lint_gate(TurtleLspGate())
     link_opener.install(host_link.from_endpoint(os.environ.get(host_link.ENV)) or SystemBrowser())
     talk_to_graph.install_vocabulary(file_vocabulary)
     talk_to_graph.install_endpoint(mcp_endpoint)

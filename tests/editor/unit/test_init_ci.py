@@ -38,14 +38,14 @@ def test_workflow_has_ontology_path_filter():
     assert any(".owl" in p for p in push_paths)
 
 
-def test_workflow_semanticlint_is_first_job():
+def test_workflow_lint_is_first_job():
     from ster.init_ci import _read_template
 
     parsed = yaml.safe_load(_read_template("taxonomy-ci.yml"))
     first_job = next(iter(parsed["jobs"].values()))
     steps = first_job["steps"]
     step_runs = [s.get("run", "") for s in steps]
-    assert any("semanticlint" in r for r in step_runs)
+    assert any("ster lint" in r for r in step_runs)
 
 
 def test_config_template_is_valid_yaml():

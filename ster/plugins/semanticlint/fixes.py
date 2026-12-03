@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 ERROR = "error"
 
-# Characters a URI may never contain (mirrors semanticlint RDF003's illegal set).
+# Characters a URI may never contain (mirrors semanticlint invalid-iri's illegal set).
 _ILLEGAL_URI_CHARS = re.compile(r'[<>"{}|\\^`\x00-\x1f\x7f]')
 
 
@@ -70,7 +70,7 @@ def _sanitize_uri(uri: str) -> str:
 
 def _duplicate_label(concept: Concept) -> tuple[str, str] | None:
     """A ``(lang, value)`` that is both the ``prefLabel`` and a non-pref label on
-    *concept* (SKO003), or ``None``. The non-pref copy is the redundant one to drop."""
+    *concept* (skos-label-overlap), or ``None``. The non-pref copy is the redundant one to drop."""
     from ster.model import LabelType
 
     pref = {(lbl.lang, lbl.value) for lbl in concept.labels if lbl.type == LabelType.PREF}
@@ -82,7 +82,7 @@ def _duplicate_label(concept: Concept) -> tuple[str, str] | None:
 
 def _duplicate_prefs(concept: Concept) -> tuple[str, tuple[str, ...]] | None:
     """The ``(lang, values)`` where *concept* has more than one ``prefLabel`` in one
-    language (SKO001), or ``None`` — the values compete to be the single prefLabel."""
+    language (multiple-labels), or ``None`` — the values compete to be the single prefLabel."""
     from ster.model import LabelType
 
     by_lang: dict[str, list[str]] = {}
@@ -111,7 +111,7 @@ class _Fixer:
         return []
 
 
-class _Sko003Fixer(_Fixer):
+class _LabelOverlapFixer(_Fixer):
     """A label that is both prefLabel and altLabel/hiddenLabel — drop the redundant copy."""
 
     def describe(self, issue: dict, tax: Taxonomy) -> Fix:
@@ -138,7 +138,7 @@ class _Sko003Fixer(_Fixer):
         return [SkosRemoveLabel(path, subject, lang, value, kind="alt")]
 
 
-class _Sko001Fixer(_Fixer):
+class _MultipleLabelsFixer(_Fixer):
     """More than one prefLabel in a language — pick the one to keep; demote the rest."""
 
     def describe(self, issue: dict, tax: Taxonomy) -> Fix:
@@ -174,7 +174,7 @@ class _Sko001Fixer(_Fixer):
         return cmds
 
 
-class _Sko010Fixer(_Fixer):
+class _BroaderCycleFixer(_Fixer):
     """A cycle in the broader hierarchy — pick a concept in the cycle to detach to the
     scheme top, breaking it."""
 
@@ -202,8 +202,8 @@ class _Sko010Fixer(_Fixer):
         return [SkosMoveConcept(path, choice, None)]  # move to top → removes its broaders
 
 
-class _Rdf003Fixer(_Fixer):
-    """A malformed URI — offer a sanitized URI to rename or repoint it to.
+class _InvalidIriFixer(_Fixer):
+    """A malformed IRI — offer a sanitized URI to rename or repoint it to.
 
     A malformed URI reaches a file two ways, and they need different repairs. If
     something *defines* it, renaming that entity carries its links along. If it
@@ -241,15 +241,11 @@ class _Rdf003Fixer(_Fixer):
         return [RetargetReferences(path, subject, new_uri)]
 
 
-class _Rdf007Fixer(_Fixer):
+class _IncompatibleTypesFixer(_Fixer):
     guidance = (
         "Give each entity a distinct URI, or keep only compatible facets "
         "(concept+class or class+individual)."
     )
-
-
-class _Sko020Fixer(_Fixer):
-    guidance = "Add skos:inScheme for the scheme — ster writes it automatically when you save."
 
 
 def _local(uri: str) -> str:
@@ -257,12 +253,11 @@ def _local(uri: str) -> str:
 
 
 _FIXERS: dict[str, _Fixer] = {
-    "SKO003": _Sko003Fixer(),
-    "SKO001": _Sko001Fixer(),
-    "SKO010": _Sko010Fixer(),
-    "RDF003": _Rdf003Fixer(),
-    "RDF007": _Rdf007Fixer(),
-    "SKO020": _Sko020Fixer(),
+    "skos-label-overlap": _LabelOverlapFixer(),
+    "multiple-labels": _MultipleLabelsFixer(),
+    "skos-broader-cycle": _BroaderCycleFixer(),
+    "invalid-iri": _InvalidIriFixer(),
+    "incompatible-entity-types": _IncompatibleTypesFixer(),
 }
 
 _DEFAULT = _Fixer()

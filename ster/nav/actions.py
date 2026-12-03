@@ -192,6 +192,7 @@ CLI_COMMANDS: dict[str, tuple[str, str]] = {
     "rename": (IN_CONTEXT, "Rename URI… in the Actions menu"),
     "handles": (FOR_SCRIPTS, "prints an index for scripts"),
     "validate": (FOR_SCRIPTS, "for scripts and CI: exit code 1 when it finds problems"),
+    "lint": (FOR_SCRIPTS, "for scripts and CI: exit code 1 when a finding reaches --fail-on"),
     "convert": (IN_MENU, "save_copy"),
     "inspect": (FOR_SCRIPTS, "probes an endpoint before it is opened"),
     "init-ci": (IN_MENU, "create_ci_workflow"),

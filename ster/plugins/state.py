@@ -48,19 +48,16 @@ def _key(plugin_id: str) -> str:
 # has one of its own, so nobody has to switch the plugin on again.
 _FORMER_IDS = {"mcp": "mcp_query_trace"}
 
-# Plugins that are on until the user switches them off: the rest are off until switched on.
-_ON_BY_DEFAULT = frozenset({"semanticlint"})
-
 
 def is_enabled(plugin_id: str) -> bool:
-    """Whether *plugin_id* is currently activated (off by default, except those in ``_ON_BY_DEFAULT``)."""
+    """Whether *plugin_id* is currently activated (every plugin is off until switched on)."""
     _read_environment()
     if plugin_id in _overrides:
         return _overrides[plugin_id]
     prefs = _load_prefs()
     if _key(plugin_id) not in prefs and plugin_id in _FORMER_IDS:
         return bool(prefs.get(_key(_FORMER_IDS[plugin_id]), False))
-    return bool(prefs.get(_key(plugin_id), plugin_id in _ON_BY_DEFAULT))
+    return bool(prefs.get(_key(plugin_id), False))
 
 
 def set_enabled(plugin_id: str, value: bool) -> None:

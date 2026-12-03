@@ -8,6 +8,8 @@ costs a search, a wrong one sends the reader to the wrong place.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ster.source_lines import SourceLines
 
 EX = "https://example.org/s#"
@@ -109,3 +111,20 @@ def test_a_format_without_lines_to_read_gives_nothing(tmp_path) -> None:
 
 def test_an_unreadable_file_gives_nothing(tmp_path) -> None:
     assert SourceLines.from_file(tmp_path / "missing.ttl") is None
+
+
+def test_subject_at_is_the_statement_a_line_is_in_regression(tmp_path: Path) -> None:
+    # A finding at a line must be filed under the subject whose statement holds that line (turtle-lsp reports only
+    # lines): the last statement that starts on or before it, none before the first.
+    file = tmp_path / "a.ttl"
+    file.write_text("@prefix ex: <http://e/> .\nex:A a ex:T ;\n  ex:p 1 .\n\nex:B a ex:T .\n")
+    lines = SourceLines.from_file(file)
+    assert lines is not None
+    assert [lines.subject_at(n) for n in (1, 2, 3, 4, 5, 99)] == [
+        None,
+        "http://e/A",
+        "http://e/A",
+        "http://e/A",
+        "http://e/B",
+        "http://e/B",
+    ]

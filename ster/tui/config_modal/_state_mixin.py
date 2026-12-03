@@ -32,8 +32,7 @@ class _StateMixin(_ModalState):
                 for spec in plugins.all_plugins()
             },
         }
-        if self.query("#cfg-tab-semanticlint"):  # the plugin's tab is mounted
-            result["semanticlint"] = self._semanticlint_result()
+        result["semanticlint"] = self._semanticlint_result()
         return result
 
     def _csv(self, selector: str) -> list[str]:

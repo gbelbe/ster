@@ -16,7 +16,6 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from ster import plugins as _plugins
 from ster import server_settings, store
 from ster.tui.app import EntitySearch, OntologyApp
 
@@ -1084,51 +1083,21 @@ ex:C1 a skos:Concept ;
 """
 
 
-def test_lint_is_gated_off_when_the_plugin_is_disabled(tmp_path) -> None:
-    """With the semanticlint plugin off (default), no lint runs — _ontology_lint is None."""
-    _plugins.set_enabled("semanticlint", False)
-
-    async def scenario() -> None:
-        src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src)
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            assert app._ontology_lint() is None  # plugin disabled ⇒ no lint data
-
-    _run(scenario)
-
-
 def test_lint_runs_when_the_plugin_is_enabled(tmp_path, semanticlint_enabled) -> None:
     """Enabling the plugin activates lint: _ontology_lint returns counts + issues."""
 
     async def scenario() -> None:
         src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")  # duplicate prefLabel ⇒ SKO001 error
+        src.write_text(_SKOS_DUP, encoding="utf-8")  # duplicate prefLabel ⇒ multiple-labels error
         app = OntologyApp(store.load(src), source="o.ttl", path=src)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             result = app._ontology_lint()
             assert result is not None
             counts, issues = result
-            assert counts.get("error", 0) >= 1 and any(i["check_id"] == "SKO001" for i in issues)
-
-    _run(scenario)
-
-
-def test_tree_icon_plain_when_the_plugin_is_disabled(tmp_path) -> None:
-    """With the plugin off, node icons carry no severity colour."""
-    _plugins.set_enabled("semanticlint", False)
-
-    async def scenario() -> None:
-        src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src)
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            label = app._uri_nodes["http://example.org/C1"].label
-            styles = " ".join(str(s.style) for s in label.spans)
-            assert not any(c in styles for c in ("red", "orange", "green"))
+            assert counts.get("error", 0) >= 1 and any(
+                i["check_id"] == "multiple-labels" for i in issues
+            )
 
     _run(scenario)
 
@@ -1136,48 +1105,17 @@ def test_tree_icon_plain_when_the_plugin_is_disabled(tmp_path) -> None:
 def test_tree_icon_coloured_by_worst_severity_when_plugin_on(
     tmp_path, semanticlint_enabled
 ) -> None:
-    """A concept with a duplicate prefLabel (SKO001 error) gets a red icon."""
+    """A concept with a duplicate prefLabel (multiple-labels error) gets a red icon."""
 
     async def scenario() -> None:
         src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")  # ex:C1 → SKO001 error
+        src.write_text(_SKOS_DUP, encoding="utf-8")  # ex:C1 → multiple-labels error
         app = OntologyApp(store.load(src), source="o.ttl", path=src)
         async with app.run_test(size=(120, 40)) as pilot:
             for _ in range(4):
                 await pilot.pause()  # let initial lint + recolour settle
             label = app._uri_nodes["http://example.org/C1"].label
             assert any("red" in str(s.style) for s in label.spans)  # error → red
-
-    _run(scenario)
-
-
-def test_deactivating_plugin_clears_tree_icon_colours(tmp_path, semanticlint_enabled) -> None:
-    """Regression: disabling the plugin via the config modal must repaint the tree with
-    plain icons — the colours must not linger. Root cause: _apply_config re-showed the
-    detail but never rebuilt the tree on a plugin-only toggle, so _lint_icons_on and the
-    coloured glyphs stayed. The config modal removes the Semantic Lint tab on toggle-off,
-    so the applied result carries no 'semanticlint' key (only plugins)."""
-
-    async def scenario() -> None:
-        src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")  # ex:C1 → SKO001 error
-        app = OntologyApp(store.load(src), source="o.ttl", path=src)
-        async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(4):
-                await pilot.pause()  # initial lint + recolour
-            label = app._uri_nodes["http://example.org/C1"].label
-            assert any("red" in str(s.style) for s in label.spans)  # coloured while on
-
-            # Disable the plugin exactly as the modal submits it (tab already removed).
-            app._apply_config(
-                {"display": "en", "configured": ["en"], "plugins": {"semanticlint": False}}
-            )
-            for _ in range(4):
-                await pilot.pause()
-            assert app._lint_icons_on is False
-            label = app._uri_nodes["http://example.org/C1"].label
-            styles = " ".join(str(s.style) for s in label.spans)
-            assert not any(c in styles for c in ("red", "orange", "green"))
 
     _run(scenario)
 
@@ -1237,7 +1175,7 @@ def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path, semanticlint
         from ster.tui.detail_view import DetailRow
 
         src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")  # ex:C1 → SKO001 error
+        src.write_text(_SKOS_DUP, encoding="utf-8")  # ex:C1 → multiple-labels error
         app = OntologyApp(store.load(src), source="o.ttl", path=src)
         async with app.run_test(size=(120, 40)) as pilot:
             for _ in range(4):
@@ -1245,25 +1183,7 @@ def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path, semanticlint
             app._show("http://example.org/C1")
             await pilot.pause()
             keys = [r.field.key for r in app.query(DetailRow)]
-            assert any(k.startswith("lint:SKO001") for k in keys)  # the issue is annotated
-
-    _run(scenario)
-
-
-def test_detail_has_no_quality_issues_when_plugin_disabled(tmp_path) -> None:
-    _plugins.set_enabled("semanticlint", False)
-
-    async def scenario() -> None:
-        from ster.tui.detail_view import DetailRow
-
-        src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")
-        app = OntologyApp(store.load(src), source="o.ttl", path=src)
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app._show("http://example.org/C1")
-            await pilot.pause()
-            assert not any(r.field.key.startswith("lint:") for r in app.query(DetailRow))
+            assert any(k.startswith("lint:multiple-labels") for k in keys)  # the issue is annotated
 
     _run(scenario)
 
@@ -1283,7 +1203,7 @@ def test_detail_shows_subtree_quality_block_for_a_class_or_concept(
             "ex:P a skos:Concept ; skos:inScheme ex:Scheme ; skos:topConceptOf ex:Scheme ;"
             ' skos:prefLabel "P"@en .\n'
             "ex:C a skos:Concept ; skos:inScheme ex:Scheme ; skos:broader ex:P ;"
-            ' skos:prefLabel "C"@en ; skos:prefLabel "C2"@en .\n'  # dup prefLabel → SKO001
+            ' skos:prefLabel "C"@en ; skos:prefLabel "C2"@en .\n'  # dup prefLabel → multiple-labels
         )
         src = tmp_path / "o.ttl"
         src.write_text(ttl, encoding="utf-8")
@@ -1358,7 +1278,10 @@ def test_warnings_row_opens_a_warnings_only_modal(tmp_path, semanticlint_enabled
         from ster.tui.lint_modal import LintModal
 
         src = tmp_path / "o.ttl"
-        src.write_text(_SKOS_DUP, encoding="utf-8")
+        # an error (two prefLabels) and a warning (no label at all): the modal must list only the warning
+        src.write_text(
+            _SKOS_DUP + "ex:C2 a skos:Concept ; skos:inScheme ex:Scheme .\n", encoding="utf-8"
+        )
         app = OntologyApp(store.load(src), source="o.ttl", path=src)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
@@ -1369,6 +1292,7 @@ def test_warnings_row_opens_a_warnings_only_modal(tmp_path, semanticlint_enabled
             await pilot.press("enter")
             await pilot.pause()
             assert isinstance(app.screen, LintModal)
+            assert app.screen._issues
             assert all(i["severity"] == "warning" for i in app.screen._issues)
 
     _run(scenario)
@@ -2838,13 +2762,16 @@ def test_dunder_main_launches(monkeypatch) -> None:
     os.environ.get("CI") == "true",
     reason="visual snapshot is renderer-sensitive; run locally with --snapshot-update",
 )
-def test_browser_snapshot(snap_compare, monkeypatch) -> None:
+def test_browser_snapshot(snap_compare, monkeypatch, tmp_path) -> None:
     """Render the app (after jumping to Rex) and diff against the committed SVG."""
     # The header renders "STER version <v>", so the live package version would be
     # baked into the snapshot and every release bump would break this test. Pin it.
     monkeypatch.setattr("ster._version.__version__", "0.0.0-test")
     # the snapshot is of the plain layout, without lint colours
-    _plugins.set_enabled("semanticlint", False)
+    from ster.plugins.semanticlint import config
+
+    monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
+    config.set_feature("icons", False)
 
     async def jump(pilot) -> None:
         await pilot.pause()
@@ -3062,11 +2989,14 @@ def test_add_superclass_only_offered_on_top_level_classes() -> None:
     assert "link_superclass" not in child  # already has one → hidden
 
 
-def test_context_menu_hides_shacl_actions_when_enforce_feature_off() -> None:
-    """The property context menu's Enforce/Remove SHACL items are gated on semanticlint's
-    'enforce' feature and plugin — filtered out when the plugin is off."""
-    _plugins.set_enabled("semanticlint", False)
-    app = _app()  # plugin off (prefs isolated)
+def test_context_menu_hides_shacl_actions_when_enforce_feature_off(tmp_path, monkeypatch) -> None:
+    """The property context menu's Enforce/Remove SHACL items are gated on the lint's
+    'enforce' feature — filtered out when that feature is off."""
+    from ster.plugins.semanticlint import config
+
+    monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
+    config.set_feature("enforce", False)
+    app = _app()
     items = [
         ("◆ Enforce with SHACL rule", "enforce_shacl"),
         ("◇ Remove SHACL rule", "unenforce_shacl"),
@@ -3247,26 +3177,20 @@ def test_bottom_bar_shows_the_selected_language() -> None:
 # ── graph web view: port-conflict warning + offer to close the holder ───────────
 
 
-def test_compute_lint_degrades_to_none_when_the_semanticlint_import_fails() -> None:
-    """Regression: a present-but-unimportable semanticlint (find_spec succeeds, import
-    raises) used to crash the app a few seconds after opening — the lint worker's
-    ``_compute_lint`` imported the runner *outside* its try. It must return None, never
-    raise, so a broken plugin degrades to "no lint" instead of a crash loop."""
-    import sys
-    from unittest.mock import patch
+def test_compute_lint_degrades_to_none_when_turtle_lsp_fails(tmp_path, monkeypatch) -> None:
+    """Regression: a lint that fails (turtle-lsp missing, crashing or printing no report) must make
+    ``_compute_lint`` return None, never raise, so a broken program degrades to "no lint"
+    instead of a crash loop."""
+    from ster.plugins.semanticlint import lint_cache
+    from ster.plugins.turtle_lsp import runner
 
-    from ster.plugins.semanticlint import deps
+    def broken(*_args: object, **_kwargs: object) -> dict:
+        raise runner.TurtleLspError("turtle-lsp failed (2): boom")
 
+    monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
+    monkeypatch.setattr(runner, "check", broken)
     app = OntologyApp(store.load(DEMO), source="demo.ttl", path=DEMO)
-    with (
-        patch.object(deps, "is_installed", return_value=True),  # slips past is_active
-        patch.dict(sys.modules, {"semanticlint": None}),  # `import semanticlint` now raises
-    ):
-        for name in ("runner", "project_lint"):  # force a re-import
-            sys.modules.pop(f"ster.plugins.semanticlint.{name}", None)
-        for name in [n for n in sys.modules if n.startswith("semanticlint.")]:
-            del sys.modules[name]  # a submodule already loaded would import without the package
-        assert app._compute_lint() is None  # degraded, not crashed
+    assert app._compute_lint() is None  # degraded, not crashed
 
 
 def test_show_graph_opens_directly_when_the_port_is_free() -> None:
@@ -3781,21 +3705,14 @@ def test_normal_browser_open_paints_immediately(tmp_path) -> None:
 
 
 def test_lint_is_served_from_the_disk_cache_on_reopen(tmp_path, monkeypatch, semanticlint_enabled):
-    """Opening an unchanged file a second time serves its semanticlint result from the
+    """Opening an unchanged file a second time serves its lint result from the
     md5 disk cache — the lint runs once across both opens, not twice."""
-    import importlib
-
     from ster.plugins.semanticlint import lint_cache
+    from ster.plugins.turtle_lsp import runner
 
-    # by import path: the module the service imports, whatever an earlier test did to the package's attribute
-    project_lint = importlib.import_module("ster.plugins.semanticlint.project_lint")
     monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
     calls: list[int] = []
-    monkeypatch.setattr(
-        project_lint,
-        "lint_project",
-        lambda *args: calls.append(1) or ({"error": 0, "warning": 0, "info": 0}, []),
-    )
+    monkeypatch.setattr(runner, "check", lambda *args, **kwargs: calls.append(1) or {"files": []})
     src = tmp_path / "o.ttl"
     src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -4022,12 +3939,11 @@ def test_the_background_lint_shows_then_clears_the_checking_indicator(
     """The background lint worker begins the 'Checking' activity and clears it when it lands."""
 
     async def scenario() -> None:
-        from ster.plugins.semanticlint import lint_cache, runner
+        from ster.plugins.semanticlint import lint_cache
+        from ster.plugins.turtle_lsp import runner
 
         monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
-        monkeypatch.setattr(
-            runner, "lint_overview", lambda p: ({"error": 0, "warning": 0, "info": 0}, [])
-        )
+        monkeypatch.setattr(runner, "check", lambda *a, **k: {"files": []})
         src = tmp_path / "o.ttl"
         src.write_text(DEMO.read_text(encoding="utf-8"), encoding="utf-8")
         app = OntologyApp(store.load(src), source="o.ttl", path=src)

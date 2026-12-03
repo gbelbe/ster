@@ -162,6 +162,10 @@ jobs:
         if: steps.gate.outputs.status == 'run'
         run: uv sync --extra mutation --extra dev
 
+      - name: Fetch turtle-lsp (the lint, pinned by SHA-256)
+        if: steps.gate.outputs.status == 'run'
+        run: python3 scripts/fetch_turtle_lsp.py --here
+
       - name: mutmut run (the mutants on changed lines)
         if: steps.gate.outputs.status == 'run'
         run: uv run python3 scripts/mutation_run.py --base "origin/${{ github.base_ref }}"
@@ -223,6 +227,10 @@ jobs:
       - name: uv sync --extra dev
         if: steps.gate.outputs.status == 'run'
         run: uv sync --extra dev
+
+      - name: Fetch turtle-lsp (the lint, pinned by SHA-256)
+        if: steps.gate.outputs.status == 'run'
+        run: python3 scripts/fetch_turtle_lsp.py --here
 
       - name: Run the behaviour tests with coverage
         if: steps.gate.outputs.status == 'run'
@@ -457,6 +465,9 @@ jobs:
 
       - name: Install deps
         run: uv sync --extra dev
+
+      - name: Fetch turtle-lsp (the lint, pinned by SHA-256)
+        run: python3 scripts/fetch_turtle_lsp.py --here
 
       # ── Test impact (docs/design/test-impact.md in craft-gate) ───────────────────────────────────────
       # The merge queue runs the whole suite on the change about to land, with per-test coverage

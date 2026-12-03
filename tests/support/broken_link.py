@@ -18,7 +18,7 @@ ex:Cat a skos:Concept ; skos:inScheme ex:Scheme ; skos:topConceptOf ex:Scheme ;
 
 BAD_LINK_ISSUE = {
     "severity": "error",
-    "check_id": "RDF003",
+    "check_id": "invalid-iri",
     "message": "Invalid IRI 'http://ex.org/Bad Thing'",
     "subject": "http://ex.org/Bad Thing",
 }

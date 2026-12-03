@@ -38,18 +38,6 @@ class PluginSpec:
 # The single source of truth for which plugins exist. Order = display order.
 _PLUGINS: tuple[PluginSpec, ...] = (
     PluginSpec(
-        id="semanticlint",
-        name="Semantic Lint",
-        description=(
-            "Live ontology quality checks: colour entity icons by issue severity, "
-            "annotate problems in the detail panel, and show a quality & coverage "
-            "overview — the same checks CI runs, surfaced as you edit."
-        ),
-        dependency="semanticlint>=0.2",
-        module="semanticlint",
-        extra="semanticlint",
-    ),
-    PluginSpec(
         id="semanticdiff",
         name="Semantic History",
         description=(

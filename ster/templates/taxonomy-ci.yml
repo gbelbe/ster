@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
 
-  # ── 1. semanticlint ─────────────────────────────────────────────────────────
+  # ── 1. lint ────────────────────────────────────────────────────────────────
   # Lints SKOS, OWL, RDFS and RDF files for integrity and quality.
   #
   # --fail-on controls the minimum severity that fails CI:
@@ -40,19 +40,19 @@ jobs:
   #   info     — everything fails
   #
   # Rules are configured in onto-ci.yml at the project root.
-  semanticlint:
-    name: semanticlint
+  lint:
+    name: lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v5
 
-      - name: Install ster (includes semanticlint)
+      - name: Install ster (includes turtle-lsp, the lint)
         run: uv tool install ster
 
-      - name: Run semanticlint
-        run: semanticlint check . --fail-on error
+      - name: Run the lint
+        run: ster lint . --fail-on error
 
   # ── 2. Add further tools below ───────────────────────────────────────────────
   # Example — rudof SHACL validation:

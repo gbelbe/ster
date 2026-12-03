@@ -117,6 +117,12 @@ step "Install deps (main env)"
 uv sync --extra dev --quiet
 ok "deps synced (Python $(uv run python --version | awk '{print $2}'))"
 
+# The lint is the turtle-lsp program: tests that run it need it (STER_TURTLE_LSP names one already on this machine).
+if [ -z "${STER_TURTLE_LSP:-}" ] && [ ! -x ster/_bin/turtle-lsp ] && [ ! -x ster/_bin/turtle-lsp.exe ]; then
+  step "Fetch turtle-lsp"
+  python3 scripts/fetch_turtle_lsp.py --here
+fi
+
 # ── 2. Static checks via prek ─────────────────────────────────────────────────
 # One runner for ruff (lint+format, incl. S security rules),
 # mypy, import-linter, the complexity ratchet and file hygiene — defined once in

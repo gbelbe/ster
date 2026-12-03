@@ -86,6 +86,7 @@ F10 opens the menu bar. Every entry runs the same action as its key.
 | `ster rename` | Rename URI… in the Actions menu |
 | `ster handles` | prints an index for scripts |
 | `ster validate` | for scripts and CI: exit code 1 when it finds problems |
+| `ster lint` | for scripts and CI: exit code 1 when a finding reaches --fail-on |
 | `ster convert` | File ▸ Save a copy as… |
 | `ster inspect` | probes an endpoint before it is opened |
 | `ster init-ci` | Check ▸ Create CI workflow |

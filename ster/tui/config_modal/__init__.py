@@ -250,11 +250,10 @@ class ConfigModal(  # type: ignore[misc]
                 yield from self._graphviz_tab()
             with TabPane("Plugins", id="cfg-tab-plugins"):
                 yield from self._plugins_tab()
+            with TabPane("Lint", id="cfg-tab-semanticlint"):
+                yield from self._semanticlint_widgets()
             from ster import plugins
 
-            if plugins.is_enabled("semanticlint"):
-                with TabPane("Semantic Lint", id="cfg-tab-semanticlint"):
-                    yield from self._semanticlint_widgets()
             if plugins.is_enabled("mcp"):
                 with TabPane("MCP", id="cfg-tab-mcp"):
                     yield AgentChoice()

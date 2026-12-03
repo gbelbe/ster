@@ -204,6 +204,28 @@ class ViewCatalog(Protocol):  # noqa: V102  # adapters implement it
         """Where *view* opens on the running server, carrying *sparql* and, when given, the entity to focus."""
 
 
+class LintGate(Protocol):  # noqa: V102  # adapters implement it
+    """The lint as the command line uses it: a check to run on files, and a way to have its answer ready.
+
+    The commands (``ster lint``, the commit gate, opening a file) ask for it through this port and never name the
+    program behind it. The composition root installs one.
+    """
+
+    def commit_check(  # noqa: V105  # adapters implement it
+        self,
+        fail_on: str | None = None,  # noqa: V107  # the port's signature
+        project: Path | None = None,  # noqa: V107  # the port's signature
+    ) -> Any:
+        """A check with ``run(files)``: None when the lint is not there, else what it found (``blocks()``, ``show()``).
+
+        *fail_on* is the lowest severity that blocks (default: the configured one); *project* is a folder whose
+        ``onto-ci.yml`` gives the rules (default: the person's own configuration).
+        """
+
+    def prewarm(self, path: Path) -> None:  # noqa: V105  # adapters implement it
+        """Run the lint on *path* ahead of time, so the screen that needs it finds it cached; never raises."""
+
+
 @dataclass(frozen=True)
 class EndpointChoice:
     """What the person typed in the form: the address, a named graph (empty for the default one), a header."""

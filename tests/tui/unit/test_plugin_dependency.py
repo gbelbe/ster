@@ -6,30 +6,54 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from ster import plugins
 from ster.cli import _constants, _history, _query_launcher, _workspace_ui
 from ster.plugins import semanticdiff
 from ster.tui.config_modal._plugins_mixin import _PluginsMixin
 
-DIFF, LINT = "semanticdiff", "semanticlint"
+DIFF, LINT = "semanticdiff", "fakelib"
+
+
+@pytest.fixture
+def fake_plugin(monkeypatch):
+    """A plugin that needs a package (``fakelib``) and whose ``deps.is_installed`` the test sets."""
+    from ster.plugins import registry
+
+    spec = registry.PluginSpec(
+        id=LINT,
+        name="Fake Lib",
+        description="A plugin that needs a package.",
+        dependency="fakelib>=1",
+        module="fakelib",
+        extra="fakelib",
+    )
+    monkeypatch.setattr(registry, "_PLUGINS", (*registry._PLUGINS, spec))
+
+    def installed(value: bool) -> None:
+        deps = SimpleNamespace(is_installed=lambda: value)
+        monkeypatch.setitem(sys.modules, f"ster.plugins.{LINT}.deps", deps)
+
+    return installed
 
 
 # ── whether it is missing ─────────────────────────────────────────────────────
 
 
-def test_a_plugin_whose_package_is_missing_says_what_and_how(monkeypatch, tmp_path):
+def test_a_plugin_whose_package_is_missing_says_what_and_how(monkeypatch, tmp_path, fake_plugin):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    fake_plugin(False)
     message = plugins.missing_dependency(LINT)
     assert message is not None
-    assert "Semantic Lint" in message
-    assert "semanticlint package" in message
-    assert message.endswith("Run: pip install 'ster[semanticlint]'")
+    assert "Fake Lib" in message
+    assert "fakelib package" in message
+    assert message.endswith("Run: pip install 'ster[fakelib]'")
 
 
-def test_a_plugin_whose_package_is_there_has_nothing_missing(monkeypatch):
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: True)
-    assert plugins.missing_dependency(DIFF) is None
+def test_a_plugin_whose_package_is_there_has_nothing_missing(fake_plugin):
+    fake_plugin(True)
+    assert plugins.missing_dependency(LINT) is None
 
 
 def test_a_plugin_with_no_package_and_an_unknown_one_have_nothing_missing():
@@ -40,18 +64,16 @@ def test_a_plugin_with_no_package_and_an_unknown_one_have_nothing_missing():
 # ── where it is said ──────────────────────────────────────────────────────────
 
 
-def test_the_plugins_tab_puts_the_problem_under_the_card(monkeypatch, tmp_path):
+def test_the_plugins_tab_puts_the_problem_under_the_card(monkeypatch, tmp_path, fake_plugin):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    fake_plugin(False)
     [line] = _PluginsMixin._plugin_problem(None, LINT)  # type: ignore[arg-type]
-    assert "pip install 'ster[semanticlint]'" in str(
-        line.render()
-    )  # the brackets are text, not markup
+    assert "pip install 'ster[fakelib]'" in str(line.render())  # the brackets are text, not markup
 
 
-def test_the_plugins_tab_adds_nothing_when_nothing_is_missing(monkeypatch):
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: True)
-    assert _PluginsMixin._plugin_problem(None, DIFF) == []  # type: ignore[arg-type]
+def test_the_plugins_tab_adds_nothing_when_nothing_is_missing(fake_plugin):
+    fake_plugin(True)
+    assert _PluginsMixin._plugin_problem(None, LINT) == []  # type: ignore[arg-type]
 
 
 def _toggle(plugin_id: str, value: bool):
@@ -62,19 +84,19 @@ def _toggle(plugin_id: str, value: bool):
     return notes
 
 
-def test_switching_on_a_plugin_that_cannot_run_warns(monkeypatch, tmp_path):
+def test_switching_on_a_plugin_that_cannot_run_warns(monkeypatch, tmp_path, fake_plugin):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setattr("ster.plugins.semanticlint.deps.is_installed", lambda: False)
+    fake_plugin(False)
     [(message, kw)] = _toggle(LINT, True)
-    assert "pip install 'ster[semanticlint]'" in message
+    assert "pip install 'ster[fakelib]'" in message
     assert kw["severity"] == "warning"
 
 
-def test_switching_a_plugin_off_or_one_that_can_run_says_nothing(monkeypatch):
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: False)
-    assert _toggle(DIFF, False) == []
-    monkeypatch.setattr("ster.plugins.semanticdiff.deps.is_installed", lambda: True)
-    assert _toggle(DIFF, True) == []
+def test_switching_a_plugin_off_or_one_that_can_run_says_nothing(fake_plugin):
+    fake_plugin(False)
+    assert _toggle(LINT, False) == []
+    fake_plugin(True)
+    assert _toggle(LINT, True) == []
     assert _toggle("mcp", True) == []
 
 

@@ -14,6 +14,7 @@ from ster.plugins.semanticlint import config
 from ster.tui.app import OntologyApp
 from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
 from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
+from tests.support.turtle_lsp_codes import _codes
 
 pytestmark = pytest.mark.tui
 
@@ -72,6 +73,8 @@ def _turn_off(ctx) -> None:
 
 @given("an ontology file that has a duplicate-label error")
 def _dup_file(ctx) -> None:
+    if "skos-label-overlap" not in _codes():  # ships in a later turtle-lsp release
+        pytest.skip("this turtle-lsp has no skos-label-overlap code yet")
     _write(ctx, DUP_LABEL_TTL)
 
 

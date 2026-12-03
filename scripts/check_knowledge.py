@@ -250,7 +250,12 @@ def owned(path: str, docs: list[Doc]) -> bool:
 
 def covered_files(root: Path, layout: Layout) -> list[str]:
     files = (p for top in layout.covered for p in sorted((root / top).rglob("*")) if p.is_file())
-    return [str(p.relative_to(root)) for p in files if "__pycache__" not in p.parts]
+    # `_bin` holds the turtle-lsp program a build fetches (git-ignored): a program, not code to describe.
+    return [
+        str(p.relative_to(root))
+        for p in files
+        if "__pycache__" not in p.parts and "_bin" not in p.parts
+    ]
 
 
 def coverage_problems(docs: list[Doc], root: Path, layout: Layout) -> list[str]:

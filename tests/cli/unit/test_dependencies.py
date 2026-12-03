@@ -198,7 +198,7 @@ def test_a_failed_install_reports_failure_with_its_output(monkeypatch):
     assert dependencies.install("x") == (False, "out err")
 
 
-@pytest.mark.parametrize("module", ["semanticdiff", "semanticlint"])
+@pytest.mark.parametrize("module", ["semanticdiff"])
 def test_each_plugins_installer_goes_through_the_shared_one(monkeypatch, module):
     seen: list[str] = []
     monkeypatch.setattr(

@@ -27,20 +27,20 @@ A dashed arrow is an import that breaks the rule.
 
 ```mermaid
 flowchart TB
-    application -->|35| domain
+    application -->|37| domain
     application -.->|28 against the rule| driven
     application -.->|3 against the rule| driving
     composition -->|5| application
-    composition -->|19| driven
-    composition -->|17| driving
+    composition -->|20| driven
+    composition -->|18| driving
     domain -.->|1 against the rule| application
-    driven -->|54| application
-    driven -->|35| domain
-    driven -.->|2 against the rule| driving
-    driving -->|104| application
+    driven -->|56| application
+    driven -->|37| domain
+    driven -.->|1 against the rule| driving
+    driving -->|105| application
     driving -.->|1 against the rule| composition
     driving -->|98| domain
-    driving -.->|90 against the rule| driven
+    driving -.->|85 against the rule| driven
 ```
 
 ## Imports that break the rule
@@ -85,11 +85,6 @@ flowchart TB
 - `ster.cli._serve` (driving) imports `ster.viz_vowl._claim` (driven)
 - `ster.cli._taxonomy_io` (driving) imports `ster.store` (driven)
 - `ster.cli._viewer` (driving) imports `ster.git.manager` (driven)
-- `ster.cli._viewer` (driving) imports `ster.plugins.semanticlint` (driven)
-- `ster.cli._viewer` (driving) imports `ster.plugins.semanticlint.commit_check` (driven)
-- `ster.cli._viewer` (driving) imports `ster.plugins.semanticlint.config` (driven)
-- `ster.cli._viewer` (driving) imports `ster.plugins.semanticlint.lint_cache` (driven)
-- `ster.cli._viewer` (driving) imports `ster.plugins.semanticlint.runner` (driven)
 - `ster.cli._viewer` (driving) imports `ster.store` (driven)
 - `ster.cli._workspace_ui` (driving) imports `ster.plugins` (driven)
 - `ster.cli._workspace_ui` (driving) imports `ster.plugins.semanticdiff` (driven)
@@ -121,7 +116,6 @@ flowchart TB
 - `ster.mcp_server` (driving) imports `ster.query_trace.agent` (driven)
 - `ster.mcp_server` (driving) imports `ster.sparql_run` (driven)
 - `ster.nav.logic._global_` (driving) imports `ster.server_settings` (driven)
-- `ster.plugins.semanticlint.service` (driven) imports `ster.tui.lint` (driving)
 - `ster.plugins.state` (driven) imports `ster.nav.prefs` (driving)
 - `ster.query_fault` (application) imports `ster.sparql_query` (driven)
 - `ster.schema_check` (application) imports `ster.live_facts` (driven)

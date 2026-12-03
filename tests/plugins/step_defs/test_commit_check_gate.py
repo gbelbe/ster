@@ -11,8 +11,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import ask
 from ster.git.manager import GitManager
-from ster.plugins import semanticlint
-from ster.plugins.semanticlint.commit_check import SemanticlintCommitCheck
+from ster.plugins.turtle_lsp import binary
+from ster.plugins.turtle_lsp.commit_check import TurtleLspCommitCheck
 
 scenarios("../../features/git/commit_check.feature")
 
@@ -77,10 +77,13 @@ def warning_check(world: SimpleNamespace) -> None:
     world.check = FakeCheck(world.finding)
 
 
-@given(parsers.parse("the semanticlint plugin is {state} and the file has SKOS errors"))  # noqa: V103
+@given(parsers.parse("the lint is {state} and the file has a duplicate label"))  # noqa: V103
 def plugin_check(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, state: str) -> None:
-    monkeypatch.setattr(semanticlint, "is_active", lambda: state == "active")
-    world.check = SemanticlintCommitCheck()
+    if state == "active":  # the program is the one on this machine, or the one a test names
+        assert binary.find() is not None, "turtle-lsp is needed for this scenario"
+    else:
+        monkeypatch.setattr(binary, "find", lambda: None)
+    world.check = TurtleLspCommitCheck()
 
 
 def commit(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, answer: str) -> None:

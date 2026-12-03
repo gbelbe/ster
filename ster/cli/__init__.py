@@ -116,6 +116,7 @@ from ._home import (
     main,
 )
 from ._inspect_cmd import cmd_inspect  # noqa: F401  (registers `ster inspect`)
+from ._lint_cmd import cmd_lint  # noqa: F401  # registers `ster lint`
 from ._publish import (
     _pause_until_acknowledged,
     _print_mcp_connection,

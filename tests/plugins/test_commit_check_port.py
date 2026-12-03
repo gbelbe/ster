@@ -1,4 +1,4 @@
-"""The commit check as the git manager sees it, and the semanticlint plugin as one such check.
+"""The commit check as the git manager sees it, and the lint as one such check.
 
 The manager is given a check (or none) and asks it three things: run on the file, does what it found
 block the commit, show it. It names no plugin, so these tests need none: a few lines of fake do.
@@ -12,13 +12,12 @@ import pytest
 
 from ster import ask
 from ster.git.manager import GitManager
-from ster.plugins import semanticlint
-from ster.plugins.semanticlint import config, runner
-from ster.plugins.semanticlint.commit_check import SemanticlintCommitCheck
+from ster.plugins.turtle_lsp import binary, commit_check, service
+from ster.plugins.turtle_lsp.commit_check import TurtleLspCommitCheck, blocks
+
+pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it
 
 TAXONOMY = "vocab.ttl"
-FOUND = ["a violation"]
-THRESHOLD = "error"
 
 
 class Found:
@@ -124,50 +123,94 @@ def test_showing_no_result_does_nothing(path) -> None:
     manager(path, None)._display_lint(None)
 
 
-# -- the semanticlint plugin as a commit check -----------------------------------
+# -- the lint as a commit check -------------------------------------------------
 
 
-def test_the_plugin_check_is_skipped_when_the_plugin_is_inactive(monkeypatch) -> None:
-    monkeypatch.setattr(semanticlint, "is_active", lambda: False)
-
-    assert SemanticlintCommitCheck().run([Path(TAXONOMY)]) is None
+def _issue(severity: str) -> dict[str, str]:
+    return {"severity": severity, "check_id": "x", "message": "m", "subject": ""}
 
 
-def test_the_plugin_check_lints_the_files_with_its_own_config(monkeypatch) -> None:
-    linted = {}
-    monkeypatch.setattr(semanticlint, "is_active", lambda: True)
-    monkeypatch.setattr(config, "build_check_config", lambda: "the config")
-    monkeypatch.setattr(config, "fail_on_severity", lambda: THRESHOLD)
+@pytest.mark.parametrize(
+    ("severities", "fail_on", "expected"),
+    [
+        (["error"], "error", True),
+        (["warning"], "error", False),
+        (["warning"], "warning", True),
+        (["info"], "warning", False),
+        (["info"], "info", True),
+        ([], "info", False),
+        (["warning"], "odd", False),  # an unknown threshold is the default, error
+        (["error"], "odd", True),
+    ],
+)
+def test_issues_block_from_the_configured_severity(severities, fail_on, expected) -> None:
+    assert blocks([_issue(s) for s in severities], fail_on) is expected
 
-    def lint(files, cfg):
-        linted.update(files=files, cfg=cfg)
-        return FOUND
 
-    monkeypatch.setattr(runner, "lint_files", lint)
+def test_the_check_is_skipped_without_the_program(monkeypatch) -> None:
+    monkeypatch.setattr(binary, "find", lambda: None)
 
-    result = SemanticlintCommitCheck().run([Path(TAXONOMY)])
+    assert TurtleLspCommitCheck().run([Path(TAXONOMY)]) is None
+
+
+def test_the_check_lints_each_file_and_blocks_from_the_configured_severity(
+    monkeypatch, tmp_path
+) -> None:
+    linted = []
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
+    monkeypatch.setattr(commit_check.config, "_config_path", lambda: tmp_path / "quality.json")
+    monkeypatch.setattr(
+        service,
+        "lint_issues",
+        lambda f, root, settings=None: linted.append((f, root)) or [_issue("error")],
+    )
+    files = [tmp_path / "a.ttl", tmp_path / "b.ttl"]
+
+    result = TurtleLspCommitCheck().run(files)
 
     assert result is not None
-    assert linted == {"files": [Path(TAXONOMY)], "cfg": "the config"}
-
-
-def test_the_plugin_result_blocks_and_shows_through_the_runner(monkeypatch) -> None:
-    seen = {}
-    monkeypatch.setattr(semanticlint, "is_active", lambda: True)
-    monkeypatch.setattr(config, "build_check_config", lambda: None)
-    monkeypatch.setattr(config, "fail_on_severity", lambda: THRESHOLD)
-    monkeypatch.setattr(runner, "lint_files", lambda files, cfg: FOUND)
-    monkeypatch.setattr(
-        runner,
-        "has_blocking_violations",
-        lambda found, fail_on: seen.update(blocks=(found, fail_on)) or True,
-    )
-    monkeypatch.setattr(
-        runner, "display_violations", lambda found, fail_on: seen.update(show=(found, fail_on))
-    )
-    result = SemanticlintCommitCheck().run([Path(TAXONOMY)])
-
+    assert [f for f, _ in linted] == files
     assert result.blocks() is True
+
+
+def test_a_clean_result_does_not_block(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
+    monkeypatch.setattr(commit_check.config, "_config_path", lambda: tmp_path / "quality.json")
+    monkeypatch.setattr(service, "lint_issues", lambda f, root, settings=None: [])
+
+    result = TurtleLspCommitCheck().run([tmp_path / "a.ttl"])
+
+    assert result is not None
+    assert result.blocks() is False
+
+
+def test_showing_the_result_prints_each_finding_and_the_threshold(
+    monkeypatch, tmp_path, capsys
+) -> None:
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
+    monkeypatch.setattr(commit_check.config, "_config_path", lambda: tmp_path / "quality.json")
+    issue = {
+        "severity": "error",
+        "check_id": "syntax",
+        "message": "bad [x]",
+        "subject": "http://e/A",
+    }
+    monkeypatch.setattr(service, "lint_issues", lambda f, root, settings=None: [issue])
+
+    result = TurtleLspCommitCheck().run([tmp_path / "a.ttl"])
+    assert result is not None
     result.show()
 
-    assert seen == {"blocks": (FOUND, THRESHOLD), "show": (FOUND, THRESHOLD)}
+    out = capsys.readouterr().out
+    assert "ERROR" in out and "[syntax]" in out and "A: bad [x]" in out
+    assert "1 finding(s)" in out and "fail-on: error" in out
+
+
+def test_showing_a_clean_result_says_so(monkeypatch, tmp_path, capsys) -> None:
+    monkeypatch.setattr(binary, "find", lambda: tmp_path / "turtle-lsp")
+    monkeypatch.setattr(commit_check.config, "_config_path", lambda: tmp_path / "quality.json")
+    monkeypatch.setattr(service, "lint_issues", lambda f, root, settings=None: [])
+    result = TurtleLspCommitCheck().run([tmp_path / "a.ttl"])
+    assert result is not None
+    result.show()
+    assert "No issues found" in capsys.readouterr().out

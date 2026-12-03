@@ -15,7 +15,7 @@ from ster.plugins.semanticlint.fixes import Fix
 from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
 
 ISSUE = {
-    "check_id": "RDF003",
+    "check_id": "invalid-iri",
     "subject": "https://example.org/gear#Camping#",
     "message": "Malformed URI",
 }

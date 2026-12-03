@@ -12,8 +12,9 @@ import pytest
 
 from ster import plugins
 from ster.model import Taxonomy
-from ster.plugins.semanticlint.service import SemanticLint
 from ster.plugins.talk_to_graph.service import TalkToGraph
+from ster.plugins.turtle_lsp import binary
+from ster.plugins.turtle_lsp.service import TurtleLint
 from ster.tui.agent import NoAgent
 from ster.tui.lint import NoLint
 
@@ -26,10 +27,11 @@ def _switch_every_plugin_off(monkeypatch) -> None:
     monkeypatch.setattr(plugins, "is_enabled", lambda _plugin_id: False)
 
 
-@pytest.fixture(params=["semanticlint", "none"])
+@pytest.fixture(params=["turtle-lsp", "none"])
 def lint(request, monkeypatch):
     _switch_every_plugin_off(monkeypatch)
-    return SemanticLint() if request.param == "semanticlint" else NoLint()
+    monkeypatch.setattr(binary, "find", lambda: None)  # a machine where the program is not there
+    return TurtleLint() if request.param == "turtle-lsp" else NoLint()
 
 
 @pytest.fixture(params=["talk_to_graph", "none"])

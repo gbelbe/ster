@@ -56,6 +56,15 @@ class SourceLines:
         """Every line on which *uri* starts a statement, in file order."""
         return list(self._starts.get(uri, ()))
 
+    def subject_at(self, line: int) -> str | None:
+        """The subject of the statement that *line* (1-based) is in: the last one that starts on or before it."""
+        best: tuple[int, str] | None = None
+        for uri, starts in self._starts.items():
+            for start in starts:
+                if start <= line and (best is None or start > best[0]):
+                    best = (start, uri)
+        return best[1] if best else None
+
 
 def _code(line: str) -> str:
     """*line* without its strings, IRIs and trailing comment — what is left is syntax."""

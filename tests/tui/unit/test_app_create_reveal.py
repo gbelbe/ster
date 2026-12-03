@@ -3,7 +3,7 @@
 Root cause of the reported 'add individual doesn't work': the create succeeded but
 ``_apply_command`` re-showed the *parent* class and rebuilt the tree collapsed, so
 the new individual was invisible. The background lint recompute (when the
-semanticlint plugin is active) then rebuilt the tree a second time, undoing any
+lint is active) then rebuilt the tree a second time, undoing any
 reveal — so the fix must survive both the plugin-off and plugin-on paths.
 """
 
@@ -70,10 +70,13 @@ def _reveals(tmp_path, lint_active: bool, settle) -> tuple[str | None, bool]:
         return bool(node and node.parent and node.parent.is_expanded)
 
     async def scenario():
-        import ster.plugins.semanticlint as sl
+        from ster.plugins.turtle_lsp import binary
 
-        orig = sl.is_active
-        sl.is_active = lambda: lint_active  # type: ignore[assignment]
+        orig = binary.find
+        if lint_active:
+            assert orig() is not None, "turtle-lsp is needed for this test"
+        else:
+            binary.find = lambda: None  # type: ignore[assignment]
         try:
             async with app.run_test(size=(120, 44)) as pilot:
                 await pilot.pause()
@@ -93,7 +96,7 @@ def _reveals(tmp_path, lint_active: bool, settle) -> tuple[str | None, bool]:
                 node = app._uri_nodes.get(buddy)
                 return app._detail_uri, bool(node and node.parent and node.parent.is_expanded)
         finally:
-            sl.is_active = orig  # type: ignore[assignment]
+            binary.find = orig  # type: ignore[assignment]
 
     return asyncio.run(scenario())
 
