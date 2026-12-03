@@ -186,6 +186,29 @@ pip install ster            # install / upgrade with: pip install -U ster
 
 That's everything — TUI editing, graph viewer and SPARQL, no extras required.
 
+### Windows
+
+Use [Windows Terminal](https://aka.ms/terminal) (the old `cmd.exe` window draws the screen badly). In PowerShell,
+install uv once, then open a new tab so `uv` is on your `PATH`:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Then install ster the same way as elsewhere:
+
+```powershell
+uv tool install ster        # install
+uv tool upgrade ster        # update to the latest release
+ster show path\to\file.ttl
+```
+
+- `pip install ster` works too if Python is already on your machine.
+- `ster desktop` (the native window) needs the `desktop` extra: `uv tool install "ster[desktop]"`. It uses
+  WebView2, which comes with Windows 11 and recent Windows 10.
+- The `e` key opens your folder in VS Code or Zed, so their `code` or `zed` command must be on your `PATH`
+  (the VS Code installer offers to add it).
+
 ## Quick start
 
 ```bash
