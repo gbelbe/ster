@@ -314,7 +314,9 @@ def test_enter_on_a_read_only_row_unlocks_it_without_reading_anything_again(tmp_
             assert app.tax is before
             assert app._path == list(app.session_files().paths)[0]
             assert store.is_editable(app.tax, NS + "Alps")  # the row is no longer locked
-            assert "✎ places.ttl" in app._row_text(NS + "Alps", CONCEPT, "Alps")
+            row = app._row_text(NS + "Alps", CONCEPT, "Alps")
+            assert "places.ttl" not in row  # the file is named in the detail pane, not in the tree
+            assert "🔒" not in row  # and the row, now editable, has no lock
             assert "2 editable" in app.query_one(CHIP, WorkingFileChip).render_text()
             assert app.session_files().unlocked == (places,)  # type: ignore[union-attr]
 

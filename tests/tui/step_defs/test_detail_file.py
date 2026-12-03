@@ -8,6 +8,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import store
+from ster.tui.app import OntologyApp
 from ster.tui.detail import build_sections
 
 pytestmark = pytest.mark.tui  # noqa: V107  # pytest reads it
@@ -63,3 +64,27 @@ def then_says(ctx, text):
 @then("the detail names no file")  # noqa: V103  # pytest-bdd reads it
 def then_none(ctx):
     assert ctx[_ROWS] == []
+
+
+_ROW = "row"
+
+
+@when(parsers.parse('the tree row of "{cls}" is built'))  # noqa: V103  # pytest-bdd reads it
+def when_row(ctx, cls):
+    ns = "gear" if cls == "Wheel" else _PARTS
+    app = OntologyApp(ctx[_TAX])
+    ctx[_ROW] = app._row_text(f"https://example.org/{ns}#{cls}", "class", cls)
+
+
+@then(parsers.parse('the row says "{name}" and names no file'))  # noqa: V103  # pytest-bdd reads it
+def then_row_plain(ctx, name):
+    row = ctx[_ROW]
+    assert row.endswith(f" {name}")  # nothing after the name: no file, no lock
+    assert ".ttl" not in row
+
+
+@then(parsers.parse('the row says "{name}" and ends with the lock'))  # noqa: V103  # pytest-bdd reads it
+def then_row_locked(ctx, name):
+    row = ctx[_ROW]
+    assert row.endswith(f" {name} [dim]🔒[/dim]")
+    assert ".ttl" not in row
