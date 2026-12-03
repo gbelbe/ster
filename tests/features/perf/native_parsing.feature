@@ -35,3 +35,9 @@ Feature: Native RDF parsing for large files
     Given a malformed Turtle file
     When ster loads it
     Then the load fails with a syntax error
+
+  Scenario: A file written with relative IRIs and no @base opens on the native path
+    Given a Turtle file whose subjects are relative IRIs and which declares no @base
+    When ster loads it
+    Then the native parser reads it
+    And the taxonomy has the same entities as the rdflib parser produces

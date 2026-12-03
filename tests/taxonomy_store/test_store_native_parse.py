@@ -141,3 +141,60 @@ def test_rdfxml_with_a_doctype_falls_back(tmp_path: Path):
 
     assert store._xmlns_prefixes(path) is None
     assert store._native_index("xml", path) is None
+
+
+_RELATIVE_TTL = (
+    "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+    '<mytaxo/tent> a skos:Concept ; skos:prefLabel "Tent"@en .\n'
+)
+
+
+def _rdflib_subjects(path: Path) -> set[str]:
+    graph = rdflib.Graph()
+    graph.parse(str(path), format=TURTLE)
+    return {str(s) for s in graph.subjects()}
+
+
+def test_native_index_resolves_relative_iris_against_the_file_regression(tmp_path: Path):
+    """Root cause: pyoxigraph was given no base IRI, so it rejected `<mytaxo/tent>` outright
+    ("No scheme found in an absolute IRI") and every such file silently took the slow rdflib path."""
+    path = _write(tmp_path, "relative.ttl", _RELATIVE_TTL)
+
+    native = store._native_index(TURTLE, path)
+
+    assert native is not None
+    (index, _by_type, _refs), _ns = native
+    assert set(index) == _rdflib_subjects(path)
+
+
+def test_native_index_resolves_relative_iris_like_rdflib_in_a_subfolder(tmp_path: Path):
+    """The base is the file itself, not the working directory: the same text in another folder
+    gives subjects under that folder."""
+    sub = tmp_path / "nested" / "deeper"
+    sub.mkdir(parents=True)
+    path = _write(sub, "relative.ttl", _RELATIVE_TTL)
+
+    (index, _by_type, _refs), _ns = store._native_index(TURTLE, path)
+
+    assert set(index) == _rdflib_subjects(path)
+    assert all("/nested/deeper/mytaxo/tent" in uri for uri in index)
+
+
+def test_native_index_honours_an_explicit_base(tmp_path: Path):
+    """A file's own @base wins over the file location."""
+    text = "@base <https://example.org/b/> .\n" + _RELATIVE_TTL
+    path = _write(tmp_path, "based.ttl", text)
+
+    (index, _by_type, _refs), _ns = store._native_index(TURTLE, path)
+
+    assert set(index) == {"https://example.org/b/mytaxo/tent"}
+
+
+@pytest.mark.parametrize(("name", "text", "fmt"), [(A_TTL, _TTL, TURTLE), ("a.rdf", _XML, "xml")])
+def test_an_absolute_iri_is_not_rebased(tmp_path: Path, name, text, fmt):
+    """The base only fills in relative IRIs; absolute ones stay exactly as written."""
+    path = _write(tmp_path, name, text)
+
+    (index, _by_type, _refs), _ns = store._native_index(fmt, path)
+
+    assert all(uri.startswith("https://example.org/gear#") for uri in index)

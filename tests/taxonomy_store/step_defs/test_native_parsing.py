@@ -45,6 +45,13 @@ _XML = """\
 </rdf:RDF>
 """
 
+# No @base: the IRIs are relative to the file's own location, as rdflib reads them.
+_TTL_RELATIVE = """\
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+<mytaxo/scheme> a skos:ConceptScheme .
+<mytaxo/tent> a skos:Concept ; skos:prefLabel "Tent"@en ; skos:inScheme <mytaxo/scheme> .
+"""
+
 _JSONLD = """\
 {"@context": {"skos": "http://www.w3.org/2004/02/skos/core#"},
  "@id": "https://example.org/gear#Tent",
@@ -84,6 +91,11 @@ def given_clash(ctx):
     _write(ctx, "clash.ttl", _TTL_PREFIX_CLASH, "turtle")
 
 
+@given("a Turtle file whose subjects are relative IRIs and which declares no @base")  # noqa: V103  # pytest-bdd step, collected by decorator
+def given_relative(ctx):
+    _write(ctx, "relative.ttl", _TTL_RELATIVE, "turtle")
+
+
 @given("a JSON-LD taxonomy file")
 def given_jsonld(ctx):
     _write(ctx, "sample.jsonld", _JSONLD, "json-ld")
@@ -104,6 +116,12 @@ def when_load(ctx):
     graph = rdflib.Graph()
     graph.parse(str(ctx["path"]), format=ctx["fmt"])
     ctx["reference"] = store.graph_to_taxonomy(graph)
+
+
+@then("the native parser reads it")  # noqa: V103  # pytest-bdd step, collected by decorator
+def then_native(ctx):
+    # Not "it loaded": a file the Rust parser rejects still loads, through rdflib.
+    assert store._native_index(ctx["fmt"], ctx["path"]) is not None
 
 
 @then("the load fails with a syntax error")

@@ -125,9 +125,12 @@ def _bindings_graph(prefixes: dict[str, str]) -> Graph:
 
 
 def _native_index_from_stream(
-    stream: IO[bytes], ox_format: str
+    stream: IO[bytes], ox_format: str, base_iri: str | None = None
 ) -> tuple[_Index, dict[str, str]] | None:
     """Parse *stream* in Rust into ster's index and the prefixes it declared.
+
+    *base_iri* is what a relative IRI is resolved against, as rdflib resolves it
+    against the file; without one the Rust parser rejects such a file outright.
 
     None means "this parser cannot do it" — a missing pyoxigraph, or bytes it
     rejects — so the caller falls back to rdflib. Shared by the file path and by
@@ -143,7 +146,9 @@ def _native_index_from_stream(
     class_refs: set[str] = set()
     iris: _Iris = {}
     try:
-        parser = pyoxigraph.parse(stream, format=getattr(pyoxigraph.RdfFormat, ox_format))
+        parser = pyoxigraph.parse(
+            stream, format=getattr(pyoxigraph.RdfFormat, ox_format), base_iri=base_iri
+        )
         for quad in parser:
             _index_quad(quad, index, subjects_by_type, class_refs, iris)
         prefixes = dict(parser.prefixes)
@@ -164,7 +169,7 @@ def _native_index(fmt: str, path: Path) -> tuple[_Index, Graph] | None:
         return None
     try:
         with path.open("rb") as handle:
-            parsed = _native_index_from_stream(handle, ox_format)
+            parsed = _native_index_from_stream(handle, ox_format, path.absolute().as_uri())
     except OSError:
         return None
     if parsed is None:
