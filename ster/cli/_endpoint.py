@@ -21,6 +21,7 @@ from ..sparql_endpoint import (
     display_url,
     endpoint_history,
     load,
+    parse_headers,
     save_limit,
     saved_copy,
     saved_limit,
@@ -42,17 +43,6 @@ from ._login import LoginError, resolve_login
 
 _LIT_RED_CLOSE = "[/red]"
 _SOURCES = ("default", "graph", "query")
-
-
-def parse_headers(raw: list[str] | None) -> tuple[tuple[str, str], ...]:
-    """``["Name: value", …]`` as header pairs; a malformed one is a usage error."""
-    pairs = []
-    for item in raw or []:
-        name, sep, value = item.partition(":")
-        if not sep or not name.strip():
-            raise EndpointError(f"A header must look like 'Name: value', not {item!r}.")
-        pairs.append((name.strip(), value.strip()))
-    return tuple(pairs)
 
 
 def query_text(arg: str | None) -> str | None:

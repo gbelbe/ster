@@ -39,11 +39,6 @@ class _OpenFilesMixin(_AppState):
 
     def action_open_files(self) -> None:
         """Open the chooser (the ``o`` binding), beside the open file or in the working folder."""
-        if self._loader is not None:
-            self.notify(
-                "This session reads an endpoint; there is no file to open.", severity="warning"
-            )
-            return
         start = self._path.parent if self._path is not None else Path.cwd()
         self.push_screen(
             OpenFilesModal(

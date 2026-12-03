@@ -158,7 +158,12 @@ class _WorkingFileMixin(_AppState):
     def _apply_working_file(self, taxonomy, editable: Path, context: list[Path]) -> None:
         """Install the reloaded session and repaint everything the roles changed."""
         self._unlocked_files = [p for p in self._unlocked_files if p in context]
+        was_endpoint = self._loader is not None
+        if was_endpoint:
+            self._leave_endpoint(editable)
         self._install_working_file(taxonomy, editable, context)
+        if was_endpoint:
+            self._start_file_watch()
         self._service = self._make_service(taxonomy, editable)
         self._refresh_for_new_model()  # the lock glyphs move with the roles
         self._refresh_working_file_chip()

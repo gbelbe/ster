@@ -93,6 +93,7 @@ from ._lsp_setup import _LspSetupMixin
 from ._menu_bar import _MenuBarMixin
 from ._ontology_identity import _OntologyIdentityMixin
 from ._open_editor import _OpenEditorMixin
+from ._open_endpoint import _OpenEndpointMixin
 from ._open_files import _OpenFilesMixin
 from ._panels import _PanelsMixin
 from ._placement import _PlacementMixin
@@ -150,6 +151,7 @@ class OntologyApp(
     _ShaclMixin,
     _WorkingFileMixin,
     _OpenFilesMixin,
+    _OpenEndpointMixin,
     _PlacementMixin,
     App,
 ):

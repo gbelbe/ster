@@ -165,4 +165,4 @@ class _BusySaveMixin(_AppState):
         with self._save_lock:
             self.tax = taxonomy
             self._path = path
-            self._context_files = list(context)
+            self._context_files = None if context is None else list(context)

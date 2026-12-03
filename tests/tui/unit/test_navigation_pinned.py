@@ -62,6 +62,7 @@ ACTIONS = [
     "open_agent",
     "open_config",
     "open_editor",
+    "open_endpoint",
     "open_files",
     "open_graph",
     "open_map",

@@ -43,7 +43,14 @@ class _FileWatchMixin(_AppState):
         if self._path is None or self._loader is not None or self._stamps is not None:
             return
         self._stamps = file_stamps.FileStamps([self._path, *(self._context_files or [])])
-        self.set_interval(_WATCH_EVERY_S, self._poll_files)
+        if (
+            self._watch_timer is None
+        ):  # one poll for the life of the app, however often watching restarts
+            self._watch_timer = self.set_interval(_WATCH_EVERY_S, self._poll_files)
+
+    def _stop_file_watch(self) -> None:
+        """Look at no file any more (the session reads an endpoint); :meth:`_start_file_watch` begins again."""
+        self._stamps = None
 
     def _note_own_write(self) -> None:
         """ster just wrote its files: what they hold now is known, not somebody else's change."""

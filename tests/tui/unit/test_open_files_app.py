@@ -350,19 +350,24 @@ def test_a_first_file_with_nothing_beside_it_has_no_context_files() -> None:
     assert app._unlocked_files == []
 
 
-def test_an_endpoint_session_says_why_there_is_no_file_to_open() -> None:
-    app = OntologyApp(None, source="http://x", loader=_endpoint_loader, progressive_startup=True)
-    told: list[tuple[tuple, dict]] = []
-    app.notify = lambda *a, **k: told.append((a, k))  # type: ignore[method-assign]
+def test_an_endpoint_session_can_open_a_file_too(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, settle
+) -> None:
+    monkeypatch.chdir(folder)  # the chooser starts in the working folder: not the whole checkout
 
-    app.action_open_files()
-
-    assert told == [
-        (
-            ("This session reads an endpoint; there is no file to open.",),
-            {"severity": "warning"},
+    async def scenario() -> None:
+        app = OntologyApp(
+            None, source="http://x", loader=_endpoint_loader, progressive_startup=True
         )
-    ]
+        async with app.run_test() as pilot:
+            assert await settle(pilot, lambda: app._loaded_successfully and not app._loading)
+            app.action_open_files()
+            assert await settle(
+                pilot, lambda: _chooser_is_open(app) and bool(app.screen.query("#of-tree"))
+            )
+            assert not any("no file to open" in note.message for note in app._notifications)
+
+    _run(scenario)
 
 
 def test_what_was_chosen_beside_a_file_is_remembered_and_offered_ticked_next_time(

@@ -118,6 +118,17 @@ class NotRdfError(EndpointError):
     """The endpoint answered, but not with RDF ster can read (a login page, an empty reply)."""
 
 
+def parse_headers(raw: list[str] | None) -> tuple[tuple[str, str], ...]:
+    """``["Name: value", …]`` as header pairs; a malformed one is an :class:`EndpointError`."""
+    pairs = []
+    for item in raw or []:
+        name, sep, value = item.partition(":")
+        if not sep or not name.strip():
+            raise EndpointError(f"A header must look like 'Name: value', not {item!r}.")
+        pairs.append((name.strip(), value.strip()))
+    return tuple(pairs)
+
+
 def display_url(url: str) -> str:
     """*url* without credentials, query string or fragment: safe to print or log.
 

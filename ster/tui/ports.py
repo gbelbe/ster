@@ -19,6 +19,7 @@ from ..core.ports import (
 )
 from . import (
     agent,
+    endpoints,
     file_activity,
     graphs,
     lint,
@@ -30,6 +31,7 @@ from . import (
     viewer_server,
 )
 from .agent import Agent
+from .endpoints import EndpointSessions, NoEndpoints
 from .lint import Lint
 from .plugin_screens import LintScreens, TraceScreens
 from .project_tools import NoProjectTools
@@ -51,6 +53,7 @@ class Ports:  # noqa: V102  # a record of what the root hands the TUI
     lint_screens: LintScreens
     trace_screens: TraceScreens
     project_tools: ProjectTools = field(default_factory=NoProjectTools)
+    endpoints: EndpointSessions = field(default_factory=NoEndpoints)
 
 
 def install(ports: Ports | None) -> None:
@@ -64,6 +67,7 @@ def install(ports: Ports | None) -> None:
     agent.install(ports.agent if ports else None)
     project_tools.install(ports.project_tools if ports else None)
     sparql.install(ports.sparql if ports else None)
+    endpoints.install(ports.endpoints if ports else None)
     plugin_screens.install(
         ports.lint_screens if ports else None, ports.trace_screens if ports else None
     )

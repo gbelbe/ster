@@ -18,6 +18,7 @@ from . import host_link, link_opener
 from .browser import SystemBrowser
 from .compose_tools import ProjectFiles
 from .core.ports import ViewerServer
+from .endpoint_sessions import SparqlEndpointSessions
 from .git.activity import GitActivity
 from .plugins import talk_to_graph
 from .server_app import ServerApp
@@ -76,6 +77,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             lint_screens=SemanticLintScreens(),
             trace_screens=QueryTraceScreens(),
             project_tools=ProjectFiles(),
+            endpoints=SparqlEndpointSessions(),
         )
     )
     install_editor(TuiEditor())

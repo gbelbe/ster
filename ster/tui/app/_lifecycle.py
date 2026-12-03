@@ -225,6 +225,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._stamps: file_stamps.FileStamps | None = (
             None  # what the open files held when last looked at
         )
+        self._watch_timer: Timer | None = None  # the poll of the open files, once started
         self._reloading = False  # a changed file is being read again
         self._lint_timer: Timer | None = None  # debounce handle for the heavy re-lint
         self._activities: dict[str, str] = {}  # running background jobs → label (Saving/Checking)

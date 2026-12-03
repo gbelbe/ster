@@ -37,6 +37,7 @@ layers:
         - viewer_server
         - view_catalog
         - sparql_runner
+        - endpoint_sessions
         - sparql_endpoint
         - sparql_query
         - sparql_run

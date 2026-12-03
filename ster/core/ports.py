@@ -204,6 +204,32 @@ class ViewCatalog(Protocol):  # noqa: V102  # adapters implement it
         """Where *view* opens on the running server, carrying *sparql* and, when given, the entity to focus."""
 
 
+@dataclass(frozen=True)
+class EndpointChoice:
+    """What the person typed in the form: the address, a named graph (empty for the default one), a header."""
+
+    url: str
+    graph: str = ""
+    header: str = ""
+
+
+class EndpointRefused(Exception):  # noqa: N818  # a refusal, worded for the person, not an error
+    """A choice that cannot be opened; the message says why, in words for the form."""
+
+
+class EndpointSessions(Protocol):  # noqa: V102  # the endpoint client implements it
+    """What the TUI needs to switch a session to a SPARQL endpoint: what is recent, what is refused, the session."""
+
+    def recent(self) -> list[str]:  # noqa: V105  # the endpoint client implements it
+        """The endpoints that loaded properly before, newest first."""
+
+    def refusal(self, choice: EndpointChoice) -> str | None:  # noqa: V105  # the endpoint client implements it
+        """Why *choice* cannot be opened, in words for the form; None when it can. Nothing is sent."""
+
+    def session(self, choice: EndpointChoice) -> tuple[SourceLoader, str]:  # noqa: V105  # the endpoint client implements it
+        """The loader that reads *choice* and the name to show for it; :class:`EndpointRefused` when it cannot."""
+
+
 class EditorLauncher(Protocol):  # noqa: V102  # adapters implement it
     """Opens the interactive editor on something and returns when the person quits.
 

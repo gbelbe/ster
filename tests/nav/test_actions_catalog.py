@@ -141,6 +141,7 @@ def test_key_labels_read_as_a_person_would_type_them() -> None:
 def test_menu_entries_keep_the_catalog_order() -> None:
     assert [spec.id for spec in menu_entries(Menu.FILE)] == [
         "open_files",
+        "open_endpoint",
         "working_file",
         "refetch",
         "save_copy",
