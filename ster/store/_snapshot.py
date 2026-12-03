@@ -26,13 +26,12 @@ _TURTLE = "turtle"
 def taxonomy_from_bytes(data: bytes, fmt: str = _TURTLE) -> Taxonomy:
     """The taxonomy described by *data* (RDF in format *fmt*), with handles assigned.
 
-    Parsed in Rust when pyoxigraph can; otherwise by rdflib, which raises on
-    bytes that are not RDF at all — the caller reports that.
+    Parsed in Rust in a format pyoxigraph reads, by rdflib in any other. Bytes that are not
+    RDF raise — the caller reports that.
     """
     ox_format = _OX_FORMATS.get(fmt)
-    native = _native_index_from_stream(io.BytesIO(data), ox_format) if ox_format else None
-    if native is not None:
-        parsed, prefixes = native
+    if ox_format is not None:
+        parsed, prefixes = _native_index_from_stream(io.BytesIO(data), ox_format)
         taxonomy = _taxonomy_from_index(parsed, _bindings_graph(prefixes))
     else:
         graph = Graph()

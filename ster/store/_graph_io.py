@@ -24,6 +24,12 @@ _Iris = dict[
 ]  # the URIRef already made for an IRI, so each distinct IRI is built once per parse
 _OX_FORMATS = {"turtle": "TURTLE", "nt": "N_TRIPLES", "xml": "RDF_XML"}
 _DATASET_FORMATS = {"trig"}
+
+
+class NativeParseError(ValueError):
+    """pyoxigraph rejected the bytes it was given; the message is its own, the line included."""
+
+
 _XSD_STRING = str(XSD.string)
 _RDF_TYPE = str(RDF.type)
 # The only predicates whose terms imply a class; read once, since asking the namespace for them on every triple
@@ -129,7 +135,7 @@ def _native_index_from_stream(
     ox_format: str,
     base_iri: str | None = None,
     triples: list[tuple[Node, Node, Node]] | None = None,
-) -> tuple[_Index, dict[str, str]] | None:
+) -> tuple[_Index, dict[str, str]]:
     """Parse *stream* in Rust into ster's index and the prefixes it declared.
 
     *base_iri* is what a relative IRI is resolved against, as rdflib resolves it
@@ -138,30 +144,32 @@ def _native_index_from_stream(
     *triples*, when given, receives every statement of the stream as rdflib terms, in file order. That is
     what lets the residue be measured against the one parse this makes, not against a second one.
 
-    None means "this parser cannot do it" — a missing pyoxigraph, or bytes it
-    rejects — so the caller falls back to rdflib. Shared by the file path and by
-    anything that holds the bytes already (a SPARQL endpoint's response).
+    Bytes the parser rejects raise :class:`NativeParseError`: there is no second, more lenient parse
+    behind it. Shared by the file path and by anything that holds the bytes already (a SPARQL
+    endpoint's response).
     """
-    try:
-        import pyoxigraph  # noqa: PLC0415
-    except ImportError:
-        return None
+    import pyoxigraph  # noqa: PLC0415
 
     index: dict[str, list[tuple[Node, Node]]] = {}
     subjects_by_type: dict[str, list[str]] = {}
     class_refs: set[str] = set()
     iris: _Iris = {}
     try:
+        # lenient: rdflib never validated an IRI, and a file may carry one a standard forbids (a
+        # second '#', a space) on purpose, to have it flagged. Syntax is still checked.
         parser = pyoxigraph.parse(
-            stream, format=getattr(pyoxigraph.RdfFormat, ox_format), base_iri=base_iri
+            stream,
+            format=getattr(pyoxigraph.RdfFormat, ox_format),
+            base_iri=base_iri,
+            lenient=True,
         )
         for quad in parser:
             _index_quad(quad, index, subjects_by_type, class_refs, iris)
             if triples is not None:
                 triples.append(_triple_of(quad, iris))
         prefixes = dict(parser.prefixes)
-    except Exception:  # noqa: BLE001 — any parse failure falls back to rdflib
-        return None
+    except SyntaxError as exc:
+        raise NativeParseError(str(exc)) from exc
     return (index, subjects_by_type, class_refs), prefixes
 
 
@@ -174,36 +182,47 @@ def _triple_of(quad: object, iris: _Iris) -> tuple[Node, Node, Node]:
     )
 
 
-def _native_index(
-    fmt: str, path: Path, triples: list[tuple[Node, Node, Node]] | None = None
+def _read_as(
+    fmt: str, path: Path, triples: list[tuple[Node, Node, Node]] | None
 ) -> tuple[_Index, Graph] | None:
-    """Parse *path* in Rust into ster's index, or None to use the rdflib path.
-
-    *triples* is filled as :func:`_native_index_from_stream` fills it.
-
-    None means "this parser cannot do it" — an unmapped format, a missing
-    pyoxigraph, or bytes it rejects — never a hard failure, so a file that only
-    rdflib's more lenient reader accepts still opens.
-    """
+    """*path* read in Rust as *fmt*; None when *fmt* is not one pyoxigraph reads, or the file is another reader's."""
     ox_format = _OX_FORMATS.get(fmt)
     if ox_format is None:
         return None
-    try:
-        with path.open("rb") as handle:
-            parsed = _native_index_from_stream(handle, ox_format, path.absolute().as_uri(), triples)
-    except OSError:
-        return None
-    if parsed is None:
-        return None
-    indexed, prefixes = parsed
-
+    with path.open("rb") as handle:
+        indexed, prefixes = _native_index_from_stream(
+            handle, ox_format, path.absolute().as_uri(), triples
+        )
     if fmt == "xml":
-        # Losing the bindings would silently change what ster round-trips, so an
-        # unreadable header sends the whole load back to rdflib.
+        # Losing the bindings would silently change what ster round-trips, so a header that cannot
+        # be read safely (a DOCTYPE) leaves the file to rdflib.
         if (xml_prefixes := _xmlns_prefixes(path)) is None:
             return None
         prefixes = xml_prefixes
     return indexed, _bindings_graph(prefixes)
+
+
+def _native_index(
+    fmt: str, path: Path, triples: list[tuple[Node, Node, Node]] | None = None
+) -> tuple[_Index, Graph] | None:
+    """Parse *path* in Rust into ster's index, or None when the file is another reader's.
+
+    *triples* is filled as :func:`_native_index_from_stream` fills it.
+
+    None is decided by the format alone — JSON-LD, N3 and TriG, or RDF/XML carrying a DOCTYPE —
+    and sends the file to rdflib. A file of a format pyoxigraph reads that it rejects is an
+    error, unless its first bytes show it is in another format than its extension says: it is then
+    read again as that one.
+    """
+    try:
+        return _read_as(fmt, path, triples)
+    except NativeParseError:
+        sniffed = _sniff_format(path)
+        if sniffed is None or sniffed == fmt:
+            raise
+        if triples is not None:
+            triples.clear()  # what the failed attempt gathered is not this file's statements
+        return _read_as(sniffed, path, triples)
 
 
 def _index_quad(

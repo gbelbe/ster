@@ -59,8 +59,7 @@ _JSONLD = """\
  "skos:prefLabel": {"@value": "Tent", "@language": "en"}}
 """
 
-# Rejected by both parsers. The native path swallows its own parse errors to
-# fall back, so this guards that a genuinely broken file still surfaces one.
+# Rejected by the native parser, which reports it: there is no lenient second parse behind it.
 _TTL_BROKEN = "@prefix ex: <https://example.org/> .\nex:A a ex:B\n"
 
 

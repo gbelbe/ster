@@ -328,17 +328,6 @@ def test_query_store_is_loaded_from_the_raw_bytes():
     assert result.rows == [["green"]] or result.rows == [['"green"']]
 
 
-def test_falls_back_to_rdflib_without_pyoxigraph(monkeypatch):
-    from ster import store
-    from ster.store import _snapshot
-
-    monkeypatch.setattr(_snapshot, "_native_index_from_stream", lambda *_a: None)
-
-    taxonomy = store.taxonomy_from_bytes(TTL)
-
-    assert set(taxonomy.concepts) == {"https://example.org/e#Tent", "https://example.org/e#Dome"}
-
-
 # ── a URL or header that cannot be sent is refused before any request ─────────
 SHORT_TIMEOUT = 0.5
 ENDPOINT_DEADLINE_SLACK = 3.0  # seconds a giving-up read may overshoot its timeout

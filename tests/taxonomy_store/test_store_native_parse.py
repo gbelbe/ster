@@ -84,11 +84,12 @@ def test_native_index_returns_none_for_unsupported_format(tmp_path: Path):
     assert store._native_index("json-ld", path) is None
 
 
-def test_native_index_returns_none_on_parse_error(tmp_path: Path):
-    """A file the Rust parser rejects falls back rather than failing the load."""
+def test_native_index_raises_on_a_parse_error(tmp_path: Path):
+    """A file the Rust parser rejects is reported, not handed to a more lenient parser."""
     path = _write(tmp_path, "bad.ttl", "@prefix ex: <https://example.org/> .\nex:A a ex:B\n")
 
-    assert store._native_index(TURTLE, path) is None
+    with pytest.raises(ValueError, match="line"):
+        store._native_index(TURTLE, path)
 
 
 def test_native_turtle_captures_file_prefixes(tmp_path: Path):

@@ -2,8 +2,8 @@ Feature: Native RDF parsing for large files
 
   Opening a large ontology spends most of its time in rdflib's Python parser.
   pyoxigraph parses the same bytes in Rust — measured 7.4x faster on N-Triples
-  and 15.9x on RDF/XML — so ster uses it to build the taxonomy and keeps rdflib
-  as the fallback for anything it cannot parse.
+  and 15.9x on RDF/XML — so ster uses it to build the taxonomy. rdflib reads only what
+  pyoxigraph cannot: JSON-LD, N3, TriG, and RDF/XML with a DOCTYPE.
 
   The result must be indistinguishable from the rdflib path: same entities, same
   hierarchy, and the same namespace bindings, including the prefix rdflib renames
