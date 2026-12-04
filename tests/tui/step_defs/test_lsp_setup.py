@@ -10,6 +10,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import lsp_setup, paths, store
+from ster.tui import lint
 from ster.tui.app import OntologyApp
 from ster.tui.choice_modal import ChoiceModal
 from ster.tui.instructions_modal import InstructionsModal
@@ -21,10 +22,20 @@ pytestmark = [pytest.mark.tui, pytest.mark.mutation]  # noqa: V107  # pytest rea
 scenarios("../../features/tui/lsp_setup.feature")
 
 
+class _LintWithProgram(lint.NoLint):
+    """A lint that is not active but knows where the program is: all the setup asks of it."""
+
+    def __init__(self, program: Path | None) -> None:
+        self._program = program
+
+    def server_program(self) -> Path | None:
+        return self._program
+
+
 @pytest.fixture
 def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setenv(paths.CONFIG_HOME_ENV, str(tmp_path / "config"))
-    monkeypatch.setattr(lsp_setup, "find_server", lambda: None)
+    monkeypatch.setattr(lint, "_installed", _LintWithProgram(None))
     return {"folder": tmp_path, "offered": [], "text": None}
 
 
@@ -35,13 +46,13 @@ def file_open(ctx: dict[str, Any]) -> None:
     ctx["source"] = source
 
 
-@given(parsers.parse('the toolkit is installed at "{where}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
-def toolkit_installed(monkeypatch: pytest.MonkeyPatch, where: str) -> None:
-    monkeypatch.setattr(lsp_setup, "find_server", lambda: where)
+@given(parsers.parse('turtle-lsp is at "{where}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def program_found(monkeypatch: pytest.MonkeyPatch, where: str) -> None:
+    monkeypatch.setattr(lint, "_installed", _LintWithProgram(Path(where)))
 
 
-@given("the toolkit is not installed")  # noqa: V103  # pytest-bdd step, collected by decorator
-def toolkit_missing() -> None:
+@given("turtle-lsp is not found")  # noqa: V103  # pytest-bdd step, collected by decorator
+def program_missing() -> None:
     """The fixture already hides it."""
 
 

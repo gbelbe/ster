@@ -30,6 +30,15 @@ def test_it_is_active_exactly_when_the_program_is_there(monkeypatch: pytest.Monk
     assert TurtleLint().is_active() is False
 
 
+def test_the_program_an_editor_can_start_is_the_one_ster_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(binary, "find", lambda: Path("/x/turtle-lsp"))
+    assert TurtleLint().server_program() == Path("/x/turtle-lsp")
+    monkeypatch.setattr(binary, "find", lambda: None)
+    assert TurtleLint().server_program() is None
+
+
 @pytest.mark.parametrize(
     ("active", "feature", "expected"),
     [(True, True, True), (True, False, False), (False, True, False)],

@@ -101,6 +101,8 @@ class Lint(Protocol):  # noqa: V102  # the lint plugin implements it
 
     def enforce_active(self) -> bool: ...  # noqa: V105  # the lint plugin implements it
 
+    def server_program(self) -> Path | None: ...  # noqa: V105  # the lint plugin implements it
+
     def overview(  # noqa: V105  # implemented by the plugin
         self,
         path: Path,  # noqa: V107  # implemented by the plugin
@@ -162,6 +164,9 @@ class NoLint:
 
     def enforce_active(self) -> bool:
         return False
+
+    def server_program(self) -> Path | None:
+        return None
 
     def overview(
         self, _path: Path, _context: tuple[Path, ...] = ()

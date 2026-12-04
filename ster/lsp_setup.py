@@ -1,20 +1,19 @@
-"""Setting up an editor to show the findings of the skai ontology toolkit in .ttl files.
+"""Setting up an editor to show the findings of turtle-lsp in .ttl files.
 
-The toolkit's ``lsp`` command is a language server: the editor starts it as a child process, speaks to it on
-its standard input and output, and stops it when the editor closes. ster starts nothing. VS Code and Zed do not
-run a language server from a setting alone; each needs a small extension. This module holds those extensions as
-text, writes them where the person can build them, and writes the steps that go with each editor.
+turtle-lsp, run with no argument, is a language server: the editor starts it as a child process, speaks to it on
+its standard input and output, and stops it when the editor closes. ster starts nothing. The program is the one the
+ster wheel carries, so a person who has ster has it. It needs no project file: it checks any folder, and a
+``turtle-lsp.json`` in the folder only changes its rules. VS Code and Zed do not run a language server from a setting
+alone; each needs a small extension. This module holds those extensions as text, writes them where the person can
+build them, and writes the steps that go with each editor.
 """
 
 from __future__ import annotations
 
-import json
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-SERVER_PROGRAM = "skai-ontology-toolkit"
-PROJECT_FILE = "ontology.yml"  # the toolkit reads only a folder that holds this file, and says nothing in any other
+SERVER_PROGRAM = "turtle-lsp"
 VSCODE = "vscode"
 ZED = "zed"
 NEOVIM = "neovim"
@@ -32,9 +31,9 @@ EDITORS = (Editor(VSCODE, "VS Code"), Editor(ZED, "Zed"), Editor(NEOVIM, "Neovim
 
 _VSCODE_PACKAGE = """\
 {
-  "name": "skai-ontology",
-  "displayName": "Skai ontology",
-  "description": "Shows the findings of skai-ontology-toolkit in .ttl files.",
+  "name": "turtle-lsp-ster",
+  "displayName": "Turtle (turtle-lsp)",
+  "description": "Shows the findings of turtle-lsp in .ttl files.",
   "version": "0.0.1",
   "publisher": "local",
   "engines": { "vscode": "^1.80.0" },
@@ -43,12 +42,12 @@ _VSCODE_PACKAGE = """\
   "contributes": {
     "languages": [{ "id": "turtle", "aliases": ["Turtle"], "extensions": [".ttl"] }],
     "configuration": {
-      "title": "Skai ontology",
+      "title": "Turtle (turtle-lsp)",
       "properties": {
-        "skai.serverPath": {
+        "turtleLsp.serverPath": {
           "type": "string",
-          "default": "skai-ontology-toolkit",
-          "description": "The skai-ontology-toolkit program. Use the full path when VS Code does not find it on PATH."
+          "default": "turtle-lsp",
+          "description": "The turtle-lsp program. Use the full path when VS Code does not find it on PATH."
         }
       }
     }
@@ -64,11 +63,11 @@ const { LanguageClient } = require("vscode-languageclient/node");
 let client;
 
 exports.activate = function activate() {
-  const command = vscode.workspace.getConfiguration("skai").get("serverPath");
+  const command = vscode.workspace.getConfiguration("turtleLsp").get("serverPath");
   client = new LanguageClient(
-    "skai",
-    "Skai ontology",
-    { command, args: ["lsp"] },
+    "turtle-lsp",
+    "Turtle (turtle-lsp)",
+    { command, args: [] },
     { documentSelector: [{ scheme: "file", pattern: "**/*.ttl" }] }
   );
   return client.start();
@@ -80,16 +79,16 @@ exports.deactivate = function deactivate() {
 """
 
 _ZED_MANIFEST = """\
-id = "skai-ontology"
-name = "Skai ontology"
-description = "Shows the findings of skai-ontology-toolkit in .ttl files."
+id = "turtle-lsp-ster"
+name = "Turtle (turtle-lsp)"
+description = "Shows the findings of turtle-lsp in .ttl files."
 version = "0.0.1"
 schema_version = 1
 authors = ["local"]
-repository = "https://example.invalid/skai-ontology-zed"
+repository = "https://example.invalid/turtle-lsp-ster-zed"
 
-[language_servers.skai]
-name = "Skai ontology toolkit"
+[language_servers.turtle-lsp]
+name = "turtle-lsp"
 languages = ["Turtle"]
 """
 
@@ -101,7 +100,7 @@ line_comments = ["# "]
 
 _ZED_CARGO = """\
 [package]
-name = "skai-ontology-zed"
+name = "turtle-lsp-ster-zed"
 version = "0.0.1"
 edition = "2021"
 
@@ -116,11 +115,11 @@ zed_extension_api = "0.7.0"
 _ZED_SOURCE = """\
 use zed_extension_api::{self as zed, settings::LspSettings, LanguageServerId, Result};
 
-struct SkaiOntology;
+struct TurtleLspSter;
 
-impl zed::Extension for SkaiOntology {
+impl zed::Extension for TurtleLspSter {
     fn new() -> Self {
-        SkaiOntology
+        TurtleLspSter
     }
 
     fn language_server_command(
@@ -128,27 +127,27 @@ impl zed::Extension for SkaiOntology {
         _id: &LanguageServerId,
         worktree: &zed::Worktree,
     ) -> Result<zed::Command> {
-        // A path set in Zed's settings wins: lsp > skai > binary > path.
-        let configured = LspSettings::for_worktree("skai", worktree)
+        // A path set in Zed's settings wins: lsp > turtle-lsp > binary > path.
+        let configured = LspSettings::for_worktree("turtle-lsp", worktree)
             .ok()
             .and_then(|settings| settings.binary)
             .and_then(|binary| binary.path);
         let command = match configured {
             Some(path) => path,
-            None => worktree.which("skai-ontology-toolkit").ok_or_else(|| {
-                "skai-ontology-toolkit was not found on PATH; set lsp.skai.binary.path in Zed's settings"
+            None => worktree.which("turtle-lsp").ok_or_else(|| {
+                "turtle-lsp was not found on PATH; set lsp.turtle-lsp.binary.path in Zed's settings"
                     .to_string()
             })?,
         };
         Ok(zed::Command {
             command,
-            args: vec!["lsp".to_string()],
+            args: vec![],
             env: Default::default(),
         })
     }
 }
 
-zed::register_extension!(SkaiOntology);
+zed::register_extension!(TurtleLspSter);
 """
 
 _EXTENSIONS: dict[str, dict[str, str]] = {
@@ -165,46 +164,17 @@ _NEOVIM_SNIPPET = """\
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "turtle",
   callback = function(args)
-    local root = vim.fs.root(args.buf, "ontology.yml")
-    if root then
-      vim.lsp.start({ name = "skai", cmd = { "%s", "lsp" }, root_dir = root })
-    end
+    local root = vim.fs.root(args.buf, { "turtle-lsp.json", ".git" }) or vim.fs.dirname(args.file)
+    vim.lsp.start({ name = "turtle-lsp", cmd = { "%s" }, root_dir = root })
   end,
 })"""
 
 _NO_SERVER = (
-    f"{SERVER_PROGRAM} was not found on PATH. It is installed separately from ster: install it, then open this "
-    "window again so the steps below carry its path."
+    f"{SERVER_PROGRAM} was not found. It comes with the ster release wheels; a ster installed from source has it "
+    "only when it was built with the program (see the README), or when it is on PATH. Install it from "
+    "https://github.com/abhishekkundu25/turtle-lsp/releases, then open this window again so the steps below carry "
+    "its path."
 )
-
-
-def project_file_text(name: str) -> str:
-    """A project file that has the toolkit check every ``.ttl`` file under the folder; *name* is the project's."""
-    return (
-        "version: 1\n"
-        "project:\n"
-        f"  name: {json.dumps(name)}\n"  # a JSON string is a valid YAML one, whatever the folder is called
-        "sources:\n"
-        "  turtle:\n"
-        "    - '**/*.ttl'\n"
-    )
-
-
-def has_project_file(folder: Path) -> bool:
-    """True when *folder* holds the toolkit's project file."""
-    return (folder / PROJECT_FILE).is_file()
-
-
-def write_project_file(folder: Path) -> Path:
-    """Write the project file into *folder*, named after it, and return its path."""
-    target = folder / PROJECT_FILE
-    target.write_text(project_file_text(folder.name), encoding="utf-8")
-    return target
-
-
-def find_server() -> str | None:
-    """Where the toolkit program is, when it is on PATH."""
-    return shutil.which(SERVER_PROGRAM)
 
 
 def extension_files(editor_id: str) -> dict[str, str]:
@@ -238,11 +208,11 @@ def _vscode_steps(server: str | None, folder: Path) -> str:
             "     npm install",
             "     npx @vscode/vsce package --allow-missing-repository",
             "2. Install it:",
-            f"     code --install-extension {folder}/skai-ontology-0.0.1.vsix",
-            '3. In VS Code settings, set "skai.serverPath" to:',
+            f"     code --install-extension {folder}/turtle-lsp-ster-0.0.1.vsix",
+            '3. In VS Code settings, set "turtleLsp.serverPath" to:',
             f"     {server or SERVER_PROGRAM}",
             "   (VS Code started from the Dock does not see your shell's PATH, so give the full path.)",
-            "4. Open the folder that holds ontology.yml, then open a .ttl file.",
+            "4. Open the folder with the .ttl files, then open one.",
         ]
     )
 
@@ -256,10 +226,10 @@ def _zed_steps(server: str | None, folder: Path) -> str:
             "1. Zed builds the extension itself; Rust must come from rustup.",
             '2. In Zed run the command "zed: install dev extension" and pick the folder above.',
             "3. In Zed's settings.json, add:",
-            '     { "lsp": { "skai": { "binary": { "path": "'
+            '     { "lsp": { "turtle-lsp": { "binary": { "path": "'
             + (server or SERVER_PROGRAM)
             + '" } } } }',
-            "4. Open the folder that holds ontology.yml, then open a .ttl file.",
+            "4. Open the folder with the .ttl files, then open one.",
             "",
             "The extension defines a Turtle language without a grammar, so there is no syntax colouring.",
         ]
@@ -275,7 +245,7 @@ def _neovim_steps(server: str | None) -> str:
             "",
             _NEOVIM_SNIPPET % (server or SERVER_PROGRAM),
             "",
-            "Then open a .ttl file inside a folder that holds ontology.yml.",
+            "Then open a .ttl file.",
         ]
     )
 
@@ -289,7 +259,8 @@ def instructions(editor_id: str, server: str | None, folder: Path) -> str:
     }
     body = steps[editor_id]()
     return (
-        f"{body}\n\nThe toolkit reads only a folder that holds {PROJECT_FILE}, and shows nothing in any other. "
-        f"Pressing e in ster offers to create it for the folder of the open file.\n\nWhat you get: the findings of the toolkit (red and yellow marks with the rule and message on "
-        "hover) when a .ttl file is opened and when it is saved. The server only reports: it cannot stop a save."
+        f"{body}\n\nNo project file is needed: {SERVER_PROGRAM} checks any folder, and a turtle-lsp.json in it only "
+        "changes the rules.\n\nWhat you get: the findings of turtle-lsp (red and yellow marks with the rule and "
+        "message on hover) when a .ttl file is opened and when it is saved: the same ones ster's lint shows, "
+        "except the coverage and IRI findings ster adds itself. The server only reports: it cannot stop a save."
     )

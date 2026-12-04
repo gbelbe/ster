@@ -1,7 +1,7 @@
-"""Opening a folder in a code editor: the way from ster to an editor that shows the toolkit's findings in .ttl files.
+"""Opening a folder in a code editor: the way from ster to an editor that shows turtle-lsp's findings in .ttl files.
 
 ster edits Turtle through its model; an editor edits the text. Handing the project folder to VS Code or Zed lets the
-person work on the files there, with the toolkit's language server (see ``lsp_setup``) marking the problems, while
+person work on the files there, with turtle-lsp's language server (see ``lsp_setup``) marking the problems, while
 ster follows the files on disk. The editor is the first of :data:`CODE_EDITORS` whose command is on ``PATH``.
 
 On a Mac an editor is often installed as an application with its command never put on ``PATH``. ster does not start

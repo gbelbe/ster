@@ -16,12 +16,16 @@ class _Active:
     def enforce_active(self) -> bool:
         return True
 
+    def server_program(self) -> Path:
+        return Path("/opt/ster/turtle-lsp")
+
 
 def test_without_a_lint_nothing_is_active(monkeypatch) -> None:
     monkeypatch.setattr(lint, "_installed", None)
 
     assert lint.current().is_active() is False
     assert lint.current().enforce_active() is False
+    assert lint.current().server_program() is None
 
 
 def test_without_a_lint_nothing_is_found_and_no_feature_is_on(monkeypatch) -> None:

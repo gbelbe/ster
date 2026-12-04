@@ -40,6 +40,10 @@ class TurtleLint:
         """Active when the program is there: it comes with ster's wheel, so it is required, not a choice."""
         return binary.find() is not None
 
+    def server_program(self) -> Path | None:
+        """The turtle-lsp program: the language server an editor can start, which ster's lint also runs."""
+        return binary.find()
+
     def enforce_active(self) -> bool:
         """Writing SHACL rules is on when the lint is active and the ``enforce`` feature is."""
         return self.is_active() and config.feature_enabled("enforce")

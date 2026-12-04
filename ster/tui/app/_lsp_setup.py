@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ster import lsp_setup, paths
 
+from .. import lint
 from ..choice_modal import ChoiceModal
 from ..instructions_modal import InstructionsModal
 from ._state import _AppState
@@ -12,7 +13,7 @@ _PROMPT = "Show the steps to set up a .ttl language server in…"
 
 
 class _LspSetupMixin(_AppState):
-    """Mixin: the Settings entry that helps an editor show the toolkit's findings in .ttl files."""
+    """Mixin: the Settings entry that helps an editor show turtle-lsp's findings in .ttl files."""
 
     def action_lsp_setup(self) -> None:  # noqa: V105  # Textual binds the action by name
         """Pick an editor, then show its steps (its extension is written first, where it needs one)."""
@@ -29,5 +30,9 @@ class _LspSetupMixin(_AppState):
             self.notify(f"Could not write the extension to {folder}: {error}", severity="error")
             return
         label = next(e.label for e in lsp_setup.EDITORS if e.id == editor_id)
-        text = lsp_setup.instructions(editor_id, lsp_setup.find_server(), folder)
+        text = lsp_setup.instructions(
+            editor_id,
+            str(program) if (program := lint.current().server_program()) else None,
+            folder,
+        )
         self.push_screen(InstructionsModal(f".ttl language server · {label}", text))

@@ -1,13 +1,12 @@
 Feature: Opening the project folder in a code editor from ster
 
-  ster edits Turtle through its model, but the files are text and an editor shows them best: with the toolkit's
+  ster edits Turtle through its model, but the files are text and an editor shows them best: with turtle-lsp's
   language server it marks the problems in the file itself. Ctrl+E (Explore ▸ "Open folder in editor") hands the
   folder of the open file's project to VS Code, or to Zed when VS Code is not there, and says which it used.
-  The toolkit's language server shows nothing in a folder without an ontology.yml, so ster offers to create one first.
+  The language server needs no project file, so the folder opens as it is and ster writes nothing into it.
 
   Scenario: The folder opens in VS Code
     Given ster has a file open
-    And the folder holds an ontology.yml
     And the "code" command is on PATH
     When e is pressed
     Then "code" was started with the folder of the file
@@ -15,7 +14,6 @@ Feature: Opening the project folder in a code editor from ster
 
   Scenario: Zed is used when VS Code is not there
     Given ster has a file open
-    And the folder holds an ontology.yml
     And the "zed" command is on PATH
     When e is pressed
     Then "zed" was started with the folder of the file
@@ -23,7 +21,6 @@ Feature: Opening the project folder in a code editor from ster
 
   Scenario: VS Code comes first when both are there
     Given ster has a file open
-    And the folder holds an ontology.yml
     And the "code" command is on PATH
     And the "zed" command is on PATH
     When e is pressed
@@ -44,7 +41,6 @@ Feature: Opening the project folder in a code editor from ster
 
   Scenario: A command that cannot be started is reported
     Given ster has a file open
-    And the folder holds an ontology.yml
     And the "code" command is on PATH but cannot be run
     When e is pressed
     Then ster says "Couldn't start" and "VS Code"
@@ -54,42 +50,12 @@ Feature: Opening the project folder in a code editor from ster
     When the open-editor action is run
     Then ster says "no file open" and "no folder"
 
-  Scenario: A folder without ontology.yml is offered one before it opens
+  Scenario: A folder without a project file opens at once and nothing is written into it
     Given ster has a file open
     And the "code" command is on PATH
     When e is pressed
-    Then ster offers "Create ontology.yml, then open the folder" and "Open the folder as it is"
-    And "code" was not started
-
-  Scenario: Creating it writes the project file and opens the folder
-    Given ster has a file open
-    And the "code" command is on PATH
-    When e is pressed and "Create ontology.yml, then open the folder" is chosen
-    Then the folder holds an ontology.yml that checks "**/*.ttl" for "project"
-    And "code" was started with the folder of the file
-    And ster says "Created" and "ontology.yml"
-
-  Scenario: Opening it as it is leaves the folder without a project file
-    Given ster has a file open
-    And the "code" command is on PATH
-    When e is pressed and "Open the folder as it is" is chosen
-    Then the folder holds no ontology.yml
-    And "code" was started with the folder of the file
-
-  Scenario: Escape on the offer does nothing
-    Given ster has a file open
-    And the "code" command is on PATH
-    When e is pressed and escape is pressed
-    Then the folder holds no ontology.yml
-    And "code" was not started
-
-  Scenario: A project file that cannot be written is reported and nothing is opened
-    Given ster has a file open
-    And the "code" command is on PATH
-    And the project file cannot be written
-    When e is pressed and "Create ontology.yml, then open the folder" is chosen
-    Then ster says "Couldn't write" and "ontology.yml"
-    And "code" was not started
+    Then "code" was started with the folder of the file
+    And the folder holds no ontology.yml
 
   Scenario: An editor installed as an application but not on PATH comes with the command that puts it there
     Given ster has a file open
