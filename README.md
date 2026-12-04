@@ -5,13 +5,17 @@
 [![codecov](https://codecov.io/gh/gbelbe/ster/branch/main/graph/badge.svg)](https://codecov.io/gh/gbelbe/ster/branch/main)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![PyPI](https://img.shields.io/pypi/v/ster)](https://pypi.org/project/ster/)
+[![Python](https://img.shields.io/pypi/pyversions/ster)](https://pypi.org/project/ster/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Dependencies**
+**Built with**
 [![rdflib](https://img.shields.io/pypi/v/rdflib?label=rdflib&color=orange)](https://github.com/RDFLib/rdflib)
+[![pyoxigraph](https://img.shields.io/pypi/v/pyoxigraph?label=pyoxigraph&color=8a63d2)](https://github.com/oxigraph/oxigraph)
+[![Textual](https://img.shields.io/pypi/v/textual?label=Textual&color=5a4fcf)](https://github.com/textualize/textual)
 [![turtle-lsp](https://img.shields.io/github/v/release/abhishekkundu25/turtle-lsp?label=turtle-lsp&color=e56b6f)](https://github.com/abhishekkundu25/turtle-lsp)
 [![Cytoscape.js](https://img.shields.io/github/v/tag/cytoscape/cytoscape.js?label=Cytoscape.js&color=00a6a6)](https://github.com/cytoscape/cytoscape.js)
-[![Textual](https://img.shields.io/pypi/v/textual?label=Textual&color=5a4fcf)](https://github.com/textualize/textual)
+[![Leaflet](https://img.shields.io/github/v/release/Leaflet/Leaflet?label=Leaflet&color=199900)](https://leafletjs.com)
+[![vis-timeline](https://img.shields.io/npm/v/vis-timeline?label=vis-timeline&color=3a86ff)](https://github.com/visjs/vis-timeline)
 
 ```
    _____ ______ ______ ____
@@ -27,62 +31,146 @@
 **ster** is a terminal editor for semantic knowledge bases. Build and explore
 [SKOS](https://www.w3.org/TR/skos-reference/) taxonomies and
 [OWL](https://www.w3.org/TR/owl2-overview/) ontologies together in one
-full-screen TUI — then visualise them as interactive graphs and run SPARQL,
-all from your terminal. No database required.
+full-screen app, check them as you type, and see them as graphs, maps and
+timelines in your browser. No database required.
 
 > *ster* is the Breton word for *meaning*, with homonyms for *river* and *star* —
 > keep the flow, and follow your star.
 
----
+## Main features
 
-## The TUI
+- **One tree for SKOS and OWL.** Concept schemes, concepts, classes, individuals and properties side by side.
+  Create, rename, move, delete and edit anything in place; a concept can also be a class (a pun).
+- **Live quality checks.** [turtle-lsp](https://github.com/abhishekkundu25/turtle-lsp) marks each entity by its worst
+  problem. Your own **SHACL rules** (any shapes file in the project) are reported as errors too.
+- **Use your own editor.** Press `e` to open the project in VS Code, Cursor, Windsurf, VSCodium or Zed. ster can
+  set up the turtle-lsp extension for you, and follows what the editor saves.
+- **Views in the browser.** Graph (`g`), map (`m`) and timeline (`t`), drawn from the file and refreshed when it changes.
+- **SPARQL.** A query editor with autocomplete, results you can open as a map or a timeline, export to CSV.
+- **Ask your AI agent.** A read-only [MCP](https://modelcontextprotocol.io) endpoint lets the agent you already use
+  answer questions about your ontology. You bring the agent and the keys.
+- **Browse a SPARQL endpoint.** Read-only, with a cost estimate before anything is fetched.
+- **Big files, no fuss.** A Rust parser and a binary cache; Turtle, N-Triples, RDF/XML, JSON-LD and OWL/XML.
+- **History and CI.** A visual diff of a file's Git history, and `ster lint` and `ster init-ci` for your pipeline.
 
-The heart of ster is a [Textual](https://github.com/textualize/textual) terminal
-app that shows your **SKOS taxonomy and OWL ontology in a single tree**:
+## Screenshots
 
-- **One unified tree** — concept schemes, concepts, classes, named individuals,
-  and properties side by side. Create, rename, delete, and edit any entity
-  inline; every field is editable in a detail panel.
-- **Puns (class ⇔ concept)** — an entity can be both an OWL class and a SKOS
-  concept. **Promote** a concept to a class or **demote** it back with one action.
-- **Tag individuals with concepts** — link named individuals to SKOS concepts
-  (`dcterms:subject`), one at a time or in bulk from a checklist.
-- **Live quality & coverage** — a [turtle-lsp](https://github.com/abhishekkundu25/turtle-lsp)
-  pass colour-codes each tree node by its worst issue (🔴 error · 🟠 warning);
-  hover for a per-entity issue count, and open the node to see the full list and
-  its label/comment/property-fill coverage.
-- **Markdown notes** — attach rich notes to any entity with a full-screen editor
-  and a live rendered preview; markdown links are URL-checked when you open or edit them.
-- **Ontology overview** — editable title/description; opening a pure-OWL file
-  jumps straight to the overview.
-- **Bundled demo** — a mixed SKOS + OWL sandbox you can load from the file list
-  to try everything out (it resets on each load).
+<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-tree.svg" alt="The ster tree editor: one tree of classes and individuals, with the detail and quality panel of the selected class" width="100%"></p>
+<p align="center"><em>One tree for SKOS and OWL, with a detail panel and quality and coverage of the selected entity.</em></p>
 
-## Beyond the tree
+<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-problems.svg" alt="The Problems window listing four SHACL violations: a class needs a comment" width="100%"></p>
+<p align="center"><em>A SHACL rule from the project's <code>shapes</code> folder, reported as errors when the file opens.</em></p>
 
-Every capability below is reachable from the home menu, acting on the file you selected:
+<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-graph.jpg" alt="The graph view in the browser: classes as circles, individuals around them" width="100%"></p>
+<p align="center"><em>The graph view (<code>g</code>), with the detail panel and search.</em></p>
 
-| Menu action | What it does |
+## Installation
+
+ster is a command-line app, so the cleanest install is as an isolated
+[uv](https://docs.astral.sh/uv/) tool: no virtualenv to manage, and `ster` goes straight on your `PATH`.
+It needs Python 3.12 or later.
+
+```bash
+uv tool install ster        # install
+uv tool upgrade ster        # update to the latest release
+uvx ster                    # or run once, without installing
+```
+
+Prefer pip? `pip install ster` works too (`pip install -U ster` to upgrade).
+
+The release wheels for macOS, Linux and Windows carry the [turtle-lsp](https://github.com/abhishekkundu25/turtle-lsp)
+program that does the checks, so there is nothing else to install. Setting up the editor extension (the `e` key) builds
+it with [Node.js](https://nodejs.org), which ster asks for only then.
+
+**Installing from a source checkout:** the checks run on the `turtle-lsp` program, which the release wheels carry. A
+plain `uv tool install --from . ster` builds through an sdist and leaves it out, so the checks stay off unless
+`turtle-lsp` is on your `PATH`. To bundle it, fetch the pinned program and build the wheel for your platform directly:
+
+```bash
+python3 scripts/fetch_turtle_lsp.py --here
+STER_WHEEL_PLATFORM=macosx_11_0_arm64 uv build --wheel      # your platform's wheel tag
+uv tool install --force --reinstall dist/ster-*.whl
+```
+
+### Windows
+
+Use [Windows Terminal](https://aka.ms/terminal) (the old `cmd.exe` window draws the screen badly). In PowerShell,
+install uv once, then open a new tab so `uv` is on your `PATH`:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Then install ster the same way as elsewhere:
+
+```powershell
+uv tool install ster        # install
+uv tool upgrade ster        # update to the latest release
+ster path\to\file.ttl
+```
+
+- `pip install ster` works too if Python is already on your machine.
+- `ster desktop` (the native window) needs the `desktop` extra: `uv tool install "ster[desktop]"`. It uses
+  WebView2, which comes with Windows 11 and recent Windows 10.
+- The `e` key opens your folder in VS Code, Cursor, Windsurf, VSCodium or Zed, so the editor's command (`code`,
+  `cursor`, `windsurf`, `codium` or `zed`) must be on your `PATH` (the VS Code installer offers to add it).
+
+## Quick start
+
+```bash
+ster                          # a home screen with the ontology files in this folder
+ster my-ontology.ttl          # open a file (or a folder, opened whole)
+```
+
+Inside the editor, press `?` for the full keymap. The essentials:
+
+| Key | Does |
 |---|---|
-| **TTL Viewer-Editor** | The unified SKOS + OWL tree editor described above |
-| **SPARQL Query** | In-TUI query editor with autocomplete and a cache-warmed engine (no cold-start delay); export results to CSV |
-| **Graph Viewer** | Opens an interactive [Cytoscape.js](https://js.cytoscape.org) VOWL-style graph in the browser — classes as circles, property edges, per-class individual toggle, drag / zoom / detail panel |
+| `/` | Search for an entity |
+| `.` | Actions for the selected item (add, rename, move, delete…) |
+| `F10` | The menu bar |
+| `g` `m` `t` | Open the graph, the map or the timeline in the browser |
+| `s` | The SPARQL query screen |
+| `!` | The problems list, with fixes where there is one |
+| `e` | Open the project folder in your code editor |
+| `a` | Ask your AI agent |
+| `o` | Open another file |
+| `q` | Quit |
 
-### In-browser views
+## More on the features
 
-Three views open in the browser from the TUI, on the entity you have selected or
-on the whole file. Each one refuses to open on a file that has nothing to show,
-rather than presenting an empty canvas that reads as a bug:
+### The editor
+
+- **Puns (class ⇔ concept).** An entity can be both an OWL class and a SKOS concept; promote or demote it with one action.
+- **Tag individuals with concepts.** Link named individuals to SKOS concepts (`dcterms:subject`), one at a time or in bulk.
+- **Markdown notes.** Attach notes to any entity with a full-screen editor and a live preview.
+- **Quality and coverage.** Hover a node for its issue count; open it for the full list and its label, comment and
+  property-fill coverage.
+
+### Check your ontology
+
+turtle-lsp checks every Turtle file under the project folder. SHACL shapes found there are applied too, and a
+violation shows up like any other problem: in ster, in your editor and in `ster lint`. `ster init-ci` writes a
+GitHub Actions workflow that runs the same checks.
+
+### Edit in your own editor
+
+Press `e` and pick an editor if several are installed. For a VS Code editor without ster's turtle-lsp extension, ster
+offers to write, build and install it for you (it needs Node.js), then opens the folder. When the editor saves a file,
+ster reloads it, and the open graph, map and timeline pages follow and say which file changed.
+
+### In the browser
 
 | Key | View | What it draws |
 |---|---|---|
-| `g` | **Graph** | The VOWL-style class/property graph (Cytoscape) |
-| `m` | **Map** | Everything the file locates — points and shapes alike, read from GeoSPARQL literals by datatype, with the tile layers the file itself declares |
-| `t` | **Timeline** | Everything the file dates, as a zoomable frieze (vis-timeline): one lane per class, thumbnails and notes from the metadata, and spans only where the file declares the pair of predicates that forms one |
+| `g` | **Graph** | The class and property graph (Cytoscape) |
+| `m` | **Map** | Everything the file locates, read from GeoSPARQL literals, with the tile layers the file declares |
+| `t` | **Timeline** | Everything the file dates, as a zoomable frieze: one lane per class, thumbnails and notes from the metadata |
 
-From the SPARQL screen the same views open on the current result — `ctrl+g` for
-the map, `ctrl+t` for the timeline — and the status line says how many rows each
-one can place before you try.
+Each view refuses to open on a file that has nothing to show, rather than presenting an empty canvas. From the SPARQL
+screen the same views open on the current result: `ctrl+g` for the map, `ctrl+t` for the timeline.
+
+---
 
 ## Ask your AI agent about your ontology
 
@@ -166,83 +254,6 @@ redirect (a header would travel to the new host); the error names the new URL.
 Credentials and query strings are left out of every message, so pass tokens with
 `--header`, never in the URL.
 
-## Installation
-
-ster is a CLI app, so the cleanest install is as an isolated
-[uv](https://docs.astral.sh/uv/) tool — no virtualenv to manage, `ster` goes
-straight on your PATH:
-
-```bash
-uv tool install ster        # install
-uv tool upgrade ster        # update to the latest release
-uvx ster                    # or run once, without installing
-```
-
-Prefer pip? That works too:
-
-```bash
-pip install ster            # install / upgrade with: pip install -U ster
-```
-
-That's everything — TUI editing, graph viewer and SPARQL, no extras required.
-
-**Installing from a source checkout:** the live quality checks run on the `turtle-lsp` program, which the release
-wheels carry. A plain `uv tool install --from . ster` leaves it out, so the checks stay off unless `turtle-lsp` is
-on your `PATH`. To bundle it, fetch the pinned program, then build for your platform:
-
-```bash
-python3 scripts/fetch_turtle_lsp.py --here
-STER_WHEEL_PLATFORM=macosx_11_0_arm64 uv tool install --force --reinstall --from . ster   # your platform's wheel tag
-```
-
-### Windows
-
-Use [Windows Terminal](https://aka.ms/terminal) (the old `cmd.exe` window draws the screen badly). In PowerShell,
-install uv once, then open a new tab so `uv` is on your `PATH`:
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-Then install ster the same way as elsewhere:
-
-```powershell
-uv tool install ster        # install
-uv tool upgrade ster        # update to the latest release
-ster show path\to\file.ttl
-```
-
-- `pip install ster` works too if Python is already on your machine.
-- `ster desktop` (the native window) needs the `desktop` extra: `uv tool install "ster[desktop]"`. It uses
-  WebView2, which comes with Windows 11 and recent Windows 10.
-- The `e` key opens your folder in VS Code or Zed, so their `code` or `zed` command must be on your `PATH`
-  (the VS Code installer offers to add it).
-
-## Quick start
-
-```bash
-ster
-```
-
-The home screen lists the ontology and taxonomy files in the current directory
-(plus a **Load demo** entry). Pick a file, then choose an action:
-
-```
-  Select a file:
-    ☑  my-ontology.ttl
-    🎒 Load demo ontology / taxonomy
-
-  ▶  🖥  TTL Viewer-Editor
-     ◈  Load Graph Viewer
-     ✕  Quit
-```
-
-Arrow keys navigate; **Enter** confirms. Inside the tree editor, press **?** for
-the full keymap — the essentials are `+` add, `d` delete, `e` edit,
-`Enter` expand/open, `Esc` back, and `s` opens the SPARQL query screen.
-
----
-
 ## Supported formats
 
 | Extension | Format |
@@ -263,9 +274,14 @@ For large ontologies or taxonomies (over 100k triples), `ster` provides several 
 
 | Package | Role |
 |---|---|
-| [rdflib](https://github.com/RDFLib/rdflib) | RDF parsing / serialisation and the SPARQL engine |
+| [rdflib](https://github.com/RDFLib/rdflib) | RDF serialisation and the SPARQL engine |
+| [pyoxigraph](https://github.com/oxigraph/oxigraph) | Fast Rust parser for large files |
 | [Textual](https://github.com/textualize/textual) | The terminal UI framework |
-| [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) | Browser graph rendering (VOWL viewer) |
+| [turtle-lsp](https://github.com/abhishekkundu25/turtle-lsp) | The checks (Turtle, SPARQL, SHACL); bundled in the release wheels |
+| [FastAPI](https://fastapi.tiangolo.com) and [uvicorn](https://www.uvicorn.org) | The local server behind the browser views, the API and the MCP endpoint |
+| [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) | The graph view |
+| [Leaflet](https://leafletjs.com) | The map view |
+| [vis-timeline](https://github.com/visjs/vis-timeline) | The timeline view |
 
 ---
 
