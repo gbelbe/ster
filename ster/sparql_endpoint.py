@@ -298,7 +298,7 @@ def build_query(source: EndpointSource) -> str:
 # Who is asking. urllib's own "Python-urllib/3.x" is refused by endpoints that apply the Wikimedia robot policy
 # (Wikidata answers 403), so ster names itself and says where to reach the project; the reader's own User-Agent,
 # given as a header, replaces it.
-USER_AGENT: Final = f"ster/{__version__} (+https://github.com/gbelbe/ster)"
+USER_AGENT: Final = f"ster/{__version__} (+https://github.com/RDFLib/ster)"
 
 
 def _add_headers(request: urllib.request.Request, source: EndpointSource) -> None:

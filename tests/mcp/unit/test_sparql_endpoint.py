@@ -704,7 +704,7 @@ def test_a_query_names_ster_in_the_user_agent_regression():
 
 
 def test_the_user_agent_says_where_to_reach_the_project():
-    assert "https://github.com/gbelbe/ster" in ep.USER_AGENT
+    assert "https://github.com/RDFLib/ster" in ep.USER_AGENT
 
 
 def test_the_user_agent_carries_only_the_name_and_the_version():

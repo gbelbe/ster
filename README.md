@@ -1,8 +1,8 @@
 # ster
 
 **Software**
-[![CI](https://github.com/gbelbe/ster/actions/workflows/ci.yml/badge.svg)](https://github.com/gbelbe/ster/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/gbelbe/ster/branch/main/graph/badge.svg)](https://codecov.io/gh/gbelbe/ster/branch/main)
+[![CI](https://github.com/RDFLib/ster/actions/workflows/ci.yml/badge.svg)](https://github.com/RDFLib/ster/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/RDFLib/ster/branch/main/graph/badge.svg)](https://codecov.io/gh/RDFLib/ster/branch/main)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![PyPI](https://img.shields.io/pypi/v/ster)](https://pypi.org/project/ster/)
 [![Python](https://img.shields.io/pypi/pyversions/ster)](https://pypi.org/project/ster/)
@@ -55,13 +55,13 @@ timelines in your browser. No database required.
 
 ## Screenshots
 
-<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-tree.svg" alt="The ster tree editor: one tree of classes and individuals, with the detail and quality panel of the selected class" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RDFLib/ster/main/docs/images/ster-tree.svg" alt="The ster tree editor: one tree of classes and individuals, with the detail and quality panel of the selected class" width="100%"></p>
 <p align="center"><em>One tree for SKOS and OWL, with a detail panel and quality and coverage of the selected entity.</em></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-problems.svg" alt="The Problems window listing four SHACL violations: a class needs a comment" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RDFLib/ster/main/docs/images/ster-problems.svg" alt="The Problems window listing four SHACL violations: a class needs a comment" width="100%"></p>
 <p align="center"><em>A SHACL rule from the project's <code>shapes</code> folder, reported as errors when the file opens.</em></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/gbelbe/ster/main/docs/images/ster-graph.jpg" alt="The graph view in the browser: classes as circles, individuals around them" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RDFLib/ster/main/docs/images/ster-graph.jpg" alt="The graph view in the browser: classes as circles, individuals around them" width="100%"></p>
 <p align="center"><em>The graph view (<code>g</code>), with the detail panel and search.</em></p>
 
 ## Installation
@@ -290,7 +290,7 @@ For large ontologies or taxonomies (over 100k triples), `ster` provides several 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
 
 ```bash
-git clone https://github.com/gbelbe/ster.git
+git clone https://github.com/RDFLib/ster.git
 cd ster
 uv sync --extra dev
 bash scripts/install-hooks.sh   # git pre-push hook (once per clone)
@@ -300,9 +300,9 @@ bash scripts/ci.sh              # full local gate: lint · types · security · 
 The local gate mirrors GitHub Actions (ruff · mypy · bandit + pip-audit ·
 pytest; CI runs them on Python 3.13), and a pre-push hook blocks any push
 without a passing run in the last 24 hours. Coverage is reported to
-[Codecov](https://codecov.io/gh/gbelbe/ster).
+[Codecov](https://codecov.io/gh/RDFLib/ster).
 
-Release notes live in the [GitHub releases](https://github.com/gbelbe/ster/releases).
+Release notes live in the [GitHub releases](https://github.com/RDFLib/ster/releases).
 
 ## Optional plugins
 

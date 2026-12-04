@@ -25,7 +25,7 @@ uv python install 3.13
 ## 2. Clone and set up
 
 ```bash
-git clone https://github.com/gbelbe/ster.git
+git clone https://github.com/RDFLib/ster.git
 cd ster
 
 # Install all dependencies (runtime deps are core; dev adds the test/lint tools)

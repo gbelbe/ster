@@ -363,9 +363,9 @@ path = "hatch_build.py"
 # ── Project URLs ──────────────────────────────────────────────────────────────
 
 [project.urls]
-Homepage   = "https://github.com/gbelbe/ster"
-Repository = "https://github.com/gbelbe/ster"
-Issues     = "https://github.com/gbelbe/ster/issues"
+Homepage   = "https://github.com/RDFLib/ster"
+Repository = "https://github.com/RDFLib/ster"
+Issues     = "https://github.com/RDFLib/ster/issues"
 
 # ── Pytest ────────────────────────────────────────────────────────────────────
 

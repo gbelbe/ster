@@ -16,7 +16,7 @@ version; please upgrade to the most recent release before reporting an issue.
 
 Report privately through one of:
 
-- **GitHub** — [Report a vulnerability](https://github.com/gbelbe/ster/security/advisories/new)
+- **GitHub** — [Report a vulnerability](https://github.com/RDFLib/ster/security/advisories/new)
   (Security → Advisories → *Report a vulnerability*), or
 - **Email** — gbelbe@gmail.com
 

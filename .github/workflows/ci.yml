@@ -619,7 +619,7 @@ jobs:
   # Runs after tests are complete to collect coverage reports.
   #
   # The self-hosted runners belong to the internal adeo org. The public mirror
-  # (gbelbe/ster) has none registered, so without the repository guard this job
+  # (RDFLib/ster) has none registered, so without the repository guard this job
   # queues until GitHub kills it at the 24h ceiling and reds the whole run.
   sonar:
     name: "📡 Code Quality: Sonar push"
