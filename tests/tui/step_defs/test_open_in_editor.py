@@ -82,7 +82,7 @@ def command_not_runnable(ctx: dict[str, Any], program: str) -> None:
 def installed_not_on_path(ctx: dict[str, Any], tmp_path: Path, label: str) -> None:
     editor = next(e for e in editor_launch.CODE_EDITORS if e.label == label)
     applications = tmp_path / "Applications"
-    command = applications / editor.in_application
+    command = applications / editor.in_applications[0]
     command.parent.mkdir(parents=True)
     command.write_text("#!/bin/sh\n")
     command.chmod(0o755)

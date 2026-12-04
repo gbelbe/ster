@@ -37,16 +37,25 @@ def commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 _EDITORS = [
-    ("code", "VS Code", "Visual Studio Code.app/Contents/Resources/app/bin/code"),
-    ("cursor", "Cursor", "Cursor.app/Contents/Resources/app/bin/cursor"),
-    ("windsurf", "Windsurf", "Windsurf.app/Contents/Resources/app/bin/windsurf"),
-    ("codium", "VSCodium", "VSCodium.app/Contents/Resources/app/bin/codium"),
-    ("zed", "Zed", "Zed.app/Contents/MacOS/cli"),
+    ("code", "VS Code", ("Visual Studio Code.app/Contents/Resources/app/bin/code",)),
+    (
+        "cursor",
+        "Cursor",
+        (
+            "Cursor.app/Contents/Resources/app/bin/cursor",
+            # Regression: Cursor's current release installs as "Grok Build.app", so the old name alone missed it.
+            "Grok Build.app/Contents/Resources/app/bin/cursor",
+        ),
+    ),
+    ("windsurf", "Windsurf", ("Windsurf.app/Contents/Resources/app/bin/windsurf",)),
+    ("codium", "VSCodium", ("VSCodium.app/Contents/Resources/app/bin/codium",)),
+    ("zed", "Zed", ("Zed.app/Contents/MacOS/cli",)),
 ]
+_APP_PATHS = [(program, label, relative) for program, label, apps in _EDITORS for relative in apps]
 
 
 def test_the_editors_are_vscode_cursor_windsurf_vscodium_then_zed() -> None:
-    assert [(e.program, e.label, e.in_application) for e in editor_launch.CODE_EDITORS] == _EDITORS
+    assert [(e.program, e.label, e.in_applications) for e in editor_launch.CODE_EDITORS] == _EDITORS
 
 
 def test_no_editor_is_found_when_no_command_is_on_path(commands: Path) -> None:
@@ -107,8 +116,8 @@ def _application(applications: Path, relative: str, *, runnable: bool = True) ->
     return command
 
 
-CODE_APP = _EDITORS[0][2]
-ZED_APP = _EDITORS[4][2]
+CODE_APP = _EDITORS[0][2][0]
+ZED_APP = _EDITORS[4][2][0]
 
 
 @pytest.mark.usefixtures("commands")
@@ -122,7 +131,7 @@ def test_an_editor_only_inside_an_application_is_not_found_on_path(
     assert editor_launch.find_editors() == []
 
 
-@pytest.mark.parametrize(("program", "label", "relative"), _EDITORS)
+@pytest.mark.parametrize(("program", "label", "relative"), _APP_PATHS)
 @pytest.mark.usefixtures("commands")
 def test_an_editor_installed_as_an_application_is_found_with_the_name_its_command_should_have(
     monkeypatch: pytest.MonkeyPatch,

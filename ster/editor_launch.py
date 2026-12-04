@@ -31,12 +31,13 @@ SYSTEM_BIN = Path(
 class CodeEditor:
     """A code editor that opens a folder when its command is given one.
 
-    *in_application* is where that command is inside the macOS application, from the Applications folder.
+    *in_applications* is where that command is inside the macOS application, from the Applications folder: one
+    path for each name the application has had (Cursor's current release installs as "Grok Build.app").
     """
 
     program: str
     label: str
-    in_application: str
+    in_applications: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -57,11 +58,18 @@ class InstalledEditor:
 
 
 CODE_EDITORS = (
-    CodeEditor("code", "VS Code", "Visual Studio Code.app/Contents/Resources/app/bin/code"),
-    CodeEditor("cursor", "Cursor", "Cursor.app/Contents/Resources/app/bin/cursor"),
-    CodeEditor("windsurf", "Windsurf", "Windsurf.app/Contents/Resources/app/bin/windsurf"),
-    CodeEditor("codium", "VSCodium", "VSCodium.app/Contents/Resources/app/bin/codium"),
-    CodeEditor("zed", "Zed", "Zed.app/Contents/MacOS/cli"),
+    CodeEditor("code", "VS Code", ("Visual Studio Code.app/Contents/Resources/app/bin/code",)),
+    CodeEditor(
+        "cursor",
+        "Cursor",
+        (
+            "Cursor.app/Contents/Resources/app/bin/cursor",
+            "Grok Build.app/Contents/Resources/app/bin/cursor",
+        ),
+    ),
+    CodeEditor("windsurf", "Windsurf", ("Windsurf.app/Contents/Resources/app/bin/windsurf",)),
+    CodeEditor("codium", "VSCodium", ("VSCodium.app/Contents/Resources/app/bin/codium",)),
+    CodeEditor("zed", "Zed", ("Zed.app/Contents/MacOS/cli",)),
 )
 NOT_FOUND = (
     "No code editor found: "
@@ -87,9 +95,10 @@ def find_installed_editor() -> InstalledEditor | None:
     """The first code editor installed as an application whose command can be run, or None."""
     for editor in CODE_EDITORS:
         for folder in APPLICATION_FOLDERS:
-            inside = folder / editor.in_application
-            if inside.is_file() and os.access(inside, os.X_OK):
-                return InstalledEditor(editor.program, editor.label, str(inside))
+            for relative in editor.in_applications:
+                inside = folder / relative
+                if inside.is_file() and os.access(inside, os.X_OK):
+                    return InstalledEditor(editor.program, editor.label, str(inside))
     return None
 
 
