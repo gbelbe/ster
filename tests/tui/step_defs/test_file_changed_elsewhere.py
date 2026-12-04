@@ -10,6 +10,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import server_settings, store
 from ster.core.commands.skos import SkosSetLabel
+from ster.tui import viewer_server
 from ster.tui.app import OntologyApp, _file_watch
 
 pytestmark = [pytest.mark.tui, pytest.mark.mutation]  # noqa: V107  # pytest reads it
@@ -49,6 +50,23 @@ def ctx(tmp_path, monkeypatch):
 def the_file(ctx) -> None:
     ctx["path"] = ctx["dir"] / "onto.ttl"
     ctx["path"].write_text(HEAD + DOG, encoding="utf-8")
+
+
+class _WebViews:
+    """The server behind the graph, map and timeline pages, as far as the app knows it: it remembers each push."""
+
+    def __init__(self) -> None:
+        self.pushed: list[tuple[object, tuple[str, ...]]] = []
+
+    def push_taxonomy(self, taxonomy, changed=()) -> None:
+        self.pushed.append((taxonomy, tuple(changed)))
+
+
+@given("the graph, map and timeline pages are open")  # noqa: V103  # pytest-bdd step, collected by decorator
+def pages_open(ctx, request) -> None:
+    ctx["views"] = _WebViews()
+    viewer_server.install(ctx["views"])  # type: ignore[arg-type]  # a stand-in with the one call the app makes
+    request.addfinalizer(lambda: viewer_server.install(None))
 
 
 @given("ster is open on it")  # noqa: V103  # pytest-bdd step, collected by decorator
@@ -129,3 +147,24 @@ def still_shows(ctx, kept: str, absent: str) -> None:
 @then("ster says nothing about a change on the file")  # noqa: V103  # pytest-bdd step, collected by decorator
 def says_nothing(ctx) -> None:
     assert not [n for n in ctx["notes"] if "Change on" in n], ctx["notes"]
+
+
+@then(parsers.parse('the web views are given a model with the concept "{name}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def views_have_model(ctx, name: str) -> None:
+    ((model, _),) = ctx["views"].pushed
+    assert f"http://ex.org/{name}" in model.concepts
+
+
+@then(parsers.parse('the web views are told that "{file}" changed'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def views_told(ctx, file: str) -> None:
+    assert [changed for _, changed in ctx["views"].pushed] == [(file,)]
+
+
+@then("the web views are given nothing")  # noqa: V103  # pytest-bdd step, collected by decorator
+def views_given_nothing(ctx) -> None:
+    assert ctx["views"].pushed == []
+
+
+@then("the web views are told of no changed file")  # noqa: V103  # pytest-bdd step, collected by decorator
+def views_told_nothing(ctx) -> None:
+    assert [changed for _, changed in ctx["views"].pushed if changed] == []

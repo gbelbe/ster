@@ -67,6 +67,12 @@ class FakeSter:  # pylint: disable=too-many-instance-attributes  # a fake ster: 
                 outer.log.append(("GET", self.path, dict(self.headers), b""))
                 if self.path == "/views/map/":
                     return self._send(200, MAP_PAGE.encode(), "text/html")
+                if self.path.startswith("/api/events"):  # one reload, then the stream ends
+                    return self._send(
+                        200,
+                        b'data: {"type": "updated", "changed": ["onto.ttl"]}\n\n',
+                        "text/event-stream",
+                    )
                 if self.path.startswith("/api/warmup"):
                     return self._send(200, outer.warmup or {"ready": True})
                 if self.path.startswith("/api/overview"):

@@ -172,8 +172,8 @@ class ViewerServer(Protocol):  # noqa: V102  # adapters implement it
     def page_renderer(self, file_path: Path | None) -> Callable[..., str]:  # noqa: V105  # adapters implement it
         """The renderer of the graph page the server serves at ``/`` for *file_path*, loaded on its first call."""
 
-    def push_taxonomy(self, taxonomy: Any) -> None:  # noqa: V105  # adapters implement it
-        """Replace the model the open pages show."""
+    def push_taxonomy(self, taxonomy: Any, changed: Sequence[str] = ()) -> None:  # noqa: V105  # adapters implement it
+        """Replace the model the open pages show; *changed* names the files another program changed, which the pages say."""
 
     def publish_session(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:  # noqa: V105  # adapters implement it
         """Tell the running server which first file, and which context files, it now serves (the taxonomy says which are unlocked)."""

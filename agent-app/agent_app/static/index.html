@@ -595,7 +595,33 @@ const post = (u, b) => api(u, { method: "POST", headers: { "Content-Type": "appl
 function ensureProbe(t, last) {
   if (S.probe[t.id]) return S.probe[t.id];
   const pr = S.probe[t.id] = { done: false, mapped: 0, items: [], namedPlaces: 0, namedDated: 0 };
-  (async () => {
+  /* ================= ontology reloaded ================= */
+/* ster reloads a file another program changed; the views already drawn here keep what they drew. */
+function showReloadNotice(files) {
+  $("#reload-notice")?.remove();
+  const box = document.createElement("div");
+  box.id = "reload-notice";
+  box.setAttribute("role", "status");
+  box.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:50;max-width:380px;padding:10px 14px;border-radius:8px;background:#1f2937;color:#fff;font:13px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)";
+  const text = document.createElement("span");
+  text.textContent = tx("reload.notice", { files: files.join(", ") });
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = tx("reload.close");
+  close.style.cssText = "margin-left:10px;padding:2px 8px;border-radius:5px;border:1px solid #9ca3af;background:transparent;color:inherit;font:inherit;cursor:pointer";
+  close.addEventListener("click", () => box.remove());
+  box.append(text, close);
+  document.body.appendChild(box);
+}
+function followReloads() {
+  if (!window.EventSource) return;
+  new EventSource("/ster-events").onmessage = e => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (d.type === "updated" && d.changed && d.changed.length) showReloadNotice(d.changed);
+  };
+}
+
+(async () => {
     const uris = irisOf(last.st), labels = Viz.labelsOf(last.st.rows);
     if (uris.length || labels.length) {
       const [loc, tl] = await Promise.all([post("/api/locate", { uris, labels }).catch(() => null), post("/api/timeline", { uris, labels }).catch(() => null)]);
@@ -1007,6 +1033,7 @@ function setLanguage() {
   $("#lang").innerHTML = locales.map(l => `<option value="${l.code}">${esc(l.name)}</option>`).join("");
   $("#lang").addEventListener("change", async e => { store.set("lang", e.target.value); await I18n.load(locales.map(l => l.code), e.target.value); setLanguage(); S.sections.clear(); profCache.clear(); pollStatus(); render(); });
   setLanguage();
+  followReloads();
   pollStatus(); setInterval(pollStatus, 4000);
   await refreshList();
   const id = location.hash.slice(1) || store.get("conv");

@@ -16,6 +16,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ..reload_notice import with_notice
 from ..viz_registry import VizRegistry
 from ..viz_tool import ApiHandler, ApiRequest, DataAccess, PageHandler, PageRequest, ViewRefused
 
@@ -61,7 +62,11 @@ class FastApiPageHost:
             query = dict(request.query_params)
             embed = query.get("embed", "").lower() in _EMBED_VALUES
             try:
-                page = with_token(handler(PageRequest(query, embed, self._data)), self._token)
+                page = with_notice(
+                    with_token(handler(PageRequest(query, embed, self._data)), self._token),
+                    self._token,
+                    live=False,  # a tool's page keeps what it drew: the notice offers to reload it
+                )
             except ViewRefused as refused:
                 raise HTTPException(status_code=refused.status, detail=refused.detail) from refused
             return HTMLResponse(page, headers=_NO_CACHE)

@@ -8,6 +8,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster.api import SSEBroadcaster, create_app
 from ster.model import RDFClass, Taxonomy
+from ster.reload_notice import script_tag
 from ster.viz_registry import VizRegistry
 from ster.viz_tool import ViewRefused
 from tests.support.fake_viz import FakeTool
@@ -72,7 +73,10 @@ def then_status(ctx: dict, status: int) -> None:
 def then_page(ctx: dict) -> None:
     assert (
         ctx[RESPONSE].text
-        == '<meta name="ster-api-token" content="' + TOKEN + '"><p>charts False</p>'
+        == '<meta name="ster-api-token" content="'
+        + TOKEN
+        + '"><p>charts False</p>'
+        + script_tag(TOKEN, live=False)  # the page offers to reload when ster reloads the ontology
     )
 
 

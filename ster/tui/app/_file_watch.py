@@ -98,11 +98,21 @@ class _FileWatchMixin(_AppState):
         self._reloading = False
         self._stamps.accept()
         self._swap_in_reloaded(taxonomy, keep_detail=True)
+        self._push_to_web_views(taxonomy, [p.name for p in changed])
         errors = self._blocking_errors() if self._ontology_lint() is not None else None
         message, severity = change_notice(
             [p.name for p in changed], None if errors is None else len(errors)
         )
         self.notify(message, severity=severity)
+
+    def _push_to_web_views(self, taxonomy: object, names: list[str]) -> None:
+        """Give the open graph, map and timeline the reloaded model; their pages say which files changed."""
+        from ster.tui.viewer_server import current  # noqa: PLC0415
+
+        try:
+            current().push_taxonomy(taxonomy, names)
+        except Exception:  # noqa: BLE001  # a view of the old data is not worth failing the reload for
+            pass
 
     def _reload_failed(self, changed: list[Path], reason: str) -> None:
         self._reloading = False

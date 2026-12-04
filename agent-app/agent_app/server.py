@@ -1024,6 +1024,23 @@ async def ster_timeline(conv: str, turn: str, tool: str, full: bool = False):
     return await _redirect_to_ster("views/timeline/", _query_of_call(conv, turn, tool), full)
 
 
+@app.get("/ster-events")  # noqa: V103
+def ster_events():
+    """ster's event stream, opened with the token the chat page does not hold: it learns when ster reloaded a file."""
+
+    def stream():
+        url = f"http://{STER_HOST}:{STER_PORT}/api/events?token={quote(ster_token())}"
+        try:
+            with urllib.request.urlopen(url, timeout=60) as events:
+                yield from events
+        except (
+            OSError
+        ):  # ster is down or its token is unreadable: the page's EventSource asks again
+            return
+
+    return StreamingResponse(stream(), media_type="text/event-stream")
+
+
 @app.get("/api/locales")  # noqa: V103
 def locales():
     """The interface languages on offer: one JSON catalog per language in locales/."""

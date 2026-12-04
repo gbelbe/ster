@@ -18,7 +18,7 @@ from ster import server_settings
 from ster.model import RDFClass, Taxonomy
 from tests.support.web_app import web_app  # noqa: F401  # fixture, see the pytestmark below
 
-pytestmark = [pytest.mark.server_own, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
+pytestmark = [pytest.mark.server_own, pytest.mark.mutation, pytest.mark.usefixtures("web_app")]  # noqa: V107  # pytest reads it
 
 NS = "https://example.org/onto#"
 
@@ -114,7 +114,7 @@ def test_push_taxonomy_updates_state_and_notifies(monkeypatch):
         def __init__(self):
             self.notified_with = "unset"
 
-        def notify(self, loop=None):
+        def notify(self, loop=None, changed=()):
             self.notified_with = loop
 
     app, bc, loop = _App(), _Broadcaster(), object()
@@ -289,3 +289,26 @@ def test_pushed_taxonomy_reaches_the_landing_page(monkeypatch):
     srv.push_taxonomy(replacement)
 
     assert app.state._ster["html_fn"](None) == "<html>https://example.org/replacement</html>"
+
+
+def test_push_taxonomy_tells_the_pages_which_files_changed(monkeypatch):
+    """A reload after another program's save names its files, so each open page can say so."""
+    told: list[tuple] = []
+
+    class _Broadcaster:
+        def notify(self, loop, changed=()):
+            told.append((loop, tuple(changed)))
+
+    class _App:
+        def __init__(self):
+            self.state = type("S", (), {"_ster": {"taxonomy": None}})()
+
+    app, loop = _App(), object()
+    monkeypatch.setattr(srv, "_bg", srv._Background(app=app, broadcaster=_Broadcaster(), loop=loop))
+    tax = _taxonomy()
+
+    srv.push_taxonomy(tax, ["onto.ttl"])
+    srv.push_taxonomy(tax)
+
+    assert app.state._ster["taxonomy"] is tax
+    assert told == [(loop, ("onto.ttl",)), (loop, ())]

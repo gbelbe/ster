@@ -211,11 +211,12 @@ def _open(ctx: dict[str, Any], settle: Any, choice: EndpointChoice) -> None:
         if not isinstance(
             app.screen, EndpointModal
         ):  # the form let it through: wait for the outcome
+            # The outcome is what the person is told, which comes when the read ends on its worker thread: the loader is
+            # set earlier, and a check made right then found no notice yet whenever the machine was busy.
             await settle(
                 pilot,
-                lambda: (
-                    app._loader is not None
-                    or any("Could not" in n.message for n in app._notifications)
+                lambda: any(
+                    n.message.startswith(("Opened ", "Could not")) for n in app._notifications
                 ),
             )
 

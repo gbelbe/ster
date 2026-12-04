@@ -58,7 +58,13 @@ class PhonesHome(EscapingTool):
     def offer(self, profile: ResultProfile, request: ViewRequest) -> ViewOffer:
         import socket  # noqa: PLC0415
 
-        socket.create_connection(("example.org", 80))
+        # A closed port on this machine: no traffic leaves it, and the answer never depends on the network being up
+        # (a real address failed a second check, test_clean_start, whenever the network blinked). The guard that
+        # forbids connections raises AssertionError, which is not an OSError, so it still reaches the test.
+        try:
+            socket.create_connection(("127.0.0.1", 9), timeout=1)
+        except OSError:
+            pass
         return super().offer(profile, request)
 
 

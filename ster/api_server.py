@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -139,13 +139,16 @@ def current_app() -> Any | None:
     return _bg.app
 
 
-def push_taxonomy(taxonomy: Any) -> None:
-    """Publish an updated *taxonomy* to the running server and wake SSE subscribers."""
+def push_taxonomy(taxonomy: Any, changed: Sequence[str] = ()) -> None:
+    """Publish an updated *taxonomy* to the running server and wake SSE subscribers.
+
+    *changed* names the files another program changed, for the notice the open pages show.
+    """
     if _bg.app is None:
         return
     _bg.app.state._ster[_LIT_TAXONOMY] = taxonomy
     warmup.start(taxonomy)
-    _bg.broadcaster.notify(_bg.loop)
+    _bg.broadcaster.notify(_bg.loop, changed)
 
 
 def _persist_to_working_file(state: dict[str, Any], tax: Any) -> None:

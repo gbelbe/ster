@@ -7,7 +7,7 @@ server module stays the one place the running state lives. Installed by the comp
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -90,8 +90,8 @@ class ApiServerViewer:
 
         return render
 
-    def push_taxonomy(self, taxonomy: Any) -> None:
-        api_server.push_taxonomy(taxonomy)
+    def push_taxonomy(self, taxonomy: Any, changed: Sequence[str] = ()) -> None:
+        api_server.push_taxonomy(taxonomy, changed)
 
     def publish_session(self, taxonomy: Any, file_path: Path, context: list[Path]) -> None:
         api_server.publish_session(taxonomy, file_path, context)

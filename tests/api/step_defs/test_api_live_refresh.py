@@ -142,4 +142,4 @@ def when_post_fido(ctx):
 def then_broadcaster_notified_once(ctx):
     q = ctx["spy_queue"]
     assert not q.empty()
-    assert q.get_nowait() == "updated"
+    assert q.get_nowait() == {"type": "updated"}

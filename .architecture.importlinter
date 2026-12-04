@@ -19,6 +19,7 @@ exhaustive_ignores =
     file_stamps
     lsp_setup
     editor_launch
+    reload_notice
     lint_lines
     ask
     dependencies

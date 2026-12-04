@@ -165,3 +165,18 @@ def test_app_asset_is_valid_javascript_when_node_available():
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_a_page_backed_by_a_server_carries_the_reload_notice_that_says_it_is_up_to_date() -> None:
+    from ster.reload_notice import script_tag
+
+    html = render_vowl_html(_tax(), file_path=None, api_token="tok-9")
+
+    assert script_tag("tok-9", live=True) in html
+    assert html.index(script_tag("tok-9", live=True)) < html.rindex("</body>")
+
+
+def test_a_static_page_has_no_server_to_hear_from_and_no_notice() -> None:
+    html = render_vowl_html(_tax(), file_path=None)
+
+    assert "__STER_RELOAD__" not in html

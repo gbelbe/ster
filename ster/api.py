@@ -7,8 +7,9 @@ and a Server-Sent Events stream for live graph refresh.
 from __future__ import annotations
 
 import asyncio
+import json
 import urllib.parse
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal, TypedDict, Unpack
 
@@ -140,12 +141,15 @@ class SSEBroadcaster:
     """
 
     def __init__(self) -> None:
-        self._queues: list[asyncio.Queue[str]] = []
+        self._queues: list[asyncio.Queue[dict[str, Any]]] = []
 
     def notify(  # noqa: V105  # api_server calls it
-        self, loop: asyncio.AbstractEventLoop | None = None
+        self, loop: asyncio.AbstractEventLoop | None = None, changed: Sequence[str] = ()
     ) -> None:
         """Schedule an 'updated' event to all connected listeners.
+
+        *changed* names the files another program changed and ster reloaded; the event carries them so a page
+        can say so. ster's own edits send none.
 
         A no-op when there is no loop to schedule on — including a *closed* one.
         The server runs on a daemon thread, so once it stops (shutdown, a bind
@@ -162,26 +166,29 @@ class SSEBroadcaster:
         if target.is_closed():
             return
         try:
-            target.call_soon_threadsafe(self._broadcast)
+            target.call_soon_threadsafe(self._broadcast, changed)
         except RuntimeError:
             return  # loop closed between the check and the call
 
-    def _broadcast(self) -> None:
+    def _broadcast(self, changed: Sequence[str] = ()) -> None:
+        event: dict[str, Any] = {"type": "updated"}
+        if changed:
+            event["changed"] = list(changed)
         for q in self._queues:
             try:
-                q.put_nowait("updated")
+                q.put_nowait(event)
             except asyncio.QueueFull:
                 pass
 
     async def subscribe(self) -> AsyncGenerator[str, None]:
         """Async generator that yields SSE-formatted lines."""
-        q: asyncio.Queue[str] = asyncio.Queue(maxsize=16)
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=16)
         self._queues.append(q)
         try:
             while True:
                 try:
                     event = await asyncio.wait_for(q.get(), timeout=25)
-                    yield f'data: {{"type": "{event}"}}\n\n'
+                    yield f"data: {json.dumps(event)}\n\n"
                 except TimeoutError:
                     yield ": keepalive\n\n"
         finally:

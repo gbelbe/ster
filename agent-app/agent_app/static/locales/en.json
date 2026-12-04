@@ -237,5 +237,7 @@
  "lost.why": "The agent's connection to ster is probably gone: it may answer that ster is disconnected even though ster shows as connected here. Start a new conversation to reconnect.",
  "nocall.note": "No call reached ster for this answer. If the agent says ster is disconnected, start a new conversation.",
  "kind.chart": "Chart",
- "viz.chart_why": "Drawn by ster: the chart that fits these rows"
+ "viz.chart_why": "Drawn by ster: the chart that fits these rows",
+ "reload.notice": "Ontology reloaded: {files} changed. Views drawn before still show the old data.",
+ "reload.close": "Close"
 }

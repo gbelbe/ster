@@ -17,6 +17,7 @@ from typing import Any, Final
 
 from .. import link_opener
 from ..model import Taxonomy
+from ..reload_notice import with_notice
 from ..taxonomy_treemap import build_taxonomy_treemap, has_taxonomy
 from ..viz import (
     _label_for,  # noqa: F401  (re-exported for potential callers)
@@ -103,7 +104,7 @@ def render_vowl_html(
     # has no server to remember with.
     meta["rememberLayout"] = bool(api_token) and not root_uri
     treemap = build_taxonomy_treemap(taxonomy) if has_taxonomy(taxonomy) else None
-    return (
+    page = (
         _html_template._HTML_TEMPLATE.replace("__TITLE__", _html.escape(title))
         .replace("__CY_SCRIPT__", _js_assets._cytoscape_script_tag())
         .replace("__LAYOUT_BASE_SCRIPT__", _js_assets._layout_base_script_tag())
@@ -119,6 +120,7 @@ def render_vowl_html(
         .replace("__SHOW_ALL_BTN__", show_all_btn)
         .replace("__OFFLINE_BANNER__", _detail._offline_banner(api_token))
     )
+    return with_notice(page, api_token, live=True)  # this page redraws itself: the notice says so
 
 
 def ensure_published_server(taxonomy: Taxonomy, file_path: Path | None = None) -> str | None:

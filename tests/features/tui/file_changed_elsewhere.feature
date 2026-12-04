@@ -25,3 +25,19 @@ Feature: ster follows a file that another program changed
   Scenario: ster's own save is not announced as a change
     When I change the label of "Dog" in ster
     Then ster says nothing about a change on the file
+
+  Scenario: The open web views are given the new model and told which file changed
+    Given the graph, map and timeline pages are open
+    When another program adds the concept "Cat" to the file
+    Then the web views are given a model with the concept "Cat"
+    And the web views are told that "onto.ttl" changed
+
+  Scenario: A file that cannot be read leaves the web views as they are
+    Given the graph, map and timeline pages are open
+    When another program saves the file with a syntax error
+    Then the web views are given nothing
+
+  Scenario: ster's own save is not announced to the web views as a change
+    Given the graph, map and timeline pages are open
+    When I change the label of "Dog" in ster
+    Then the web views are told of no changed file

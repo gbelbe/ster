@@ -237,5 +237,7 @@
  "lost.why": "La connexion de l'agent à ster est probablement perdue : il peut répondre que ster est déconnecté alors que ster apparaît connecté ici. Démarrez une nouvelle conversation pour reconnecter.",
  "nocall.note": "Aucun appel n'est parvenu à ster pour cette réponse. Si l'agent dit que ster est déconnecté, démarrez une nouvelle conversation.",
  "kind.chart": "Graphique",
- "viz.chart_why": "Tracé par ster : le graphique qui convient à ces lignes"
+ "viz.chart_why": "Tracé par ster : le graphique qui convient à ces lignes",
+ "reload.notice": "Ontologie rechargée : {files} modifié. Les vues dessinées avant montrent encore les anciennes données.",
+ "reload.close": "Fermer"
 }

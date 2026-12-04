@@ -10,6 +10,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from ster.graph_http.page_host import FastApiPageHost, mount_views, with_token
+from ster.reload_notice import script_tag
 from ster.viz_registry import VizRegistry
 from ster.viz_tool import ViewRefused
 from tests.support.fake_viz import FakeTool
@@ -17,6 +18,9 @@ from tests.support.fake_viz import FakeTool
 NO_STORE = "no-cache, no-store, must-revalidate"
 TOKEN = "tok-123"
 META = '<meta name="ster-api-token" content="tok-123">'
+NOTICE = script_tag(
+    TOKEN, live=False
+)  # a tool's page keeps what it drew: the notice offers to reload it
 
 
 class _Data:
@@ -67,14 +71,14 @@ def test_the_root_page_answers_with_and_without_the_slash() -> None:
         response = client.get(path, follow_redirects=False)
         assert (response.status_code, response.text) == (
             HTTPStatus.OK,
-            META + "<p>charts embed=False</p>",
+            META + "<p>charts embed=False</p>" + NOTICE,
         )
 
 
 def test_a_page_is_given_the_query_string() -> None:
     response = _client(_PageTool("charts")).get("/views/charts/detail", params={"q": "a b"})
 
-    assert response.text == META + "<p>q=a b</p>"
+    assert response.text == META + "<p>q=a b</p>" + NOTICE
 
 
 def test_a_page_is_told_when_it_is_embedded() -> None:
@@ -82,11 +86,11 @@ def test_a_page_is_told_when_it_is_embedded() -> None:
 
     assert (
         client.get("/views/charts/", params={"embed": "1"}).text
-        == META + "<p>charts embed=True</p>"
+        == META + "<p>charts embed=True</p>" + NOTICE
     )
     assert (
         client.get("/views/charts/", params={"embed": "0"}).text
-        == META + "<p>charts embed=False</p>"
+        == META + "<p>charts embed=False</p>" + NOTICE
     )
 
 
@@ -100,8 +104,8 @@ def test_a_page_is_never_cached() -> None:
 def test_two_tools_keep_their_own_prefix() -> None:
     client = _client(_PageTool("charts"), _PageTool("map"))
 
-    assert client.get("/views/charts/").text == META + "<p>charts embed=False</p>"
-    assert client.get("/views/map/").text == META + "<p>map embed=False</p>"
+    assert client.get("/views/charts/").text == META + "<p>charts embed=False</p>" + NOTICE
+    assert client.get("/views/map/").text == META + "<p>map embed=False</p>" + NOTICE
     assert client.get("/views/other/").status_code == HTTPStatus.NOT_FOUND
 
 
@@ -139,7 +143,7 @@ def test_the_host_of_a_tool_is_built_from_its_name() -> None:
     app = FastAPI()
     FastApiPageHost(app, "charts", TOKEN, _Data(), _allow).page("/x", lambda request: "x")
 
-    assert TestClient(app).get("/views/charts/x").text == META + "x"
+    assert TestClient(app).get("/views/charts/x").text == META + "x" + NOTICE
 
 
 def test_a_page_with_a_head_gets_the_token_right_after_it() -> None:
@@ -172,7 +176,7 @@ def test_a_served_page_carries_the_token_its_tool_can_read() -> None:
 
     response = _client(Tool("charts")).get("/views/charts/")
 
-    assert response.text == f"<html><head>{META}</head><body>x</body></html>"
+    assert response.text == f"<html><head>{META}</head><body>x" + NOTICE + "</body></html>"
 
 
 # ── data routes: POST /views/<name>/api<path> ─────────────────────────────────
@@ -270,7 +274,7 @@ def _primed_client() -> TestClient:
 
 
 def test_a_page_is_given_the_data_it_may_read() -> None:
-    assert _primed_client().get("/views/dates/").text == META + "<p>2 triples</p>"
+    assert _primed_client().get("/views/dates/").text == META + "<p>2 triples</p>" + NOTICE
 
 
 def test_a_page_that_refuses_is_answered_with_its_status_and_detail() -> None:

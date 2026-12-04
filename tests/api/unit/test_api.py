@@ -385,7 +385,7 @@ def test_create_individual_broadcasts_to_sse_queue():
         headers=AUTH,
     )
     assert not q.empty()
-    assert q.get_nowait() == "updated"
+    assert q.get_nowait() == {"type": "updated"}
 
 
 # ── GET / root endpoint with html_fn ─────────────────────────────────────────

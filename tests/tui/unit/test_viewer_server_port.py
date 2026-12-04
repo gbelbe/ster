@@ -122,9 +122,18 @@ def test_the_adapter_passes_a_push_and_a_publish_through(monkeypatch, name) -> N
 
     if name == "push_taxonomy":
         adapter.push_taxonomy(TAXONOMY)
-        expected = [(TAXONOMY,)]
+        expected = [(TAXONOMY, ())]
     else:
         adapter.publish_session(TAXONOMY, FILE, [FILE])
         expected = [(TAXONOMY, FILE, [FILE])]
 
     assert seen == expected
+
+
+def test_the_adapter_hands_the_changed_files_of_a_reload_to_the_server(monkeypatch) -> None:
+    seen = []
+    monkeypatch.setattr(api_server, "push_taxonomy", lambda *args: seen.append(args))
+
+    ApiServerViewer().push_taxonomy(TAXONOMY, ["onto.ttl"])
+
+    assert seen == [(TAXONOMY, ["onto.ttl"])]

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from textual.widgets import Button, DirectoryTree, SelectionList, Static
 
-from ster.model import Taxonomy
+from ster.model import RDFClass, Taxonomy
 from ster.tui.app import OntologyApp
 from ster.tui.open_choice import OpenChoice
 from ster.tui.open_files_modal import OpenFilesModal
@@ -60,7 +60,11 @@ async def _pick(app: OntologyApp, pilot, main: Path, *context: Path) -> None:  #
 
 
 def _endpoint_loader(_progress):  # noqa: ANN001, ANN202
-    return Taxonomy(), None
+    # An endpoint that holds something. A model with nothing in it makes ster show its "unreadable" window after the
+    # first paint, which covered the chooser whenever the test opened it before that paint (flaky under load).
+    taxonomy = Taxonomy()
+    taxonomy.owl_classes["http://ex.org/Thing"] = RDFClass(uri="http://ex.org/Thing")
+    return taxonomy, None
 
 
 @asynccontextmanager
@@ -218,16 +222,18 @@ def test_cancelling_the_chooser_of_a_running_app_keeps_the_open_file(folder: Pat
     _run(scenario)
 
 
-def test_an_endpoint_session_has_no_file_to_open(settle) -> None:
+def test_an_endpoint_session_does_not_ask_which_file_to_open_on_its_own(settle) -> None:
+    # It used to press "o" here, and passed because the window for an empty model hid the chooser: opening a file
+    # from an endpoint session is allowed now (see the next test), so the rule left is that nothing asks unprompted.
     async def scenario() -> None:
         app = OntologyApp(
             None, source="http://x", loader=_endpoint_loader, progressive_startup=True
         )
         async with app.run_test() as pilot:
-            assert await settle(pilot, lambda: app._loaded_successfully)
-            await pilot.press("o")
-            await pilot.pause()
+            assert await settle(pilot, lambda: app._loaded_successfully and not app._loading)
+            await pilot.pause(0.5)  # long enough for a window that opens by itself to appear
             assert not _chooser_is_open(app)
+            assert app._needs_file is False
 
     _run(scenario)
 

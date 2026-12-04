@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -821,6 +822,26 @@ class FollowingSter(BridgeCase):  # noqa: V102
             (st["graph"]["title"], st["graph"]["triples"], st["graph"]["fingerprint"]),
             ("Retail", 12, "00aa11bb22cc33dd"),
         )
+
+    def test_the_page_hears_of_a_reload_through_the_token_it_does_not_hold(self):
+        bridge = self.start()
+
+        with urllib.request.urlopen(bridge.base + "/ster-events", timeout=10) as stream:
+            kind, text = stream.headers.get_content_type(), stream.read().decode()
+
+        self.assertEqual(kind, "text/event-stream")
+        self.assertEqual(text, 'data: {"type": "updated", "changed": ["onto.ttl"]}\n\n')
+        asked = [path for method, path, _, _ in self.ster.log if method == "GET"]
+        self.assertIn("/api/events?token=test-token", asked)
+
+    def test_a_ster_that_is_down_ends_the_event_stream_instead_of_failing(self):
+        bridge = self.start()
+        with (
+            mock.patch.object(bridge.server, "STER_PORT", 9),
+            urllib.request.urlopen(bridge.base + "/ster-events", timeout=10) as stream,
+        ):
+            text = stream.read()
+        self.assertEqual(text, b"")
 
     def test_a_ster_that_is_down_is_down_with_no_graph(self):
         bridge = self.start()
