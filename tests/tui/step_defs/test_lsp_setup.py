@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -108,10 +109,15 @@ def _editor_folder(ctx: dict[str, Any], editor: str) -> Path:
 def written(ctx: dict[str, Any], editor: str) -> None:
     _run(ctx)
     folder = _editor_folder(ctx, editor)
-    expected = lsp_setup.extension_files(editor)
+    program = (
+        lint.current().server_program()
+    )  # the extension carries it as the default of its setting
+    expected = lsp_setup.extension_files(editor, str(program) if program else None)
     assert expected
     for relative, text in expected.items():
         assert (folder / relative).read_text(encoding="utf-8") == text
+    if program and editor in ("vscode", "cursor"):
+        assert json.dumps(str(program)) in (folder / "package.json").read_text(encoding="utf-8")
 
 
 @then(parsers.parse('no extension is written for "{editor}"'))  # noqa: V103  # pytest-bdd step, collected by decorator

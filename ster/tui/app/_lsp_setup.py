@@ -24,15 +24,12 @@ class _LspSetupMixin(_AppState):
         if editor_id is None:
             return
         folder = paths.config_dir() / "lsp" / editor_id
+        server = str(program) if (program := lint.current().server_program()) else None
         try:
-            lsp_setup.write_extension(editor_id, folder)
+            lsp_setup.write_extension(editor_id, folder, server)
         except OSError as error:
             self.notify(f"Could not write the extension to {folder}: {error}", severity="error")
             return
         label = next(e.label for e in lsp_setup.EDITORS if e.id == editor_id)
-        text = lsp_setup.instructions(
-            editor_id,
-            str(program) if (program := lint.current().server_program()) else None,
-            folder,
-        )
+        text = lsp_setup.instructions(editor_id, server, folder)
         self.push_screen(InstructionsModal(f".ttl language server · {label}", text))

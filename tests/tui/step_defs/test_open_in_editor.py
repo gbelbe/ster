@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ster import editor_launch, store
+from ster import editor_extension, editor_launch, lsp_setup, paths, store
 from ster.tui.app import OntologyApp
 from ster.tui.choice_modal import ChoiceModal
 from ster.tui.instructions_modal import InstructionsModal
+from ster.tui.lint import NoLint
 
 from ..unit.test_tui_data import DEMO
 
@@ -38,7 +39,12 @@ def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr("ster.editor_launch.APPLICATION_FOLDERS", ())
     project = tmp_path / "project"
     project.mkdir()
+    monkeypatch.setenv(
+        paths.CONFIG_HOME_ENV, str(tmp_path / "config")
+    )  # where the extension is written
+    _stand_in_for_the_extension(monkeypatch, state := {"set_up": []})
     return {
+        "extension": state,
         "commands": commands,
         "project": project,
         "path": None,
@@ -47,6 +53,48 @@ def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "offered": [],
         "monkeypatch": monkeypatch,
     }
+
+
+class _Lint(NoLint):
+    """No lint but for this key: where its program is."""
+
+    def server_program(self) -> Path | None:
+        return state_of["server"]
+
+
+state_of: dict[str, Any] = {}
+
+
+def _stand_in_for_the_extension(monkeypatch: pytest.MonkeyPatch, state: dict[str, Any]) -> None:
+    """What the editors have, what Node.js is there and what the setup does: nothing real is asked or run."""
+    state.update(missing=False, node=True, problem=None, real=False)
+    real = (editor_extension.is_missing, editor_extension.missing_tools, editor_extension.set_up)
+    state_of.clear()
+    state_of["server"] = Path("/opt/ster/turtle-lsp")
+    state["lint"] = state_of
+    monkeypatch.setattr(
+        editor_extension,
+        "is_missing",
+        lambda command, run=editor_extension.run_command: (
+            real[0](command, run) if state["real"] else state["missing"]
+        ),
+    )
+
+    def missing_tools(which=None):  # noqa: ANN001, ANN202
+        if state["real"]:
+            return real[1](which)
+        return [] if state["node"] else ["npm", "npx"]
+
+    monkeypatch.setattr(editor_extension, "missing_tools", missing_tools)
+
+    def set_up(editor, command, folder, server, *how):  # noqa: ANN001, ANN002, ANN202
+        if state["real"]:
+            return real[2](editor, command, folder, server, *how)
+        state["set_up"].append((editor.label, command, server))
+        return state["problem"]
+
+    monkeypatch.setattr(editor_extension, "set_up", set_up)
+    monkeypatch.setattr("ster.tui.lint.current", lambda: _Lint())
 
 
 def _found(commands: Path, program: str) -> str | None:
@@ -109,6 +157,17 @@ def _drive(ctx: dict[str, Any], settle: Any, act: Any) -> None:
             ):  # ster is not expected to say anything: do not wait for it
                 return
             ctx["told"] = await _notices(app, pilot, settle)
+            if any(
+                "Writing the extension" in note for note in ctx["told"]
+            ):  # a setup says several things
+                await settle(
+                    pilot,
+                    lambda: any(
+                        "Opened" in n.message or "Could not set up" in n.message
+                        for n in app._notifications
+                    ),
+                )
+                ctx["told"] = [note.message for note in app._notifications]
             # A command that started runs on its own: wait for the file each fake command writes.
             if any("Opened" in note for note in ctx["told"]):
                 await settle(pilot, lambda: bool(list(ctx["commands"].glob("*.started"))))
@@ -145,11 +204,20 @@ async def _press(app: OntologyApp, pilot: Any, ctx: dict[str, Any], settle: Any)
         assert await settle(pilot, lambda: isinstance(app.screen, InstructionsModal))
         ctx["steps"] = app.screen._text
         return False
-    on_path = [
-        c for c in ctx["commands"].iterdir() if "." not in c.name
-    ]  # not the marker a started one leaves
+    editors = {e.program for e in editor_launch.CODE_EDITORS}
+    on_path = [c for c in ctx["commands"].iterdir() if c.name in editors]
     if len(on_path) > 1:  # several editors: ster asks which one
         return await _offer(app, pilot, ctx, settle)
+    code = ctx["commands"] / "code"
+    if (
+        code.exists()
+        and state_of["server"]
+        and not editor_extension.missing_tools()
+        and editor_extension.is_missing(str(code))
+    ):
+        return await _offer(
+            app, pilot, ctx, settle
+        )  # the editor lacks the extension: ster offers to set it up
     return True
 
 
@@ -225,3 +293,111 @@ def shows_steps(ctx: dict[str, Any], first: str, second: str) -> None:
 @then("the steps include the command inside the application")  # noqa: V103  # pytest-bdd step, collected by decorator
 def steps_name_the_command(ctx: dict[str, Any]) -> None:
     assert ctx["application_command"] in ctx["steps"]
+
+
+@given("VS Code has turtle-lsp's extension")  # noqa: V103  # pytest-bdd step, collected by decorator
+def has_extension(ctx: dict[str, Any]) -> None:
+    ctx["extension"]["missing"] = False
+
+
+@given("VS Code lacks turtle-lsp's extension")  # noqa: V103  # pytest-bdd step, collected by decorator
+def lacks_extension(ctx: dict[str, Any]) -> None:
+    ctx["extension"]["missing"] = True
+
+
+@given("Node.js is not installed")  # noqa: V103  # pytest-bdd step, collected by decorator
+def no_node(ctx: dict[str, Any]) -> None:
+    ctx["extension"]["node"] = False
+
+
+@given("ster has no turtle-lsp program")  # noqa: V103  # pytest-bdd step, collected by decorator
+def no_program() -> None:
+    state_of["server"] = None
+
+
+@given(parsers.parse('the setup fails with "{problem}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def setup_fails(ctx: dict[str, Any], problem: str) -> None:
+    ctx["extension"]["problem"] = problem
+
+
+@then("the extension was not set up")  # noqa: V103  # pytest-bdd step, collected by decorator
+def not_set_up(ctx: dict[str, Any]) -> None:
+    assert ctx["extension"]["set_up"] == []
+
+
+@then(parsers.parse('the extension was set up in "{label}" with the program of turtle-lsp'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def set_up_with_program(ctx: dict[str, Any], label: str) -> None:
+    assert ctx["extension"]["set_up"] == [
+        (label, str(ctx["commands"] / "code"), "/opt/ster/turtle-lsp")
+    ]
+    assert lsp_setup.editor_by_label(label) is not None
+
+
+# An editor command that answers the way the real one does: what it lists, what it is given to install, and the folder.
+_EDITOR_THAT_LISTS = (
+    "#!/bin/sh\n"
+    'case "$1" in\n'
+    '  --list-extensions) cat "$0.extensions" 2>/dev/null; exit 0;;\n'
+    '  --install-extension) printf \'%s\' "$2" > "$0.installed"; exit 0;;\n'
+    "esac\n" + _STARTED_BY.split("\n", 1)[1]
+)
+
+
+def _program(ctx: dict[str, Any], name: str, text: str) -> Path:
+    command = ctx["commands"] / name
+    command.write_text(text)
+    command.chmod(command.stat().st_mode | stat.S_IXUSR)
+    return command
+
+
+@given('the "code" command lists and installs extensions')  # noqa: V103  # pytest-bdd step, collected by decorator
+def editor_that_lists(ctx: dict[str, Any]) -> None:
+    _program(ctx, "code", _EDITOR_THAT_LISTS)
+    ctx["extension"]["real"] = (
+        True  # the module under test runs, against this command and the programs below
+    )
+
+
+@given("the editor already lists turtle-lsp's extension")  # noqa: V103  # pytest-bdd step, collected by decorator
+def editor_lists_it(ctx: dict[str, Any]) -> None:
+    (ctx["commands"] / "code.extensions").write_text("ms-python.python\nlocal.turtle-lsp-ster\n")
+
+
+_LOGGED = '#!/bin/sh\nprintf \'%s\' "$*" > "$0.calls"\n'
+
+
+@given("npm and npx are on PATH")  # noqa: V103  # pytest-bdd step, collected by decorator
+def node_on_path(ctx: dict[str, Any]) -> None:
+    _program(ctx, "npm", _LOGGED)
+    _program(ctx, "npx", _LOGGED)
+
+
+@given(parsers.parse('npm and npx are on PATH but npm fails with "{message}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def npm_fails(ctx: dict[str, Any], message: str) -> None:
+    _program(ctx, "npm", f'{_LOGGED}echo "{message}" >&2\nexit 1\n')
+    _program(ctx, "npx", _LOGGED)
+
+
+@then("the extension was written with the program of turtle-lsp")  # noqa: V103  # pytest-bdd step, collected by decorator
+def extension_written(ctx: dict[str, Any]) -> None:
+    folder = editor_extension.extension_folder("vscode")
+    assert (folder / "extension.js").is_file()
+    assert '"default": "/opt/ster/turtle-lsp"' in (folder / "package.json").read_text()
+
+
+@then("npm installed its dependencies, npx built the extension and the editor installed it")  # noqa: V103  # pytest-bdd step, collected by decorator
+def commands_ran(ctx: dict[str, Any]) -> None:
+    commands = ctx["commands"]
+    assert (commands / "npm.calls").read_text() == "install --no-audit --no-fund"
+    assert (commands / "npx.calls").read_text() == (
+        "--yes @vscode/vsce package --allow-missing-repository"
+    )
+    installed = Path((commands / "code.installed").read_text())
+    assert installed == editor_extension.extension_folder("vscode") / lsp_setup.VSCODE_PACKAGE_FILE
+
+
+@then("nothing was built or installed")  # noqa: V103  # pytest-bdd step, collected by decorator
+def nothing_ran(ctx: dict[str, Any]) -> None:
+    commands = ctx["commands"]
+    assert not (commands / "npx.calls").exists()
+    assert not (commands / "code.installed").exists()

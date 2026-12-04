@@ -174,3 +174,51 @@ def test_neovim_starts_the_server_in_any_folder_not_only_where_a_project_file_is
         'vim.fs.root(args.buf, { "turtle-lsp.json", ".git" }) or vim.fs.dirname(args.file)' in text
     )
     assert "if root then" not in text
+
+
+def test_the_server_path_is_the_default_of_the_extension_when_it_is_known() -> None:
+    manifest = json.loads(lsp_setup.extension_files("vscode", SERVER)["package.json"])
+
+    assert manifest["contributes"]["configuration"]["properties"]["turtleLsp.serverPath"][
+        "default"
+    ] == (SERVER)
+
+
+def test_a_server_path_with_quotes_stays_a_valid_default() -> None:
+    odd = 'C:\\Program Files\\"ster"\\turtle-lsp.exe'
+
+    manifest = json.loads(lsp_setup.extension_files("vscode", odd)["package.json"])
+
+    assert manifest["contributes"]["configuration"]["properties"]["turtleLsp.serverPath"][
+        "default"
+    ] == (odd)
+
+
+def test_other_editors_get_the_same_files_whatever_the_server_path() -> None:
+    assert lsp_setup.extension_files("zed", SERVER) == lsp_setup.extension_files("zed")
+    assert lsp_setup.extension_files("neovim", SERVER) == {}
+
+
+def test_write_extension_carries_the_server_path_into_the_files(tmp_path: Path) -> None:
+    lsp_setup.write_extension("vscode", tmp_path, SERVER)
+
+    manifest = json.loads((tmp_path / "package.json").read_text(encoding="utf-8"))
+    assert manifest["contributes"]["configuration"]["properties"]["turtleLsp.serverPath"][
+        "default"
+    ] == (SERVER)
+
+
+def test_the_package_file_is_the_one_the_steps_install() -> None:
+    assert lsp_setup.VSCODE_PACKAGE_FILE == "turtle-lsp-ster-0.0.1.vsix"
+    assert f"{FOLDER}/{lsp_setup.VSCODE_PACKAGE_FILE}" in lsp_setup.instructions(
+        "vscode", SERVER, FOLDER
+    )
+
+
+@pytest.mark.parametrize("editor", lsp_setup.EDITORS)
+def test_an_editor_is_found_by_its_label(editor: lsp_setup.Editor) -> None:
+    assert lsp_setup.editor_by_label(editor.label) is editor
+
+
+def test_an_unknown_label_is_no_editor() -> None:
+    assert lsp_setup.editor_by_label("Emacs") is None

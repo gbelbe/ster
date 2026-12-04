@@ -18,5 +18,5 @@ each needs a small extension; Neovim needs only a snippet. Cursor, Windsurf and 
 `Editor` of the `vscode` family, so it shares VS Code's extension and steps and differs only in its name and the command
 that installs the extension (`cursor --install-extension`). This module holds the two extensions as text
 (`extension_files`), writes one into a folder (`write_extension`) and writes the steps for an editor (`instructions`),
-naming the server's full path because an editor started from the Dock does not see the shell's `PATH`. The VS Code
+naming the server's full path because an editor started from the Dock does not see the shell's `PATH`. Given the server's path, `extension_files` and `write_extension` put it in the VS Code extension as the default of `turtleLsp.serverPath`, so a setting is not needed ([editor_extension](editor-extension-py.md) uses this to install the extension by itself). The VS Code
 extension starts when VS Code does (`onStartupFinished`), so it does not wait for a workspace of a certain kind.

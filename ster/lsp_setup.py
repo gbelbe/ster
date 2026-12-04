@@ -10,10 +10,15 @@ build them, and writes the steps that go with each editor.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
 SERVER_PROGRAM = "turtle-lsp"
+_PACKAGE_JSON = "package.json"
+VSCODE_PACKAGE_FILE = (
+    "turtle-lsp-ster-0.0.1.vsix"  # what `vsce package` names the VS Code extension it builds
+)
 VSCODE = "vscode"
 CURSOR = "cursor"
 WINDSURF = "windsurf"
@@ -45,6 +50,13 @@ EDITORS = (
     Editor(NEOVIM, "Neovim", NEOVIM),
 )
 _BY_ID = {editor.id: editor for editor in EDITORS}
+_BY_LABEL = {editor.label: editor for editor in EDITORS}
+
+
+def editor_by_label(label: str) -> Editor | None:
+    """The editor called *label* ("VS Code", "Cursor"…), or None; ster's code editors carry the same names."""
+    return _BY_LABEL.get(label)
+
 
 _VSCODE_PACKAGE = """\
 {
@@ -63,7 +75,7 @@ _VSCODE_PACKAGE = """\
       "properties": {
         "turtleLsp.serverPath": {
           "type": "string",
-          "default": "turtle-lsp",
+          "default": __SERVER__,
           "description": "The turtle-lsp program. Use the full path when VS Code does not find it on PATH."
         }
       }
@@ -168,7 +180,7 @@ zed::register_extension!(TurtleLspSter);
 """
 
 _EXTENSIONS: dict[str, dict[str, str]] = {
-    VSCODE: {"package.json": _VSCODE_PACKAGE, "extension.js": _VSCODE_EXTENSION},
+    VSCODE: {_PACKAGE_JSON: _VSCODE_PACKAGE, "extension.js": _VSCODE_EXTENSION},
     ZED: {
         "extension.toml": _ZED_MANIFEST,
         "Cargo.toml": _ZED_CARGO,
@@ -194,16 +206,26 @@ _NO_SERVER = (
 )
 
 
-def extension_files(editor_id: str) -> dict[str, str]:
-    """The files of the extension an editor needs, by path inside its folder; none for an editor that needs none."""
+def extension_files(editor_id: str, server: str | None = None) -> dict[str, str]:
+    """The files of the extension an editor needs, by path inside its folder; none for an editor that needs none.
+
+    *server* is the full path of the turtle-lsp program: VS Code's extension takes it as the default of its
+    ``turtleLsp.serverPath`` setting, so no setting has to be written (an editor started from the Dock does not
+    see the shell's PATH). Without it the default is the program's name.
+    """
     editor = _BY_ID.get(editor_id)
-    return dict(_EXTENSIONS.get(editor.family, {})) if editor else {}
+    files = dict(_EXTENSIONS.get(editor.family, {})) if editor else {}
+    if _PACKAGE_JSON in files:
+        files[_PACKAGE_JSON] = files[_PACKAGE_JSON].replace(
+            "__SERVER__", json.dumps(server or SERVER_PROGRAM)
+        )
+    return files
 
 
-def write_extension(editor_id: str, folder: Path) -> list[Path]:
+def write_extension(editor_id: str, folder: Path, server: str | None = None) -> list[Path]:
     """Write the extension of *editor_id* into *folder* and return the files written."""
     written = []
-    for relative, text in extension_files(editor_id).items():
+    for relative, text in extension_files(editor_id, server).items():
         target = folder / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
@@ -226,7 +248,7 @@ def _vscode_steps(server: str | None, folder: Path, editor: Editor) -> str:
             "     npm install",
             "     npx @vscode/vsce package --allow-missing-repository",
             "2. Install it:",
-            f"     {editor.command} --install-extension {folder}/turtle-lsp-ster-0.0.1.vsix",
+            f"     {editor.command} --install-extension {folder}/{VSCODE_PACKAGE_FILE}",
             f'3. In {editor.label} settings, set "turtleLsp.serverPath" to:',
             f"     {server or SERVER_PROGRAM}",
             f"   ({editor.label} started from the Dock does not see your shell's PATH, so give the full path.)",

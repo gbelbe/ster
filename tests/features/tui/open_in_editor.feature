@@ -5,6 +5,8 @@ Feature: Opening the project folder in a code editor from ster
   folder of the open file's project to the editor it finds (VS Code, Cursor, Windsurf, VSCodium or Zed), asks which
   one when it finds several, and says which it used.
   The language server needs no project file, so the folder opens as it is and ster writes nothing into it.
+  A VS Code editor shows the findings only through ster's extension: when the editor does not have it, ster offers to
+  write, build and install it first, and opens the folder either way.
 
   Scenario: The folder opens in VS Code
     Given ster has a file open
@@ -101,3 +103,102 @@ Feature: Opening the project folder in a code editor from ster
       | program | label    |
       | code    | VS Code  |
       | cursor  | Cursor   |
+
+  Scenario: An editor that has the extension opens at once
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code has turtle-lsp's extension
+    When e is pressed
+    Then "code" was started with the folder of the file
+    And the extension was not set up
+
+  Scenario: An editor without the extension is offered the setup and opened after it
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    When e is pressed and "Set up and open" is chosen
+    Then ster offers "Set up and open" and "Open as it is"
+    And the extension was set up in "VS Code" with the program of turtle-lsp
+    And "code" was started with the folder of the file
+    And ster says "extension is installed" and "VS Code"
+
+  Scenario: The setup can be declined and the folder opens as it is
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    When e is pressed and "Open as it is" is chosen
+    Then the extension was not set up
+    And "code" was started with the folder of the file
+
+  Scenario: Escape on the offer starts nothing
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    When e is pressed and escape is pressed
+    Then the extension was not set up
+    And "code" was not started
+
+  Scenario: Without Node.js ster says so and opens the folder
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    And Node.js is not installed
+    When e is pressed
+    Then ster says "Node.js" and "Language server for .ttl files"
+    And the extension was not set up
+    And "code" was started with the folder of the file
+
+  Scenario: Without the turtle-lsp program ster says so and opens the folder
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    And ster has no turtle-lsp program
+    When e is pressed
+    Then ster says "turtle-lsp program" and "Language server for .ttl files"
+    And the extension was not set up
+    And "code" was started with the folder of the file
+
+  Scenario: A setup that fails says why and the folder still opens
+    Given ster has a file open
+    And the "code" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    And the setup fails with "npm install failed: offline"
+    When e is pressed and "Set up and open" is chosen
+    Then ster says "Could not set up" and "npm install failed: offline"
+    And "code" was started with the folder of the file
+
+  Scenario: Zed is opened without asking about the extension
+    Given ster has a file open
+    And the "zed" command is on PATH
+    And VS Code lacks turtle-lsp's extension
+    When e is pressed
+    Then "zed" was started with the folder of the file
+    And the extension was not set up
+
+  Scenario: The setup runs its commands in order and the editor ends up with the extension
+    Given ster has a file open
+    And the "code" command lists and installs extensions
+    And npm and npx are on PATH
+    When e is pressed and "Set up and open" is chosen
+    Then ster offers "Set up and open" and "Open as it is"
+    And the extension was written with the program of turtle-lsp
+    And npm installed its dependencies, npx built the extension and the editor installed it
+    And "code" was started with the folder of the file
+
+  Scenario: An editor that lists the extension is not asked about it
+    Given ster has a file open
+    And the "code" command lists and installs extensions
+    And the editor already lists turtle-lsp's extension
+    And npm and npx are on PATH
+    When e is pressed
+    Then "code" was started with the folder of the file
+    And nothing was built or installed
+
+  Scenario: A build that fails stops the setup and the folder still opens
+    Given ster has a file open
+    And the "code" command lists and installs extensions
+    And npm and npx are on PATH but npm fails with "registry unreachable"
+    When e is pressed and "Set up and open" is chosen
+    Then ster says "Could not set up" and "registry unreachable"
+    And nothing was built or installed
+    And "code" was started with the folder of the file
