@@ -1,8 +1,8 @@
 ---
 type: Tool
 title: editor_launch
-description: Hands a folder to the code editor on PATH (VS Code, else Zed) so the person edits the files
-  where turtle-lsp's findings show.
+description: Hands a folder to a code editor on PATH (VS Code, Cursor, Windsurf, VSCodium or Zed) so the
+  person edits the files where turtle-lsp's findings show.
 code:
 - ster/editor_launch.py
 relations:
@@ -14,7 +14,8 @@ relations:
 
 How ster opens the project folder in a code editor (Explore ▸ "Open folder in editor", e).
 
-`find_editor` returns the first of `CODE_EDITORS` (VS Code's `code`, then Zed's `zed`) whose command is on `PATH`. An editor
+`find_editors` returns every one of `CODE_EDITORS` (VS Code's `code`, Cursor's `cursor`, Windsurf's `windsurf`, VSCodium's
+`codium`, then Zed's `zed`) whose command is on `PATH`, in that order; the caller asks which when there are several. An editor
 installed as a macOS application whose command was never put on `PATH` is not started from inside the application:
 `find_installed_editor` finds it there (`APPLICATION_FOLDERS`) and `not_on_path_steps` gives the one command that links it
 into a folder of the person's own on `PATH` (else `/usr/local/bin`, with `sudo`), so every program finds it from then on.

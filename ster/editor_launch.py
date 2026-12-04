@@ -2,7 +2,8 @@
 
 ster edits Turtle through its model; an editor edits the text. Handing the project folder to VS Code or Zed lets the
 person work on the files there, with turtle-lsp's language server (see ``lsp_setup``) marking the problems, while
-ster follows the files on disk. The editor is the first of :data:`CODE_EDITORS` whose command is on ``PATH``.
+ster follows the files on disk. The editors are those of :data:`CODE_EDITORS` whose command is on ``PATH``
+(:func:`find_editors`); when several are there the person says which one.
 
 On a Mac an editor is often installed as an application with its command never put on ``PATH``. ster does not start
 it from inside the application: it finds it there (:func:`find_installed_editor`) and tells the person the one command
@@ -21,7 +22,6 @@ from pathlib import Path
 
 from . import paths
 
-NOT_FOUND = "No code editor found: VS Code and Zed are not installed, or their `code` and `zed` commands are not on PATH."
 SYSTEM_BIN = Path(
     "/usr/local/bin"
 )  # where a command goes when no folder of the person's own is on PATH
@@ -58,18 +58,29 @@ class InstalledEditor:
 
 CODE_EDITORS = (
     CodeEditor("code", "VS Code", "Visual Studio Code.app/Contents/Resources/app/bin/code"),
+    CodeEditor("cursor", "Cursor", "Cursor.app/Contents/Resources/app/bin/cursor"),
+    CodeEditor("windsurf", "Windsurf", "Windsurf.app/Contents/Resources/app/bin/windsurf"),
+    CodeEditor("codium", "VSCodium", "VSCodium.app/Contents/Resources/app/bin/codium"),
     CodeEditor("zed", "Zed", "Zed.app/Contents/MacOS/cli"),
+)
+NOT_FOUND = (
+    "No code editor found: "
+    + ", ".join(editor.label for editor in CODE_EDITORS)
+    + " are not installed, or their commands ("
+    + ", ".join(f"`{editor.program}`" for editor in CODE_EDITORS)
+    + ") are not on PATH."
 )
 APPLICATION_FOLDERS = (Path("/Applications"), paths.home() / "Applications")
 
 
-def find_editor() -> FoundEditor | None:
-    """The first code editor whose command is on ``PATH``, or None."""
+def find_editors() -> list[FoundEditor]:
+    """Every code editor whose command is on ``PATH``, in the order of :data:`CODE_EDITORS`."""
+    found = []
     for editor in CODE_EDITORS:
         command = shutil.which(editor.program)
         if command:
-            return FoundEditor(editor.label, command)
-    return None
+            found.append(FoundEditor(editor.label, command))
+    return found
 
 
 def find_installed_editor() -> InstalledEditor | None:

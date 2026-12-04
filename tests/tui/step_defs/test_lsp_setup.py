@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Any
 
@@ -94,9 +95,9 @@ def _run(ctx: dict[str, Any]) -> dict[str, Any]:
     return ctx
 
 
-@then(parsers.parse('the editors offered are "{a}", "{b}" and "{c}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
-def offered(ctx: dict[str, Any], a: str, b: str, c: str) -> None:
-    assert _run(ctx)["offered"] == [a, b, c]
+@then(parsers.parse("the editors offered are {names}"))  # noqa: V103  # pytest-bdd step, collected by decorator
+def offered(ctx: dict[str, Any], names: str) -> None:
+    assert _run(ctx)["offered"] == re.findall(r'"([^"]+)"', names)
 
 
 def _editor_folder(ctx: dict[str, Any], editor: str) -> Path:

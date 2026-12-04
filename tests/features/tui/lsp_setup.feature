@@ -9,7 +9,7 @@ Feature: Setting up an editor to show turtle-lsp's findings in .ttl files
 
   Scenario: The entry offers the editors it can set up
     When the Settings entry "Language server for .ttl files…" is chosen
-    Then the editors offered are "VS Code", "Zed" and "Neovim"
+    Then the editors offered are "VS Code", "Cursor", "Windsurf", "VSCodium", "Zed" and "Neovim"
 
   Scenario: VS Code gets an extension and the steps to build and install it
     Given turtle-lsp is at "/opt/ster/turtle-lsp"
@@ -18,6 +18,14 @@ Feature: Setting up an editor to show turtle-lsp's findings in .ttl files
     Then the extension is written in ster's folder for "vscode"
     And the steps name that folder and "/opt/ster/turtle-lsp"
     And the steps include "code --install-extension"
+
+  Scenario: Cursor gets the VS Code extension and its own command
+    Given turtle-lsp is at "/opt/ster/turtle-lsp"
+    When the Settings entry "Language server for .ttl files…" is chosen
+    And "Cursor" is picked
+    Then the extension is written in ster's folder for "cursor"
+    And the steps include "cursor --install-extension"
+    And the steps include "In Cursor settings"
 
   Scenario: Zed gets an extension and the steps to install it as a dev extension
     Given turtle-lsp is at "/opt/ster/turtle-lsp"

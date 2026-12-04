@@ -16,12 +16,49 @@ SERVER = "/opt/ster/turtle-lsp"
 FOLDER = Path("/home/me/.config/ster/lsp/x")
 
 
-def test_the_editors_are_vscode_zed_and_neovim_in_that_order() -> None:
+_FORKS = [
+    ("cursor", "Cursor", "cursor"),
+    ("windsurf", "Windsurf", "windsurf"),
+    ("vscodium", "VSCodium", "codium"),
+]
+
+
+def test_the_editors_are_vscode_its_forks_zed_and_neovim_in_that_order() -> None:
     assert [(e.id, e.label) for e in lsp_setup.EDITORS] == [
         ("vscode", "VS Code"),
+        ("cursor", "Cursor"),
+        ("windsurf", "Windsurf"),
+        ("vscodium", "VSCodium"),
         ("zed", "Zed"),
         ("neovim", "Neovim"),
     ]
+
+
+@pytest.mark.parametrize(("editor", "_label", "_command"), _FORKS)
+def test_a_vscode_fork_gets_the_extension_of_vscode(
+    editor: str, _label: str, _command: str
+) -> None:
+    assert lsp_setup.extension_files(editor) == lsp_setup.extension_files("vscode")
+    assert set(lsp_setup.extension_files(editor)) == {"package.json", "extension.js"}
+
+
+@pytest.mark.parametrize(("editor", "label", "command"), _FORKS)
+def test_the_steps_of_a_fork_use_its_name_and_its_command(
+    editor: str, label: str, command: str
+) -> None:
+    text = lsp_setup.instructions(editor, SERVER, FOLDER)
+    assert f"     {command} --install-extension {FOLDER}/turtle-lsp-ster-0.0.1.vsix" in text
+    assert f"3. In {label} settings, set" in text
+    assert f"({label} started from the Dock" in text
+    assert "VS Code" not in text
+    assert "     code --install-extension" not in text
+
+
+def test_the_steps_of_vscode_are_the_ones_it_always_had() -> None:
+    text = lsp_setup.instructions("vscode", SERVER, FOLDER)
+    assert f"     code --install-extension {FOLDER}/turtle-lsp-ster-0.0.1.vsix" in text
+    assert '3. In VS Code settings, set "turtleLsp.serverPath" to:' in text
+    assert "(VS Code started from the Dock does not see your shell's PATH" in text
 
 
 def test_the_vscode_extension_is_valid_and_starts_the_server_with_no_argument() -> None:
@@ -99,7 +136,7 @@ def test_the_steps_name_the_server_and_what_the_editor_needs(editor: str, words:
     assert "cannot stop a save" in text
 
 
-@pytest.mark.parametrize("editor", ["vscode", "zed", "neovim"])
+@pytest.mark.parametrize("editor", [e.id for e in lsp_setup.EDITORS])
 def test_without_the_server_the_steps_say_it_is_missing_and_use_its_name(editor: str) -> None:
     text = lsp_setup.instructions(editor, None, FOLDER)
     assert "was not found" in text
@@ -122,7 +159,7 @@ def test_the_vscode_extension_starts_with_vscode_not_only_in_a_folder_that_holds
     assert manifest["activationEvents"] == ["onStartupFinished"]
 
 
-@pytest.mark.parametrize("editor", ["vscode", "zed", "neovim"])
+@pytest.mark.parametrize("editor", [e.id for e in lsp_setup.EDITORS])
 def test_the_steps_say_no_project_file_is_needed_regression(editor: str) -> None:
     # The setup used to demand an ontology.yml and offer to create one; turtle-lsp checks any folder.
     text = lsp_setup.instructions(editor, SERVER, FOLDER)

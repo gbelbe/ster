@@ -15,19 +15,36 @@ from pathlib import Path
 
 SERVER_PROGRAM = "turtle-lsp"
 VSCODE = "vscode"
+CURSOR = "cursor"
+WINDSURF = "windsurf"
+VSCODIUM = "vscodium"
 ZED = "zed"
 NEOVIM = "neovim"
 
 
 @dataclass(frozen=True)
 class Editor:
-    """An editor the setup is written for."""
+    """An editor the setup is written for.
+
+    *family* is the editor whose extension and steps it shares (Cursor, Windsurf and VSCodium are VS Code forks);
+    *command* is the program that installs an extension in it, for the editors that have one.
+    """
 
     id: str
     label: str
+    family: str
+    command: str = ""
 
 
-EDITORS = (Editor(VSCODE, "VS Code"), Editor(ZED, "Zed"), Editor(NEOVIM, "Neovim"))
+EDITORS = (
+    Editor(VSCODE, "VS Code", VSCODE, "code"),
+    Editor(CURSOR, "Cursor", VSCODE, "cursor"),
+    Editor(WINDSURF, "Windsurf", VSCODE, "windsurf"),
+    Editor(VSCODIUM, "VSCodium", VSCODE, "codium"),
+    Editor(ZED, "Zed", ZED),
+    Editor(NEOVIM, "Neovim", NEOVIM),
+)
+_BY_ID = {editor.id: editor for editor in EDITORS}
 
 _VSCODE_PACKAGE = """\
 {
@@ -179,7 +196,8 @@ _NO_SERVER = (
 
 def extension_files(editor_id: str) -> dict[str, str]:
     """The files of the extension an editor needs, by path inside its folder; none for an editor that needs none."""
-    return dict(_EXTENSIONS.get(editor_id, {}))
+    editor = _BY_ID.get(editor_id)
+    return dict(_EXTENSIONS.get(editor.family, {})) if editor else {}
 
 
 def write_extension(editor_id: str, folder: Path) -> list[Path]:
@@ -197,7 +215,7 @@ def _server_line(server: str | None) -> str:
     return f"The server: {server}" if server else _NO_SERVER
 
 
-def _vscode_steps(server: str | None, folder: Path) -> str:
+def _vscode_steps(server: str | None, folder: Path, editor: Editor) -> str:
     return "\n".join(
         [
             _server_line(server),
@@ -208,10 +226,10 @@ def _vscode_steps(server: str | None, folder: Path) -> str:
             "     npm install",
             "     npx @vscode/vsce package --allow-missing-repository",
             "2. Install it:",
-            f"     code --install-extension {folder}/turtle-lsp-ster-0.0.1.vsix",
-            '3. In VS Code settings, set "turtleLsp.serverPath" to:',
+            f"     {editor.command} --install-extension {folder}/turtle-lsp-ster-0.0.1.vsix",
+            f'3. In {editor.label} settings, set "turtleLsp.serverPath" to:',
             f"     {server or SERVER_PROGRAM}",
-            "   (VS Code started from the Dock does not see your shell's PATH, so give the full path.)",
+            f"   ({editor.label} started from the Dock does not see your shell's PATH, so give the full path.)",
             "4. Open the folder with the .ttl files, then open one.",
         ]
     )
@@ -252,12 +270,13 @@ def _neovim_steps(server: str | None) -> str:
 
 def instructions(editor_id: str, server: str | None, folder: Path) -> str:
     """The steps to set up *editor_id*, naming the *server* program and the *folder* its extension was written to."""
+    editor = _BY_ID[editor_id]
     steps = {
-        VSCODE: lambda: _vscode_steps(server, folder),
+        VSCODE: lambda: _vscode_steps(server, folder, editor),
         ZED: lambda: _zed_steps(server, folder),
         NEOVIM: lambda: _neovim_steps(server),
     }
-    body = steps[editor_id]()
+    body = steps[editor.family]()
     return (
         f"{body}\n\nNo project file is needed: {SERVER_PROGRAM} checks any folder, and a turtle-lsp.json in it only "
         "changes the rules.\n\nWhat you get: the findings of turtle-lsp (red and yellow marks with the rule and "

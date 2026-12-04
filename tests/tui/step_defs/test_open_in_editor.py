@@ -12,6 +12,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from ster import editor_launch, store
 from ster.tui.app import OntologyApp
+from ster.tui.choice_modal import ChoiceModal
 from ster.tui.instructions_modal import InstructionsModal
 
 from ..unit.test_tui_data import DEMO
@@ -19,6 +20,8 @@ from ..unit.test_tui_data import DEMO
 pytestmark = [pytest.mark.tui, pytest.mark.mutation]  # noqa: V107  # pytest reads it
 
 scenarios("../../features/tui/open_in_editor.feature")
+
+_ESCAPE = "escape"
 
 # Written whole, then moved into place: a file that exists is a file that is complete.
 _STARTED_BY = '#!/bin/sh\nprintf \'%s\' "$1" > "$0.tmp" && /bin/mv "$0.tmp" "$0.started"\n'
@@ -40,6 +43,8 @@ def ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "project": project,
         "path": None,
         "told": [],
+        "choice": None,
+        "offered": [],
         "monkeypatch": monkeypatch,
     }
 
@@ -73,13 +78,11 @@ def command_not_runnable(ctx: dict[str, Any], program: str) -> None:
     (ctx["commands"] / program).write_text(_STARTED_BY)  # no execute permission
 
 
-_CODE_IN_APPLICATION = "Visual Studio Code.app/Contents/Resources/app/bin/code"
-
-
-@given("VS Code is installed as an application but its command is not on PATH")  # noqa: V103  # pytest-bdd step, collected by decorator
-def installed_not_on_path(ctx: dict[str, Any], tmp_path: Path) -> None:
+@given(parsers.parse("{label} is installed as an application but its command is not on PATH"))  # noqa: V103  # pytest-bdd step, collected by decorator
+def installed_not_on_path(ctx: dict[str, Any], tmp_path: Path, label: str) -> None:
+    editor = next(e for e in editor_launch.CODE_EDITORS if e.label == label)
     applications = tmp_path / "Applications"
-    command = applications / _CODE_IN_APPLICATION
+    command = applications / editor.in_application
     command.parent.mkdir(parents=True)
     command.write_text("#!/bin/sh\n")
     command.chmod(0o755)
@@ -113,6 +116,23 @@ def _drive(ctx: dict[str, Any], settle: Any, act: Any) -> None:
     asyncio.run(scenario())
 
 
+async def _offer(app: OntologyApp, pilot: Any, ctx: dict[str, Any], settle: Any) -> bool:
+    """Answer the choice of editor as the scenario says; True when ster goes on to say something."""
+    ready = lambda: isinstance(app.screen, ChoiceModal) and bool(app.screen.query("Button"))  # noqa: E731
+    assert await settle(pilot, ready)  # the screen is active before its buttons mount
+    buttons = {str(b.label): b for b in app.screen.query("Button")}
+    ctx["offered"] = list(buttons)
+    choice = ctx["choice"]
+    if choice is None:
+        return False
+    if choice == _ESCAPE:
+        await pilot.press("escape")
+        await pilot.pause()
+        return False
+    await pilot.click(f"#{buttons[choice].id}")
+    return True
+
+
 async def _press(app: OntologyApp, pilot: Any, ctx: dict[str, Any], settle: Any) -> bool:
     """Press the key; True when ster is expected to answer (without a file the key stands aside)."""
     await pilot.press("e")
@@ -125,6 +145,11 @@ async def _press(app: OntologyApp, pilot: Any, ctx: dict[str, Any], settle: Any)
         assert await settle(pilot, lambda: isinstance(app.screen, InstructionsModal))
         ctx["steps"] = app.screen._text
         return False
+    on_path = [
+        c for c in ctx["commands"].iterdir() if "." not in c.name
+    ]  # not the marker a started one leaves
+    if len(on_path) > 1:  # several editors: ster asks which one
+        return await _offer(app, pilot, ctx, settle)
     return True
 
 
@@ -136,6 +161,18 @@ async def _call(app: OntologyApp, pilot: Any, ctx: dict[str, Any], settle: Any) 
 
 @when("e is pressed")  # noqa: V103  # pytest-bdd step, collected by decorator
 def press(ctx: dict[str, Any], settle: Any) -> None:
+    _drive(ctx, settle, _press)
+
+
+@when(parsers.parse('e is pressed and "{label}" is chosen'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def press_and_choose(ctx: dict[str, Any], settle: Any, label: str) -> None:
+    ctx["choice"] = label
+    _drive(ctx, settle, _press)
+
+
+@when("e is pressed and escape is pressed")  # noqa: V103  # pytest-bdd step, collected by decorator
+def press_and_escape(ctx: dict[str, Any], settle: Any) -> None:
+    ctx["choice"] = _ESCAPE
     _drive(ctx, settle, _press)
 
 
@@ -172,6 +209,11 @@ def says(ctx: dict[str, Any], first: str, second: str) -> None:
 @then("the folder holds no ontology.yml")  # noqa: V103  # pytest-bdd step, collected by decorator
 def no_project_file(ctx: dict[str, Any]) -> None:
     assert not (ctx["project"] / "ontology.yml").exists()
+
+
+@then(parsers.parse('ster offers "{first}" and "{second}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
+def offers(ctx: dict[str, Any], first: str, second: str) -> None:
+    assert ctx["offered"] == [first, second]
 
 
 @then(parsers.parse('ster shows steps that include "{first}" and "{second}"'))  # noqa: V103  # pytest-bdd step, collected by decorator
