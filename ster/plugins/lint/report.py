@@ -2,7 +2,7 @@
 
 An *issue* is the plain dict produced by :func:`runner.lint_overview`:
 ``{"severity", "check_id", "message", "subject"}``. These functions never import
-semanticlint — they operate on those dicts, so the TUI can group / rank issues
+lint — they operate on those dicts, so the TUI can group / rank issues
 without depending on the library.
 """
 

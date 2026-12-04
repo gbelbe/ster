@@ -32,7 +32,7 @@ class _ProblemsMixin(_AppState):
     """Mixin: the Problems modal: scan-on-open, listing/applying scan-lint fixes, and restoring tree focus afterward."""
 
     def _blocking_errors(self) -> list[dict]:
-        """The current ERROR-severity semanticlint issues (empty when the plugin is off
+        """The current ERROR-severity lint issues (empty when the plugin is off
         or the file is clean)."""
         fixes = lint.current().fixes
 

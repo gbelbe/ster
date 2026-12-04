@@ -1,6 +1,6 @@
 # Architecture: one linting core for every RDF tool, the skai toolkit
 
-Status: **proposed** (analysis and design; nothing here is implemented in ster yet). Toolkit side: `lint --format json` is open as adeo/skai-ontology-toolkit#6.
+Status: **implemented for the lint swap** (ster PR #647 replaced semanticlint with turtle-lsp, `abhishekkundu25/turtle-lsp`; the text below is the original proposal and still names semanticlint, which ster no longer uses; ster's own code that kept the name is now `ster.plugins.lint`). Toolkit side: `lint --format json` is open as adeo/skai-ontology-toolkit#6.
 Audience: ster maintainers
 
 ## Summary

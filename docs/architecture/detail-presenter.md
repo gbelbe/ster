@@ -131,7 +131,7 @@ class PresenterContext:
     lang: str = "en"
     configured_langs: tuple[str, ...] = ()
     activity: dict | None = None  # git edit activity (overview)
-    lint: dict | None = None  # semanticlint counts (overview)
+    lint: dict | None = None  # lint counts (overview)
     metadata: dict | None = None  # metadata-coverage %s (overview)
     metadata_props: tuple = ()  # ontology-metadata catalog
     entity_metadata_props: tuple = ()  # entity-metadata catalog

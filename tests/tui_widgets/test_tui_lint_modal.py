@@ -1,4 +1,4 @@
-"""Unit tests for the New-TUI semanticlint issue modal."""
+"""Unit tests for the New-TUI lint issue modal."""
 
 from __future__ import annotations
 

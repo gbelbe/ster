@@ -6,7 +6,6 @@ from __future__ import annotations
 from typing import Final
 
 from textual.containers import Horizontal, Vertical
-from textual.markup import escape
 from textual.widgets import Button, Checkbox, Input, Static
 
 from ster.tui.check import Check
@@ -19,7 +18,7 @@ from ._state import _ModalState
 _LIT_CFG_HINT: Final = "cfg-hint"
 
 
-class _SemanticLintMixin(_ModalState):
+class _LintMixin(_ModalState):
     """Semantic Lint tab: install status + titled bordered sections (features,
     thresholds, check selection, CI export)."""
 
@@ -98,21 +97,17 @@ class _SemanticLintMixin(_ModalState):
             classes="cfg-sl-langrow",
         )
 
-    def _semanticlint_widgets(self):  # type: ignore[no-untyped-def]
-        """The Semantic Lint tab body: install status + titled bordered sections
+    def _lint_widgets(self):  # type: ignore[no-untyped-def]
+        """The Lint tab body: titled bordered sections
         (features, thresholds, check selection, CI export), all inside one FormGroup so
         the arrow keys rove them (one Tab stop, consistent styling).
 
         Yields a single FormGroup so this also works standalone when the tab is added
         dynamically via TabbedContent.add_pane (no `with` compose-context needed)."""
-        from ster import plugins
-
         config = lint.current().config
 
         cfg = config.load_config()
         sections: list = []
-        if problem := plugins.missing_dependency("semanticlint"):
-            sections.append(Static(f"[yellow]{escape(problem)}[/]", classes=_LIT_CFG_HINT))
         sections.append(
             self._sl_section(
                 "Features",
@@ -152,7 +147,7 @@ class _SemanticLintMixin(_ModalState):
         )
         yield FormGroup(*sections, id="cfg-sl-group")
 
-    def _semanticlint_result(self) -> dict:
+    def _lint_result(self) -> dict:
         """The Semantic Lint tab's config (features + thresholds) for persistence."""
         features = {
             name: self.query_one(f"#cfg-slfeat-{name}", Checkbox).value

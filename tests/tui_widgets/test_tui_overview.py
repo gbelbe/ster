@@ -350,7 +350,7 @@ def test_stats_empty_ontology_has_no_depth_rows() -> None:
     assert "st:avg_depth" not in s  # depth rows omitted when there are no classes
 
 
-# ── Errors and Warnings (semanticlint) section ────────────────────────────────
+# ── Errors and Warnings (lint) section ────────────────────────────────
 
 
 def _by_key(fields: list) -> dict:

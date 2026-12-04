@@ -4,7 +4,7 @@ Feature: Scan the ontology for errors when it opens
   So that I can resolve them in place, without hunting through the tree
 
   Background:
-    Given the semanticlint plugin is enabled
+    Given the lint is on
 
   Scenario: A file with a blocking error opens the Problems worklist
     Given an ontology file that has a duplicate-label error

@@ -41,8 +41,8 @@ def _no_cache(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _scan_on_open_off():
-    """The guard must fire on its own, not through the semanticlint plugin."""
-    from ster.plugins.semanticlint import config
+    """The guard must fire on its own, not through the lint."""
+    from ster.plugins.lint import config
 
     config.set_feature("check_on_open", False)
 

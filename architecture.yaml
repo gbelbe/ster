@@ -240,7 +240,6 @@ known_violations:
   - ster.tui.config_modal._general_mixin -> ster.server_settings
   - ster.tui.config_modal._graphviz_mixin -> ster.server_settings
   - ster.tui.config_modal._plugins_mixin -> ster.plugins
-  - ster.tui.config_modal._semanticlint_mixin -> ster.plugins
   - ster.tui.config_modal._state_mixin -> ster.plugins
   - ster.tui.plugins.query_trace_ui -> ster.plugins.query_trace
   - ster.tui.plugins.query_trace_ui -> ster.query_trace
@@ -248,7 +247,7 @@ known_violations:
   - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.jsonl
   - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.materialize
   - ster.tui.plugins.query_trace_ui.panel -> ster.query_trace.retention
-  - ster.tui.plugins.semanticlint_ui.problems_modal -> ster.plugins.semanticlint.fixes
+  - ster.tui.plugins.lint_ui.problems_modal -> ster.plugins.lint.fixes
   - ster.tui.query -> ster.sparql_presets
   - ster.tui.query_screen -> ster.sparql_presets
   - ster.tui.source_view -> ster.entity_source

@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from rdflib import Graph
 
-from ster.plugins.semanticlint import project_shapes as ps
-from ster.plugins.semanticlint.project_shapes import ShapeTarget, ShapeUse
+from ster.plugins.lint import project_shapes as ps
+from ster.plugins.lint.project_shapes import ShapeTarget, ShapeUse
 
 pytestmark = [pytest.mark.mutation]  # noqa: V107  # pytest reads it to select the mutation tests
 

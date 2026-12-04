@@ -2,7 +2,7 @@
 
 The git manager needs very little from a check: run it on some files, ask whether what it found
 blocks the commit, and show what it found. It names no particular check; the composition root hands
-it one (today the semanticlint plugin's, see ``ster.plugins.semanticlint.commit_check``), or none.
+it one (today the lint's, see ``ster.plugins.lint.commit_check``), or none.
 """
 
 from __future__ import annotations

@@ -25,7 +25,7 @@ ZOO = "https://example.org/zoo/"
 def _isolate_prefs(tmp_path, monkeypatch):
     """Keep the app off the developer's real config (prefs, plugin flags, quality.json)."""
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(prefs, "_lang_prefs_path", lambda: tmp_path / "lang.json")

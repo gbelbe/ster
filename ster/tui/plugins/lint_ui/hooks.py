@@ -1,6 +1,6 @@
-"""Pure presentation hooks for the semanticlint TUI integration.
+"""Pure presentation hooks for the lint TUI integration.
 
-No Textual / semanticlint imports — these map a severity name to how it should look,
+No Textual / lint imports — these map a severity name to how it should look,
 so they are trivially unit-testable and reused across the tree, detail panel and
 quality block.
 """

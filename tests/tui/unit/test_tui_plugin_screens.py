@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from ster.tui import plugin_screens
+from ster.tui.plugins.lint_ui import LintUiScreens
 from ster.tui.plugins.query_trace_ui import QueryTraceScreens
-from ster.tui.plugins.semanticlint_ui import SemanticLintScreens
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_without_screens_the_trace_panel_says_so_and_recording_is_left_alone(non
 def test_installed_screens_are_the_ones_asked(monkeypatch) -> None:
     monkeypatch.setattr(plugin_screens, "_lint", None)
     monkeypatch.setattr(plugin_screens, "_trace", None)
-    lint_screens, trace_screens = SemanticLintScreens(), QueryTraceScreens()
+    lint_screens, trace_screens = LintUiScreens(), QueryTraceScreens()
 
     plugin_screens.install(lint_screens, trace_screens)
 
@@ -48,7 +48,7 @@ def test_installed_screens_are_the_ones_asked(monkeypatch) -> None:
 
 
 def test_the_lint_screens_colour_by_the_worst_severity() -> None:
-    screens = SemanticLintScreens()
+    screens = LintUiScreens()
 
     assert screens.icon_colour("error") == "red"
     assert screens.icon_colour("warning") == "dark_orange"
@@ -58,8 +58,8 @@ def test_the_lint_screens_colour_by_the_worst_severity() -> None:
 def test_the_lint_screens_turn_issues_into_detail_rows() -> None:
     issue = {"severity": "error", "check_id": "c", "message": "m", "subject": "ex:a"}
 
-    assert SemanticLintScreens().issue_fields([issue])
-    assert SemanticLintScreens().quality_summary_fields({"error": 1}, "Issues")
+    assert LintUiScreens().issue_fields([issue])
+    assert LintUiScreens().quality_summary_fields({"error": 1}, "Issues")
 
 
 def test_the_trace_screens_build_the_panel_for_the_project() -> None:

@@ -1,4 +1,4 @@
-"""Unit tests for the semanticlint inline-fix logic (``plugins.semanticlint.fixes``).
+"""Unit tests for the lint inline-fix logic (``plugins.lint.fixes``).
 
 Pure: each fixer maps a plain issue dict + a Taxonomy to a Fix descriptor and to the
 command object(s) that apply it. No Textual, no disk.
@@ -11,7 +11,7 @@ from pathlib import Path
 from ster.core.commands.cross import RenameEntity, RetargetReferences
 from ster.core.commands.skos import SkosMoveConcept, SkosRemoveLabel, SkosSetLabel
 from ster.model import Concept, Label, LabelType, Taxonomy
-from ster.plugins.semanticlint import fixes
+from ster.plugins.lint import fixes
 
 PATH = Path("/tmp/onto.ttl")
 

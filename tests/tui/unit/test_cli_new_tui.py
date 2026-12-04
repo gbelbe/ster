@@ -437,7 +437,7 @@ def test_prewarm_lint_caches_then_skips_recompute(tmp_path, monkeypatch):
     second call for an unchanged file (no recompute)."""
     from ster.cli import _prewarm_lint
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config, lint_cache
+    from ster.plugins.lint import config, lint_cache
     from ster.plugins.turtle_lsp import binary, runner
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
@@ -474,7 +474,7 @@ def test_prewarm_lint_swallows_lint_errors(tmp_path, monkeypatch):
     """A failure during pre-warm (e.g. lint raises) must never block opening the file."""
     from ster.cli import _prewarm_lint
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config, lint_cache
+    from ster.plugins.lint import config, lint_cache
     from ster.plugins.turtle_lsp import binary, runner
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")

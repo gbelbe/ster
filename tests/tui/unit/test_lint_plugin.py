@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ster.plugins.semanticlint import config, report
+from ster.plugins.lint import config, report
 
 
 @pytest.fixture(autouse=True)
@@ -70,7 +70,7 @@ def test_feature_toggle_round_trips() -> None:
 
 
 def test_quality_summary_fields_counts_by_severity() -> None:
-    from ster.tui.plugins.semanticlint_ui import hooks
+    from ster.tui.plugins.lint_ui import hooks
 
     fields = hooks.quality_summary_fields({"error": 2, "warning": 1, "info": 0}, title="Q")
     by_key = {f.key: f.value for f in fields}
@@ -78,7 +78,7 @@ def test_quality_summary_fields_counts_by_severity() -> None:
 
 
 def test_quality_summary_fields_clean_shows_no_issues_row() -> None:
-    from ster.tui.plugins.semanticlint_ui import hooks
+    from ster.tui.plugins.lint_ui import hooks
 
     fields = hooks.quality_summary_fields({}, title="Q")
     assert any(f.key == "stq:clean" for f in fields)

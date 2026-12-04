@@ -1,4 +1,4 @@
-"""Unit tests for the md5 + config keyed semanticlint disk cache."""
+"""Unit tests for the md5 + config keyed lint disk cache."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ster.plugins.semanticlint import lint_cache
+from ster.plugins.lint import lint_cache
 
 _RESULT = ({"error": 1, "warning": 2}, [{"severity": "error", "check_id": "x", "subject": "s"}])
 

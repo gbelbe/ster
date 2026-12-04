@@ -41,6 +41,7 @@ from ._general_widgets import _SecretInput as _SecretInput
 from ._general_widgets import _ServerGroup as _ServerGroup
 from ._graphviz_mixin import _GraphVizMixin
 from ._labels import suggest_label as suggest_label
+from ._lint_mixin import _LintMixin
 from ._messages import DeclareAnnotationProperty as DeclareAnnotationProperty
 from ._messages import EnforceShaclRequested as EnforceShaclRequested
 from ._metadata_catalog import _MetaCatalog as _MetaCatalog
@@ -52,7 +53,6 @@ from ._percent import _pct_display as _pct_display
 from ._percent import _pct_parse as _pct_parse
 from ._plugins_mixin import _PluginsMixin
 from ._props_mixin import _PropsMixin
-from ._semanticlint_mixin import _SemanticLintMixin
 from ._state_mixin import _StateMixin
 
 __all__ = [
@@ -77,7 +77,7 @@ class ConfigModal(  # type: ignore[misc]
     _PropsMixin,
     _GraphVizMixin,
     _PluginsMixin,
-    _SemanticLintMixin,
+    _LintMixin,
     _NavigationMixin,
     _StateMixin,
     ModalBase[None],
@@ -250,8 +250,8 @@ class ConfigModal(  # type: ignore[misc]
                 yield from self._graphviz_tab()
             with TabPane("Plugins", id="cfg-tab-plugins"):
                 yield from self._plugins_tab()
-            with TabPane("Lint", id="cfg-tab-semanticlint"):
-                yield from self._semanticlint_widgets()
+            with TabPane("Lint", id="cfg-tab-lint"):
+                yield from self._lint_widgets()
             from ster import plugins
 
             if plugins.is_enabled("mcp"):

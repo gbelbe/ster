@@ -9,7 +9,7 @@
 
 **Dependencies**
 [![rdflib](https://img.shields.io/pypi/v/rdflib?label=rdflib&color=orange)](https://github.com/RDFLib/rdflib)
-[![semanticlint](https://img.shields.io/pypi/v/semanticlint?label=semanticlint&color=e56b6f)](https://pypi.org/project/semanticlint/)
+[![turtle-lsp](https://img.shields.io/github/v/release/abhishekkundu25/turtle-lsp?label=turtle-lsp&color=e56b6f)](https://github.com/abhishekkundu25/turtle-lsp)
 [![Cytoscape.js](https://img.shields.io/github/v/tag/cytoscape/cytoscape.js?label=Cytoscape.js&color=00a6a6)](https://github.com/cytoscape/cytoscape.js)
 [![Textual](https://img.shields.io/pypi/v/textual?label=Textual&color=5a4fcf)](https://github.com/textualize/textual)
 
@@ -47,7 +47,7 @@ app that shows your **SKOS taxonomy and OWL ontology in a single tree**:
   concept. **Promote** a concept to a class or **demote** it back with one action.
 - **Tag individuals with concepts** — link named individuals to SKOS concepts
   (`dcterms:subject`), one at a time or in bulk from a checklist.
-- **Live quality & coverage** — a [semanticlint](https://pypi.org/project/semanticlint/)
+- **Live quality & coverage** — a [turtle-lsp](https://github.com/abhishekkundu25/turtle-lsp)
   pass colour-codes each tree node by its worst issue (🔴 error · 🟠 warning);
   hover for a per-entity issue count, and open the node to see the full list and
   its label/comment/property-fill coverage.
@@ -186,6 +186,15 @@ pip install ster            # install / upgrade with: pip install -U ster
 
 That's everything — TUI editing, graph viewer and SPARQL, no extras required.
 
+**Installing from a source checkout:** the live quality checks run on the `turtle-lsp` program, which the release
+wheels carry. A plain `uv tool install --from . ster` leaves it out, so the checks stay off unless `turtle-lsp` is
+on your `PATH`. To bundle it, fetch the pinned program, then build for your platform:
+
+```bash
+python3 scripts/fetch_turtle_lsp.py --here
+STER_WHEEL_PLATFORM=macosx_11_0_arm64 uv tool install --force --reinstall --from . ster   # your platform's wheel tag
+```
+
 ### Windows
 
 Use [Windows Terminal](https://aka.ms/terminal) (the old `cmd.exe` window draws the screen badly). In PowerShell,
@@ -281,7 +290,7 @@ Release notes live in the [GitHub releases](https://github.com/gbelbe/ster/relea
 
 ## Optional plugins
 
-- `ster[semanticlint]` enables live ontology-quality checks.
+- Live ontology-quality checks come with ster: the platform wheels carry the pinned `turtle-lsp` program.
 - Semantic History reads a tracked RDF file's Git history as additions, modifications, renames,
   deprecations, and removals. It ships with ster (and with the desktop apps); it needs `git` on the path.
 

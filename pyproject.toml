@@ -670,16 +670,16 @@ forbidden_modules = ["ster.sparql_endpoint"]
 allow_indirect_imports = true
 
 # The TUI reaches the lint through ster/tui/lint.py (the port the composition root fills with
-# ster/plugins/turtle_lsp/service.py). Only the lint's own screens, ster/tui/plugins/semanticlint_ui, name its
+# ster/plugins/turtle_lsp/service.py). Only the lint's own screens, ster/tui/plugins/lint_ui, name its
 # modules. Direct imports only.
 [[tool.importlinter.contracts]]
 name = "the TUI imports no semanticlint module outside the plugin's own screens"
 type = "forbidden"
 source_modules = ["ster.tui"]
-forbidden_modules = ["ster.plugins.semanticlint"]
+forbidden_modules = ["ster.plugins.lint"]
 allow_indirect_imports = true
 ignore_imports = [
-    "ster.tui.plugins.semanticlint_ui.** -> ster.plugins.semanticlint.**",
+    "ster.tui.plugins.lint_ui.** -> ster.plugins.lint.**",
 ]
 
 # The query-trace plugin's screens (the panel on the MCP tab and the recording switch) live in

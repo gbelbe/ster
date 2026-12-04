@@ -62,8 +62,8 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
     from .plugins.talk_to_graph.service import TalkToGraph
     from .plugins.turtle_lsp.gate import TurtleLspGate
     from .plugins.turtle_lsp.service import TurtleLint
+    from .tui.plugins.lint_ui import LintUiScreens
     from .tui.plugins.query_trace_ui import QueryTraceScreens
-    from .tui.plugins.semanticlint_ui import SemanticLintScreens
 
     server = viewer if viewer is not None else ApiServerViewer()
     install_ports(
@@ -76,7 +76,7 @@ def wire(viewer: ViewerServer | None = None, *, web_app: bool = True) -> None:
             lint=TurtleLint(),
             agent=TalkToGraph(),
             sparql=GraphQueryRunner(),
-            lint_screens=SemanticLintScreens(),
+            lint_screens=LintUiScreens(),
             trace_screens=QueryTraceScreens(),
             project_tools=ProjectFiles(),
             endpoints=SparqlEndpointSessions(),

@@ -40,7 +40,7 @@ flowchart TB
     driving -->|105| application
     driving -.->|1 against the rule| composition
     driving -->|98| domain
-    driving -.->|85 against the rule| driven
+    driving -.->|84 against the rule| driven
 ```
 
 ## Imports that break the rule
@@ -137,15 +137,14 @@ flowchart TB
 - `ster.tui.config_modal._general_mixin` (driving) imports `ster.server_settings` (driven)
 - `ster.tui.config_modal._graphviz_mixin` (driving) imports `ster.server_settings` (driven)
 - `ster.tui.config_modal._plugins_mixin` (driving) imports `ster.plugins` (driven)
-- `ster.tui.config_modal._semanticlint_mixin` (driving) imports `ster.plugins` (driven)
 - `ster.tui.config_modal._state_mixin` (driving) imports `ster.plugins` (driven)
+- `ster.tui.plugins.lint_ui.problems_modal` (driving) imports `ster.plugins.lint.fixes` (driven)
 - `ster.tui.plugins.query_trace_ui` (driving) imports `ster.plugins.query_trace` (driven)
 - `ster.tui.plugins.query_trace_ui` (driving) imports `ster.query_trace` (driven)
 - `ster.tui.plugins.query_trace_ui.panel` (driving) imports `ster.plugins.query_trace.sessions` (driven)
 - `ster.tui.plugins.query_trace_ui.panel` (driving) imports `ster.query_trace.jsonl` (driven)
 - `ster.tui.plugins.query_trace_ui.panel` (driving) imports `ster.query_trace.materialize` (driven)
 - `ster.tui.plugins.query_trace_ui.panel` (driving) imports `ster.query_trace.retention` (driven)
-- `ster.tui.plugins.semanticlint_ui.problems_modal` (driving) imports `ster.plugins.semanticlint.fixes` (driven)
 - `ster.tui.query` (driving) imports `ster.sparql_presets` (driven)
 - `ster.tui.query_screen` (driving) imports `ster.sparql_presets` (driven)
 - `ster.tui.source_view` (driving) imports `ster.entity_source` (driven)

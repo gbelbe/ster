@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ster.plugins.semanticlint.config import load_project_config
+from ster.plugins.lint.config import load_project_config
 
 from .commit_check import TurtleLspCommitCheck
 from .service import TurtleLint

@@ -72,7 +72,7 @@ class OntologyOverviewPresenter(EntityPresenter):
         return fields
 
     def health(self) -> list[DetailField]:
-        """semanticlint counts + structural gaps — the 'what to fix' section.
+        """lint counts + structural gaps — the 'what to fix' section.
 
         Opens the visual 'Quality & Coverage' group. Label/comment gaps live in the
         Completeness rows now (percent + count missing), so Health keeps only the

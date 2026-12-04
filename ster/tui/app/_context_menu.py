@@ -77,7 +77,7 @@ class _ContextMenuMixin(_AppState):
 
     def _filter_plugin_actions(self, items: list[tuple[str, str]]) -> list[tuple[str, str]]:
         """Hide plugin-gated actions when their feature is off — the SHACL enforce/remove
-        items only appear when semanticlint's ``enforce`` feature is active."""
+        items only appear when the lint's ``enforce`` feature is active."""
 
         if lint.current().enforce_active():
             return items

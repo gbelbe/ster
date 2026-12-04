@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ster.plugins.semanticlint import config, fixes, lint_cache, report, shapes_author
+from ster.plugins.lint import config, fixes, lint_cache, report, shapes_author
 from ster.plugins.turtle_lsp import binary, runner, service
 from ster.plugins.turtle_lsp.service import TurtleLint
 

@@ -1,8 +1,7 @@
 """turtle-lsp as the TUI's :class:`~ster.tui.lint.Lint`: the findings come from the program, the rest is ster's own.
 
 The facets the TUI asks for besides the lint itself (the config, how issues are grouped, the quick fixes and the
-SHACL rules ster writes) are still the modules of the semanticlint plugin; they hold no part of the library and
-move here as semanticlint goes.
+SHACL rules ster writes) are the modules of ``ster.plugins.lint``; they hold no part of the program.
 """
 
 from __future__ import annotations
@@ -11,8 +10,8 @@ from pathlib import Path
 
 from ster import store
 from ster.core import iri_check, quality_coverage
-from ster.plugins.semanticlint import config, fixes, lint_cache, report, shapes_author
-from ster.plugins.semanticlint.project_shapes import project_root_of
+from ster.plugins.lint import config, fixes, lint_cache, report, shapes_author
+from ster.plugins.lint.project_shapes import project_root_of
 
 from . import binary, runner
 from . import report as turtle_report

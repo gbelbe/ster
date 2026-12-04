@@ -10,9 +10,9 @@ from textual.widgets import Button, Static
 
 from ster import server_settings, store
 from ster.model import LabelType
-from ster.plugins.semanticlint import config
+from ster.plugins.lint import config
 from ster.tui.app import OntologyApp
-from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
+from ster.tui.plugins.lint_ui.problems_modal import ProblemRow, ProblemsModal
 from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
 from tests.support.turtle_lsp_codes import _codes
 
@@ -59,11 +59,9 @@ def _write(ctx, ttl: str) -> None:
 # ── Given ───────────────────────────────────────────────────────────────────────
 
 
-@given("the semanticlint plugin is enabled")
+@given("the lint is on")  # noqa: V103  # pytest-bdd step, collected by decorator
 def _enable_plugin(ctx) -> None:
-    from ster.plugins import state
-
-    state.set_enabled("semanticlint", True)
+    pass  # the lint is part of ster; nothing to switch on
 
 
 @given('"check file on open" is turned off')
@@ -133,14 +131,14 @@ def _scan_settled(app) -> bool:
     is off, in which case the hook returned without computing anything and no
     modal is ever coming.
     """
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     return bool(app._lint_computed) or not config.feature_enabled("check_on_open")
 
 
 def _errors_found(app) -> bool:
     """Whether a Problems modal is on its way. Reads the cached lint, so free."""
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     return bool(config.feature_enabled("check_on_open") and app._blocking_errors())
 

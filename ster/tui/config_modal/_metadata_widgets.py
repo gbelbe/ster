@@ -61,7 +61,7 @@ class _EnforceButton(Button):
 
 class _MetaRow(Horizontal):
     """One catalog row: the offered-checkbox, plus its Enforce/Delete SHACL button when
-    semanticlint's opt-in ``enforce`` feature is active (else just the checkbox)."""
+    the lint's opt-in ``enforce`` feature is active (else just the checkbox)."""
 
     def __init__(self, predicate: str, label: str, enforce: bool = False) -> None:
         super().__init__(classes="cfg-mp-row")

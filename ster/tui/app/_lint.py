@@ -11,12 +11,12 @@ from ._state import _AppState
 
 
 class _LintMixin(_AppState):
-    """Mixin: semanticlint integration: computing/caching lint results in the background, debounced re-lint after edits, and the lint report modal."""
+    """Mixin: lint integration: computing/caching lint results in the background, debounced re-lint after edits, and the lint report modal."""
 
     def _ontology_lint(self) -> tuple[dict, list] | None:
-        """semanticlint result for the file (computed once per session, cached).
+        """lint result for the file (computed once per session, cached).
 
-        ``None`` when the semanticlint plugin is disabled / not installed, so no lint
+        ``None`` when the lint is disabled / not installed, so no lint
         colours, rows or modal appear — ster behaves as standard."""
         if self._path is None or not lint.current().is_active():
             return None
@@ -25,7 +25,7 @@ class _LintMixin(_AppState):
         return self._lint_cache
 
     def _compute_lint(self) -> tuple[dict, list] | None:
-        """Return the semanticlint result, from the md5+config disk cache when the file is
+        """Return the lint result, from the md5+config disk cache when the file is
         unchanged, else compute (blocking, ~2 s on a large ontology) and cache it. ``None``
         on any failure — a lint error must never break the view."""
         path = self._path
@@ -129,7 +129,7 @@ class _LintMixin(_AppState):
         self._lint_issues = {}
 
     def _open_lint(self, severity: str | None = None) -> None:
-        """Open a modal listing the semanticlint issues of *severity* (a read-only
+        """Open a modal listing the lint issues of *severity* (a read-only
         view). Selecting an issue that points at a known entity jumps straight to
         it (e.g. a missing-label warning → that class), so it can be fixed in place.
         """
@@ -141,7 +141,7 @@ class _LintMixin(_AppState):
         issues = [i for i in issues if i.get("check_id") != SHAPE_APPLIES]
         if severity:
             issues = [i for i in issues if i.get("severity") == severity]
-        kind = {"error": "Errors", "warning": "Warnings"}.get(severity or "", "semanticlint")
+        kind = {"error": "Errors", "warning": "Warnings"}.get(severity or "", "Lint")
         self.push_screen(
             LintModal(issues, set(self._uri_nodes), kind=kind, shapes=shapes),
             self._goto_lint_subject,

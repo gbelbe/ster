@@ -1,4 +1,4 @@
-"""A scrollable list of semanticlint issues for the New-TUI.
+"""A scrollable list of lint issues for the New-TUI.
 
 Opened from the ontology overview's "Errors" / "Warnings" count rows (see
 :class:`~ster.tui.app.OntologyApp`), each scoped to a single severity. Each issue
@@ -11,7 +11,7 @@ File-level / coverage issues have no entity to fix in place, so they render as
 disabled rows that the arrows skip over.
 
 The modal takes plain issue dicts (from ``lint_runner.lint_overview``) so it
-never depends on the semanticlint ``Violation`` type.
+never depends on the lint ``Violation`` type.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def _shapes_text(lines: list[dict[str, str]]) -> Text:
 
 
 class LintModal(ModalBase[str | None]):
-    """Modal listing every semanticlint error / warning / info.
+    """Modal listing every lint error / warning / info.
 
     Dismisses with the subject URI of the chosen issue (so the caller can jump to
     it), or ``None`` if the modal is just closed.
@@ -81,7 +81,7 @@ class LintModal(ModalBase[str | None]):
         self,
         issues: list[dict[str, str]],
         navigable: set[str] | None = None,
-        kind: str = "semanticlint",
+        kind: str = "Lint",
         shapes: list[dict[str, str]] | None = None,
     ) -> None:
         super().__init__()

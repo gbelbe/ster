@@ -1,6 +1,6 @@
 """Scan-on-open Problems modal — config flag + end-to-end app wiring.
 
-The end-to-end test enables the semanticlint plugin (installed in the dev env),
+The end-to-end test enables the lint (installed in the dev env),
 opens a file carrying an skos-label-overlap error, and drives the auto-fix from the modal.
 """
 
@@ -11,15 +11,15 @@ import asyncio
 import pytest
 
 from ster import server_settings, store
-from ster.plugins.semanticlint import config
+from ster.plugins.lint import config
 from ster.tui.app import OntologyApp
-from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
+from ster.tui.plugins.lint_ui.problems_modal import ProblemRow, ProblemsModal
 from tests.support.broken_link import BAD_LINK_ISSUE, BROKEN_LINK_TTL
 from tests.support.turtle_lsp_codes import needs_code
 
 pytestmark = pytest.mark.tui
 
-# A concept whose value is both prefLabel and altLabel → semanticlint skos-label-overlap (error).
+# A concept whose value is both prefLabel and altLabel → lint skos-label-overlap (error).
 LABEL_OVERLAP_TTL = """\
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix ex: <http://ex.org/> .
@@ -55,9 +55,8 @@ def test_check_on_open_is_a_semantic_lint_feature_toggle():
 
 @pytest.fixture
 def _plugin_env(tmp_path, monkeypatch):
-    """Isolate prefs + quality config to tmp and enable the semanticlint plugin."""
+    """Isolate prefs + quality config to tmp and enable the lint."""
     from ster.nav import prefs
-    from ster.plugins import state
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(prefs, "_lang_prefs_path", lambda: tmp_path / "lang.json")
@@ -65,7 +64,6 @@ def _plugin_env(tmp_path, monkeypatch):
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
     monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
-    state.set_enabled("semanticlint", True)
     return tmp_path
 
 

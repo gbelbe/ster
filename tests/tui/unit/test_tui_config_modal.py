@@ -36,7 +36,7 @@ def _isolate_prefs(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(server_settings, "_SERVER_CONFIG_FILE", tmp_path / "server_config.json")
     monkeypatch.setattr(server_settings, "_TOKEN_FILE", tmp_path / "api_token")
-    from ster.plugins.semanticlint import config as sl_config
+    from ster.plugins.lint import config as sl_config
 
     monkeypatch.setattr(sl_config, "_config_path", lambda: tmp_path / "quality.json")
     # These tests assume the opt-in SHACL authoring feature starts off.
@@ -485,7 +485,7 @@ def test_opens_on_tab_bar_and_space_switches_tabs(tmp_path) -> None:
             assert modal.query_one(TabbedContent).active == "cfg-tab-plugins"
             await pilot.press("space")  # → Lint tab (always there: the lint is part of ster)
             await pilot.pause()
-            assert modal.query_one(TabbedContent).active == "cfg-tab-semanticlint"
+            assert modal.query_one(TabbedContent).active == "cfg-tab-lint"
             await pilot.press("space")  # …and wrap back to General
             await pilot.pause()
             assert modal.query_one(TabbedContent).active == "cfg-tab-general"
@@ -888,7 +888,7 @@ def test_add_local_button_absent_without_an_open_file(tmp_path) -> None:
     _run(scenario)
 
 
-# ── Semantic Lint plugin tab ────────────────────────────────────────────────────
+# ── Lint plugin tab ────────────────────────────────────────────────────
 
 
 def test_the_lint_tab_is_always_there_and_has_no_plugin_card(tmp_path) -> None:
@@ -896,18 +896,18 @@ def test_the_lint_tab_is_always_there_and_has_no_plugin_card(tmp_path) -> None:
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 48)) as pilot:
             modal = await _open_app_config(pilot, app)
-            assert modal.query("#cfg-tab-semanticlint")  # tab present, nothing was switched on
+            assert modal.query("#cfg-tab-lint")  # tab present, nothing was switched on
             assert modal.query("#cfg-slfeat-icons")  # feature toggle present
-            assert not modal.query("#cfg-plugin-semanticlint")  # the lint is not a plugin to switch
+            assert not modal.query("#cfg-plugin-lint")  # the lint is not a plugin to switch
 
     _run(scenario)
 
 
-def test_semanticlint_thresholds_and_features_persist_to_quality_json(tmp_path) -> None:
+def test_lint_thresholds_and_features_persist_to_quality_json(tmp_path) -> None:
     async def scenario() -> None:
         from textual.widgets import Checkbox, Input
 
-        from ster.plugins.semanticlint import config
+        from ster.plugins.lint import config
 
         app, _src = _app(tmp_path)
         async with app.run_test(size=(120, 48)) as pilot:
@@ -934,12 +934,12 @@ def test_threshold_percent_display_and_parse_round_trip() -> None:
     assert _pct_parse("250") == 1.0 and _pct_parse("-5") == 0.0  # clamped to 0–1
 
 
-def test_semanticlint_per_language_checkboxes_replace_the_comma_field(tmp_path) -> None:
+def test_lint_per_language_checkboxes_replace_the_comma_field(tmp_path) -> None:
     """Each label-type threshold gets a checkbox per configured language (seeded from the
     stored requirement lists); the old comma-separated prefLabel-languages field is gone."""
 
     async def scenario() -> None:
-        from ster.plugins.semanticlint import config
+        from ster.plugins.lint import config
 
         stored = config.load_config()["quality"]
         config.save_config(
@@ -961,7 +961,7 @@ def test_semanticlint_per_language_checkboxes_replace_the_comma_field(tmp_path) 
     _run(scenario)
 
 
-def test_semanticlint_per_language_checkboxes_persist_the_required_lists(tmp_path) -> None:
+def test_lint_per_language_checkboxes_persist_the_required_lists(tmp_path) -> None:
     """Checking languages writes the per-label-type required-in lists (concept prefLabel /
     class label / property label), scoped to the configured languages."""
 
@@ -975,7 +975,7 @@ def test_semanticlint_per_language_checkboxes_persist_the_required_lists(tmp_pat
             modal.query_one("#cfg-sllang-languages-fr", Checkbox).value = True
             modal.query_one("#cfg-sllang-class_label_languages-fr", Checkbox).value = True
             modal.query_one("#cfg-sllang-property_label_languages-en", Checkbox).value = True
-            quality = modal._semanticlint_result()["quality"]
+            quality = modal._lint_result()["quality"]
             assert quality["languages"] == ["en", "fr"]  # en was seeded on, fr now checked
             assert quality["class_label_languages"] == ["fr"]
             assert quality["property_label_languages"] == ["en"]
@@ -984,7 +984,7 @@ def test_semanticlint_per_language_checkboxes_persist_the_required_lists(tmp_pat
 
 
 def test_write_onto_ci_button_exports_shared_config_to_the_repo(tmp_path) -> None:
-    """The Semantic Lint tab's export button writes onto-ci.yml next to the open file."""
+    """The Lint tab's export button writes onto-ci.yml next to the open file."""
 
     async def scenario() -> None:
         from textual.widgets import Button
@@ -1105,10 +1105,13 @@ def test_enforce_button_toggles_its_label() -> None:
 
 @pytest.fixture  # noqa: V103
 def enforce_enabled(tmp_path, monkeypatch):
-    """Enable semanticlint + its opt-in 'enforce' feature so the SHACL authoring UI
+    """Enable lint + its opt-in 'enforce' feature so the SHACL authoring UI
     (catalog buttons, context-menu items) is active."""
-    from ster.plugins.semanticlint import config as sl_config
+    from ster.plugins.lint import config as sl_config
 
+    # Regression: this wrote the person's real quality.json, so the feature stayed on after the run and
+    # every later test (and run) that expects it off failed. The config lives in the test's own folder.
+    monkeypatch.setattr(sl_config, "_config_path", lambda: tmp_path / "quality.json")
     sl_config.set_feature("enforce", True)
 
 

@@ -120,7 +120,7 @@ forget one). Besides the core ports above it adds:
 
 | Port | Adapter |
 |---|---|
-| `Lint` (and its config, report, fixes, shapes) | `ster.plugins.semanticlint.service.SemanticLint` |
+| `Lint` (and its config, report, fixes, shapes) | `ster.plugins.turtle_lsp.service.TurtleLint` |
 | `Agent` | `ster.plugins.talk_to_graph.service.TalkToGraph` |
 | `SparqlRunner` | `ster.sparql_runner.GraphQueryRunner` |
 | `LintScreens`, `TraceScreens` | the plugins' own Textual screens (`ster.tui.plugins.*_ui`) |
@@ -169,7 +169,7 @@ have a contract against the other). They meet only at the root and at the `Edito
 | Local web server | `ster.viewer_server`, `ster.api_server` | `ViewerServer` |
 | Remote SPARQL | `ster.sparql_endpoint`, `ster.live_source`, `ster.live_*`, `ster.live_breaker` | `GraphSource`, `Knowledge` for a graph that stays at an endpoint |
 | Visualisations | `ster.viz_graph`, `ster.viz_map`, `ster.viz_timeline`, `ster.viz_charts` | `VizTool` |
-| Plugins | `ster.plugins.semanticlint`, `semanticdiff`, `talk_to_graph`, `query_trace` | `Lint`, `Agent`, trace screens |
+| Plugins | `ster.plugins.turtle_lsp` and `ster.plugins.lint`, `semanticdiff`, `talk_to_graph`, `query_trace` | `Lint`, `Agent`, trace screens |
 
 ## 6. The composition root
 
@@ -183,10 +183,10 @@ install_ports(
         view_catalog=ApiViews(server),
         viewer_server=server,
         file_activity=GitActivity(),
-        lint=SemanticLint(),
+        lint=TurtleLint(),
         agent=TalkToGraph(),
         sparql=GraphQueryRunner(),
-        lint_screens=SemanticLintScreens(),
+        lint_screens=LintUiScreens(),
         trace_screens=QueryTraceScreens(),
     )
 )
@@ -240,7 +240,7 @@ rules above, written down. Grouped by what they protect:
 | The TUI reaches adapters only through its ports | "the TUI and nav import no viz module"; "...no store"; "...no git module"; "...no SPARQL engine module"; "the TUI does not import the web server"; "the TUI names no plugin screen module outside the plugin screens" |
 | The query side stands without the editor and the viz | "the query side and MCP import no TUI"; "the MCP layer imports no view or viz adapter"; "the visualisations import no query or MCP module"; "graph-core imports no graph-sources module" |
 | A web framework stays at the edge | "fastapi only via ster.api and ster.graph_http"; "graph-api imports no web framework and no adapter"; "graph-http imports no TUI, no CLI and no plugin" |
-| Plugins stay plugins | "git and store import no plugin"; "the plugins import no query module"; "the plugins import no web server"; "semanticlint only via the semanticlint plugin" |
+| Plugins stay plugins | "git and store import no plugin"; "the plugins import no query module"; "the plugins import no web server"; "turtle-lsp only via its plugin" |
 | Viz tools use only the contract | "viz-charts imports only the viz contract and the result profile"; the same for viz-graph; "the result profile and the viz contract import no adapter" |
 | The tests follow the bricks | "a brick's tests import no other brick's tests"; "no brick's tests import the root conftest"; "a brick's tests load no adapter" |
 
@@ -310,7 +310,7 @@ Stated plainly, so the picture is not rosier than the code.
   `api` 9 do too; the application layer imports adapters 28 times (`knowledge` and `serve_target` import the live
   endpoint modules, `view_links` the viz modules, `warmup` and `graph_overview` the store and the query engine).
 - **The command line is a second composition root.** `ster.cli` imports the store, the plugins, the endpoint modules and
-  `viz_vowl` itself (for example `cli/_viewer.py` builds the semanticlint commit check), where this document says it
+  `viz_vowl` itself (for example `cli/_viewer.py` builds the lint's commit check), where this document says it
   enters through commands and the service. Moving that wiring into `ster.compose` would remove most of the 43.
 - **The plugin catalog sits among the plugin implementations.** `ster.plugins.registry`, `state` and `dependency` are
   read by the TUI's configuration screens and by the CLI, which is a front-end reading a driven package. Nine of the

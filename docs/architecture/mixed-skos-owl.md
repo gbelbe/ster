@@ -307,10 +307,10 @@ ster already ships class↔individual punning (`class_to_individual` /
 Both are ordinary `TaxonomyService` commands, reusing the context-menu +
 detail-view plumbing that already exists.
 
-## 10. Governance — semanticlint checks
+## 10. Governance — lint checks
 
 The note's rules are exactly the "fails silently" cases ster's quality pass
-exists for. They become semanticlint / SHACL checks (which ster already
+exists for. They become lint / SHACL checks (which ster already
 generates and enforces):
 
 1. **`subClassOf ⊆ broader`** — every asserted class edge must have a
@@ -393,7 +393,7 @@ at three layers:
    yields only a `broader` edge; a round-trip never writes a derived `broader`;
    no reverse mutation exists in the command registry.
 
-2. **Quality / CI — semanticlint catches the *symptoms* in any input.** The four
+2. **Quality / CI — the lint catches the *symptoms* in any input.** The four
    checks of §10 as SHACL/SPARQL, run in ster's lint pass and in CI: a grouping
    bucket that became `owl:Class`; a `subClassOf` on a marked guide term
    (**error**); a persisted `broader` that mirrors a `subClassOf` (redundant —
@@ -421,7 +421,7 @@ reviewed promotion — the human-in-the-loop the rule exists to protect.
 | Node notation | tree label rendering | glyph + colour per `node_type`; `⊂` edge marker |
 | Promoted detail | presenter hierarchy (`detail-presenter.md`) | a `promoted` presenter composing the class + concept facets |
 | Promotion commands | `ster/core/commands/…` + context menu | `promote_to_class` / `demote_to_guide_term` |
-| Governance | `ster/plugins/semanticlint/…` | the four checks in §10 |
+| Governance | `ster/plugins/lint/…` | the four checks in §10 |
 
 ## 13. Prior art
 
@@ -445,7 +445,7 @@ way: SKOS as the published artifact, OWL kept separate.
 
 ster's position: adopt the **union-spine + promotion** pattern (VocBench /
 Collibra family), keep the file clean by **deriving** the bridge, and lean on
-its existing semanticlint layer for the governance the pattern requires.
+its existing lint layer for the governance the pattern requires.
 
 ## 14. Open questions / phasing
 
@@ -455,7 +455,7 @@ its existing semanticlint layer for the governance the pattern requires.
 - **Phase 2**: the lens filter (Full / Taxonomy / Ontology) and the `promoted`
   detail presenter.
 - **Phase 3**: promotion / demotion commands.
-- **Phase 4**: the four governance checks in semanticlint.
+- **Phase 4**: the four governance checks in the lint.
 - Open: do guide terms need an explicit marker (a `skos:Collection`, or an
   annotation à la Getty) so §10.2 can be enforced, or is "concept without
   `owl:Class` and with children that are classes" a good-enough heuristic?

@@ -11,8 +11,8 @@ import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Button, Input, Static
 
-from ster.plugins.semanticlint.fixes import Fix
-from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal
+from ster.plugins.lint.fixes import Fix
+from ster.tui.plugins.lint_ui.problems_modal import ProblemRow, ProblemsModal
 
 ISSUE = {
     "check_id": "invalid-iri",

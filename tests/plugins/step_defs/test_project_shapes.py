@@ -8,7 +8,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 from rdflib import Graph
 
-from ster.plugins.semanticlint import project_shapes
+from ster.plugins.lint import project_shapes
 from ster.rdf_files import rdf_files_under, shapes_files_under
 
 scenarios("../../features/lint/project_shapes.feature")

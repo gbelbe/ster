@@ -1,7 +1,7 @@
-"""Unit tests for ster.plugins.semanticlint.shapes_author — the SHACL business-rule writer.
+"""Unit tests for ster.plugins.lint.shapes_author — the SHACL business-rule writer.
 
 Pure engine (turtle text + sibling shapes.ttl I/O), isolating all SHACL authoring
-behind one adapter so semanticlint stays the only SHACL *reader*.
+behind one adapter so lint stays the only SHACL *reader*.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ster.plugins.semanticlint import shapes_author as shacl
+from ster.plugins.lint import shapes_author as shacl
 
 ZOO = "https://example.org/zoo/"
 
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.mutation  # noqa: V107  # pytest reads it to select the
 
 
 def test_shapes_path_for_is_a_sibling_shapes_ttl() -> None:
-    """The rules live next to the ontology as <stem>.shapes.ttl (semanticlint auto-picks
+    """The rules live next to the ontology as <stem>.shapes.ttl (lint auto-picks
     up any *.shapes.ttl sibling)."""
     assert shacl.shapes_path_for(Path("/data/zoo.ttl")) == Path("/data/zoo.shapes.ttl")
 

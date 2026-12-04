@@ -465,7 +465,7 @@ class DetailView(VerticalScroll):
         entity_metadata_props: list | None = None,
     ) -> None:
         """Rebuild the pane to show *uri* (or a placeholder when None). *issue_fields*
-        (the semanticlint plugin's per-entity 'Quality issues' rows) are inserted right
+        (the lint's per-entity 'Quality issues' rows) are inserted right
         after the Identity section when present."""
         if not self.is_attached:
             # The app is closing (Textual reports every widget detached once an exit is

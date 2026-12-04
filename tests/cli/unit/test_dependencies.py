@@ -15,7 +15,7 @@ RECEIPT = '[tool]\nrequirements = [\n    { name = "ster", editable = "/src/ster"
 PLAIN_RECEIPT = '[tool]\nrequirements = [\n    { name = "ster" },\n]\n'
 EXTRAS_RECEIPT = '[tool]\nrequirements = [\n    { name = "ster", extras = ["all"], editable = "/src/ster" },\n]\n'
 DIFF = Dependency("semanticdiff", "rdfdiff>=0.1.1", "rdfdiff")
-LINT = Dependency("semanticlint", "semanticlint>=0.2", "semanticlint")
+LINT = Dependency("lintpkg", "lintpkg>=0.2", "lintpkg")
 PLAIN = Dependency("truststore", "truststore>=0.9")
 ABSENT = Dependency("no_such_module_for_ster_tests", "no-such-package>=1.0")
 
@@ -42,7 +42,7 @@ def test_an_ordinary_environment_is_told_to_pip_install_the_extra_or_the_package
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     assert dependencies.is_uv_tool_env() is False
     assert DIFF.install_command() == "pip install 'ster[rdfdiff]'"
-    assert LINT.install_command() == "pip install 'ster[semanticlint]'"
+    assert LINT.install_command() == "pip install 'ster[lintpkg]'"
     assert PLAIN.install_command() == "pip install truststore"
 
 
@@ -50,7 +50,7 @@ def test_a_uv_tool_environment_is_told_to_reinstall_the_tool_keeping_what_it_has
     uv_tool()
     assert dependencies.is_uv_tool_env() is True
     assert LINT.install_command() == (
-        "uv tool install --force --editable /src/ster --with rdfdiff --with semanticlint"
+        "uv tool install --force --editable /src/ster --with rdfdiff --with lintpkg"
     )
 
 

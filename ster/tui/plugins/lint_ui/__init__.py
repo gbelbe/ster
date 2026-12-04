@@ -1,4 +1,4 @@
-"""TUI integration for the semanticlint plugin (icon colours, detail annotations,
+"""TUI integration for the lint (icon colours, detail annotations,
 quality block). Imported lazily by the app, only when the plugin is active."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from typing import Any
 from . import hooks
 
 
-class SemanticLintScreens:
+class LintUiScreens:
     """The lint plugin's screens, as the app's :class:`~ster.tui.plugin_screens.LintScreens`."""
 
     def icon_colour(self, worst_severity: str | None) -> str:

@@ -15,7 +15,7 @@ from ._state import _AppState
 
 _LIT_CONFIGURED: Final = "configured"
 _LIT_ENTITY_METADATA_PROPS: Final = "entity_metadata_props"
-_LIT_SEMANTICLINT: Final = "semanticlint"
+_LIT_LINT: Final = "lint"
 _LIT_WARNING: Final = "warning"
 
 
@@ -193,7 +193,7 @@ class _ConfigMixin(_AppState):
             # A plugin toggle flips the lint-feature flags — rebuild so icon colours
             # (and their absence) repaint instead of lingering from the last build.
             self._rebuild_tree()
-        if _LIT_SEMANTICLINT in result:  # thresholds / feature toggles changed → re-lint
+        if _LIT_LINT in result:  # thresholds / feature toggles changed → re-lint
             self._invalidate_lint()
             self._refresh_lint_async()
         elif display_changed or langs_changed or plugins_changed or entity_meta_changed:
@@ -248,10 +248,10 @@ class _ConfigMixin(_AppState):
         if _LIT_ENTITY_METADATA_PROPS in result:  # the entity-metadata catalog (global)
             self.entity_metadata_props = list(result[_LIT_ENTITY_METADATA_PROPS])
             save_entity_metadata_props(self.entity_metadata_props)
-        if _LIT_SEMANTICLINT in result:  # the plugin's global quality config
+        if _LIT_LINT in result:  # the plugin's global quality config
             config = lint.current().config
 
-            config.save_config(result[_LIT_SEMANTICLINT])
+            config.save_config(result[_LIT_LINT])
         if self._path is not None:
             _save_lang_pref(self._path, new_lang)
             save_configured_langs(self._path, self.configured_langs)

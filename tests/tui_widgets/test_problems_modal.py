@@ -7,8 +7,8 @@ import asyncio
 from textual.app import App
 from textual.widgets import Button, Input
 
-from ster.plugins.semanticlint.fixes import Fix
-from ster.tui.plugins.semanticlint_ui.problems_modal import ProblemRow, ProblemsModal, _headline
+from ster.plugins.lint.fixes import Fix
+from ster.tui.plugins.lint_ui.problems_modal import ProblemRow, ProblemsModal, _headline
 
 
 def _issue(check_id: str, subject: str = "http://ex.org/C1", message: str = "m") -> dict:

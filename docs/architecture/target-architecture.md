@@ -61,7 +61,7 @@ it, and can be left out. Every deployment in section 4 is a list of bricks.
 flowchart TB
     subgraph editor["Editor side"]
         TUI["ster-tui<br/>TUI + nav"]
-        EXT["editor extensions<br/>semanticlint, semanticdiff"]
+        EXT["editor extensions<br/>lint, semanticdiff"]
         TC["taxonomy-core<br/>model, operations, validation,<br/>TaxonomyService,<br/>TaxonomyRepository port"]
         TS["taxonomy-store<br/>adapter: files, graph I/O"]
     end
@@ -117,7 +117,7 @@ flowchart TB
 | `taxonomy-core` | the editor's **application**: model, operations, validation, `TaxonomyService` (the driving port), and the **`TaxonomyRepository` port** it owns | nothing of ster | any adapter, file or graph I/O, taxonomy-store |
 | `taxonomy-store` | the **driven adapter** of that port: reading and writing taxonomy files and graphs (today `ster/store/`), plus an in-memory fake for tests | `taxonomy-core` | tui, viz, graph-*, mcp |
 | `ster-tui` | the terminal editor, **and the port it uses to open a view** | `taxonomy-core`; ports for everything else | viz, api, mcp, graph-core |
-| editor extensions | semanticlint, semanticdiff | `ster-tui` ports | viz, api |
+| editor extensions | lint, semanticdiff | `ster-tui` ports | viz, api |
 
 ### 3.1 The dependency rule these bricks follow
 
@@ -165,7 +165,7 @@ with its own ports, and a small third one:
 | Driven | view catalog (`VizTool` as seen by the core: descriptor and `offer`) | `graph-api` | the `viz-*` bricks | a fake tool, none installed |
 | Driven | the MCP's query port | `mcp` | in-process over `GraphService`, HTTP client | a fake query service |
 | Driven | the TUI's view port (`ViewerServer`) | `ster-tui` | the local server adapter | null object |
-| Driven | `CommitCheck` | the git manager | the semanticlint plugin | no-op check |
+| Driven | `CommitCheck` | the git manager | the lint plugin | no-op check |
 
 Two rules from the hexagonal pattern the bricks must keep: **no framework or I/O library inside a core** (so
 `fastapi`, `starlette`, `rdflib` file reading and the file system stay in adapters), and **the core never knows which
@@ -822,7 +822,7 @@ Import contracts that make the picture executable (each lands with the last fix 
 | `viz-map` | `geo_map_html`, `geo_results`, `geo_shapes` |
 | `viz-timeline` | `timeline_html`, `time_results`, `time_shapes` |
 | `viz-charts` | `agent-app/agent_app/static/viz.js` (the chart chooser, no DOM, tested under node), the chart mounting in `index.html`, Chart.js (today loaded from a CDN, to be vendored); new: the Python `offer` |
-| `ster-tui` + extensions | `tui`, `nav`, `git`, `plugins` (semanticlint, semanticdiff), `workspace`, `working_file`, the editor commands of `cli` |
+| `ster-tui` + extensions | `tui`, `nav`, `git`, `plugins` (lint, semanticdiff), `workspace`, `working_file`, the editor commands of `cli` |
 | `taxonomy-core` | `model`, `operations`, `domain`, `core`, `validator`, `handles`; new: the `TaxonomyRepository` port |
 | `taxonomy-store` | `store/` (`_load_save`, `_graph_io`, `_from_graph`, `_cache`, ...), today inside the core |
 | `agent-app` | already a separate package |

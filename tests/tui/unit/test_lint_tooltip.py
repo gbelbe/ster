@@ -7,7 +7,7 @@ import asyncio
 from pathlib import Path
 
 from ster import store
-from ster.plugins.semanticlint.report import issue_summary
+from ster.plugins.lint.report import issue_summary
 from ster.tui.app import OntologyApp
 
 DEMO = Path(__file__).resolve().parents[3] / "ster" / "tui" / "demo.ttl"

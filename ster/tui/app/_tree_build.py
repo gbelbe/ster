@@ -34,7 +34,7 @@ class _TreeBuildMixin(_AppState):
         self._uri_nodes.setdefault(uri, node)
 
     def _node_icon(self, uri: str, kind: str) -> str:
-        """The node's leading glyph, coloured red/orange/green by the worst semanticlint
+        """The node's leading glyph, coloured red/orange/green by the worst lint
         severity affecting the entity — only when the plugin's icon feature is on, else
         plain. The on/off flag is cached per tree build (not read per node)."""
         icon = data.ICON.get(kind, "")

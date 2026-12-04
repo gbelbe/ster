@@ -1,4 +1,4 @@
-"""MD5-based disk cache for semanticlint overview results.
+"""MD5-based disk cache for lint overview results.
 
 Cache location: ``~/.cache/ster/lint_cache.json``
 Cache key:      absolute file path
@@ -6,7 +6,7 @@ Cache validity: the file's MD5 **and** the quality-config hash both still match 
                 so editing the ontology (new md5) or changing the thresholds (new
                 config hash) both miss and force a recompute.
 
-The semanticlint pass (pyshacl) costs ~2 s on a large ontology, so caching lets a
+The lint pass (pyshacl) costs ~2 s on a large ontology, so caching lets a
 re-open of an *unchanged* file paint instantly instead of relinting. Kept behind
 this thin module so the rest of the app never re-implements the cache logic.
 """

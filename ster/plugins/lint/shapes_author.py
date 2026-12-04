@@ -1,6 +1,6 @@
 """SHACL business-rule writer — the *write* counterpart to ``runner.py``'s *read*.
 
-The semanticlint plugin already discovers and runs the sibling ``<stem>.shapes.ttl``
+The lint already discovers and runs the sibling ``<stem>.shapes.ttl``
 business rules (``runner.discover_shapes_files``); this module authors them. It is
 the single place that *writes* SHACL — turtle text plus idempotent file append /
 removal — so the plugin owns the project's shapes end to end (read *and* write) and
@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 from ster.rdf_files import (
-    SHAPES_SUFFIX,  # semanticlint discovers any ``*.shapes.ttl`` — match that suffix exactly
+    SHAPES_SUFFIX,  # lint discovers any ``*.shapes.ttl`` — match that suffix exactly
     shapes_files_under,
 )
 
@@ -28,7 +28,7 @@ _SH_PREFIX = f"@prefix sh: <{_SH}> ."
 
 def shapes_path_for(ontology_path: Path) -> Path:
     """The sibling ``<stem>.shapes.ttl`` file for *ontology_path* (e.g. ``zoo.ttl`` →
-    ``zoo.shapes.ttl``), which semanticlint picks up and enforces."""
+    ``zoo.shapes.ttl``), which lint picks up and enforces."""
     return ontology_path.with_name(ontology_path.stem + SHAPES_SUFFIX)
 
 

@@ -1,8 +1,8 @@
-"""The scan-on-open "Problems" modal — a fix-it worklist for semanticlint ERRORs.
+"""The scan-on-open "Problems" modal — a fix-it worklist for lint ERRORs.
 
 Unlike :class:`~ster.tui.lint_modal.LintModal` (which lists issues and jumps you to
 the entity), this modal resolves each error **in place**: every row carries an inline
-control sized to its :class:`~ster.plugins.semanticlint.fixes.Fix` —
+control sized to its :class:`~ster.plugins.lint.fixes.Fix` —
 
 * ``auto``   — a single *Fix* button;
 * ``edit``   — a field pre-filled with a corrected value + *Apply*;
@@ -32,7 +32,7 @@ from ster.tui.hint_bar import Hint
 from ster.tui.modal import ModalBase
 
 if TYPE_CHECKING:
-    from ster.plugins.semanticlint.fixes import Fix
+    from ster.plugins.lint.fixes import Fix
 
 
 def _local(uri: str) -> str:

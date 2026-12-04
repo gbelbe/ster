@@ -32,7 +32,7 @@ class _StateMixin(_ModalState):
                 for spec in plugins.all_plugins()
             },
         }
-        result["semanticlint"] = self._semanticlint_result()
+        result["lint"] = self._lint_result()
         return result
 
     def _csv(self, selector: str) -> list[str]:

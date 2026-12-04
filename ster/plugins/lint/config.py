@@ -15,12 +15,12 @@ from pathlib import Path
 
 from ... import paths
 
-# Threshold keys the QUA checks read, with semanticlint's own defaults.
+# Threshold keys the quality checks read, with their defaults.
 # The three ``*_languages`` lists are per-language "must be present" requirements,
-# scoped to the configured languages: ``languages`` drives semanticlint's QUA003
-# (concept prefLabel per language); ``class_label_languages`` /
+# scoped to the configured languages: ``languages`` drives the concept prefLabel check
+# (one per language); ``class_label_languages`` /
 # ``property_label_languages`` drive ster-authored rdfs:label shapes (see
-# ``language_shapes.py``) — semanticlint 0.5 has no built-in check for those.
+# ``language_shapes.py``) — turtle-lsp has no built-in check for those.
 DEFAULT_THRESHOLDS: dict = {
     "min_label_coverage": 1.0,
     "min_definition_coverage": 0.5,

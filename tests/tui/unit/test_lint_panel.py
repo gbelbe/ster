@@ -114,7 +114,5 @@ def test_the_panel_lists_the_problems_and_shows_what_shapes_apply_to_in_its_own_
     assert [i["check_id"] for i in modal._shapes] == section
     assert (
         modal._kind
-        == {"error": "Errors", "warning": "Warnings", None: "semanticlint", "info": "semanticlint"}[
-            severity
-        ]
+        == {"error": "Errors", "warning": "Warnings", None: "Lint", "info": "Lint"}[severity]
     )

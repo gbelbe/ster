@@ -195,7 +195,7 @@ class _LifecycleMixin(_AppState):  # pylint: disable=too-many-instance-attribute
         self._last_highlight = 0.0
 
     def _init_lint_state(self) -> None:
-        """The semanticlint result and the indexes read from it."""
+        """The lint result and the indexes read from it."""
         # Semanticlint result (counts, issues) + a uri→worst-severity index for O(1)
         # per-entity lookups (icon colours, detail annotations). Recomputed in the
         # background after edits when the plugin is active.

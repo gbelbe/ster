@@ -20,7 +20,7 @@ class PresenterContext:
     lang: str = "en"
     configured_langs: list[str] | None = None
     activity: dict | None = None  # git edit activity (overview)
-    lint: dict | None = None  # semanticlint severity counts (overview)
+    lint: dict | None = None  # lint severity counts (overview)
     metadata: dict | None = None  # metadata-coverage percentages (overview)
     quality_block: bool = True  # show the overview's Quality & Coverage group (plugin feature)
     entity_metadata_props: list[MetaProp] | None = None  # configured entity-annotation catalog

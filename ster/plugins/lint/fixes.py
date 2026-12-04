@@ -1,4 +1,4 @@
-"""Inline fixes for semanticlint ERROR violations — the fix-it worklist behind the
+"""Inline fixes for lint ERROR violations — the fix-it worklist behind the
 scan-on-open modal.
 
 Pure logic, no Textual: given a plain issue dict (from

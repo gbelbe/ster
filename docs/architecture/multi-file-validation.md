@@ -56,7 +56,7 @@ and they need **different** ones:
 | Symptom | Class | Detected by |
 |---|---|---|
 | Type used, never declared | incompleteness | closure check |
-| Two `prefLabel@en` | cardinality violation | SHACL / semanticlint |
+| Two `prefLabel@en` | cardinality violation | SHACL / the lint |
 | URI is both `owl:Class` and `owl:NamedIndividual` | punning — maybe intended | OWL profile check (policy switch) |
 | `skos:broader` cycle only after merge | logical inconsistency | graph traversal |
 | Contradictory `rdfs:domain` from two files | inconsistency | reasoner |
@@ -97,7 +97,7 @@ identical in CI and in the editor:
   │                                                         │
   │  LAYER 2 — completeness + constraints                   │
   │    · every term referenced is defined in here           │
-  │    · SHACL / semanticlint over the MERGED graph         │
+  │    · SHACL / the lint over the MERGED graph         │
   └───────────────────────────┬────────────────────────────┘
                               │  all closures together
                               ▼

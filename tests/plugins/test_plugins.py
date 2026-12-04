@@ -18,7 +18,7 @@ def _isolate_prefs(tmp_path, monkeypatch):
 def test_registry_lists_the_semanticdiff_plugin_and_no_lint_plugin() -> None:
     ids = {spec.id for spec in plugins.all_plugins()}
     assert "semanticdiff" in ids
-    assert "semanticlint" not in ids  # the lint is part of ster, not a plugin to switch on
+    assert "lint" not in ids  # the lint is part of ster, not a plugin to switch on
     spec = plugins.get("semanticdiff")
     assert spec is not None
     assert spec.name and spec.description  # human-facing metadata present

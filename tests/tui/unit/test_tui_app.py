@@ -60,16 +60,14 @@ async def _settle(pilot, predicate: Callable[[], bool], *, tries: int = 60) -> N
 
 
 @pytest.fixture  # noqa: V103  # pytest hands it to the tests that name it
-def semanticlint_enabled(tmp_path, monkeypatch):
-    """Enable the semanticlint plugin against isolated prefs + quality.json so lint UI
-    is active (semanticlint is installed in the test env)."""
-    from ster import plugins
+def lint_enabled(tmp_path, monkeypatch):
+    """Enable the lint against isolated prefs + quality.json so lint UI
+    is active (lint is installed in the test env)."""
     from ster.nav import prefs
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     monkeypatch.setattr(prefs, "_prefs_path", lambda: tmp_path / "prefs.json")
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
-    plugins.set_enabled("semanticlint", True)
     # These tests predate scan-on-open; keep the Problems modal from popping over them
     # (its own behaviour is covered by tests/tangled/unit/test_scan_on_open.py).
     config.set_feature("check_on_open", False)
@@ -1083,7 +1081,8 @@ ex:C1 a skos:Concept ;
 """
 
 
-def test_lint_runs_when_the_plugin_is_enabled(tmp_path, semanticlint_enabled) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_lint_runs_when_the_plugin_is_enabled(tmp_path) -> None:
     """Enabling the plugin activates lint: _ontology_lint returns counts + issues."""
 
     async def scenario() -> None:
@@ -1102,9 +1101,8 @@ def test_lint_runs_when_the_plugin_is_enabled(tmp_path, semanticlint_enabled) ->
     _run(scenario)
 
 
-def test_tree_icon_coloured_by_worst_severity_when_plugin_on(
-    tmp_path, semanticlint_enabled
-) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_tree_icon_coloured_by_worst_severity_when_plugin_on(tmp_path) -> None:
     """A concept with a duplicate prefLabel (multiple-labels error) gets a red icon."""
 
     async def scenario() -> None:
@@ -1120,9 +1118,8 @@ def test_tree_icon_coloured_by_worst_severity_when_plugin_on(
     _run(scenario)
 
 
-def test_toggling_quality_block_feature_hides_overview_block(
-    tmp_path, semanticlint_enabled, settle
-) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_toggling_quality_block_feature_hides_overview_block(tmp_path, settle) -> None:
     """Regression: unchecking 'Show the Quality & Coverage block' must remove the
     overview's Quality & Coverage group. Root cause: the overview presenter always
     rendered it — the feature only gated the per-entity subtree block."""
@@ -1150,9 +1147,7 @@ def test_toggling_quality_block_feature_hides_overview_block(
                 {
                     "display": "en",
                     "configured": ["en"],
-                    "semanticlint": {
-                        "features": {"icons": True, "detail": True, "quality_block": False}
-                    },
+                    "lint": {"features": {"icons": True, "detail": True, "quality_block": False}},
                 }
             )
             # Wait on the flag, not on four turns. _overview_quality_on is
@@ -1168,7 +1163,8 @@ def test_toggling_quality_block_feature_hides_overview_block(
     _run(scenario)
 
 
-def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path, semanticlint_enabled) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path) -> None:
     """Viewing an entity with a lint issue shows a 'Quality issues' row (keyed lint:*)."""
 
     async def scenario() -> None:
@@ -1188,9 +1184,8 @@ def test_detail_shows_a_quality_issues_row_for_the_entity(tmp_path, semanticlint
     _run(scenario)
 
 
-def test_detail_shows_subtree_quality_block_for_a_class_or_concept(
-    tmp_path, semanticlint_enabled
-) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_detail_shows_subtree_quality_block_for_a_class_or_concept(tmp_path) -> None:
     """A parent concept's Quality (subtree) block counts an issue on its child."""
 
     async def scenario() -> None:
@@ -1231,9 +1226,8 @@ _OWL_SUBCLASS = (
 )
 
 
-def test_class_quality_summary_is_titled_issues_under_property_fill(
-    tmp_path, semanticlint_enabled
-) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_class_quality_summary_is_titled_issues_under_property_fill(tmp_path) -> None:
     """On a class with subclasses the subtree quality summary drops the old 'Quality
     (subtree)' header, becomes an 'Issues' section, and sits right after 'Property Fill'
     inside the Quality & Coverage box."""
@@ -1269,7 +1263,8 @@ def _lint_row(app, severity: str):  # noqa: ANN001 - test helper
     )
 
 
-def test_warnings_row_opens_a_warnings_only_modal(tmp_path, semanticlint_enabled) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_warnings_row_opens_a_warnings_only_modal(tmp_path) -> None:
     """Activating the overview's 'Warnings' count row opens a LintModal scoped to
     warnings (errors are excluded)."""
 
@@ -1298,7 +1293,8 @@ def test_warnings_row_opens_a_warnings_only_modal(tmp_path, semanticlint_enabled
     _run(scenario)
 
 
-def test_selecting_a_lint_issue_jumps_to_its_entity(tmp_path, semanticlint_enabled) -> None:
+@pytest.mark.usefixtures("lint_enabled")
+def test_selecting_a_lint_issue_jumps_to_its_entity(tmp_path) -> None:
     """Pressing enter on a missing-label warning navigates to that concept."""
 
     async def scenario() -> None:
@@ -2768,7 +2764,7 @@ def test_browser_snapshot(snap_compare, monkeypatch, tmp_path) -> None:
     # baked into the snapshot and every release bump would break this test. Pin it.
     monkeypatch.setattr("ster._version.__version__", "0.0.0-test")
     # the snapshot is of the plain layout, without lint colours
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
     config.set_feature("icons", False)
@@ -2992,7 +2988,7 @@ def test_add_superclass_only_offered_on_top_level_classes() -> None:
 def test_context_menu_hides_shacl_actions_when_enforce_feature_off(tmp_path, monkeypatch) -> None:
     """The property context menu's Enforce/Remove SHACL items are gated on the lint's
     'enforce' feature — filtered out when that feature is off."""
-    from ster.plugins.semanticlint import config
+    from ster.plugins.lint import config
 
     monkeypatch.setattr(config, "_config_path", lambda: tmp_path / "quality.json")
     config.set_feature("enforce", False)
@@ -3181,7 +3177,7 @@ def test_compute_lint_degrades_to_none_when_turtle_lsp_fails(tmp_path, monkeypat
     """Regression: a lint that fails (turtle-lsp missing, crashing or printing no report) must make
     ``_compute_lint`` return None, never raise, so a broken program degrades to "no lint"
     instead of a crash loop."""
-    from ster.plugins.semanticlint import lint_cache
+    from ster.plugins.lint import lint_cache
     from ster.plugins.turtle_lsp import runner
 
     def broken(*_args: object, **_kwargs: object) -> dict:
@@ -3704,10 +3700,11 @@ def test_normal_browser_open_paints_immediately(tmp_path) -> None:
     _run(scenario)
 
 
-def test_lint_is_served_from_the_disk_cache_on_reopen(tmp_path, monkeypatch, semanticlint_enabled):
+@pytest.mark.usefixtures("lint_enabled")
+def test_lint_is_served_from_the_disk_cache_on_reopen(tmp_path, monkeypatch):
     """Opening an unchanged file a second time serves its lint result from the
     md5 disk cache — the lint runs once across both opens, not twice."""
-    from ster.plugins.semanticlint import lint_cache
+    from ster.plugins.lint import lint_cache
     from ster.plugins.turtle_lsp import runner
 
     monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")
@@ -3933,13 +3930,14 @@ def test_a_save_shows_then_clears_the_saving_indicator(tmp_path) -> None:
     _run(scenario)
 
 
+@pytest.mark.usefixtures("lint_enabled")
 def test_the_background_lint_shows_then_clears_the_checking_indicator(
-    tmp_path, monkeypatch, semanticlint_enabled
+    tmp_path, monkeypatch
 ) -> None:
     """The background lint worker begins the 'Checking' activity and clears it when it lands."""
 
     async def scenario() -> None:
-        from ster.plugins.semanticlint import lint_cache
+        from ster.plugins.lint import lint_cache
         from ster.plugins.turtle_lsp import runner
 
         monkeypatch.setattr(lint_cache, "_cache_path", lambda: tmp_path / "lint_cache.json")

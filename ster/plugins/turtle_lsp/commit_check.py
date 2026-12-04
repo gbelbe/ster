@@ -12,8 +12,8 @@ from pathlib import Path
 
 from rich.markup import escape
 
-from ster.plugins.semanticlint import config
-from ster.plugins.semanticlint.project_shapes import project_root_of
+from ster.plugins.lint import config
+from ster.plugins.lint.project_shapes import project_root_of
 
 from . import binary, service
 from .report import ERROR, INFO, WARNING

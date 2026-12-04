@@ -1,7 +1,7 @@
 """The lint the TUI shows and the SHACL rules it authors, behind one port.
 
 The TUI depends on :class:`Lint` only; it names no plugin module. The composition root installs the real one with
-:func:`install` (the semanticlint plugin's, ``ster.plugins.semanticlint.service``); until then :func:`current` answers
+:func:`install` (the lint's, ``ster.plugins.lint.service``); until then :func:`current` answers
 that no lint is active and nothing is found; the rule authoring it cannot do is refused by name.
 
 The facets keep the names of the plugin's modules (``config``, ``report``, ``fixes``, ``shapes``), so a call reads
